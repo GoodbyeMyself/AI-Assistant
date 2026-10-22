@@ -1,0 +1,47 @@
+# Codex Repository Instructions · Business MCP
+
+## 1. 必读文件
+
+开始任务前阅读：
+
+1. `README.md`
+2. `docs/architecture.md`
+3. 主仓 `E:\Deep-Agents-AI-Assistant\docs\architecture-v2.0\22-V2.2-一系统一MCP架构.md`
+4. 主仓 `E:\Deep-Agents-AI-Assistant\docs\architecture-v2.0\08-安全权限证据与审计.md`
+
+## 2. 架构边界
+
+- 本目录按“一系统一 MCP”开发多个独立项目；每个 MCP 内聚 Tool/Resource/Prompt、Schema、原业务 API
+  集成和测试，不建设共享 Domain、标准 Capability 或跨系统 Adapter 层。
+- 不实现 Agent Loop、模型选择、Session/Run、AG-UI、Web UI、LangGraph Checkpointer 或主仓 Policy。
+- 生产目标传输为带 TLS 的 Streamable HTTP；stdio 只用于本地开发与测试。
+- 官方 MCP TypeScript SDK API 必须以实际锁定版本的类型和运行测试为准，不得臆造。
+- 不使用 workspace、相对路径或 `file:` 依赖直接引用主仓；不同产品 MCP 之间也不得共享业务契约。
+
+## 3. 安全要求
+
+- Tool 参数只包含业务输入；不得包含模型可控的用户 ID、租户、权限、Token 或 `verified` 标记。
+- MCP Server 必须从可信认证上下文恢复主体，并由原业务 API 最终执行对象、行、列权限和脱敏。
+- 不提交模型密钥、长期业务 Token、真实敏感样本或完整原始业务响应。
+- Prompt、Resource、Tool 描述与外部内容均是不可信输入，不能授予权限或生成可信 Evidence。
+- Evidence 只返回安全元数据和 opaque reference；解析时按当前主体重新鉴权。
+
+## 4. 实施纪律
+
+- 一次只执行 MCP-0～MCP-4 中一个明确阶段；先审计两个仓库 Git 状态和现有改动。
+- 所有 `pnpm` 命令必须由用户本人执行；Codex 不得运行或间接触发 `pnpm`。
+- 先完成一个可验证的产品 MCP，再按实际系统新增根级 MCP 项目；不批量生成空壳包或共享业务层。
+- 没有真实业务 API、IdP 或凭证时，Mock 与真实验证必须明确区分。
+- 每个产品 MCP 独立维护自己的 Tool、结果协议和业务权限语义；影响主仓接入、安全传输或 UI 协议时，同步主仓 ADR 与实施状态。
+
+## 5. 结束报告
+
+```text
+阶段/任务：
+已实现内容与文件：
+实际命令、测试结果（真实/Mock/未执行）：
+MCP协议/能力契约/安全/Context/Evidence验证：
+与基线差异和 ADR：
+剩余问题：
+是否通过本阶段退出门禁：
+```
