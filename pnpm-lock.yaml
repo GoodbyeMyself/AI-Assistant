@@ -27,20 +27,23 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  domains/data-quality:
+  product-a-mcp:
     dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 'catalog:'
+        version: 2.3.1
       zod:
         specifier: 'catalog:'
         version: 4.3.6
 
-  servers/demo-product-a:
+  product-b-mcp:
     dependencies:
-      '@assistant-mcp/data-quality':
-        specifier: workspace:*
-        version: link:../../domains/data-quality
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.3.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.3.6
 
 packages:
 
