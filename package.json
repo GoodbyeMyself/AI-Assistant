@@ -15,6 +15,7 @@
     "test:product-b": "pnpm --filter @business-mcp/product-b build && pnpm --filter @business-mcp/product-b test",
     "test:mcp-1": "pnpm test:product-a",
     "serve:product-a": "pnpm --filter @business-mcp/product-a serve:stdio",
+    "serve:product-a:http": "pnpm --filter @business-mcp/product-a serve:http",
     "serve:product-b": "pnpm --filter @business-mcp/product-b serve:stdio"
   },
   "devDependencies": {

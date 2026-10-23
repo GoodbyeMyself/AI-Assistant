@@ -11,8 +11,10 @@ Product A、Product B 被视为不同系统，不再通过共享 Domain、标准
 Deep-Agents-AI-Assistant-MCP/
 ├─ product-a-mcp/          # Product A 的完整 MCP 项目
 │  ├─ src/
-│  │  ├─ schemas.ts        # Product A 自有 Tool Schema 与结果协议
-│  │  ├─ server.ts         # Product A 业务逻辑和 MCP 注册
+│  │  ├─ schemas/          # constants + shared + contracts/（Zod）
+│  │  ├─ services/         # 业务查询（Mock 或调 api/）
+│  │  ├─ tools/            # MCP register*（非 Zod 契约）
+│  │  ├─ server.ts         # 仅组装 McpServer
 │  │  └─ stdio.ts          # 本地开发入口
 │  ├─ tests/
 │  └─ package.json
@@ -47,7 +49,7 @@ Tool 参数。Evidence 只返回 opaque reference，解析时必须按当前主�
 
 ## 当前状态
 
-- `product-a-mcp/` 已完成 MCP-1 结构纠偏，当前数据、授权和 Evidence 均为明确 Mock。
+- `product-a-mcp/` 按微服务 Mock 分层（`api/clients` + `services`）；提供 4 个只读 Tool，数据与授权均为 Mock，可逐 client 替换真实 API。
 - `product-b-mcp/` 提供独立 `list_open_work_orders` Tool，当前数据、站点授权和 Evidence 同样为明确 Mock。
 - stdio 仅用于本地开发与协议测试；生产目标仍是带 TLS 的 Streamable HTTP。
 - 主平台尚未切换默认 MCP 路径，真实 IdP、业务 API 和 Evidence Resolver 尚未接入。
@@ -84,6 +86,7 @@ E:\Deep-Agents-AI-Assistant-MCP\product-b-mcp\dist\stdio.js
 ```powershell
 $env:MCP_SERVER_ENTRY='E:\Deep-Agents-AI-Assistant-MCP\product-a-mcp\dist\stdio.js'
 $env:MCP_SERVER_ID='product-a-mcp'
+$env:MCP_TOOL_APPROVALS='[{"toolName":"get_quality_trend","schemaDigest":"1e186399a946e06fc251f535634a99d0321b409c8c2eb190b97e3a397745812e","riskLevel":"read"},{"toolName":"list_table_sample_rows","schemaDigest":"03f9da7b21f7b939067086a0a4ce73fd4616a8775adab5521a1a4d01a5b8ec02","riskLevel":"read"},{"toolName":"get_table_metadata","schemaDigest":"2d2e31afa7ad70790db3d6be316135f46929f2cba0e16e1d06ebec2d41cf17ab","riskLevel":"read"},{"toolName":"search_data_assets","schemaDigest":"2036488ae65f79f663b176ba9c77c6534169df8d24b6e17b5f8f5a008b0fb761","riskLevel":"read"}]'
 $env:MCP_TEST_TOOL_ARGUMENTS='{"tableId":"orders","startTime":"2026-10-07T00:00:00+08:00","endTime":"2026-10-14T00:00:00+08:00"}'
 pnpm --dir E:\Deep-Agents-AI-Assistant test:mcp-1:stdio
 ```
@@ -93,6 +96,7 @@ Product B：
 ```powershell
 $env:MCP_SERVER_ENTRY='E:\Deep-Agents-AI-Assistant-MCP\product-b-mcp\dist\stdio.js'
 $env:MCP_SERVER_ID='product-b-mcp'
+$env:MCP_TOOL_APPROVALS='[{"toolName":"list_open_work_orders","schemaDigest":"61548a2b7784e93e18fa8b5c58ba6d3535d7a1de443c8d853b7837b90778b4ee","riskLevel":"read"}]'
 $env:MCP_TEST_TOOL_ARGUMENTS='{"siteCode":"east-plant","priorities":["critical","high"],"limit":10}'
 pnpm --dir E:\Deep-Agents-AI-Assistant test:mcp-1:stdio
 ```

@@ -1,8 +1,9 @@
+/** Tool `get_quality_trend` 的入参/出参 Zod 定义（模型可见契约）。 */
 import { z } from "zod";
 
-export const PRODUCT_A_QUALITY_TREND_TOOL_NAME = "get_quality_trend";
-export const PLATFORM_GOVERNANCE_META_KEY = "com.deep-agents.platform/governance";
+import { productAErrorSchema, productAEvidenceSchema, productAWarningSchema } from "../shared.js";
 
+/** Product A 业务规则：单次查询时间跨度上限（与 Mock/API 一致）。 */
 const MAX_RANGE_MS = 31 * 24 * 60 * 60 * 1000;
 
 export const productAQualityTrendInputSchema = z
@@ -32,29 +33,6 @@ export const productAQualityTrendInputSchema = z
     }
   });
 
-const evidenceSchema = z
-  .object({
-    id: z.string().min(1),
-    source: z
-      .object({
-        type: z.enum(["table", "dataset", "metric", "record", "task", "document", "service"]),
-        id: z.string().min(1),
-        title: z.string().optional(),
-      })
-      .strict(),
-    collectedAt: z.iso.datetime({ offset: true }),
-    dataScope: z
-      .object({
-        from: z.string().optional(),
-        to: z.string().optional(),
-      })
-      .strict()
-      .optional(),
-    methodology: z.string().min(1).optional(),
-    referenceId: z.string().min(1),
-  })
-  .strict();
-
 const productAQualityTrendDataSchema = z
   .object({
     tableId: z.string().min(1),
@@ -78,7 +56,7 @@ export const productAQualityTrendResultSchema = z
   .object({
     status: z.enum(["success", "partial", "error"]),
     data: productAQualityTrendDataSchema.nullable(),
-    evidence: z.array(evidenceSchema),
+    evidence: z.array(productAEvidenceSchema),
     dataScope: z
       .object({
         start: z.string().optional(),
@@ -87,30 +65,11 @@ export const productAQualityTrendResultSchema = z
       })
       .strict()
       .optional(),
-    warnings: z.array(
-      z
-        .object({
-          code: z.string().min(1),
-          message: z.string().min(1),
-        })
-        .strict(),
-    ),
-    error: z
-      .object({
-        code: z.enum([
-          "FORBIDDEN",
-          "INVALID_INPUT",
-          "INSUFFICIENT_DATA",
-          "UPSTREAM_TIMEOUT",
-          "UPSTREAM_ERROR",
-        ]),
-        message: z.string().min(1),
-        retryable: z.boolean(),
-      })
-      .strict()
-      .optional(),
+    warnings: z.array(productAWarningSchema),
+    error: productAErrorSchema.optional(),
   })
   .strict()
+  // 保证 status 与 data/error 组合一致，避免 handler 返回无法通过 outputSchema 校验的结构。
   .superRefine((result, context) => {
     if (result.status === "error" && (result.data !== null || result.error === undefined)) {
       context.addIssue({ code: "custom", message: "Error results require null data and error." });
@@ -122,11 +81,6 @@ export const productAQualityTrendResultSchema = z
       });
     }
   });
-
-export const productAGovernanceMetadata = Object.freeze({
-  protocolVersion: "1",
-  riskLevel: "read",
-});
 
 export type ProductAQualityTrendInput = z.infer<typeof productAQualityTrendInputSchema>;
 export type ProductAQualityTrendResult = z.infer<typeof productAQualityTrendResultSchema>;

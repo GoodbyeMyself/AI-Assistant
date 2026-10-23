@@ -12,8 +12,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/server.test.mjs",
-    "serve:stdio": "node dist/stdio.js"
+    "test": "node --test tests/server.test.mjs tests/auth-context.test.mjs",
+    "serve:stdio": "node dist/stdio.js",
+    "serve:http": "node dist/http.js"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "catalog:",
