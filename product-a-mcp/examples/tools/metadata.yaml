@@ -1,0 +1,30 @@
+version: 1
+tools:
+  - name: get_configured_table_detail
+    description: 查询当前用户有权访问的表详情（需部署方核对真实 API 路径）
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [tableId]
+      properties:
+        tableId:
+          type: string
+          minLength: 1
+          maxLength: 200
+    request:
+      method: GET
+      path: /metadata/tables/{tableId}
+      pathParams:
+        tableId: tableId
+    response:
+      dataPath: data
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required: [tableId, name]
+        properties:
+          tableId:
+            type: string
+          name:
+            type: string

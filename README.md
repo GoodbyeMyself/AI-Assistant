@@ -49,10 +49,10 @@ Tool 参数。Evidence 只返回 opaque reference，解析时必须按当前主�
 
 ## 当前状态
 
-- `product-a-mcp/` 按微服务 Mock 分层（`api/clients` + `services`）；提供 4 个只读 Tool，数据与授权均为 Mock，可逐 client 替换真实 API。
+- `product-a-mcp/` 仅封装真实 Product A 网关，提供七个 YAML 只读 Tool；旧四个 Mock 工具和实现已移除，详见 product-a-mcp/README.md。
 - `product-b-mcp/` 提供独立 `list_open_work_orders` Tool，当前数据、站点授权和 Evidence 同样为明确 Mock。
 - stdio 仅用于本地开发与协议测试；生产目标仍是带 TLS 的 Streamable HTTP。
-- 主平台尚未切换默认 MCP 路径，真实 IdP、业务 API 和 Evidence Resolver 尚未接入。
+- 当前本地部署使用真实业务身份与网关，平台通过批准快照调用；尚无 Evidence Resolver，不伪造引用。
 - 依赖结构已变化，lockfile 需要用户重新执行 `pnpm install` 更新。
 
 ## 用户验证命令

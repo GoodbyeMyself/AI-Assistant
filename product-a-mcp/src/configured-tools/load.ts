@@ -1,0 +1,50 @@
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseDocument } from "yaml";
+import { z } from "zod";
+import { compileSchema, toolDefinition, type ConfiguredTool } from "./schema.js";
+
+export function parseToolYaml(source: string): ConfiguredTool[] {
+  if (Buffer.byteLength(source) > 262144) throw new Error("YAML exceeds 256 KiB.");
+  const document = parseDocument(source, { uniqueKeys: true, schema: "core" });
+  if (document.errors.length) throw new Error("Invalid YAML configuration.");
+  const config = z.object({ version: z.literal(1), tools: z.array(toolDefinition).min(1).max(64) })
+    .strict().parse(document.toJS({ maxAliasCount: 0 }));
+  for (const tool of config.tools) {
+    const input = compileSchema(tool.inputSchema);
+    compileSchema(tool.response.outputSchema);
+    if (!(input instanceof z.ZodObject) || !(compileSchema(tool.response.outputSchema) instanceof z.ZodObject))
+      throw new Error("Tool input/output roots must be objects.");
+    const fields = Object.keys(input.shape);
+    const reserved = /^(user_?id|subject_?id|tenant_?id|token|authorization|permissions?|verified)$/i;
+    if (fields.some((key) => reserved.test(key))) throw new Error("Identity fields are forbidden.");
+    const placeholders = [...tool.request.path.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map((m) => m[1]!);
+    if (tool.request.path.replace(/\{[a-zA-Z][a-zA-Z0-9_]*\}/g, "").match(/[{}]/) ||
+        placeholders.some((key) => !Object.hasOwn(tool.request.pathParams, key)) ||
+        Object.keys(tool.request.pathParams).some((key) => !placeholders.includes(key)))
+      throw new Error("Path placeholders and mappings must match.");
+    for (const map of [tool.request.pathParams, tool.request.query, tool.request.body]) {
+      if (Object.entries(map).some(([key, value]) => reserved.test(key) || !fields.includes(value)))
+        throw new Error("Invalid request mapping.");
+    }
+    if (tool.request.method === "GET" && Object.keys(tool.request.body).length)
+      throw new Error("GET cannot have a body.");
+  }
+  return config.tools;
+}
+
+/** Explicit deployment directory; no directory exposes no business Tools. */
+export function loadConfiguredTools(directory = process.env["PRODUCT_A_MCP_TOOLS_DIR"]): ConfiguredTool[] {
+  if (directory === undefined) return [];
+  const names = readdirSync(directory).filter((name) => /\.ya?ml$/i.test(name)).sort();
+  if (names.length > 64) throw new Error("Too many YAML files.");
+  const tools = names.flatMap((name) => {
+    const path = resolve(directory, name);
+    const stat = lstatSync(path);
+    if (!stat.isFile() || stat.size > 262144) throw new Error("Invalid YAML file.");
+    return parseToolYaml(readFileSync(path, "utf8"));
+  });
+  if (tools.length > 128 || new Set(tools.map((tool) => tool.name)).size !== tools.length)
+    throw new Error("Duplicate or excessive configured Tools.");
+  return tools;
+}

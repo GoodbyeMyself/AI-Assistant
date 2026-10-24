@@ -6,7 +6,7 @@ import { readProductAHttpServerConfig } from "./http/config.js";
 import { createProductAMcpHttpHandler } from "./http/create-handler.js";
 import { startProductAMcpNodeHttpServer } from "./http/node-server.js";
 
-const { fetch, close } = createProductAMcpHttpHandler();
 const config = readProductAHttpServerConfig();
+const { fetch, close } = createProductAMcpHttpHandler(config.allowedHostnames);
 
 startProductAMcpNodeHttpServer({ fetch, close }, config);

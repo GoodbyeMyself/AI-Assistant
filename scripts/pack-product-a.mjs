@@ -1,0 +1,22 @@
+// User-invoked build only. Docker copies these artifacts without executing pnpm.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, cpSync, writeFileSync } from "node:fs";
+import { productAApprovals } from "./product-a-approvals.mjs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const out = resolve(root, "deploy/out/product-a-mcp");
+function run(args) {
+  const result = spawnSync(process.platform === "win32" ? "pnpm.cmd" : "pnpm", args,
+    { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+run(["--filter", "@business-mcp/product-a", "build"]);
+mkdirSync(resolve(root, "deploy/out"), { recursive: true });
+rmSync(out, { recursive: true, force: true });
+run(["--filter", "@business-mcp/product-a", "--prod", "--legacy", "deploy", out]);
+if (!existsSync(resolve(out, "dist/http.js"))) throw new Error("Product A HTTP build artifact is missing.");
+cpSync(resolve(root, "product-a-mcp/config"), resolve(out, "config"), { recursive: true });
+writeFileSync(resolve(out, "approvals.json"), JSON.stringify(await productAApprovals(), null, 2));
+console.log("Product A MCP deploy bundle ready.");

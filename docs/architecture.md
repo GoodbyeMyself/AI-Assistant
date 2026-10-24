@@ -1,5 +1,25 @@
 # 一系统一 MCP 架构基线
 
+## 真实 Product A 接入（2026-10-24，主仓 ADR-036）
+
+当前目标为 Demo 仓替换后的治理业务工程；business 模式通过原网关 /api/auth-center/me 校验当前用户 JWT，
+只注册 config/tools/product-a.yaml 的七个只读 Tool，不注册旧 Mock。发现签名凭证只准发现、不准执行业务。
+Schema 支持 successPath、数组包装和显式递归输出字段投影，移除连接地址、用户名与任务 configJson。
+独立部署分组 assistant-mcp，仅包含 product-a-mcp；业务与平台分别为 assistant-product-a 和 assistant-agents。
+旧 demo_ 配置已删除；旧四个 Mock Tool、client、service 和契约实现已从 Product A 移除；测试中的 Mock fetch 只用于安全及协议测试。
+网关Java、MCP类型检查及测试、平台门禁和上轮真实工作台查询已通过；本轮补充真实路由导航联动验收。
+
+## 本地 Docker HTTP 接入补充（2026-10-24）
+
+对应主仓 ADR-031。Product A HTTP 服务新增显式 PRODUCT_A_MCP_ALLOWED_HOSTS 和 /health。
+PRODUCT_A_LOCAL_DEMO=true 时必须配置至少 64 字符的 PRODUCT_A_MCP_DELEGATION_SECRET，
+仅验证 60 秒以内、issuer=assistant-local、audience=product-a-mcp 的签名凭证。
+主体与租户从验签后的 claims 恢复，discovery 用途不得执行业务 Tool；不允许 production 关闭 Bearer 校验。
+这只用于 Mock 演示，尚未接入企业 IdP、真实业务网关 Token 或 Evidence 再鉴权。
+
+用户运行 pnpm pack:product-a 生成 deploy/out/product-a-mcp，主仓本地编排器只复制该独立产物。
+镜像不执行 pnpm、不包含模型密钥、不导入平台业务包。认证专项与 HTTP 容器验收待用户实际执行。
+
 > 状态：V2.2 S1 implemented / validation pending
 > 日期：2026-10-22
 > 主决策：主仓 ADR-027 与 `22-V2.2-一系统一MCP架构.md`

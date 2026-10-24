@@ -3,7 +3,7 @@ import type { ProductARequestContext } from "./types.js";
 
 /**
  * 经统一网关访问下游微服务的 fetch 封装（接真 API 时使用）。
- * Mock 阶段 clients 可不调用本函数。
+ * 所有配置工具均经此函数访问原业务接口。
  */
 export async function gatewayFetch(
   ctx: ProductARequestContext,

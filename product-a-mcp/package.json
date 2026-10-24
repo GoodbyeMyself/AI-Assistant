@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "files": ["dist", "config", "README.md"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -12,11 +13,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/server.test.mjs tests/auth-context.test.mjs",
+    "test": "node --test tests/server.test.mjs tests/auth-context.test.mjs tests/configured-tools.test.mjs tests/business-auth.test.mjs",
     "serve:stdio": "node dist/stdio.js",
     "serve:http": "node dist/http.js"
   },
   "dependencies": {
+    "yaml": "2.8.1",
     "@modelcontextprotocol/server": "catalog:",
     "zod": "catalog:"
   }

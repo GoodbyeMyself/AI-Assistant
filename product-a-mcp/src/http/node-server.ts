@@ -12,8 +12,12 @@ async function readRequestBody(req: IncomingMessage): Promise<Buffer | undefined
     return undefined;
   }
   const chunks: Buffer[] = [];
+  let bytes = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    bytes += part.length;
+    if (bytes > 256 * 1024) throw new Error("PAYLOAD_TOO_LARGE");
+    chunks.push(part);
   }
   return chunks.length > 0 ? Buffer.concat(chunks) : undefined;
 }
@@ -67,6 +71,11 @@ export function startProductAMcpNodeHttpServer(
   const server = createServer(async (req, res) => {
     try {
       const pathname = new URL(req.url ?? "/", publicOrigin).pathname;
+      if (pathname === "/health" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end('{"status":"ready","businessData":"upstream-api"}');
+        return;
+      }
       if (pathname !== config.path) {
         res.statusCode = 404;
         res.end("Not Found");
@@ -77,7 +86,7 @@ export function startProductAMcpNodeHttpServer(
       const request = toWebRequest(req, body, publicOrigin);
 
       // Token 校验在 MCP SDK 之外完成；通过后 authInfo 随 fetch 传入，Tool 内经 auth-context 转网关 Bearer。
-      let authInfo = resolveAuthInfoFromRequest(request);
+      const authInfo = await resolveAuthInfoFromRequest(request);
       if (config.requireBearerAuth && authInfo === undefined) {
         await writeWebResponse(res, unauthorizedResponse());
         return;
@@ -86,10 +95,11 @@ export function startProductAMcpNodeHttpServer(
       const response = await app.fetch(request, authInfo);
       await writeWebResponse(res, response);
     } catch (error) {
-      console.error("product-a-mcp HTTP error:", error);
+      console.error("product-a-mcp HTTP request failed.");
       if (!res.headersSent) {
-        res.statusCode = 500;
-        res.end("Internal Server Error");
+        const tooLarge = error instanceof Error && error.message === "PAYLOAD_TOO_LARGE";
+        res.statusCode = tooLarge ? 413 : 500;
+        res.end(tooLarge ? "Payload Too Large" : "Internal Server Error");
       }
     }
   });

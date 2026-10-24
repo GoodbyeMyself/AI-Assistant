@@ -9,6 +9,8 @@ export function productAAuthFromToolContext(context: {
   mcpReq: { signal: AbortSignal };
   http?: { authInfo?: ProductAAuthSource["authInfo"]; req?: Request };
 }): ProductAAuthSource {
+  if (context.http?.authInfo?.extra?.["purpose"] === "discovery")
+    throw new Error("Discovery credentials cannot execute business Tools.");
   return {
     signal: context.mcpReq.signal,
     ...(context.http?.authInfo !== undefined ? { authInfo: context.http.authInfo } : {}),
