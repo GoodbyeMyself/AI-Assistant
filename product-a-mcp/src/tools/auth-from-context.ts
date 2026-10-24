@@ -6,13 +6,14 @@ import type { ProductAAuthSource } from "../api/auth-source.js";
 
 /** 从 MCP Tool handler 上下文提取 HTTP 认证信息（stdio 下通常无 authInfo）。 */
 export function productAAuthFromToolContext(context: {
-  mcpReq: { signal: AbortSignal };
+  mcpReq: { signal: AbortSignal; _meta?: Record<string, unknown> };
   http?: { authInfo?: ProductAAuthSource["authInfo"]; req?: Request };
 }): ProductAAuthSource {
   if (context.http?.authInfo?.extra?.["purpose"] === "discovery")
     throw new Error("Discovery credentials cannot execute business Tools.");
   return {
     signal: context.mcpReq.signal,
+    writeApproval: context.mcpReq._meta?.["com.deep-agents.platform/write-approval"],
     ...(context.http?.authInfo !== undefined ? { authInfo: context.http.authInfo } : {}),
     ...(context.http?.req !== undefined ? { request: context.http.req } : {}),
   };

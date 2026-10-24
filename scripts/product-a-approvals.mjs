@@ -1,20 +1,28 @@
 /** Explicit approval for this reviewed deployment file only; never approves remote discovery. */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 export async function productAApprovals() {
-  const file = new URL("../product-a-mcp/config/tools/product-a.yaml", import.meta.url);
-  const digest = createHash("sha256").update(readFileSync(file, "utf8").replaceAll("\r\n", "\n")).digest("hex");
-  if (digest !== "c768f176feef1e4e6cf6b599c85e918bf348836fdc098cf1be33035dbfebf759")
-    throw new Error("Product A YAML changed; review and update its explicit deployment approval first.");
+  const approvedFiles = {
+  "data-source.yaml": "043a32d1bdaeb6f6663170525d4def29109f266fb933fbfde5c5aa54d343c784",
+  "data-metadata.yaml": "14b48da9b519746a2074d005ae92a11fbf7cd5ca67e38e42daf4ea8c1b873e23",
+  "iot-device.yaml": "ffb5ded0c32330240427df461725d26f20249e98da8a81e480b2c2b02d082b50",
+  "iot-collection.yaml": "dd4a6c98696fa476154efc1f359ad9352286e92e6b522f560daeed6b84b20b78"
+};
+  const directory = new URL("../product-a-mcp/config/tools/", import.meta.url);
+  const names = readdirSync(directory).filter(name => /\.ya?ml$/i.test(name)).sort();
+  if (JSON.stringify(names) !== JSON.stringify(Object.keys(approvedFiles).sort())) throw new Error("Unapproved microservice YAML file list.");
   const { parseToolYaml } = await import("../product-a-mcp/dist/configured-tools/load.js");
   const { registerConfiguredTools } = await import("../product-a-mcp/dist/configured-tools/register.js");
   const { McpServer } = await import("../product-a-mcp/node_modules/@modelcontextprotocol/server/dist/index.mjs");
-  const tools = parseToolYaml(readFileSync(fileURLToPath(file), "utf8"));
-  const allowed = ["list_data_sources", "get_data_source", "list_metadata_tasks", "get_metadata_task", "get_workbench_overview", "list_devices", "list_device_collection_tasks"];
-  if (tools.length !== allowed.length || tools.some((tool) => !allowed.includes(tool.name))) throw new Error("Unexpected business Tool list.");
+  const tools = names.flatMap(name => {
+    const source = readFileSync(new URL(name, directory), "utf8");
+    const digest = createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex");
+    if (digest !== approvedFiles[name]) throw new Error("Product A YAML changed; review its explicit deployment approval first.");
+    return parseToolYaml(source);
+  });
+  if (tools.length !== 22 || new Set(tools.map(tool => tool.name)).size !== tools.length) throw new Error("Unexpected business Tool list.");
   const server = new McpServer({ name: "product-a-business-approval", version: "1" });
   registerConfiguredTools(server, tools);
   const client = new Client({ name: "local-deployment", version: "1" });
@@ -28,6 +36,6 @@ export async function productAApprovals() {
     await Promise.all([server.connect(b), client.connect(a)]);
     const { tools: definitions } = await client.listTools();
     return definitions.map(({ name, inputSchema, outputSchema }) => ({ toolName: name,
-      schemaDigest: createHash("sha256").update(canonical({ inputSchema, outputSchema })).digest("hex"), riskLevel: "read" }));
+      schemaDigest: createHash("sha256").update(canonical({ inputSchema, outputSchema })).digest("hex"), riskLevel: tools.find(tool => tool.name === name).risk }));
   } finally { await client.close(); await server.close(); }
 }

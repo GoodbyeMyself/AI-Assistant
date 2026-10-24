@@ -3,7 +3,7 @@
 ## 真实 Product A 接入（2026-10-24，主仓 ADR-036）
 
 当前目标为 Demo 仓替换后的治理业务工程；business 模式通过原网关 /api/auth-center/me 校验当前用户 JWT，
-只注册 config/tools/product-a.yaml 的七个只读 Tool，不注册旧 Mock。发现签名凭证只准发现、不准执行业务。
+注册 config/tools/ 下四个微服务 YAML 的 22 个受治理 Tool（10 查询、8 新增/修改、4 删除；ADR-039），不注册旧 Mock。发现签名凭证只准发现、不准执行业务。
 Schema 支持 successPath、数组包装和显式递归输出字段投影，移除连接地址、用户名与任务 configJson。
 独立部署分组 assistant-mcp，仅包含 product-a-mcp；业务与平台分别为 assistant-product-a 和 assistant-agents。
 旧 demo_ 配置已删除；旧四个 Mock Tool、client、service 和契约实现已从 Product A 移除；测试中的 Mock fetch 只用于安全及协议测试。

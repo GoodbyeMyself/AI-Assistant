@@ -1,20 +1,25 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { productAAuthFromToolContext } from "../tools/auth-from-context.js";
-import { productAReadOnlyToolAnnotations, productAReadOnlyToolMeta } from "../tools/read-only-tool.js";
+import { PLATFORM_GOVERNANCE_META_KEY } from "../schemas/constants.js";
 import { executeConfiguredTool } from "./execute.js";
 import { compileSchema, type ConfiguredTool } from "./schema.js";
+import { ProductABusinessRejection } from "./business-error.js";
 
 export function registerConfiguredTools(server: McpServer, tools: readonly ConfiguredTool[]): void {
   for (const tool of tools) {
     server.registerTool(tool.name, {
       description: tool.description,
       inputSchema: compileSchema(tool.inputSchema), outputSchema: compileSchema(tool.response.outputSchema),
-      annotations: productAReadOnlyToolAnnotations, _meta: productAReadOnlyToolMeta,
+      annotations: { readOnlyHint: tool.risk === "read", destructiveHint: tool.risk === "destructive", idempotentHint: tool.risk === "read", openWorldHint: false },
+      _meta: { [PLATFORM_GOVERNANCE_META_KEY]: { protocolVersion: "1", riskLevel: tool.risk } },
     }, async (input, context) => {
       try {
         const result = await executeConfiguredTool(tool, input, productAAuthFromToolContext(context));
         return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
-      } catch {
+      } catch (error) {
+        if (error instanceof ProductABusinessRejection)
+          return { isError: true, content: [{ type: "text", text: error.publicError.message }],
+            _meta: { "com.deep-agents.platform/public-error": error.publicError } };
         // Do not expose upstream bodies, credentials, URLs or validation values.
         console.error(JSON.stringify({ event: "configured_tool_failed", tool: tool.name }));
         return { isError: true, content: [{ type: "text", text: "Product A request failed or was denied." }] };

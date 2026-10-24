@@ -12,6 +12,7 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 export interface ProductAAuthSource {
   /** MCP 请求取消信号，须向下传递到 `fetch` 与微服务 client。 */
   readonly signal: AbortSignal;
+  readonly writeApproval?: unknown;
   /** SDK 校验后的访问令牌；`token` 字段即转发统一网关的 Bearer。 */
   readonly authInfo?: AuthInfo;
   readonly request?: Request;

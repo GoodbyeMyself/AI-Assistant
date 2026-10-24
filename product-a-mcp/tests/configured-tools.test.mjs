@@ -1,17 +1,21 @@
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
-import { parseToolYaml } from "../dist/configured-tools/load.js";
+import { loadConfiguredTools, parseToolYaml } from "../dist/configured-tools/load.js";
 import { executeConfiguredTool } from "../dist/configured-tools/execute.js";
 import { registerConfiguredTools } from "../dist/configured-tools/register.js";
 import { projectResult } from "../dist/configured-tools/schema.js";
 
-const yaml = readFileSync(new URL("../examples/tools/metadata.yaml", import.meta.url), "utf8");
-test("actual deployment YAML validates all seven approved business queries", () => {
-  const tools = parseToolYaml(readFileSync(new URL("../config/tools/product-a.yaml", import.meta.url), "utf8"));
-  assert.deepEqual(tools.map(({ name }) => name), ["list_data_sources", "get_data_source", "list_metadata_tasks", "get_metadata_task", "get_workbench_overview", "list_devices", "list_device_collection_tasks"]);
+const yaml = readFileSync(new URL("./fixtures/metadata.yaml", import.meta.url), "utf8");
+test("four microservice YAMLs expose 10 reads and 12 governed CRUD writes", () => {
+  const tools = loadConfiguredTools(fileURLToPath(new URL("../config/tools/", import.meta.url)));
+  assert.equal(tools.length, 22);
+  assert.equal(tools.filter(tool => tool.risk === "read").length, 10);
+  assert.equal(tools.filter(tool => tool.risk === "write").length, 8);
+  assert.equal(tools.filter(tool => tool.risk === "destructive").length, 4);
 });
 const auth = {
   signal: new AbortController().signal,

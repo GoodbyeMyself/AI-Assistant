@@ -61,11 +61,12 @@ export function compileSchema(raw: unknown, depth = 0): z.ZodType {
 
 export const toolDefinition = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
-  description: z.string().min(1).max(2000), risk: z.literal("read"),
+  description: z.string().min(1).max(2000), risk: z.enum(["read", "write", "destructive"]),
   inputSchema: z.unknown(),
   request: z.object({
-    method: z.enum(["GET", "POST"]),
+    method: z.enum(["GET", "POST", "PUT", "DELETE"]),
     path: z.string().regex(/^\/[a-zA-Z0-9_/{\}-]+$/),
+    mergeFrom: z.object({ fields: z.array(fieldName).min(1).max(40) }).strict().optional(),
     pathParams: mapping.default({}), query: mapping.default({}), body: mapping.default({}),
   }).strict(),
   response: z.object({

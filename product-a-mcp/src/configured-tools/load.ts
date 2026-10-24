@@ -11,6 +11,12 @@ export function parseToolYaml(source: string): ConfiguredTool[] {
   const config = z.object({ version: z.literal(1), tools: z.array(toolDefinition).min(1).max(64) })
     .strict().parse(document.toJS({ maxAliasCount: 0 }));
   for (const tool of config.tools) {
+    if ((tool.risk === "read" && ["PUT", "DELETE"].includes(tool.request.method)) ||
+        (tool.risk === "write" && !["POST", "PUT"].includes(tool.request.method)) ||
+        (tool.risk === "destructive" && tool.request.method !== "DELETE") ||
+        (tool.request.mergeFrom && (tool.request.method !== "PUT" || tool.risk !== "write")))
+      throw new Error("HTTP method and Tool risk disagree.");
+    if (tool.risk !== "read" && !tool.response.successPath) throw new Error("Writes require a business success marker.");
     const input = compileSchema(tool.inputSchema);
     compileSchema(tool.response.outputSchema);
     if (!(input instanceof z.ZodObject) || !(compileSchema(tool.response.outputSchema) instanceof z.ZodObject))
@@ -27,7 +33,7 @@ export function parseToolYaml(source: string): ConfiguredTool[] {
       if (Object.entries(map).some(([key, value]) => reserved.test(key) || !fields.includes(value)))
         throw new Error("Invalid request mapping.");
     }
-    if (tool.request.method === "GET" && Object.keys(tool.request.body).length)
+    if (["GET", "DELETE"].includes(tool.request.method) && Object.keys(tool.request.body).length)
       throw new Error("GET cannot have a body.");
   }
   return config.tools;

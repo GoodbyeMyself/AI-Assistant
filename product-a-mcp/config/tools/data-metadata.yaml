@@ -1,0 +1,377 @@
+version: 1
+tools:
+  - name: list_metadata_tasks
+    description: 查询原业务系统元数据采集任务列表，仅返回批准的任务摘要字段。 对应宿主动作键
+      product-a.metadata-tasks；用户要求打开页面时，可使用宿主已声明的同名动作，不能自行生成URL。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /data-metadata/tasks
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      wrap: items
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - items
+        properties:
+          items:
+            type: array
+            maxItems: 1000
+            items:
+              type: object
+              additionalProperties: false
+              required:
+                - id
+                - taskName
+                - dataSourceId
+                - dataSourceName
+                - strategy
+                - enabled
+              properties:
+                id:
+                  type: integer
+                  minimum: 0
+                taskName:
+                  type: string
+                dataSourceId:
+                  type: integer
+                  minimum: 0
+                dataSourceName:
+                  type: string
+                strategy:
+                  type: string
+                enabled:
+                  type: boolean
+  - name: get_metadata_task
+    description: 按编号查询元数据采集任务摘要，不返回 configJson 或其他连接配置。 对应宿主动作键
+      product-a.metadata-tasks；用户要求打开页面时，可使用宿主已声明的同名动作，不能自行生成URL。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /data-metadata/tasks/{id}
+      pathParams:
+        id: id
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - taskName
+          - dataSourceId
+          - dataSourceName
+          - strategy
+          - enabled
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          taskName:
+            type: string
+          dataSourceId:
+            type: integer
+            minimum: 0
+          dataSourceName:
+            type: string
+          strategy:
+            type: string
+          enabled:
+            type: boolean
+  - name: create_metadata_task
+    description: 新增元数据采集任务。必须经用户审批后执行。不接受密码、Token 或认证信息；凭据在业务页面配置。 CRON 调度必须提供
+      cronExpression。
+    risk: write
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - taskName
+        - dataSourceId
+        - strategy
+        - scope
+        - scheduleType
+        - enabled
+      properties:
+        taskName:
+          type: string
+          maxLength: 100
+          minLength: 1
+        dataSourceId:
+          type: integer
+          minimum: 1
+        strategy:
+          type: string
+          maxLength: 50
+          enum:
+            - FULL
+            - INCREMENTAL
+        scope:
+          type: string
+          maxLength: 50
+          enum:
+            - SCHEMA
+            - TABLE
+        targetPattern:
+          type: string
+          maxLength: 500
+        scheduleType:
+          type: string
+          maxLength: 50
+          enum:
+            - MANUAL
+            - CRON
+        cronExpression:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        enabled:
+          type: boolean
+    request:
+      method: POST
+      path: /data-metadata/tasks
+      body:
+        taskName: taskName
+        dataSourceId: dataSourceId
+        strategy: strategy
+        scope: scope
+        targetPattern: targetPattern
+        scheduleType: scheduleType
+        cronExpression: cronExpression
+        description: description
+        enabled: enabled
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - taskName
+          - dataSourceId
+          - dataSourceName
+          - strategy
+          - enabled
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          taskName:
+            type: string
+          dataSourceId:
+            type: integer
+            minimum: 0
+          dataSourceName:
+            type: string
+          strategy:
+            type: string
+          enabled:
+            type: boolean
+  - name: update_metadata_task
+    description: 修改元数据采集任务。必须经用户审批后执行。只提交需要修改的字段，其余原配置保留。不接受密码、Token
+      或认证信息；凭据在业务页面配置。 CRON 调度必须提供 cronExpression。
+    risk: write
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        taskName:
+          type: string
+          maxLength: 100
+          minLength: 1
+        dataSourceId:
+          type: integer
+          minimum: 1
+        strategy:
+          type: string
+          maxLength: 50
+          enum:
+            - FULL
+            - INCREMENTAL
+        scope:
+          type: string
+          maxLength: 50
+          enum:
+            - SCHEMA
+            - TABLE
+        targetPattern:
+          type: string
+          maxLength: 500
+        scheduleType:
+          type: string
+          maxLength: 50
+          enum:
+            - MANUAL
+            - CRON
+        cronExpression:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        enabled:
+          type: boolean
+    request:
+      method: PUT
+      path: /data-metadata/tasks/{id}
+      pathParams:
+        id: id
+      body:
+        taskName: taskName
+        dataSourceId: dataSourceId
+        strategy: strategy
+        scope: scope
+        targetPattern: targetPattern
+        scheduleType: scheduleType
+        cronExpression: cronExpression
+        description: description
+        enabled: enabled
+      mergeFrom:
+        fields:
+          - taskName
+          - dataSourceId
+          - strategy
+          - scope
+          - targetPattern
+          - scheduleType
+          - cronExpression
+          - configJson
+          - description
+          - enabled
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - taskName
+          - dataSourceId
+          - dataSourceName
+          - strategy
+          - enabled
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          taskName:
+            type: string
+          dataSourceId:
+            type: integer
+            minimum: 0
+          dataSourceName:
+            type: string
+          strategy:
+            type: string
+          enabled:
+            type: boolean
+  - name: delete_metadata_task
+    description: 删除元数据采集任务。必须经用户审批后执行。删除不可恢复；关联引用由原业务接口校验。不接受密码、Token 或认证信息；凭据在业务页面配置。
+    risk: destructive
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: DELETE
+      path: /data-metadata/tasks/{id}
+      pathParams:
+        id: id
+    response:
+      successPath: success
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - success
+        properties:
+          success:
+            type: boolean
+  - name: get_workbench_overview
+    description: 查询原业务系统的工作台统计，包括数据源和采集任务数量。 对应宿主动作键
+      product-a.workplace；用户要求打开页面时，可使用宿主已声明的同名动作，不能自行生成URL。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /data-metadata/workbench/overview
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - totalDataSources
+          - databaseDataSourceCount
+          - fileSystemDataSourceCount
+          - totalMetadataTasks
+          - enabledMetadataTaskCount
+          - cronMetadataTaskCount
+          - fullMetadataTaskCount
+          - incrementalMetadataTaskCount
+        properties:
+          totalDataSources:
+            type: integer
+            minimum: 0
+          databaseDataSourceCount:
+            type: integer
+            minimum: 0
+          fileSystemDataSourceCount:
+            type: integer
+            minimum: 0
+          totalMetadataTasks:
+            type: integer
+            minimum: 0
+          enabledMetadataTaskCount:
+            type: integer
+            minimum: 0
+          cronMetadataTaskCount:
+            type: integer
+            minimum: 0
+          fullMetadataTaskCount:
+            type: integer
+            minimum: 0
+          incrementalMetadataTaskCount:
+            type: integer
+            minimum: 0

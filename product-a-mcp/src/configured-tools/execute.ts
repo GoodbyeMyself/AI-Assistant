@@ -1,3 +1,5 @@
+import { beginWrite, requireWriteApproval } from "./write-governance.js";
+import { classifyBusinessRejection } from "./business-error.js";
 import { resolveProductARequestContext } from "../api/auth-context.js";
 import type { ProductAAuthSource } from "../api/auth-source.js";
 import { gatewayFetch } from "../api/gateway-fetch.js";
@@ -28,7 +30,7 @@ export async function executeConfiguredTool(tool: ConfiguredTool, raw: unknown, 
       query.set(key, String(value));
     }
   }
-  const body = Object.fromEntries(Object.entries(tool.request.body)
+  let body = Object.fromEntries(Object.entries(tool.request.body)
     .filter(([, source]) => input[source] !== undefined).map(([key, source]) => [key, input[source]]));
   const signal = AbortSignal.any([auth.signal, AbortSignal.timeout(15000)]);
   const base = new URL(process.env["PRODUCT_A_GATEWAY_BASE_URL"] ?? "");
@@ -42,27 +44,24 @@ export async function executeConfiguredTool(tool: ConfiguredTool, raw: unknown, 
       (process.env["NODE_ENV"] === "production" && base.protocol !== "https:" && !businessHttp))
     throw new Error("Invalid approved gateway URL.");
   const context = resolveProductARequestContext(auth);
+  let receipt: ReturnType<typeof beginWrite> | undefined;
+  if (tool.risk !== "read") {
+    const key = requireWriteApproval(tool.name, input, auth);
+    if (tool.request.method === "PUT" && Object.keys(body).length === 0) throw new Error("No update fields supplied.");
+    receipt = beginWrite(key, tool.name, input, auth);
+    if (receipt.cached) return compileSchema(tool.response.outputSchema).parse(receipt.cached) as Record<string, unknown>;
+  }
+  if (tool.request.mergeFrom) {
+    const baselineResponse = await gatewayFetch({ ...context, forwardHeaders: {} }, path, { method: "GET", redirect: "error", signal });
+    const baseline = await readJsonResponse(baselineResponse) as { success?: boolean; data?: Record<string, unknown> };
+    if (baseline.success !== true || !baseline.data || typeof baseline.data !== "object") throw new Error("Cannot read current record.");
+    body = { ...Object.fromEntries(tool.request.mergeFrom.fields.filter(key => Object.hasOwn(baseline.data!, key)).map(key => [key, baseline.data![key]])), ...body };
+  }
   const response = await gatewayFetch({ ...context, forwardHeaders: {} }, `${path}${query.size ? `?${query}` : ""}`, {
     method: tool.request.method, redirect: "error", signal,
-    ...(tool.request.method === "POST" ? { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } } : {}),
+    ...(["POST", "PUT"].includes(tool.request.method) ? { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } } : {}),
   });
-  try {
-    if (!response.ok) throw new Error("Upstream request failed.");
-    if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("Expected JSON response.");
-    if (!response.body) throw new Error("Missing response body.");
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    try {
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        size += chunk.value.byteLength;
-        if (size > 1048576) throw new Error("Response exceeds 1 MiB.");
-        chunks.push(chunk.value);
-      }
-    } finally { await reader.cancel(); }
-    let data: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  let data = await readJsonResponse(response, tool.name);
     if (tool.response.successPath) {
       let status: unknown = data;
       for (const key of tool.response.successPath.split(".")) {
@@ -77,6 +76,33 @@ export async function executeConfiguredTool(tool: ConfiguredTool, raw: unknown, 
     }
     if (tool.response.wrap) data = { [tool.response.wrap]: data };
     if (tool.response.project) data = projectResult(data, tool.response.outputSchema);
-    return compileSchema(tool.response.outputSchema).parse(data) as Record<string, unknown>;
+    const result = compileSchema(tool.response.outputSchema).parse(data) as Record<string, unknown>;
+    receipt?.complete(result);
+    return result;
+}
+
+async function readJsonResponse(response: Response, toolName?: string): Promise<unknown> {
+  try {
+    if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("Expected JSON response.");
+    if (!response.body) throw new Error("Missing response body.");
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        size += chunk.value.byteLength;
+        if (size > 1048576) throw new Error("Response exceeds 1 MiB.");
+        chunks.push(chunk.value);
+      }
+    } finally { await reader.cancel(); }
+    const result: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!response.ok) {
+      classifyBusinessRejection(toolName, response.status, result);
+      throw new Error("Upstream request failed.");
+    }
+    return result;
+
   } finally { await response.body?.cancel().catch(() => undefined); }
 }

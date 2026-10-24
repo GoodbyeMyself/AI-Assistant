@@ -15,6 +15,9 @@ services:
       PRODUCT_A_GATEWAY_ALLOWED_ORIGIN: http://product-a-gateway:8080
       PRODUCT_A_GATEWAY_ALLOW_LOCAL_HTTP: "true"
       PRODUCT_A_TENANT_ID: product-a
+      PRODUCT_A_WRITE_RECEIPTS_DIR: /var/lib/product-a-mcp/receipts
+    volumes:
+      - write-receipts:/var/lib/product-a-mcp
     networks: [integration]
     init: true
     restart: unless-stopped
@@ -22,3 +25,6 @@ networks:
   integration:
     external: true
     name: assistant-integration
+
+volumes:
+  write-receipts:
