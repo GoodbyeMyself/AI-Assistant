@@ -9,7 +9,7 @@ services:
       PRODUCT_A_MCP_REQUIRE_AUTH: "true"
       PRODUCT_A_MCP_ALLOWED_HOSTS: product-a-mcp,localhost,127.0.0.1
       PRODUCT_A_AUTH_MODE: business
-      PRODUCT_A_MCP_DELEGATION_SECRET: ${MCP_DELEGATION_SECRET:?Initialize the platform environment first}
+      PRODUCT_A_MCP_DELEGATION_SECRET: ${MCP_DELEGATION_SECRET:?Configure this MCP deployment environment first}
       PRODUCT_A_MCP_TOOLS_DIR: /opt/mcp/config/tools
       PRODUCT_A_GATEWAY_BASE_URL: http://product-a-gateway:8080
       PRODUCT_A_GATEWAY_ALLOWED_ORIGIN: http://product-a-gateway:8080
