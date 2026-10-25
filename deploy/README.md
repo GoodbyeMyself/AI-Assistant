@@ -150,3 +150,9 @@ node deploy/backup-local.mjs
 | env/ | 其他部署模式和A/B进程样例；不被当前启动器读取，部分样例仍被历史验收文档引用，适合后续单独归档或整理 |
 
 2026-10-24 已完成三个分组的镜像构建和启动（共15个容器），部署健康检查、未登录401、真实业务身份与查询均通过。当前MCP为七个真实只读工具，host-navigation@1.0.0已按固定摘要批准并传入容器。浏览器已验证管理端/门户验证码登录、工作台数据、嵌入助手查询和按钮跳转数据源管理；详细记录见 ../docs/acceptance/evolution/product-a-real-navigation-2026-10-24.md。历史Mock工具已退出Product A源码和运行包。
+
+### Windows 打包目录说明（2026-10-25）
+
+`pnpm pack:local` 在 Windows 直接将 Agent Server 依赖部署到 `out/server`，并替换 `out/web`、`out/embed`；不再把 `.pack-tmp` 整体重命名到 `out`，避免绝对 pnpm junction 失效和 EPERM。`out` 中的本地 MCP 批准文件会保留，并在打包成功后由本地脚本刷新。Linux 继续使用暂存目录流程。
+
+打包成功且服务端包导入校验通过后，再执行本节已有的 Compose 更新命令；不要在打包过程中并行构建镜像。打包失败时运行中的容器仍使用旧镜像，修复后重新打包，不移动或逐项合并 `node_modules`。本次未改变数据库卷或 MCP 写入回执卷。

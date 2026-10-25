@@ -10,6 +10,8 @@ import type { ContextService } from "../context/context-service.js";
 import { ServiceError } from "../../shared/errors.js";
 import type { AgentRunner } from "./runner.js";
 import type { AgentStore } from "./agent-store.js";
+import type { McpEvidenceQuery } from "@assistant/evidence";
+import { digestMcpResult } from "@assistant/mcp-client-runtime";
 
 function parseOrThrow<T>(
   schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
@@ -32,7 +34,39 @@ export class AgentService {
       readonly mcpTools: readonly Record<string, unknown>[];
       readonly platformExtensions: readonly Record<string, unknown>[];
     } = { models: [], mcpServers: [], mcpTools: [], platformExtensions: [] },
+    private readonly readEvidence?: (
+      query: McpEvidenceQuery,
+      principal: VerifiedPrincipal,
+    ) => Promise<Record<string, unknown>>,
   ) {}
+
+  async resolveEvidence(referenceId: string, principal: VerifiedPrincipal) {
+    const evidence = await this.store.getEvidence(referenceId, principal);
+    const { query } = await this.store.getEvidenceQuery(referenceId, principal);
+    if (!query) return evidence;
+    if (!this.readEvidence)
+      throw new ServiceError("EVIDENCE_UNAVAILABLE", "Evidence cannot be reauthorized.", 403);
+    let result: Record<string, unknown>;
+    try {
+      result = await this.readEvidence(query, principal);
+    } catch {
+      throw new ServiceError(
+        "EVIDENCE_UNAVAILABLE",
+        "Evidence is unavailable or access was denied.",
+        403,
+      );
+    }
+    if (digestMcpResult(result) !== query.resultDigest)
+      throw new ServiceError("EVIDENCE_CHANGED", "Source data has changed; run a new query.", 409);
+    // Recheck session ownership/deletion after the asynchronous business authorization.
+    await this.store.getEvidence(referenceId, principal);
+    return {
+      ...evidence,
+      verification: "matched" as const,
+      verifiedAt: new Date().toISOString(),
+      result,
+    };
+  }
 
   async createSnapshot(
     body: unknown,

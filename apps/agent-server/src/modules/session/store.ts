@@ -173,8 +173,7 @@ export class InMemoryAgentStore {
     this.requireSnapshot(input.contextSnapshotId, input.principal);
     if (
       [...this.#interrupts.values()].some(
-        (interrupt) =>
-          interrupt.sessionId === session.id && interrupt.status === "pending",
+        (interrupt) => interrupt.sessionId === session.id && interrupt.status === "pending",
       )
     )
       throw new ServiceError(
@@ -254,8 +253,12 @@ export class InMemoryAgentStore {
     }
   }
 
-  finishRun(id: string, status: "interrupted" | "completed" | "failed" | "cancelled",
-    data: Record<string, unknown>, errorCode?: string): void {
+  finishRun(
+    id: string,
+    status: "interrupted" | "completed" | "failed" | "cancelled",
+    data: Record<string, unknown>,
+    errorCode?: string,
+  ): void {
     const run = this.#runs.get(id);
     if (run === undefined) throw notFound();
     if (["interrupted", "completed", "failed", "cancelled"].includes(run.status)) return;
@@ -380,10 +383,7 @@ export class InMemoryAgentStore {
       });
   }
 
-  listPendingInterrupts(
-    sessionId: string,
-    principal: VerifiedPrincipal,
-  ): PendingInterruptRecord[] {
+  listPendingInterrupts(sessionId: string, principal: VerifiedPrincipal): PendingInterruptRecord[] {
     this.requireSession(sessionId, principal);
     return [...this.#interrupts.values()]
       .filter((item) => item.sessionId === sessionId && item.status === "pending")
@@ -476,7 +476,7 @@ export class InMemoryAgentStore {
       ownerId: run.ownerId,
       tenantId: run.tenantId,
       runId: run.id,
-      objectId: evidence.source.id,
+      ...(evidence.query === undefined ? { objectId: evidence.source.id } : {}),
       evidence: structuredClone(evidence),
       createdAt: new Date().toISOString(),
     });
@@ -491,14 +491,18 @@ export class InMemoryAgentStore {
       (record.objectId !== undefined && !principal.authorizedObjectIds.includes(record.objectId))
     )
       throw notFound();
+    const run = this.requireRun(record.runId, principal);
+    this.requireSession(run.sessionId, principal);
     return resolveEvidence(record);
   }
 
-  requireEvidenceForRun(
-    referenceId: string,
-    runId: string,
-    principal: VerifiedPrincipal,
-  ): void {
+  getEvidenceQuery(referenceId: string, principal: VerifiedPrincipal) {
+    this.getEvidence(referenceId, principal);
+    const record = this.#evidence.get(referenceId)!;
+    return { query: record.evidence.query, runId: record.runId };
+  }
+
+  requireEvidenceForRun(referenceId: string, runId: string, principal: VerifiedPrincipal): void {
     const record = this.#evidence.get(referenceId);
     if (
       record === undefined ||

@@ -122,13 +122,23 @@ export function createApiHandler(options: {
           "cache-control": "no-store",
         });
       }
-      const principal = await options.identity.authenticate(request.headers.get("authorization"), request);
+      const principal = await options.identity.authenticate(
+        request.headers.get("authorization"),
+        request,
+      );
       if (!limiter.check(principal.id))
         throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
 
       if (url.pathname === "/api/v1/identity" && request.method === "GET")
-        return json({ id: principal.id, displayName: principal.displayName,
-          isAdmin: principal.permissionScopes.includes("platform:admin") }, 200, { "cache-control": "no-store" });
+        return json(
+          {
+            id: principal.id,
+            displayName: principal.displayName,
+            isAdmin: principal.permissionScopes.includes("platform:admin"),
+          },
+          200,
+          { "cache-control": "no-store" },
+        );
 
       if (url.pathname === "/api/v1/context/snapshots" && request.method === "POST") {
         const mode =
@@ -196,19 +206,23 @@ export function createApiHandler(options: {
       if (messagesMatch?.[1] !== undefined && request.method === "GET")
         return json({
           items: await options.service.store.listMessages(messagesMatch[1], principal),
-          pendingInterrupts: (await options.service.store
-            .listPendingInterrupts(messagesMatch[1], principal))
-            .map((interrupt) => ({
-              id: interrupt.id,
-              runId: interrupt.runId,
-              reason: interrupt.reason,
-              ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
-              ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
-            })),
+          pendingInterrupts: (
+            await options.service.store.listPendingInterrupts(messagesMatch[1], principal)
+          ).map((interrupt) => ({
+            id: interrupt.id,
+            runId: interrupt.runId,
+            reason: interrupt.reason,
+            ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
+            ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
+          })),
         });
       const createRunMatch = url.pathname.match(/^\/api\/v1\/sessions\/([0-9a-f-]+)\/runs$/i);
       if (createRunMatch?.[1] !== undefined && request.method === "POST") {
-        const run = await options.service.createRun(createRunMatch[1], await body(request), principal);
+        const run = await options.service.createRun(
+          createRunMatch[1],
+          await body(request),
+          principal,
+        );
         return json(
           {
             runId: run.id,
@@ -269,7 +283,7 @@ export function createApiHandler(options: {
       const evidenceMatch = url.pathname.match(/^\/api\/v1\/evidence\/(.+)$/);
       if (evidenceMatch?.[1] !== undefined && request.method === "GET")
         return json(
-          await options.service.store.getEvidence(decodeURIComponent(evidenceMatch[1]), principal),
+          await options.service.resolveEvidence(decodeURIComponent(evidenceMatch[1]), principal),
         );
       throw new ServiceError("NOT_FOUND", "Resource not found.", 404);
     } catch (error) {

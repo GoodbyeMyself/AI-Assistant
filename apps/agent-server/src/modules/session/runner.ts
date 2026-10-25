@@ -1,4 +1,4 @@
-import type { Evidence } from "@assistant/evidence";
+import { evidenceSchema, type Evidence } from "@assistant/evidence";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import { defaultAgentRuntimePolicy, type AgentRuntimePolicy } from "@assistant/agent-runtime";
 import {
@@ -17,7 +17,7 @@ import type { RunRecord } from "./store.js";
 import type { AgentStore } from "./agent-store.js";
 import { AnswerValidationError, validateAnswer } from "./answer-validator.js";
 import { McpToolConfirmationCancelled } from "../mcp/tool-confirmation.js";
-import { McpToolInvocationError } from "@assistant/mcp-client-runtime";
+import { McpToolInvocationError, MCP_QUERY_EVIDENCE_ARTIFACT } from "@assistant/mcp-client-runtime";
 
 export interface StreamingAgent {
   stream(input: unknown, config: unknown): Promise<AsyncIterable<unknown>>;
@@ -264,7 +264,22 @@ export class AgentRunner {
             parsed?.status === "error" ? "tool.failed" : "tool.completed",
             { toolCallId: item.message.tool_call_id, toolName },
           );
-          for (const evidence of parsed?.evidence ?? []) {
+          const artifact = item.message.artifact as Record<string, unknown> | undefined;
+          const receipt = artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT] as
+            | { runId?: string; evidence?: unknown }
+            | undefined;
+          const queryEvidence = receipt?.runId === run.id ? receipt.evidence : undefined;
+          const collected =
+            queryEvidence === undefined
+              ? (parsed?.evidence ?? []).map((value) => {
+                  const legacy = evidenceSchema.parse(value);
+                  // Only the platform tool artifact may create a replayable query record.
+                  delete legacy.query;
+                  return legacy;
+                })
+              : [evidenceSchema.parse(queryEvidence)];
+          if (queryEvidence !== undefined) capabilityStatuses.push("success");
+          for (const evidence of collected) {
             await this.store.addEvidence(run, evidence);
             evidenceRefs.add(evidence.referenceId);
             await this.store.appendEvent(run.id, "evidence.added", {

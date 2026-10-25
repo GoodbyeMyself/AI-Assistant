@@ -30,3 +30,4 @@ export {
   type McpToolRiskLevel,
   type McpToolExecutionDecision,
 } from "./tool-execution-policy.js";
+export { MCP_QUERY_EVIDENCE_ARTIFACT, digestMcpResult } from "./query-evidence.js";

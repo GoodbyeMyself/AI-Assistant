@@ -1,8 +1,21 @@
-import type { ChatAgentPort, EvidenceDto } from "@assistant/assistant-transport";
+import {
+  AssistantApiError,
+  type ChatAgentPort,
+  type EvidenceDto,
+} from "@assistant/assistant-transport";
 import type { AgUiEvent } from "@assistant/contracts";
-import { Sources } from "@ant-design/x";
-import { Alert, Descriptions, Drawer, Skeleton } from "antd";
-import { useState } from "react";
+import {
+  Alert,
+  Button,
+  Card,
+  Collapse,
+  Descriptions,
+  Drawer,
+  Skeleton,
+  Space,
+  Typography,
+} from "antd";
+import { useRef, useState } from "react";
 
 export function EvidencePanel({
   referenceIds,
@@ -14,44 +27,123 @@ export function EvidencePanel({
   const [selected, setSelected] = useState<string>();
   const [evidence, setEvidence] = useState<EvidenceDto>();
   const [error, setError] = useState<string>();
+  const request = useRef(0);
 
   if (referenceIds.length === 0) return null;
   const open = (referenceId: string) => {
+    const sequence = ++request.current;
     setSelected(referenceId);
     setEvidence(undefined);
     setError(undefined);
     void transport
       .resolveEvidence(referenceId)
-      .then(setEvidence)
-      .catch(() => setError("证据不可用或当前身份无权访问。"));
+      .then((value) => {
+        if (sequence === request.current) setEvidence(value);
+      })
+      .catch((cause: unknown) => {
+        if (sequence === request.current)
+          setError(
+            cause instanceof AssistantApiError && cause.code === "EVIDENCE_CHANGED"
+              ? "来源数据已变化，请重新查询后核对最新结果。"
+              : "来源不可用或当前身份无权访问，请重新查询。物理删除、权限变更或服务不可用均可能导致核验失败。",
+          );
+      });
   };
   return (
     <>
-      <Sources
-        title="可信依据"
-        items={referenceIds.map((referenceId, index) => ({
-          key: referenceId,
-          title: `证据 ${index + 1}`,
-          description: referenceId,
-        }))}
-        onClick={(item) => typeof item.key === "string" && open(item.key)}
-      />
-      <Drawer title="证据详情" open={selected !== undefined} onClose={() => setSelected(undefined)}>
+      <Card size="small" title={`数据来源 · ${referenceIds.length} 条查询依据`}>
+        <Space orientation="vertical" style={{ width: "100%" }}>
+          <Typography.Text type="secondary">
+            来源由服务端查询记录生成；模型分析请结合数据核对。
+          </Typography.Text>
+          {referenceIds.map((referenceId, index) => (
+            <Button key={referenceId} block onClick={() => open(referenceId)}>
+              来源 {index + 1} · 查看查询依据
+            </Button>
+          ))}
+        </Space>
+      </Card>
+      <Drawer
+        title="数据来源核验"
+        open={selected !== undefined}
+        onClose={() => {
+          request.current++;
+          setSelected(undefined);
+        }}
+      >
         {error && <Alert type="error" showIcon title={error} />}
         {!error && !evidence && <Skeleton active />}
         {evidence && (
-          <Descriptions column={1} size="small" bordered>
-            <Descriptions.Item label="引用 ID">{evidence.referenceId}</Descriptions.Item>
-            <Descriptions.Item label="来源类型">{evidence.source.type}</Descriptions.Item>
-            <Descriptions.Item label="业务对象">
-              {evidence.source.name ?? evidence.source.id ?? "—"}
-            </Descriptions.Item>
-            <Descriptions.Item label="查询范围">
-              <pre>{JSON.stringify(evidence.scope ?? {}, null, 2)}</pre>
-            </Descriptions.Item>
-            <Descriptions.Item label="方法">{evidence.methodology ?? "—"}</Descriptions.Item>
-            <Descriptions.Item label="获取时间">{evidence.retrievedAt ?? "—"}</Descriptions.Item>
-          </Descriptions>
+          <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+            {evidence.verification === "matched" && (
+              <Alert
+                type="success"
+                showIcon
+                title="当前身份核验通过"
+                description="已按当前身份重新查询业务来源，返回数据与本次回答的查询记录一致。"
+              />
+            )}
+            <Descriptions column={1} size="small" bordered>
+              <Descriptions.Item label="引用 ID">{evidence.referenceId}</Descriptions.Item>
+              <Descriptions.Item label="来源类型">
+                {evidence.execution ? "MCP 业务查询" : evidence.source.type}
+              </Descriptions.Item>
+              <Descriptions.Item label="业务对象">
+                {evidence.source.title ?? evidence.source.name ?? evidence.source.id ?? "—"}
+              </Descriptions.Item>
+              {(evidence.dataScope ?? evidence.scope) && (
+                <Descriptions.Item label="查询范围">
+                  <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    {JSON.stringify(evidence.dataScope ?? evidence.scope, null, 2)}
+                  </pre>
+                </Descriptions.Item>
+              )}
+              <Descriptions.Item label="方法">{evidence.methodology ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="查询时间">
+                {evidence.collectedAt ?? evidence.retrievedAt ?? "—"}
+              </Descriptions.Item>
+              {evidence.execution && (
+                <>
+                  <Descriptions.Item label="业务服务">
+                    {evidence.execution.serverId}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="查询工具">
+                    {evidence.execution.toolName}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="结果摘要 SHA-256">
+                    <Typography.Text style={{ overflowWrap: "anywhere" }}>
+                      {evidence.execution.resultDigest}
+                    </Typography.Text>
+                  </Descriptions.Item>
+                </>
+              )}
+              {evidence.verifiedAt && (
+                <Descriptions.Item label="核验时间">{evidence.verifiedAt}</Descriptions.Item>
+              )}
+            </Descriptions>
+            {evidence.result && (
+              <Collapse
+                items={[
+                  {
+                    key: "result",
+                    label: "查看接口返回数据",
+                    children: (
+                      <pre
+                        style={{
+                          maxHeight: 400,
+                          overflow: "auto",
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {JSON.stringify(evidence.result, null, 2)}
+                      </pre>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </Space>
         )}
       </Drawer>
     </>

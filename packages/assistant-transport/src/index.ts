@@ -52,7 +52,13 @@ export interface RunDto {
 
 export interface EvidenceDto {
   referenceId: string;
-  source: { type: string; id?: string; name?: string };
+  source: { type: string; id?: string; name?: string; title?: string };
+  collectedAt?: string;
+  dataScope?: Record<string, unknown>;
+  execution?: { serverId: string; toolName: string; schemaDigest: string; resultDigest: string };
+  verification?: "matched";
+  verifiedAt?: string;
+  result?: Record<string, unknown>;
   scope?: Record<string, unknown>;
   timeRange?: Record<string, unknown>;
   methodology?: string;
@@ -337,11 +343,7 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
         ...init.headers,
       },
     });
-    if (
-      response.status === 401 &&
-      allowAuthRetry &&
-      this.#onUnauthenticated !== undefined
-    ) {
+    if (response.status === 401 && allowAuthRetry && this.#onUnauthenticated !== undefined) {
       await this.#onUnauthenticated();
       return this.#request(path, init, false);
     }

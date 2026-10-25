@@ -1,4 +1,6 @@
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
+import type { McpEvidenceQuery } from "@assistant/evidence";
+import type { VerifiedPrincipal } from "@assistant/context";
 import { isAbsolute } from "node:path";
 
 import {
@@ -29,6 +31,10 @@ export interface ConfiguredMcpRuntime {
   readonly tools: readonly StructuredToolInterface[];
   readonly serverStatuses: readonly Readonly<Record<string, unknown>>[];
   readonly toolStatuses: readonly Readonly<Record<string, unknown>>[];
+  resolveEvidence?: (
+    query: McpEvidenceQuery,
+    principal: VerifiedPrincipal,
+  ) => Promise<Record<string, unknown>>;
   close(): Promise<void>;
 }
 

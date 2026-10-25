@@ -1,4 +1,5 @@
 import { resolveMcpToolExecutionDecision } from "./tool-execution-policy.js";
+import { createMcpQueryEvidence, MCP_QUERY_EVIDENCE_ARTIFACT } from "./query-evidence.js";
 import { DynamicStructuredTool } from "@langchain/core/tools";
 
 import type { ApprovedMcpTool } from "./tool-discovery.js";
@@ -74,6 +75,7 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
       name,
       description: approved.description,
       schema: approved.inputSchema,
+      responseFormat: "content_and_artifact",
       func: async (input, _runManager, config) => {
         const invoke: NonNullable<CreateMcpLangChainToolsOptions["invokeTool"]> =
           options.invokeTool ??
@@ -140,7 +142,17 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
             `MCP Tool '${approved.serverId}/${approved.name}' exceeded the result size limit.`,
           );
         }
-        return result.structuredContent;
+        return [
+          result.structuredContent,
+          approved.riskLevel === "read"
+            ? {
+                [MCP_QUERY_EVIDENCE_ARTIFACT]: {
+                  runId: (runtime?.context as { runId?: string } | undefined)?.runId,
+                  evidence: createMcpQueryEvidence(approved, input, result.structuredContent),
+                },
+              }
+            : undefined,
+        ];
       },
     });
   });

@@ -87,6 +87,7 @@ export async function connectApprovedHttpMcps(
   const tools: ConfiguredMcpRuntime["tools"][number][] = [];
   const serverStatuses: Record<string, unknown>[] = [];
   const toolStatuses: Record<string, unknown>[] = [];
+  const evidenceReaders = new Map<string, NonNullable<ConfiguredMcpRuntime["resolveEvidence"]>>();
   for (const server of config.servers) {
     if (server.authentication === "current-user" && !credentialFor)
       throw new Error("Current-user MCP requires a trusted credential provider.");
@@ -108,6 +109,48 @@ export async function connectApprovedHttpMcps(
     );
     try {
       const snapshot = await validate(discovery.client);
+      evidenceReaders.set(server.serverId, async (query, principal) => {
+        const approved = snapshot.approved.find(
+          (tool) =>
+            tool.name === query.toolName &&
+            tool.riskLevel === "read" &&
+            tool.schemaDigest === query.schemaDigest,
+        );
+        if (!approved) throw new Error("Evidence tool is no longer approved.");
+        const connection = await connectApprovedHttpMcp(server, () =>
+          server.authentication === "current-user"
+            ? credentialFor!({
+                principalId: principal.id,
+                tenantId: principal.tenantId,
+                authorizationRef: principal.authorizationRef,
+              })
+            : Promise.resolve(
+                tokenFor(config.secret, server.serverId, principal.id, principal.tenantId, false),
+              ),
+        );
+        try {
+          await validate(connection.client);
+          const result = await connection.client.callTool(
+            { name: approved.name, arguments: query.arguments },
+            {
+              timeout: 15000,
+              signal: AbortSignal.timeout(15000),
+              toolDefinition: approved.definition,
+            },
+          );
+          if (
+            result.isError ||
+            !result.structuredContent ||
+            typeof result.structuredContent !== "object" ||
+            Array.isArray(result.structuredContent) ||
+            JSON.stringify(result.structuredContent).length > 262144
+          )
+            throw new Error("Evidence query denied or unavailable.");
+          return result.structuredContent as Record<string, unknown>;
+        } finally {
+          await connection.close();
+        }
+      });
       tools.push(
         ...createMcpLangChainTools({
           client: discovery.client,
@@ -194,5 +237,15 @@ export async function connectApprovedHttpMcps(
   }
   if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
     throw new Error("MCP model Tool name conflict.");
-  return { tools, serverStatuses, toolStatuses, close: () => Promise.resolve() };
+  return {
+    tools,
+    serverStatuses,
+    toolStatuses,
+    close: () => Promise.resolve(),
+    resolveEvidence: async (query, principal) => {
+      const read = evidenceReaders.get(query.serverId);
+      if (!read) throw new Error("Evidence server is no longer approved.");
+      return read(query, principal);
+    },
+  };
 }

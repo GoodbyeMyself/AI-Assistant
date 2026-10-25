@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+export const mcpEvidenceQuerySchema = z.object({
+  serverId: z.string().min(1).max(64),
+  toolName: z.string().min(1).max(128),
+  schemaDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  arguments: z.record(z.string(), z.unknown()),
+  resultDigest: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type McpEvidenceQuery = z.infer<typeof mcpEvidenceQuerySchema>;
+
 export const evidenceSchema = z.object({
   id: z.string().min(1),
   source: z.object({
@@ -17,6 +26,7 @@ export const evidenceSchema = z.object({
     })
     .optional(),
   methodology: z.string().min(1).optional(),
+  query: mcpEvidenceQuerySchema.optional(),
 });
 
 export type Evidence = z.infer<typeof evidenceSchema>;
@@ -37,6 +47,7 @@ export const resolvedEvidenceSchema = z.object({
   collectedAt: z.iso.datetime({ offset: true }),
   dataScope: evidenceSchema.shape.dataScope,
   methodology: z.string().min(1).optional(),
+  execution: mcpEvidenceQuerySchema.omit({ arguments: true }).optional(),
 });
 
 export type EvidenceRecord = z.infer<typeof evidenceRecordSchema>;
@@ -49,5 +60,15 @@ export function resolveEvidence(record: EvidenceRecord): ResolvedEvidence {
     collectedAt: record.evidence.collectedAt,
     dataScope: record.evidence.dataScope,
     methodology: record.evidence.methodology,
+    ...(record.evidence.query === undefined
+      ? {}
+      : {
+          execution: {
+            serverId: record.evidence.query.serverId,
+            toolName: record.evidence.query.toolName,
+            schemaDigest: record.evidence.query.schemaDigest,
+            resultDigest: record.evidence.query.resultDigest,
+          },
+        }),
   });
 }

@@ -1,18 +1,13 @@
 import { spawnSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 const stagingDir = resolve(repoRoot, "deploy/.pack-tmp");
 const outDir = resolve(repoRoot, "deploy/out");
+// Windows pnpm junctions contain absolute paths and must be created at their final location.
+const bundleDir = process.platform === "win32" ? outDir : stagingDir;
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 
 function run(args) {
@@ -30,39 +25,63 @@ function requireFile(path) {
 }
 
 run([
-  "--filter", "@assistant/agent-server...",
-  "--filter", "@assistant/assistant-web...",
-  "--filter", "@assistant/assistant-embed...",
+  "--filter",
+  "@assistant/agent-server...",
+  "--filter",
+  "@assistant/assistant-web...",
+  "--filter",
+  "@assistant/assistant-embed...",
   "build",
 ]);
 
-rmSync(stagingDir, { recursive: true, force: true });
-mkdirSync(stagingDir, { recursive: true });
+if (bundleDir === outDir) {
+  // Preserve bound local approval files; replace only generated application artifacts.
+  for (const service of ["server", "web", "embed"]) {
+    const generatedDir = resolve(outDir, service);
+    if (!generatedDir.startsWith(`${outDir}/`) && !generatedDir.startsWith(`${outDir}\\`))
+      throw new Error("Generated artifact escaped the output directory.");
+    rmSync(generatedDir, { recursive: true, force: true });
+  }
+} else rmSync(stagingDir, { recursive: true, force: true });
+mkdirSync(bundleDir, { recursive: true });
 run([
-  "--filter", "@assistant/agent-server",
-  "--prod", "--legacy", "deploy",
-  resolve(stagingDir, "server"),
+  "--filter",
+  "@assistant/agent-server",
+  "--prod",
+  "--legacy",
+  "deploy",
+  resolve(bundleDir, "server"),
 ]);
-cpSync(resolve(repoRoot, "apps/assistant-web/dist"), resolve(stagingDir, "web"), { recursive: true });
-cpSync(resolve(repoRoot, "apps/assistant-embed/dist"), resolve(stagingDir, "embed"), { recursive: true });
-requireFile(resolve(stagingDir, "server/dist/server-main.js"));
-requireFile(resolve(stagingDir, "web/index.html"));
-requireFile(resolve(stagingDir, "embed/index.html"));
+cpSync(resolve(repoRoot, "apps/assistant-web/dist"), resolve(bundleDir, "web"), {
+  recursive: true,
+});
+cpSync(resolve(repoRoot, "apps/assistant-embed/dist"), resolve(bundleDir, "embed"), {
+  recursive: true,
+});
+requireFile(resolve(bundleDir, "server/dist/server-main.js"));
+requireFile(resolve(bundleDir, "web/index.html"));
+requireFile(resolve(bundleDir, "embed/index.html"));
 
 const server = await import(
-  pathToFileURL(resolve(stagingDir, "server/dist/composition/create-application.js")).href
+  pathToFileURL(resolve(bundleDir, "server/dist/composition/create-application.js")).href
 );
 if (typeof server.createAgentApplication !== "function")
   throw new Error("Deployed Agent Server did not load.");
 
 writeFileSync(
-  resolve(stagingDir, "release.json"),
-  `${JSON.stringify({
-    packedAt: new Date().toISOString(),
-    services: ["server", "web", "embed"],
-    businessCapabilitySource: "external-mcp",
-  }, null, 2)}\n`,
+  resolve(bundleDir, "release.json"),
+  `${JSON.stringify(
+    {
+      packedAt: new Date().toISOString(),
+      services: ["server", "web", "embed"],
+      businessCapabilitySource: "external-mcp",
+    },
+    null,
+    2,
+  )}\n`,
 );
-rmSync(outDir, { recursive: true, force: true });
-renameSync(stagingDir, outDir);
+if (bundleDir !== outDir) {
+  rmSync(outDir, { recursive: true, force: true });
+  renameSync(stagingDir, outDir);
+}
 console.log(`Platform deploy bundle ready at ${outDir}`);
