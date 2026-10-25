@@ -175,7 +175,9 @@ function AppLayout() {
             return _jsx(Link, { to: target, children: dom });
         }, siderWidth: 220, contentStyle: isChatPage
             ? { padding: 0, height: "calc(100vh - 56px)", overflow: "hidden" }
-            : { minHeight: "calc(100vh - 56px)" }, actionsRender: () => [
+            : pathname === "/token-usage"
+                ? { height: "calc(100dvh - 56px)", minHeight: 0, margin: 0, padding: "24px", boxSizing: "border-box", overflowY: "auto" }
+                : { minHeight: "calc(100vh - 56px)" }, actionsRender: () => [
             _jsx(HeaderIdentity, { externalIdentity: externalIdentity, identityDisplayName: identity?.displayName, profile: profile, onProfileChange: setProfile }, "identity"),
         ], children: _jsx(Outlet, { context: outletContext }) }));
 }

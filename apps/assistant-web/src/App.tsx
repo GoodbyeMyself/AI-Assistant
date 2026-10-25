@@ -351,7 +351,9 @@ function AppLayout() {
       contentStyle={
         isChatPage
           ? { padding: 0, height: "calc(100vh - 56px)", overflow: "hidden" }
-          : { minHeight: "calc(100vh - 56px)" }
+          : pathname === "/token-usage"
+            ? { height: "calc(100dvh - 56px)", minHeight: 0, margin: 0, padding: "24px", boxSizing: "border-box", overflowY: "auto" }
+            : { minHeight: "calc(100vh - 56px)" }
       }
       actionsRender={() => [
         <HeaderIdentity
