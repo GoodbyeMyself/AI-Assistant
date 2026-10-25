@@ -59,10 +59,11 @@ docker compose --env-file .env.local -f docker-compose.yml up -d --build --wait
 1. 修改 `product-a-mcp/config/tools/` 对应微服务文件，核对真实 API、参数和输出投影。
 2. 审核后更新 `scripts/product-a-approvals.mjs` 的固定 YAML 摘要；增删工具同步名称清单。
 3. 执行本仓检查、测试、打包和 MCP 镜像更新。
-4. 部署方审核新 `approvals.json`，将工具名称、Schema 摘要、风险和连接配置更新到平台独立管理的 MCP 配置 JSON。
+4. 平台管理员打开 MCP 管理页，测试对应连接，核对本仓发布的 `approvals.json`、工具风险和 Schema，再选择需要的工具并批准。
 
-平台的 `deploy/mcp/servers.json` 是平台部署方维护的连接配置，不能直接用本仓 `approvals.json` 覆盖：
-本仓产物是审核输入，两者文件结构不同。平台不再从本仓自动复制批准，也不需要重新执行 pack:local。
+平台连接以自身数据库为唯一来源，提供新增、编辑、测试、工具审批、启停与移除操作；
+`deploy/mcp/servers.json` 仅用于首次迁移，不能用本仓产物覆盖后期待它更新页面配置。
+本仓 `approvals.json` 是审核输入，平台不自动复制或自动批准，也不需要重新执行 pack:local。
 Schema 漂移必须审核，不能关闭检查。仅实现变化且契约不变时，通常只更新 MCP 即可。
 平台新 Run 按当前获批配置连接；离线时平台仍可启动。旧审批在配置变化后应重新发起。
 
