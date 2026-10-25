@@ -18,6 +18,9 @@ if (Test-Path -LiteralPath $environmentPath) {
         "POSTGRES_PASSWORD=$databasePassword",
         "TEST_DATABASE_URL=postgresql://assistant:${databasePassword}@127.0.0.1:55432/assistant_test"))
 }
+if (-not ($lines | Where-Object { $_ -match '^MODEL_ENCRYPTION_KEY=' })) {
+    $lines.Add('MODEL_ENCRYPTION_KEY=' + (New-LocalSecret))
+}
 if (-not ($lines | Where-Object { $_ -match '^MCP_DELEGATION_SECRET=' })) {
     $lines.Add('MCP_DELEGATION_SECRET=' + (New-LocalSecret))
 }
@@ -27,4 +30,12 @@ if (-not ($lines | Where-Object { $_ -match '^PLATFORM_EXTENSIONS=' })) {
 if (-not ($lines | Where-Object { $_ -match '^DEEPSEEK_API_KEY=' })) { $lines.Add('DEEPSEEK_API_KEY=') }
 if (-not ($lines | Where-Object { $_ -match '^MODEL_NAME=' })) { $lines.Add('MODEL_NAME=deepseek-chat') }
 [IO.File]::WriteAllLines($environmentPath, $lines, [Text.UTF8Encoding]::new($false))
-Write-Host 'Local environment initialized; existing credentials preserved. Model settings may be supplied by repository .env.'
+$mcpDirectory = Join-Path $PSScriptRoot 'mcp'
+New-Item -ItemType Directory -Path $mcpDirectory -Force | Out-Null
+$mcpConfiguration = Join-Path $mcpDirectory 'servers.json'
+if (-not (Test-Path -LiteralPath $mcpConfiguration)) {
+    $legacyApproval = Join-Path $PSScriptRoot 'out/local-mcp-approval.json'
+    $initial = if (Test-Path -LiteralPath $legacyApproval) { [IO.File]::ReadAllText($legacyApproval) } else { '[]' }
+    [IO.File]::WriteAllText($mcpConfiguration, $initial, [Text.UTF8Encoding]::new($false))
+}
+Write-Host 'Platform environment initialized; existing credentials and independent MCP configuration preserved.'

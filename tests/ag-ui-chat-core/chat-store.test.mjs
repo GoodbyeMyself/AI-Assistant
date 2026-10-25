@@ -150,6 +150,19 @@ test("public business rejection survives the resumed-run failure fallback", () =
   );
 });
 
+test("configuration changes explain why an old approval cannot resume", () => {
+  const message = "MCP 配置或可用工具已变化，请重新发起操作并确认。";
+  let state = reduceSourceEvents([
+    assistantEvent(16, "run.failed", { code: "MCP_CONFIGURATION_CHANGED", message }),
+  ]);
+  state = chatReducer(state, { type: "failed", message: "Agent 恢复执行失败，请重试。" });
+  assert.equal(state.messages.at(-1).content, message);
+  assert.equal(
+    state.messages.at(-1).executionSteps.find((step) => step.key === "run").detail,
+    message,
+  );
+});
+
 test("renders a standard AG-UI interrupt and prepares the resumed run", () => {
   let state = reduceSourceEvents([
     assistantEvent(13, "message.delta", { delta: "发布前需要你的确认。" }),

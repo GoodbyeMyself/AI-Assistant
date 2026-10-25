@@ -244,19 +244,21 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     activeRunId = undefined;
   }
   if (event.type === EventType.RUN_ERROR) {
+    const safePublicMessage =
+      event.code === "MCP_BUSINESS_REJECTED" ||
+      event.code === "MCP_CONFIGURATION_CHANGED" ||
+      event.code === "MODEL_CONFIGURATION_CHANGED" ||
+      event.code === "MODEL_UNAVAILABLE";
     messages = updateLastAssistant({ ...state, messages }, (message) => ({
       ...message,
-      content:
-        event.code === "MCP_BUSINESS_REJECTED"
-          ? event.message
-          : message.content || "Agent 执行失败，请重试。",
+      content: safePublicMessage ? event.message : message.content || "Agent 执行失败，请重试。",
       status: "error",
       executionSteps: upsertStep(message.executionSteps, {
         key: "run",
         title: "执行失败",
         ...(event.code === undefined
           ? {}
-          : { detail: event.code === "MCP_BUSINESS_REJECTED" ? event.message : event.code }),
+          : { detail: safePublicMessage ? event.message : event.code }),
         status: "error",
       }),
     }));

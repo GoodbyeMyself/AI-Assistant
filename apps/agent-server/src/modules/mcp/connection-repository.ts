@@ -1,0 +1,101 @@
+import { randomUUID } from "node:crypto";
+import type { Pool } from "pg";
+import type { VerifiedPrincipal } from "@assistant/context";
+import type { HttpMcpServer } from "../../composition/http-mcp-bootstrap.js";
+import { ServiceError } from "../../shared/errors.js";
+
+export interface McpAuthProfile {
+  id: string;
+  label: string;
+  origin: string;
+  authentication: HttpMcpServer["authentication"];
+  localDemoHttp: boolean;
+  bearerTokenEnv?: string | undefined;
+  discoveryTokenEnv?: string | undefined;
+  requireWriteProof?: boolean | undefined;
+}
+export interface McpRegistryState {
+  revision: number;
+  connections: { config: HttpMcpServer; authProfileId: string }[];
+  profiles: McpAuthProfile[];
+}
+export interface McpConnectionRepository {
+  readonly persistence: "postgres" | "memory";
+  initialize(seed: () => McpRegistryState): Promise<McpRegistryState>;
+  save(
+    state: McpRegistryState,
+    previousRevision: number,
+    principal: VerifiedPrincipal,
+    action: string,
+    serverId: string,
+  ): Promise<void>;
+}
+export const connectionConflict = () =>
+  new ServiceError("MCP_CONFIGURATION_CONFLICT", "配置已被修改，请刷新后重试。", 409);
+
+export class MemoryMcpConnectionRepository implements McpConnectionRepository {
+  readonly persistence = "memory";
+  private state?: McpRegistryState;
+  initialize(seed: () => McpRegistryState): Promise<McpRegistryState> {
+    this.state ??= structuredClone(seed());
+    return Promise.resolve(structuredClone(this.state));
+  }
+  save(state: McpRegistryState, revision: number): Promise<void> {
+    if (this.state?.revision !== revision) throw connectionConflict();
+    this.state = structuredClone(state);
+    return Promise.resolve();
+  }
+}
+
+/** The platform's exclusive database runner lease also owns this registry cache. */
+export class PostgresMcpConnectionRepository implements McpConnectionRepository {
+  readonly persistence = "postgres";
+  constructor(private readonly pool: Pool) {}
+  async initialize(seed: () => McpRegistryState): Promise<McpRegistryState> {
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS assistant.mcp_configuration (
+      id text PRIMARY KEY CHECK (id='deployment'), revision integer NOT NULL,
+      record jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now())`);
+    const current = await this.pool.query<{ record: McpRegistryState }>(
+      "SELECT record FROM assistant.mcp_configuration WHERE id='deployment'",
+    );
+    if (current.rows[0]) return current.rows[0].record;
+    const initial = seed();
+    await this.pool.query(
+      "INSERT INTO assistant.mcp_configuration(id,revision,record) VALUES('deployment',$1,$2) ON CONFLICT DO NOTHING",
+      [initial.revision, JSON.stringify(initial)],
+    );
+    const saved = await this.pool.query<{ record: McpRegistryState }>(
+      "SELECT record FROM assistant.mcp_configuration WHERE id='deployment'",
+    );
+    if (!saved.rows[0]) throw new Error("MCP registry initialization failed.");
+    return saved.rows[0].record;
+  }
+  async save(
+    state: McpRegistryState,
+    revision: number,
+    principal: VerifiedPrincipal,
+    action: string,
+    serverId: string,
+  ): Promise<void> {
+    const db = await this.pool.connect();
+    try {
+      await db.query("BEGIN");
+      const updated = await db.query(
+        "UPDATE assistant.mcp_configuration SET revision=$1,record=$2,updated_at=now() WHERE id='deployment' AND revision=$3",
+        [state.revision, JSON.stringify(state), revision],
+      );
+      if (updated.rowCount !== 1) throw connectionConflict();
+      await db.query(
+        "INSERT INTO assistant.audit_events(id,owner_id,tenant_id,action,resource_id,outcome) VALUES($1,$2,$3,$4,$5,'success')",
+        [randomUUID(), principal.id, principal.tenantId, action, serverId],
+      );
+      await db.query("COMMIT");
+    } catch (error) {
+      await db.query("ROLLBACK");
+      throw error;
+    } finally {
+      db.release();
+    }
+  }
+}

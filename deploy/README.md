@@ -1,158 +1,171 @@
 # 智能体平台部署与更新
 
-本文件只说明智能体平台，分组名称 assistant-agents，仅包含 postgres、agent-server、assistant-web、assistant-embed。
-业务系统和 MCP 分别按其所属仓库的 deploy/README.md 部署；不再提供单独的总指南。
-适用环境：Windows PowerShell、Docker Desktop Linux containers、Node22+、项目声明的 pnpm。
-所有 pnpm 命令由用户本人执行，每一步成功后再继续。
+本目录只负责 `assistant-agents`：`postgres`、`agent-server`、`assistant-web`、`assistant-embed`。
+业务系统与 MCP 分别部署。平台构建、启动和健康检查不要求 MCP 在线，也不读取其他仓库。
+适用环境：Windows PowerShell、Docker Desktop Linux containers、Node 22+、项目声明的 pnpm。
+按仓库执行约束，pnpm 命令由用户执行，每步成功后再继续。
 
-## 1. 首次部署前置条件
-
-- Product A 已按自身说明构建并启动，业务网关在 assistant-integration 网络中可访问。
-- MCP 已构建并打包，deploy/out/product-a-mcp/approvals.json 存在，product-a-mcp 服务可用。
-- 平台数据库端口55432、API端口3411、Web端口8080、Embed端口5511未被占用。
-- 三仓默认位于 D:\Git 下；其他位置可设置 DEMO_REPO_PATH、MCP_REPO_PATH。
-
-业务和 MCP 属于平台的外部依赖，不会被平台 pack:local 自动构建。
-
-## 2. 初始化配置
+## 1. 初始化配置
 
 ```powershell
 cd D:\Git\Deep-Agents-AI-Assistant
 ./deploy/initialize-local.ps1
 ```
 
-随机 PostgreSQL 密码与 MCP 发现密钥保存在 deploy/.env.local，初始化只补缺失项，不覆盖既有值。
-MCP 独立部署也使用其中的发现密钥，因此可以先初始化此文件，再按 MCP 仓说明启动 MCP。
-模型 Key、MODEL_NAME、需要时的模型地址配置在平台已有 .env 或 deploy/.env.local 中，不要提交或发送这些文件。
-启动器先加载 deploy/.env.local，再加载平台 .env，同名项以后者为准；避免重复定义数据库密码或发现密钥。
+| 位置 | 用途 |
+| --- | --- |
+| `deploy/.env.local` | 数据库密码、模型配置、本地演示的发现/写入证明密钥 |
+| `deploy/mcp/servers.json` | 首次迁移使用的 MCP 配置，不含 Token，后续以数据库为准 |
+| `deploy/identity-http.local.json` | 当前部署的业务身份接口、字段映射和浏览器 Origin |
 
-identity-http.local.json 是可信身份查询的非秘密配置，指定原业务 /me 地址、字段映射和允许的浏览器 Origin。
-它与 .env.local 用途不同，不能作为临时文件删除。
+初始化只补缺失项，不覆盖现有值。首次创建 `servers.json` 时，若平台原有的
+`deploy/out/local-mcp-approval.json` 存在，则原样迁移一次；否则写入 `[]`。
+后续初始化和打包不覆盖该文件，不访问 MCP 仓库。现有部署应先初始化，再重新打包。
 
-## 3. 构建与启动平台
+模型 Key、MODEL_NAME 和模型地址使用现有 `.env` 或 `deploy/.env.local`，不要提交秘密文件。
+启动器先加载 `deploy/.env.local`、再加载根目录 `.env`，同名插值项以后者为准。
+不要重新生成已有数据库密码；修改环境变量不会自动修改数据库卷内的密码。
+
+## 2. 构建和启动平台
+
+首次安装先执行 `pnpm install`，依赖未变时更新可省略。
 
 ```powershell
-cd D:\Git\Deep-Agents-AI-Assistant
-pnpm install
 pnpm lint
 pnpm typecheck
 pnpm test:identity-http
 pnpm test
 pnpm pack:local
-./deploy/local-compose.ps1 start -Group agents
-./deploy/local-compose.ps1 status -Group agents
-```
-
-pnpm test 已包含 test:mcp-http，不必重复执行。pack:local 构建平台并读取已审核的 MCP 批准产物，
-输出 deploy/out/server、web、embed、release.json、local-mcp-approval.json，不复制业务服务进平台镜像。
-Docker 只复制构建产物，启动器不执行 Maven 或 pnpm。
-
-| 平台入口 | 地址 |
-| --- | --- |
-| 独立助手 | http://127.0.0.1:8080/assistant |
-| Embed/Loader | http://127.0.0.1:5511 |
-| Agent API 调试 | http://127.0.0.1:3411/api/v1/openapi.json |
-| PostgreSQL 调试 | 127.0.0.1:55432 |
-
-先在业务 Govern 的 http://127.0.0.1:19001 登录，再使用同一浏览器打开平台助手。
-使用127.0.0.1，避免和localhost混用造成 Cookie、Origin 和 iframe 策略不一致。
-独立助手应显示真实身份，不提供 Mock 身份切换；未登录应拒绝访问。
-
-本地调试前端时可用 `pnpm dev:web`（默认 http://127.0.0.1:5173），Vite 将 `/api` 代理到 Docker agent-server（127.0.0.1:3411）。若修改了 `identity-http.local.json` 中的 `browserOrigins`，需重启 agents 组中的 `agent-server` 容器后生效。
-
-## 4. 后续更新
-
-平台源码有变化时，重新执行本文件第3节的门禁、pack:local 和 start -Group agents。
-依赖未变时可省略 pnpm install。普通更新不必先停止所有业务服务，不删除数据库卷。
-平台重启清空内存业务凭证仓，刷新宿主与助手页面重新建立认证；持久化会话仍从 PostgreSQL 读取。
-
-MCP 实现更新但 Tool/Schema 不变时，按 MCP 仓说明更新 MCP 即可。
-MCP Tool、Schema 或风险配置变化后，先在 MCP 仓完成审核和打包，再在平台执行 pnpm pack:local 并更新 agents。
-更新期间旧快照拒绝漂移属于预期行为，不通过关闭批准检查处理。
-
-模型运行时环境变量变化后，需要重建相应容器使配置生效；前端构建变量变化还需要重新打包。
-不要在普通更新时删除或重建 .env.local，已有数据库卷的密码不会因改环境文件自动同步。
-
-## 5. 状态、日志、停止和检查
-
-以下命令在平台仓根目录执行：
-
-```powershell
-./deploy/local-compose.ps1 status -Group agents
-./deploy/local-compose.ps1 logs -Group agents
-./deploy/local-compose.ps1 stop -Group agents
+./deploy/local-compose.ps1 start
+./deploy/local-compose.ps1 status
 node deploy/verify-local.mjs
 ```
 
-verify-local 检查三组运行服务、基础健康及未登录拒绝，不验证模型回答或业务数据正确性。
-stop 保留 assistant-agents_postgres-data，普通更新不要使用 down -v。
+`pack:local` 只生成平台的 `deploy/out/server`、`web`、`embed` 和发布信息，不生成或刷新 MCP 批准。
+启动器只管理平台四个服务，保留 `-Group agents` 兼容旧命令，其他 Group 不再提供。
+平台自行创建本地集成网络，不需要先启动业务或 MCP 容器来创建网络。
 
-local-compose.ps1 仍提供可选的跨仓生命周期协调：不指定 Group 时按业务→MCP→平台启动，反序停止。
-它只协调独立 Compose 项目，不改变各仓部署归属；日常平台操作使用 -Group agents。
+| 入口 | 地址 |
+| --- | --- |
+| 独立助手 | http://127.0.0.1:8080/assistant |
+| Embed / Loader | http://127.0.0.1:5511 |
+| Agent API 文档 | http://127.0.0.1:3411/api/v1/openapi.json |
+| PostgreSQL 调试 | 127.0.0.1:55432 |
 
-## 6. 备份与回退
+当前身份配置仍连接原业务身份接口，登录时该身份服务必须可用；它与 MCP 工具连接独立。
+MCP 离线不影响平台启动，也不会使平台跳过身份验证。不要删除身份配置。
+本地业务登录页为 http://127.0.0.1:19001/user/login，使用同一浏览器并保持 `127.0.0.1`。
+其他业务部署需修改身份配置及前端 `VITE_IDENTITY_LOGIN_URL`。
 
-```powershell
-cd D:\Git\Deep-Agents-AI-Assistant
-node deploy/backup-local.mjs
+## 3. 页面配置 MCP
+
+管理员登录后打开 http://127.0.0.1:8080/mcp ：
+
+1. 点击“新增连接”，填写唯一连接标识、名称、完整 MCP 地址和认证配置，保存。
+2. 新连接默认停用，点击“测试 / 工具审批”；只进行连接和工具发现，不执行业务操作。
+3. 检查工具说明、操作风险、输入/输出 Schema 和摘要，勾选允许使用的工具。
+4. 点击“批准所选并启用”并确认。新请求动态使用批准后的工具，不需要打包或重启。
+5. 后续可编辑、停用、启用或移除。更换服务地址或认证会清空旧批准并停用，需重新测试和审批。
+
+只有已批准且 Schema 摘要匹配的工具会预选，新工具不会自动批准。未被选择的工具不暴露给智能体；
+已批准工具发生 Schema/风险漂移或缺失时仍拒绝调用。write/destructive 始终需要平台 AG-UI 二次确认。
+移除只移除连接配置，不停止 MCP、不删除业务数据或回执；再次接入需要重新测试和批准。
+
+### 存储与首次迁移
+
+连接保存在平台 PostgreSQL 的 assistant.mcp_configuration，包含版本和创建/更新时间。
+配置变更与管理员审计同事务提交，版本冲突需刷新重试，不自动覆盖他人修改。
+平台首次没有数据库记录时，从现有 MCP_HTTP_CONFIG_FILE 或 MCP_HTTP_SERVERS 导入一次，保留原批准与认证引用。
+此后数据库为唯一来源，编辑 deploy/mcp/servers.json 不会覆盖页面配置，移除后也不会重新导入。
+该只读挂载文件仅保留为迁移/回退输入，不应删除数据库配置记录来强制重新导入。
+无数据库的开发模式在页面显示临时存储警告，重启后不保留修改。
+
+### 认证与网络目标
+
+“公开服务”不发送凭据，只允许公网 HTTPS，保留 DNS、固定目标、防重定向、超时及响应大小检查。
+私有服务使用部署方批准的认证配置。已有 Product A 的当前用户认证会随原连接自动迁移，原写入证明保持开启。
+认证配置绑定 Origin；页面不能任意读取环境变量、回显密钥、开启私网 HTTP 例外或关闭写入证明。
+
+新增认证配置可由部署方设置 MCP_AUTH_PROFILES，例如：
+
+```json
+[{"id":"reporting-auth","label":"报表服务凭证","origin":"https://mcp.example.com","authentication":"bearer","bearerTokenEnv":"REPORTING_MCP_TOKEN"}]
 ```
 
-平台会话、消息与官方 Checkpoint 的逻辑备份写入 deploy/backups，按敏感资料保管。
-该脚本不备份业务 MySQL；业务备份由 Product A 自身管理。
-构建产物可以重新生成，但不等于数据备份。当前镜像使用 local 标签，回退前需保留旧镜像或源码版本。
-回退应用不会自动回退数据库结构；数据库变化需单独的迁移和恢复步骤。
+JSON 仅保存环境变量名称；实际 REPORTING_MCP_TOKEN 必须显式注入 agent-server 容器，不提交或发送。
+本地 Compose 已映射 MCP_AUTH_PROFILES；新的凭证变量还需在自己的 environment 覆盖中注入。
+认证方式支持 current-user、bearer、none 和兼容本地演示的 local-delegation。
+current-user 沿用当前用户业务凭证；bearer 是服务账号，不代表逐用户授权。
+发现专用凭证可使用 discoveryTokenEnv。localDemoHttp 仅用于部署方明确批准的本地例外，需要本地演示开关。
+改变部署认证配置/凭证环境变量需更新容器；日常连接和工具审批在页面完成。
+本轮不提供任意公网市场、OAuth 授权界面或自动授权地址发现。
 
-## 7. deploy 目录用途与残留核查
+### 运行与故障
 
-核查依据：当前 package.json、三个 Compose 文件、打包/生命周期脚本、Vite 配置和仓库中的文本引用。
-没有读取环境文件或备份中的秘密内容；“未使用”指不参与当前部署链路，不表示没有历史留存价值。
+平台启动不连接 MCP；普通对话无需业务工具时仍可运行。每个 MCP 独立故障隔离，在线快照缓存 30 秒，
+失败冷却 5 秒后由后续请求重连，无后台循环和自动业务写入重发。
+状态是最近观察结果，不是持续探活。“测试连接”结果只证明本次发现成功，不自动授予工具权限。
+配置/批准变化后旧审批不能恢复，需重新发起确认；来源详情始终按当前批准和身份重新鉴权。
 
-### 当前仍需要
+## 4. 更新、备份和回退
 
-| 文件或目录 | 用途 |
-| --- | --- |
-| README.md | 本平台部署和更新说明 |
-| docker-compose.yml | 平台Server/Web/Embed基础编排 |
-| docker-compose.postgres.yml | PostgreSQL、平台数据卷与测试库初始化 |
-| docker-compose.local.yml | 当前真实身份接入、网络与端口覆盖 |
-| local-compose.ps1 | Docker生命周期、分组顺序与产物检查 |
-| initialize-local.ps1 | 初始化并保留本地秘密配置 |
-| identity-http.local.json | 可信业务身份查询配置 |
-| .env.local | 本地秘密，必须保留 |
-| pack.mjs | 平台打包基础脚本，pack:deploy使用 |
-| pack-local.mjs | 当前部署打包入口与MCP批准产物装配 |
-| verify-local.mjs | 部署健康检查 |
-| backup-local.mjs | 平台数据库备份 |
-| build-info.mjs、build-info.d.mts | 两个Vite项目引用的构建信息与类型声明 |
-| .dockerignore | 防止环境文件、备份等进入镜像构建上下文 |
-| docker/server.Dockerfile、web.Dockerfile、embed.Dockerfile | 三个平台应用镜像 |
-| docker/nginx/ | Web与Embed的代理、CSP、静态资源配置 |
-| docker/postgres/init-test-database.sql | 初始化独立测试库 |
-| docker/normalize-deploy-links.cjs | 修正Windows pnpm链接供Linux镜像使用 |
+平台源码变化：执行第 2 节门禁、打包、启动，不需要同步构建或重启 MCP / 业务系统。
+MCP 实现变化：只发布 MCP；Tool/Schema/风险变化时，在管理页面重新测试和审核工具，平台不必重新打包。
+增删、启停或修改 MCP 地址：在管理页面操作。业务系统始终独立部署。
 
-### 已清理的旧残留（2026-10-24）
+重启平台会清空内存业务凭证仓，刷新宿主与助手重新认证；会话和 Checkpoint 保存在 PostgreSQL。
+模型环境变量修改后需重建容器，前端构建变量修改后需重新打包。身份配置变化需重启 Agent Server。
+普通更新不删除平台数据卷，也不修改 MCP 回执卷。
 
-| 文件 | 判定依据 |
-| --- | --- |
-| docker/demo.Dockerfile | 仍复制已删除的out/product-a-demo；当前业务Dockerfile已在Demo仓 |
-| docker/mcp.Dockerfile | 仍复制主仓旧out/product-a-mcp；当前MCP镜像已在MCP仓 |
-| acceptance-state.local | 旧版本验收脚本状态文件，当前verify-local不读取 |
-| ui-demo-build.local、ui-pack.local、ui-test.local、ui-typecheck.local | 历史命令输出，无当前运行时读取引用 |
+平台数据库备份执行 `node deploy/backup-local.mjs`；业务数据和 MCP 回执由各自工程备份。
+回退保留旧镜像/源码、连接配置和环境文件，不通过放宽批准或关闭确认回退。
+应用回退不会自动回退数据库结构，配置变化后旧审批仍需重新发起。
+回退到旧的文件配置版本前，必须从数据库当前批准状态准备匹配配置，不能直接使用过时迁移文件恢复已撤销的工具。
+新增配置表与审计应保留，不通过删除表或记录触发旧配置重新导入。
 
-上述七个文件已按用户确认删除，不影响当前三个独立部署分组。
+## 5. 状态与验收
 
-### 有用途但不属于部署源文件
+```powershell
+./deploy/local-compose.ps1 status
+./deploy/local-compose.ps1 logs
+./deploy/local-compose.ps1 stop
+```
 
-| 目录 | 如何处理 |
-| --- | --- |
-| out/ | 可再生成的打包产物；当前内容可能来自旧构建，下一次pack:local会整体重建，不当作源码维护 |
-| backups/ | 历史数据库备份，不参与启动，但有数据恢复价值，不能当作普通缓存删除 |
-| env/ | 其他部署模式和A/B进程样例；不被当前启动器读取，部分样例仍被历史验收文档引用，适合后续单独归档或整理 |
+stop 只停止平台四个服务，保留数据卷。verify-local 只检查平台四服务、页面/API 和未登录 401，
+不检查外部业务与 MCP 在线状态。
+发布后验证：MCP 停止时平台仍能启动；恢复后新请求可连接；页面配置修改后容器不重启而新 Run 使用新配置；
+旧审批在配置变化后不能执行；来源详情仍按当前身份鉴权。使用只读业务请求，不重试历史失败写入。
 
-2026-10-24 已完成三个分组的镜像构建和启动（共15个容器），部署健康检查、未登录401、真实业务身份与查询均通过。当前MCP为七个真实只读工具，host-navigation@1.0.0已按固定摘要批准并传入容器。浏览器已验证管理端/门户验证码登录、工作台数据、嵌入助手查询和按钮跳转数据源管理；详细记录见 ../docs/acceptance/evolution/product-a-real-navigation-2026-10-24.md。历史Mock工具已退出Product A源码和运行包。
+## 6. 本目录文件
 
-### Windows 打包目录说明（2026-10-25）
+部署源包括三个 Compose、生命周期/初始化/打包/验证/备份脚本、身份配置、MCP 示例及 docker/ 下镜像、代理、数据库初始化配置。
+build-info.mjs 及声明供前端构建引用。`.env.local` 和 `mcp/servers.json` 是不提交的本地配置。
+`out/` 为产物；旧 local-mcp-approval.json 仅用于一次性迁移，不再是运行来源。
+`backups/` 有恢复价值；`env/` 有其他模式及历史说明引用，本次不清理。
 
-`pnpm pack:local` 在 Windows 直接将 Agent Server 依赖部署到 `out/server`，并替换 `out/web`、`out/embed`；不再把 `.pack-tmp` 整体重命名到 `out`，避免绝对 pnpm junction 失效和 EPERM。`out` 中的本地 MCP 批准文件会保留，并在打包成功后由本地脚本刷新。Linux 继续使用暂存目录流程。
+Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；Linux 保持暂存目录流程。
+不要在打包中并行构建镜像，不移动或逐项合并 node_modules；打包失败时保留运行中的旧镜像。
 
-打包成功且服务端包导入校验通过后，再执行本节已有的 Compose 更新命令；不要在打包过程中并行构建镜像。打包失败时运行中的容器仍使用旧镜像，修复后重新打包，不移动或逐项合并 `node_modules`。本次未改变数据库卷或 MCP 写入回执卷。
+依据：[MCP 官方架构](https://modelcontextprotocol.io/docs/learn/architecture)、
+[LangChain MCP 接入](https://docs.langchain.com/oss/javascript/langchain/mcp)。
+沿用锁定的官方 SDK 和 Deep Agents，不因文档新版本示例升级依赖或重写 Agent Loop。
+
+
+## 模型配置与后续更新
+
+平台启动后，管理员访问 http://127.0.0.1:8080/models，在“新增模型”填写显示名称、供应商、模型名称、API Key 和调用参数。千问使用百炼按量服务，地域必须与 Key 匹配；首版不支持 Coding Plan 专用 Key。模型名称填写账号实际有权调用且支持工具调用的模型。
+
+保存后可点击“测试连接”，测试会发送固定短内容检查连接与工具调用，可能产生少量费用，不执行业务工具。设置一个已启用模型为默认。独立对话和业务系统嵌入助手的会话顶部都可选择模型，选择保存在当前会话；新会话使用默认值。模型配置保存后即时用于后续请求，无需重新构建容器。运行中或等待二次确认时先完成/取消操作，再切换模型或编辑其配置。停用不会删除历史会话。
+
+部署必须提供 MODEL_ENCRYPTION_KEY：32 个随机字节编码成 64 位十六进制。initialize-local.ps1 会在 deploy/.env.local 中首次生成并保留，禁止每次发布重新生成。该值仅用于加密，模型 API Key 在页面配置并加密存入 PostgreSQL。数据库和主密钥应分开安全备份；恢复时必须使用与数据库匹配的主密钥，否则服务拒绝解密启动。
+
+升级会增建 assistant.model_configuration 表，不删除旧表和业务数据。首次初始化可导入已有 DEEPSEEK_API_KEY、MODEL_NAME 与官方 DEEPSEEK_BASE_URL；注册表建立后不再使用这些环境变量更新模型。确认导入成功后可移除部署环境中旧模型 Key，常规更新只需页面操作。没有模型配置时平台仍能启动，用户发送请求前需配置模型。不要提交密钥或数据库备份文件。
+
+
+## Token 用量统计
+
+更新平台发行包并启动后，访问 http://127.0.0.1:8080/token-usage。菜单入口为“Token 用量”。模型调用自动记录到平台 PostgreSQL，无需修改 MCP、业务工程或另配统计服务。更新前先按本说明备份数据库，正常打包和启动步骤不变；启动增加 token_usage 表及索引，不重建旧表或数据卷。
+
+管理员查看当前租户所有用户；普通用户只看本人。支持日期范围、日/周/月、模型、用户和调用来源组合筛选。默认近 30 天，单次最多 366 天，北京时间且周一为周起点。总览和分组展示已知输入/输出/总 Token、缓存命中、调用次数和未知调用，明细包含会话与 Run、模型配置版本及调用结果。模型连接测试也会产生真实用量，可通过来源筛选排除。
+
+只统计本功能上线后采集的实际用量，不补造旧记录。流式中断、供应商错误或网络失败可能导致用量未知，不能据此认为没有费用；供应商账单仍是费用依据。本页不估算费用。缓存与推理 Token 不重复加入总量。服务异常重启后，未完成的记录标记为结果未知，真实已返回用量正常保留。

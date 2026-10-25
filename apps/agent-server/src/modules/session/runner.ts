@@ -13,9 +13,11 @@ import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 
+import type { UsageCollector } from "../usage/usage-collector.js";
 import type { RunRecord } from "./store.js";
 import type { AgentStore } from "./agent-store.js";
 import { AnswerValidationError, validateAnswer } from "./answer-validator.js";
+import { ServiceError } from "../../shared/errors.js";
 import { McpToolConfirmationCancelled } from "../mcp/tool-confirmation.js";
 import { McpToolInvocationError, MCP_QUERY_EVIDENCE_ARTIFACT } from "@assistant/mcp-client-runtime";
 
@@ -117,6 +119,11 @@ export class AgentRunner {
     private readonly agent: StreamingAgent,
     private readonly store: AgentStore,
     private readonly runtimePolicy: AgentRuntimePolicy = defaultAgentRuntimePolicy,
+    private readonly agentForRun?: (
+      run: RunRecord,
+      principal: VerifiedPrincipal,
+    ) => Promise<StreamingAgent>,
+    private readonly usageForRun?: (run: RunRecord, principal: VerifiedPrincipal) => UsageCollector,
   ) {}
 
   start(run: RunRecord, principal: VerifiedPrincipal): void {
@@ -185,9 +192,15 @@ export class AgentRunner {
     const toolCallIds = new Set<string>();
     const timeoutSignal = AbortSignal.timeout(this.runtimePolicy.limits.runTimeoutMs);
 
+    let usage: UsageCollector | undefined;
     try {
+      const agent =
+        this.agentForRun === undefined ? this.agent : await this.agentForRun(run, principal);
       const executionSignal = AbortSignal.any([signal, timeoutSignal]);
+      executionSignal.throwIfAborted();
+      usage = this.usageForRun?.(run, principal);
       const config = {
+        ...(usage ? { callbacks: [usage] } : {}),
         context: {
           executionContextId,
           contextSnapshotId: snapshot.id,
@@ -221,7 +234,7 @@ export class AgentRunner {
                       interrupt_id: input.response.interruptId,
                     },
             });
-      const stream = await this.agent.stream(agentInput, config);
+      const stream = await agent.stream(agentInput, config);
 
       for await (const raw of stream) {
         if (executionSignal.aborted) break;
@@ -316,7 +329,7 @@ export class AgentRunner {
         await this.store.appendEvent(run.id, "subagent.completed", { namespace });
       if (signal.aborted) return;
       if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
-      const interrupts = await this.#readInterrupts(config);
+      const interrupts = await this.#readInterrupts(config, agent);
       if (interrupts.length > 0) {
         if (assistantText.length > 0) {
           const answer = await this.#validateAnswer(
@@ -394,6 +407,8 @@ export class AgentRunner {
         },
         failure.code,
       );
+    } finally {
+      await usage?.finalize();
     }
   }
 
@@ -418,6 +433,13 @@ export class AgentRunner {
   }
 
   #classifyFailure(error: unknown): { readonly code: string; readonly message: string } {
+    if (
+      error instanceof ServiceError &&
+      ["MCP_CONFIGURATION_CHANGED", "MODEL_CONFIGURATION_CHANGED", "MODEL_UNAVAILABLE"].includes(
+        error.code,
+      )
+    )
+      return { code: error.code, message: error.message };
     if (error instanceof AnswerValidationError)
       return { code: error.code, message: "The generated answer could not be safely released." };
     if (error instanceof Error && error.message === "RUN_TIMEOUT")
@@ -442,9 +464,12 @@ export class AgentRunner {
     return { code: "AGENT_EXECUTION_FAILED", message: "The agent run failed." };
   }
 
-  async #readInterrupts(config: unknown): Promise<AssistantInterrupt[]> {
-    if (this.agent.getState === undefined) return [];
-    const snapshot = await this.agent.getState(config);
+  async #readInterrupts(
+    config: unknown,
+    agent: StreamingAgent = this.agent,
+  ): Promise<AssistantInterrupt[]> {
+    if (agent.getState === undefined) return [];
+    const snapshot = await agent.getState(config);
     const rawInterrupts = (snapshot.tasks ?? []).flatMap((task) => task.interrupts ?? []);
     if (rawInterrupts.length > 1)
       throw new Error("Parallel interrupts are not supported by the governed approval flow.");

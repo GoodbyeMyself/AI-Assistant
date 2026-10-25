@@ -4,7 +4,7 @@ import type {
   MessageDto,
   SessionDto,
 } from "@assistant/assistant-transport";
-import type { AgUiEvent, HostNavigationAction } from "@assistant/contracts";
+import type { AgUiEvent, HostNavigationAction, ModelDto } from "@assistant/contracts";
 import type { RawHostContext } from "@assistant/context";
 import {
   FolderOutlined,
@@ -15,7 +15,7 @@ import {
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import { Conversations } from "@ant-design/x";
-import { Alert, Button, Divider, Popover, Spin } from "antd";
+import { Alert, Button, Divider, Popover, Select, Spin } from "antd";
 import { useCallback, useEffect, useReducer, useState, type ReactNode } from "react";
 
 import { ChatComposer } from "./ChatComposer.js";
@@ -102,13 +102,36 @@ export function ChatWorkspace({
   const [sessionListOpen, setSessionListOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
+  const [models, setModels] = useState<ModelDto[]>([]);
+  const [modelBusy, setModelBusy] = useState(false);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
   const [sessionAction, setSessionAction] = useState<SessionAction>();
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const canCompose = selectedObject !== undefined || getContext !== undefined;
-  const sessionBusy = state.activeRunId !== undefined || state.messages.some((message) => message.status === "loading");
+  const sessionBusy =
+    state.activeRunId !== undefined ||
+    state.messages.some((message) => message.status === "loading");
   const composerObjectName =
-    selectedObject?.name ??
-    (getContext !== undefined ? "当前页面" : "业务对象");
+    selectedObject?.name ?? (getContext !== undefined ? "当前页面" : "业务对象");
+
+  useEffect(() => {
+    if (!transport.listModels) return;
+    let disposed = false;
+    void transport
+      .listModels()
+      .then((result) => {
+        if (!disposed) {
+          setModels(result.items);
+          setModelsLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!disposed) setError("无法加载可用模型，请刷新后重试。");
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [transport]);
 
   const refreshSessions = useCallback(async () => {
     const result = await transport.listSessions();
@@ -161,7 +184,7 @@ export function ChatWorkspace({
   }, [activeSessionId, transport]);
 
   const submit = async (message: string) => {
-    if (!canCompose) return;
+    if (!canCompose || modelBusy) return;
     setError(undefined);
     try {
       const sessionId = activeSessionId ?? (await createSession());
@@ -287,7 +310,9 @@ export function ChatWorkspace({
     sessions.find((session) => session.id === activeSessionId)?.title ?? "新会话";
   const renameSession = async (sessionId: string, title: string) => {
     const updated = await transport.updateSession(sessionId, { title });
-    setSessions((current) => current.map((session) => session.id === sessionId ? updated : session));
+    setSessions((current) =>
+      current.map((session) => (session.id === sessionId ? updated : session)),
+    );
   };
   const deleteSession = async (sessionId: string) => {
     if (sessionBusy) throw new Error("Session execution is active.");
@@ -299,10 +324,20 @@ export function ChatWorkspace({
       setActiveSessionId(remaining[0]?.id);
     }
   };
-  const sessionItems = sessions.map((session) => ({ key: session.id, label: session.title,
-    disabled: sessionBusy || sessionAction !== undefined }));
+  const sessionItems = sessions.map((session) => ({
+    key: session.id,
+    label: session.title,
+    disabled: sessionBusy || sessionAction !== undefined,
+  }));
   const sessionMenu = (conversation: { key: string }) => ({
-    trigger: <Button type="text" size="small" icon={<MoreOutlined />} aria-label={`会话操作：${sessions.find((session) => session.id === conversation.key)?.title ?? "会话"}`} />,
+    trigger: (
+      <Button
+        type="text"
+        size="small"
+        icon={<MoreOutlined />}
+        aria-label={`会话操作：${sessions.find((session) => session.id === conversation.key)?.title ?? "会话"}`}
+      />
+    ),
     items: [
       { key: "rename", label: "重命名", icon: <EditOutlined /> },
       { key: "delete", label: "删除", icon: <DeleteOutlined />, danger: true },
@@ -390,8 +425,12 @@ export function ChatWorkspace({
           ) : panelLayout ? (
             <>
               <div className="assistant-panel-brand">
-                <span className="assistant-heading-mark" aria-hidden="true"><AssistantBrandIcon /></span>
-                <h1 className="assistant-panel-brand-name" title={resolvedHeading}>{resolvedHeading}</h1>
+                <span className="assistant-heading-mark" aria-hidden="true">
+                  <AssistantBrandIcon />
+                </span>
+                <h1 className="assistant-panel-brand-name" title={resolvedHeading}>
+                  {resolvedHeading}
+                </h1>
               </div>
               <div className="assistant-header-actions">
                 <Button
@@ -442,13 +481,67 @@ export function ChatWorkspace({
                 AI
               </span>
               <div>
-                <span className="assistant-eyebrow">DEEPSEEK · TRUSTED BUSINESS AI</span>
+                <span className="assistant-eyebrow">TRUSTED BUSINESS AI</span>
                 <h1>{resolvedHeading}</h1>
                 <small>基于当前页面上下文提供可信回答</small>
               </div>
             </div>
           )}
         </header>
+        {transport.listModels && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "8px 16px",
+              borderBottom: "1px solid #f0f0f0",
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 12, color: "#595959" }}>当前模型</span>
+            <Select
+              aria-label="切换会话模型"
+              style={{ minWidth: 160, maxWidth: "100%", flex: 1 }}
+              size="small"
+              placeholder={modelsLoaded && models.length === 0 ? "请管理员先配置模型" : "选择模型"}
+              value={
+                sessions.find((s) => s.id === activeSessionId)?.modelId ??
+                models.find((m) => m.isDefault)?.id ??
+                null
+              }
+              loading={modelBusy || !modelsLoaded}
+              disabled={
+                loading || sessionBusy || hasPendingApproval || modelBusy || !activeSessionId
+              }
+              options={models.map((m) => ({
+                value: m.id,
+                label: m.name + (m.isDefault ? "（默认）" : ""),
+              }))}
+              onOpenChange={(open) => {
+                if (open)
+                  void transport.listModels!()
+                    .then((r) => setModels(r.items))
+                    .catch(() => setError("刷新模型列表失败。"));
+              }}
+              onChange={(modelId: string) => {
+                if (!activeSessionId) return;
+                setModelBusy(true);
+                setError(undefined);
+                void transport
+                  .updateSession(activeSessionId, { modelId })
+                  .then((updated) =>
+                    setSessions((items) => items.map((s) => (s.id === updated.id ? updated : s))),
+                  )
+                  .catch(() => setError("模型切换失败；执行或二次确认期间不能切换，请刷新后重试。"))
+                  .finally(() => setModelBusy(false));
+              }}
+            />
+            {hasPendingApproval && (
+              <span style={{ fontSize: 12, color: "#8c6d1f" }}>请先处理待确认操作</span>
+            )}
+          </div>
+        )}
         {error && (
           <Alert closable onClose={() => setError(undefined)} type="error" showIcon title={error} />
         )}
@@ -471,7 +564,13 @@ export function ChatWorkspace({
         </div>
         <ChatComposer
           loading={state.activeRunId !== undefined}
-          disabled={!canCompose || hasPendingApproval || sessionAction !== undefined}
+          disabled={
+            !canCompose ||
+            hasPendingApproval ||
+            modelBusy ||
+            (transport.listModels !== undefined && modelsLoaded && models.length === 0) ||
+            sessionAction !== undefined
+          }
           objectName={composerObjectName}
           {...(panelLayout ? { placeholder: "发消息..." } : {})}
           onSubmit={(value) => void submit(value)}
@@ -479,9 +578,13 @@ export function ChatWorkspace({
         />
       </section>
       {sessionAction !== undefined && (
-        <SessionActionDialog key={`${sessionAction.type}:${sessionAction.session.id}`}
-          action={sessionAction} onRename={renameSession} onDelete={deleteSession}
-          onClose={() => setSessionAction(undefined)} />
+        <SessionActionDialog
+          key={`${sessionAction.type}:${sessionAction.session.id}`}
+          action={sessionAction}
+          onRename={renameSession}
+          onDelete={deleteSession}
+          onClose={() => setSessionAction(undefined)}
+        />
       )}
     </div>
   );

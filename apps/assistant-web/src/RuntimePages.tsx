@@ -3,7 +3,7 @@ import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Alert, Button, Empty, Space, Spin, Table, Tag } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
 
-type Resource = "models" | "servers" | "tools" | "extensions";
+type Resource = "servers" | "tools" | "extensions";
 type Row = Record<string, unknown>;
 
 function value(input: unknown): string {
@@ -34,8 +34,7 @@ function ResourcePanel({ title, resource, transport, allowed = true, children }:
     let disposed = false;
     const load = async () => {
       try {
-        const result = resource === "models" ? await transport.listModels()
-          : resource === "servers" ? await transport.listMcpServers()
+        const result = resource === "servers" ? await transport.listMcpServers()
           : resource === "tools" ? await transport.listMcpTools()
           : await transport.listPlatformExtensions();
         if (!disposed) setState({ owner: transport, revision, rows: result.items,
@@ -69,43 +68,9 @@ function status(input: unknown) {
   return <Tag color={known ? "green" : "gold"}>{value(input)}</Tag>;
 }
 
-export function ModelsPage({ transport }: { transport: AssistantApiTransport }) {
-  return <PageContainer header={{ title: "模型配置", subTitle: "查看当前部署的模型配置；修改配置仍通过部署环境变量完成。" }}>
-    <main id="main-content">
-      <ResourcePanel title="当前模型" resource="models" transport={transport}>
-        {(rows) => <Table dataSource={rows} rowKey={(row) => `${value(row["provider"])}:${value(row["model"] ?? row["id"])}`}
-          pagination={false} scroll={{ x: "max-content" }} columns={[
-            { title: "供应商", dataIndex: "provider", render: value },
-            { title: "模型", render: (_, row) => value(row["model"] ?? row["id"]) },
-          ]} />}
-      </ResourcePanel>
-    </main>
-  </PageContainer>;
-}
+export { ModelsPage } from "./ModelsPage.js";
 
-export function McpPage({ transport, isAdmin }: { transport: AssistantApiTransport; isAdmin: boolean }) {
-  return <PageContainer header={{ title: "MCP 管理", subTitle: "展示部署接入状态和批准的工具；接入状态不代表持续探活结果。" }}>
-    <main id="main-content" className="assistant-web-runtime-sections">
-      <ResourcePanel key={`servers:${isAdmin}`} title="MCP 状态监控" resource="servers" transport={transport} allowed={isAdmin}>
-        {(rows) => <Table dataSource={rows} rowKey={(row) => value(row["serverId"])} pagination={false}
-          scroll={{ x: "max-content" }} columns={[
-            { title: "MCP Server", dataIndex: "serverId", render: value },
-            { title: "接入状态", dataIndex: "status", render: status },
-            { title: "传输方式", dataIndex: "transport", render: value },
-            { title: "批准工具数", dataIndex: "approvedToolCount", render: value },
-            { title: "本地演示", dataIndex: "localDemo", render: (input) => input === true ? "是" : input === false ? "否" : "—" },
-          ]} />}
-      </ResourcePanel>
-      <ResourcePanel title="工具列表" resource="tools" transport={transport}>
-        {(rows) => <Table dataSource={rows} rowKey={(row) => `${value(row["serverId"])}:${value(row["name"])}`}
-          pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: "max-content" }} columns={[
-            { title: "工具名称", dataIndex: "name", render: value },
-            { title: "MCP Server", dataIndex: "serverId", render: value },
-          ]} />}
-      </ResourcePanel>
-    </main>
-  </PageContainer>;
-}
+export { McpPage } from "./McpPage.js";
 
 export function PlatformExtensionsPage({ transport, isAdmin }: { transport: AssistantApiTransport; isAdmin: boolean }) {
   return <PageContainer header={{ title: "平台扩展", subTitle: "查看当前部署批准的平台扩展，需要平台管理员权限。" }}>

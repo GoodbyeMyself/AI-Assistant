@@ -26,7 +26,139 @@ test("HTTP endpoint governance rejects plaintext defaults, credentials and unapp
     "https://example.com/mcp?token=secret",
   ])
     assert.throws(() => validateHttpMcpEndpoint({ ...base, endpoint }));
-  assert.throws(() => readHttpMcpDeploymentConfig({ MCP_HTTP_SERVERS: "[]" }), /LOCAL_DEMO/);
+  assert.deepEqual(readHttpMcpDeploymentConfig({ MCP_HTTP_SERVERS: "[]" }).servers, []);
+});
+
+test("remote connection configuration does not require a local demo issuer", () => {
+  const base = {
+    serverId: "remote-mcp",
+    endpoint: "https://mcp.example.com/mcp",
+    allowedHosts: ["mcp.example.com"],
+    approvals: [],
+  };
+  for (const authentication of ["none", "bearer", "current-user"]) {
+    const connection = {
+      ...base,
+      authentication,
+      ...(authentication === "bearer" ? { bearerTokenEnv: "TEST_MCP_TOKEN" } : {}),
+      ...(authentication === "current-user" ? { discoveryTokenEnv: "TEST_DISCOVERY_TOKEN" } : {}),
+    };
+    assert.equal(
+      readHttpMcpDeploymentConfig({ MCP_HTTP_SERVERS: JSON.stringify([connection]) }).servers
+        .length,
+      1,
+    );
+  }
+  assert.throws(
+    () =>
+      readHttpMcpDeploymentConfig({
+        MCP_HTTP_SERVERS: JSON.stringify([{ ...base, authentication: "bearer" }]),
+      }),
+    /environment credential reference/,
+  );
+  assert.throws(
+    () =>
+      readHttpMcpDeploymentConfig({
+        MCP_HTTP_SERVERS: JSON.stringify([{ ...base, authentication: "local-delegation" }]),
+      }),
+    /ASSISTANT_LOCAL_DEMO/,
+  );
+});
+
+test("public and bearer MCP connections isolate transport credentials and revalidate read results", async () => {
+  const previous = process.env.TEST_DYNAMIC_MCP_TOKEN;
+  process.env.TEST_DYNAMIC_MCP_TOKEN = "fixture-only-service-token";
+  const received = [];
+  const definition = {
+    name: "read_status",
+    description: "Read public status",
+    inputSchema: { type: "object", properties: {} },
+    outputSchema: { type: "object", properties: { ok: { type: "boolean" } } },
+    annotations: { readOnlyHint: true, destructiveHint: false },
+    _meta: { "com.deep-agents.platform/governance": { protocolVersion: "1", riskLevel: "read" } },
+  };
+  const server = createServer(async (request, response) => {
+    if (request.method !== "POST") {
+      response.writeHead(405).end();
+      return;
+    }
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    const message = JSON.parse(raw);
+    if (message.id === undefined) {
+      response.writeHead(202).end();
+      return;
+    }
+    received.push({ method: message.method, authorization: request.headers.authorization });
+    const result =
+      message.method === "initialize"
+        ? {
+            protocolVersion: message.params.protocolVersion,
+            capabilities: { tools: {} },
+            serverInfo: { name: "fixture", version: "1" },
+          }
+        : message.method === "tools/list"
+          ? { tools: [definition] }
+          : { content: [], structuredContent: { ok: true } };
+    response
+      .writeHead(200, { "content-type": "application/json" })
+      .end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const [candidate] = await discoverMcpTools(
+      { listTools: async () => ({ tools: [definition] }) },
+      { serverId: "remote-mcp" },
+    );
+    for (const authentication of ["none", "bearer"]) {
+      received.length = 0;
+      const port = server.address().port;
+      const connection = {
+        serverId: "remote-mcp",
+        endpoint: `http://127.0.0.1:${port}/mcp`,
+        allowedHosts: [`127.0.0.1:${port}`],
+        localDemoHttp: true,
+        authentication,
+        ...(authentication === "bearer" ? { bearerTokenEnv: "TEST_DYNAMIC_MCP_TOKEN" } : {}),
+        approvals: [
+          { toolName: definition.name, schemaDigest: candidate.schemaDigest, riskLevel: "read" },
+        ],
+      };
+      const config = readHttpMcpDeploymentConfig({
+        ASSISTANT_LOCAL_DEMO: "true",
+        MCP_HTTP_SERVERS: JSON.stringify([connection]),
+      });
+      const runtime = await connectApprovedHttpMcps(config);
+      try {
+        const context = {
+          principalId: "viewer",
+          tenantId: "tenant",
+          runId: randomUUID(),
+          sessionId: randomUUID(),
+        };
+        assert.deepEqual(await runtime.tools[0].invoke({}, { context }), { ok: true });
+        assert.ok(received.some((item) => item.method === "tools/call"));
+        assert.ok(
+          received.every(
+            (item) =>
+              item.authorization ===
+              (authentication === "none" ? undefined : "Bearer fixture-only-service-token"),
+          ),
+        );
+        assert.equal(
+          JSON.stringify(runtime.serverStatuses).includes("fixture-only-service-token"),
+          false,
+        );
+      } finally {
+        await runtime.close();
+      }
+    }
+  } finally {
+    if (previous === undefined) delete process.env.TEST_DYNAMIC_MCP_TOKEN;
+    else process.env.TEST_DYNAMIC_MCP_TOKEN = previous;
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test("HTTP MCP uses signed per-principal requests, rechecks Schema and never follows redirects", async () => {
@@ -77,6 +209,7 @@ test("HTTP MCP uses signed per-principal requests, rechecks Schema and never fol
                 inputSchema: { type: "object", properties: { changed: { type: "string" } } },
               }
             : tool,
+          { ...tool, name: "new_unapproved_tool" },
         ],
       };
     else if (message.method === "tools/call") {
@@ -117,6 +250,7 @@ test("HTTP MCP uses signed per-principal requests, rechecks Schema and never fol
     });
     const runtime = await connectApprovedHttpMcps(config);
     try {
+      assert.equal(runtime.tools.length, 1, "unapproved tools must remain invisible");
       const context = {
         principalId: "user-one",
         tenantId: "tenant-one",

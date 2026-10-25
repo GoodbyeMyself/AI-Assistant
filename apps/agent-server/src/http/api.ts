@@ -9,7 +9,9 @@ import { randomUUID } from "node:crypto";
 
 import type { EmbedTicketService } from "../modules/embed/embed-ticket.js";
 import type { IdentityProvider } from "../modules/identity/identity.js";
+import type { UsageService } from "../modules/usage/usage-service.js";
 import type { AgentService } from "../modules/session/service.js";
+import type { McpConnectionService } from "../modules/mcp/connection-service.js";
 import { ServiceError } from "../shared/errors.js";
 import { createAgUiEventStream } from "./ag-ui-events.js";
 import { createAgUiRun } from "./ag-ui-run.js";
@@ -94,6 +96,8 @@ export class FixedWindowRateLimiter {
 }
 
 export function createApiHandler(options: {
+  usage?: UsageService;
+  mcpManagement?: McpConnectionService;
   identity: IdentityProvider;
   service: AgentService;
   embedTickets?: EmbedTicketService;
@@ -128,6 +132,42 @@ export function createApiHandler(options: {
       );
       if (!limiter.check(principal.id))
         throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
+
+      if (url.pathname === "/api/v1/usage/tokens" && request.method === "GET" && options.usage) {
+        for (const key of url.searchParams.keys())
+          if (url.searchParams.getAll(key).length !== 1)
+            throw new ServiceError("INVALID_INPUT", "统计参数不能重复。", 400);
+        return json(
+          await options.usage.report(Object.fromEntries(url.searchParams), principal),
+          200,
+          { "cache-control": "no-store" },
+        );
+      }
+      if (url.pathname === "/api/v1/mcp/connections" && options.mcpManagement) {
+        if (request.method === "GET")
+          return json(options.mcpManagement.list(principal), 200, { "cache-control": "no-store" });
+        if (request.method === "POST")
+          return json(await options.mcpManagement.save(await body(request), principal), 201);
+      }
+      const mcpConnectionMatch = url.pathname.match(
+        /^\/api\/v1\/mcp\/connections\/([a-z0-9._-]+)(?:\/(test|approval|state))?$/,
+      );
+      if (mcpConnectionMatch && options.mcpManagement) {
+        const id = mcpConnectionMatch[1]!;
+        const action = mcpConnectionMatch[2];
+        if (!action && request.method === "PUT")
+          return json(await options.mcpManagement.save(await body(request), principal, id));
+        if (!action && request.method === "DELETE")
+          return json(await options.mcpManagement.remove(id, await body(request), principal));
+        if (action === "test" && request.method === "POST")
+          return json(await options.mcpManagement.test(id, await body(request), principal), 200, {
+            "cache-control": "no-store",
+          });
+        if (action === "approval" && request.method === "POST")
+          return json(await options.mcpManagement.approve(id, await body(request), principal));
+        if (action === "state" && request.method === "POST")
+          return json(await options.mcpManagement.setEnabled(id, await body(request), principal));
+      }
 
       if (url.pathname === "/api/v1/identity" && request.method === "GET")
         return json(
@@ -176,7 +216,34 @@ export function createApiHandler(options: {
       if (url.pathname === "/api/v1/sessions" && request.method === "GET")
         return json({ items: await options.service.store.listSessions(principal) });
       if (url.pathname === "/api/v1/models" && request.method === "GET")
-        return json({ items: options.service.runtimeInfo.models });
+        return json(
+          options.service.models?.list(principal) ?? { items: options.service.runtimeInfo.models },
+          200,
+          { "cache-control": "no-store" },
+        );
+      if (url.pathname === "/api/v1/models/configuration" && options.service.models) {
+        if (request.method === "GET")
+          return json(options.service.models.list(principal, true), 200, {
+            "cache-control": "no-store",
+          });
+        if (request.method === "POST")
+          return json(await options.service.models.save(await body(request), principal), 201);
+      }
+      const modelMatch = url.pathname.match(
+        /^\/api\/v1\/models\/configuration\/([a-z0-9._-]+)(?:\/(test))?$/,
+      );
+      if (modelMatch && options.service.models) {
+        if (request.method === "PUT" && !modelMatch[2])
+          return json(
+            await options.service.models.save(await body(request), principal, modelMatch[1]),
+          );
+        if (request.method === "POST" && modelMatch[2] === "test")
+          return json(
+            await options.service.models.test(modelMatch[1]!, await body(request), principal),
+            200,
+            { "cache-control": "no-store" },
+          );
+      }
       if (url.pathname === "/api/v1/mcp/servers" && request.method === "GET") {
         if (!principal.permissionScopes.includes("platform:admin"))
           throw new ServiceError("FORBIDDEN", "Access denied.", 403);

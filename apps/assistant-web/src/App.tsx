@@ -1,3 +1,4 @@
+import { TokenUsagePage } from "./TokenUsagePage.js";
 import { ModelsPage, McpPage, PlatformExtensionsPage } from "./RuntimePages.js";
 import { assistantAppName } from "./brand.js";
 import {
@@ -5,8 +6,20 @@ import {
   AssistantApiTransport,
   type SessionDto,
 } from "@assistant/assistant-transport";
-import { AssistantBrandIcon, ChatWorkspace, SessionActionDialog, type SessionAction, type SelectedBusinessObject } from "@assistant/assistant-ui";
-import { AppstoreOutlined, ApiOutlined, HomeOutlined, MessageOutlined, SettingOutlined } from "@ant-design/icons";
+import {
+  AssistantBrandIcon,
+  ChatWorkspace,
+  SessionActionDialog,
+  type SessionAction,
+  type SelectedBusinessObject,
+} from "@assistant/assistant-ui";
+import {
+  AppstoreOutlined,
+  ApiOutlined,
+  HomeOutlined,
+  MessageOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
 import { PageContainer, ProCard, ProLayout } from "@ant-design/pro-components";
 import { Alert, Button, Select, Space, Table } from "antd";
 import { useEffect, useMemo, useState } from "react";
@@ -23,7 +36,14 @@ import {
 type Profile = "user-a" | "user-b" | "admin";
 const externalIdentity = import.meta.env["VITE_IDENTITY_MODE"] === "external";
 
-const PAGE_PATHS = ["/assistant", "/sessions", "/models", "/mcp", "/platform-extensions"] as const;
+const PAGE_PATHS = [
+  "/assistant",
+  "/sessions",
+  "/models",
+  "/token-usage",
+  "/mcp",
+  "/platform-extensions",
+] as const;
 type PagePath = (typeof PAGE_PATHS)[number];
 
 const profileConfig: Record<
@@ -53,6 +73,7 @@ const shellRoute = {
     { path: "/assistant", name: "智能对话", icon: <HomeOutlined /> },
     { path: "/sessions", name: "会话管理", icon: <MessageOutlined /> },
     { path: "/models", name: "模型配置", icon: <SettingOutlined /> },
+    { path: "/token-usage", name: "Token 用量", icon: <AppstoreOutlined /> },
     { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
     { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
   ],
@@ -67,8 +88,11 @@ function SessionsPage({ transport }: { transport: AssistantApiTransport }) {
   const [sessions, setSessions] = useState<SessionDto[]>([]);
   const [sessionAction, setSessionAction] = useState<SessionAction>();
   const [error, setError] = useState<string>();
-  const load = () => void transport.listSessions().then((result) => setSessions(result.items))
-    .catch(() => setError("无法加载会话，请稍后重试。"));
+  const load = () =>
+    void transport
+      .listSessions()
+      .then((result) => setSessions(result.items))
+      .catch(() => setError("无法加载会话，请稍后重试。"));
   useEffect(load, [transport]);
 
   return (
@@ -108,7 +132,10 @@ function SessionsPage({ transport }: { transport: AssistantApiTransport }) {
                     >
                       {row.status === "archived" ? "恢复" : "归档"}
                     </Button>
-                    <Button danger onClick={() => setSessionAction({ type: "delete", session: row })}>
+                    <Button
+                      danger
+                      onClick={() => setSessionAction({ type: "delete", session: row })}
+                    >
                       删除
                     </Button>
                   </Space>
@@ -118,16 +145,21 @@ function SessionsPage({ transport }: { transport: AssistantApiTransport }) {
           />
         </ProCard>
         {sessionAction !== undefined && (
-          <SessionActionDialog key={`${sessionAction.type}:${sessionAction.session.id}`}
-            action={sessionAction} onClose={() => setSessionAction(undefined)}
+          <SessionActionDialog
+            key={`${sessionAction.type}:${sessionAction.session.id}`}
+            action={sessionAction}
+            onClose={() => setSessionAction(undefined)}
             onRename={async (id, title) => {
               const updated = await transport.updateSession(id, { title });
-              setSessions((current) => current.map((session) => session.id === id ? updated : session));
+              setSessions((current) =>
+                current.map((session) => (session.id === id ? updated : session)),
+              );
             }}
             onDelete={async (id) => {
               await transport.deleteSession(id);
               setSessions((current) => current.filter((session) => session.id !== id));
-            }} />
+            }}
+          />
         )}
       </main>
     </PageContainer>
@@ -185,7 +217,13 @@ function AssistantChatPage({
         key={profileKey}
         transport={chatTransport}
         {...(selectedObject === undefined ? {} : { selectedObject })}
-        {...(externalIdentity ? { getContext: () => ({ page: { route: "/assistant", title: "智能助手", type: "assistant" } }) } : {})}
+        {...(externalIdentity
+          ? {
+              getContext: () => ({
+                page: { route: "/assistant", title: "智能助手", type: "assistant" },
+              }),
+            }
+          : {})}
         workspaceClassName="codex-workspace"
       />
     </div>
@@ -219,9 +257,14 @@ function SessionsRoute() {
   return <SessionsPage transport={transport} />;
 }
 
+function TokenUsageRoute() {
+  const { transport, isAdmin } = useAppOutletContext();
+  return <TokenUsagePage transport={transport} isAdmin={isAdmin} />;
+}
+
 function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
   const { transport, isAdmin } = useAppOutletContext();
-  if (page === "models") return <ModelsPage transport={transport} />;
+  if (page === "models") return <ModelsPage transport={transport} isAdmin={isAdmin} />;
   if (page === "mcp") return <McpPage transport={transport} isAdmin={isAdmin} />;
   return <PlatformExtensionsPage transport={transport} isAdmin={isAdmin} />;
 }
@@ -238,15 +281,22 @@ function AppLayout() {
     void fetch("/api/v1/identity", { credentials: "same-origin", signal: abort.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Authentication required.");
-        const value = await response.json() as { displayName?: unknown; isAdmin?: unknown };
-        if (typeof value.displayName !== "string" || typeof value.isAdmin !== "boolean") throw new Error("Invalid identity.");
+        const value = (await response.json()) as { displayName?: unknown; isAdmin?: unknown };
+        if (typeof value.displayName !== "string" || typeof value.isAdmin !== "boolean")
+          throw new Error("Invalid identity.");
         setIdentity({ displayName: value.displayName, isAdmin: value.isAdmin });
-      }).catch(() => { if (!abort.signal.aborted) setIdentityError(true); });
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setIdentityError(true);
+      });
     return () => abort.abort();
   }, []);
   const current = profileConfig[profile];
   const transport = useMemo(
-    () => new AssistantApiTransport({ getAccessCredential: () => externalIdentity ? "" : current.token }),
+    () =>
+      new AssistantApiTransport({
+        getAccessCredential: () => (externalIdentity ? "" : current.token),
+      }),
     [current.token],
   );
   const pathname = normalizePathname(location.pathname);
@@ -261,9 +311,18 @@ function AppLayout() {
     [transport, profile, current.object, identity],
   );
 
-  if (externalIdentity && !identity) return <Alert type={identityError ? "warning" : "info"}
-    title={identityError ? "请先登录业务系统，再刷新此页面。" : "正在验证登录身份…"}
-    action={identityError ? <a href={String(import.meta.env["VITE_IDENTITY_LOGIN_URL"] ?? "/")}>前往登录</a> : undefined} />;
+  if (externalIdentity && !identity)
+    return (
+      <Alert
+        type={identityError ? "warning" : "info"}
+        title={identityError ? "请先登录业务系统，再刷新此页面。" : "正在验证登录身份…"}
+        action={
+          identityError ? (
+            <a href={String(import.meta.env["VITE_IDENTITY_LOGIN_URL"] ?? "/")}>前往登录</a>
+          ) : undefined
+        }
+      />
+    );
 
   return (
     <ProLayout
@@ -292,17 +351,7 @@ function AppLayout() {
       contentStyle={
         isChatPage
           ? { padding: 0, height: "calc(100vh - 56px)", overflow: "hidden" }
-          : ["/models", "/mcp", "/platform-extensions"].includes(pathname)
-            ? {
-                height: "calc(100dvh - 56px)",
-                minHeight: 0,
-                margin: 0,
-                padding: "24px 24px 32px",
-                boxSizing: "border-box",
-                overflowY: "auto",
-                scrollbarGutter: "stable",
-              }
-            : { minHeight: "calc(100vh - 56px)" }
+          : { minHeight: "calc(100vh - 56px)" }
       }
       actionsRender={() => [
         <HeaderIdentity
@@ -326,6 +375,7 @@ export function App() {
         <Route path="/" element={<Navigate to="/assistant" replace />} />
         <Route path="/assistant" element={<AssistantRoute />} />
         <Route path="/sessions" element={<SessionsRoute />} />
+        <Route path="/token-usage" element={<TokenUsageRoute />} />
         <Route path="/models" element={<DeploymentRoute page="models" />} />
         <Route path="/mcp" element={<DeploymentRoute page="mcp" />} />
         <Route path="/platform-extensions" element={<DeploymentRoute page="extensions" />} />

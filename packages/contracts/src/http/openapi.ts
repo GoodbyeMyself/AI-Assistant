@@ -27,10 +27,39 @@ export const openApiDocument = {
       post: { summary: "Resolve an AG-UI interrupt and continue the governed run" },
     },
     "/api/v1/evidence/{referenceId}": { get: { summary: "Resolve evidence after authorization" } },
+    "/api/v1/models/configuration": {
+      get: { summary: "Administrator model configuration without credentials" },
+      post: { summary: "Create encrypted model configuration" },
+    },
+    "/api/v1/models/configuration/{id}": { put: { summary: "Update model configuration" } },
+    "/api/v1/models/configuration/{id}/test": {
+      post: { summary: "Test model connectivity and tool calling" },
+    },
+    "/api/v1/usage/tokens": {get:{summary:"Actual provider token usage; tenant admin or self scope, date/model/user filters"}},
     "/api/v1/models": { get: { summary: "List safe model metadata for this deployment" } },
-    "/api/v1/identity": { get: { summary: "Return the authenticated display identity and platform admin flag without credentials" } },
+    "/api/v1/identity": {
+      get: {
+        summary:
+          "Return the authenticated display identity and platform admin flag without credentials",
+      },
+    },
     "/api/v1/mcp/servers": { get: { summary: "List configured MCP server status" } },
     "/api/v1/mcp/tools": { get: { summary: "List approved MCP tools" } },
+    "/api/v1/mcp/connections": {
+      get: { summary: "Administrator connection registry" },
+      post: { summary: "Save a disabled MCP connection" },
+    },
+    "/api/v1/mcp/connections/{id}": {
+      put: { summary: "Edit MCP connection" },
+      delete: { summary: "Remove MCP connection, preserving business data" },
+    },
+    "/api/v1/mcp/connections/{id}/test": {
+      post: { summary: "Test connection and discover candidate tools without executing them" },
+    },
+    "/api/v1/mcp/connections/{id}/approval": {
+      post: { summary: "Approve an explicit tool subset and enable connection" },
+    },
+    "/api/v1/mcp/connections/{id}/state": { post: { summary: "Enable or disable connection" } },
     "/api/v1/platform/extensions": {
       get: { summary: "List approved Platform Extensions for administrators" },
     },

@@ -1,3 +1,14 @@
+import { UsageService } from "../modules/usage/usage-service.js";
+import {
+  MemoryUsageRepository,
+  PostgresUsageRepository,
+} from "../modules/usage/usage-repository.js";
+import { ChatOpenAI } from "@langchain/openai";
+import { ModelService } from "../modules/model/model-service.js";
+import {
+  MemoryModelRepository,
+  PostgresModelRepository,
+} from "../modules/model/model-repository.js";
 import type { AgentRuntimePolicyInput } from "@assistant/agent-runtime";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
 import type { StructuredToolInterface } from "@langchain/core/tools";
@@ -15,9 +26,18 @@ import { createAgentPlatformRuntime } from "./runtime-bootstrap.js";
 import { createPostgresStorage } from "./postgres-storage.js";
 import type { AgentStore } from "../modules/session/agent-store.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
+import { ServiceError } from "../shared/errors.js";
+import { DynamicMcpRuntime } from "./dynamic-mcp-runtime.js";
+import type { HttpMcpConfiguration, connectApprovedHttpMcps } from "./http-mcp-bootstrap.js";
+import { McpConnectionService } from "../modules/mcp/connection-service.js";
+import {
+  MemoryMcpConnectionRepository,
+  PostgresMcpConnectionRepository,
+} from "../modules/mcp/connection-repository.js";
 
 export async function createAgentApplication(options: {
-  model: BaseLanguageModel;
+  model?: BaseLanguageModel;
+  managedModels?: { environment: NodeJS.ProcessEnv };
   tools?: readonly StructuredToolInterface[];
   workspaceRoot?: string;
   skills?: string[];
@@ -35,6 +55,14 @@ export async function createAgentApplication(options: {
   databaseUrl?: string;
   identity?: EmbedIdentityProvider;
   resolveMcpEvidence?: ConfiguredMcpRuntime["resolveEvidence"];
+  managedMcp?: {
+    environment: NodeJS.ProcessEnv;
+    seed: () => HttpMcpConfiguration | undefined;
+    credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
+  };
+  dynamicMcp?: ConfiguredMcpRuntime & {
+    snapshot(): Promise<{ tools: readonly StructuredToolInterface[]; version: string }>;
+  };
 }) {
   const modelConfig = options.modelConfig ?? {
     id: "default",
@@ -52,9 +80,60 @@ export async function createAgentApplication(options: {
   const store: AgentStore =
     storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
   const checkpointer = storage?.checkpointer ?? new MemorySaver();
+  let managedRuntime: DynamicMcpRuntime | undefined;
   try {
+    const usage = new UsageService(
+      storage ? new PostgresUsageRepository(storage.store.pool) : new MemoryUsageRepository(),
+    );
+    await usage.initialize();
+    const models = options.managedModels
+      ? new ModelService(
+          storage ? new PostgresModelRepository(storage.store.pool) : new MemoryModelRepository(),
+          options.managedModels.environment,
+        )
+      : undefined;
+    await models?.initialize();
+    if (models) {
+      models.isInUse = (id) => store.hasUnfinishedModelRuns(id);
+      models.usageForTest = (model, principal) =>
+        usage.collector({
+          tenantId: principal.tenantId,
+          userId: principal.id,
+          userName: principal.displayName,
+          source: "connection-test",
+          modelId: model.id,
+          modelVersion: model.id + "@" + model.version,
+          modelName: model.name,
+          provider: model.provider,
+          model: model.model,
+        });
+    }
+    if (!models && !options.model)
+      throw new Error("A model or managed model registry is required.");
+    // Bootstrap only: actual managed runs must resolve an enabled persisted model before execution.
+    const bootstrapModel =
+      options.model ??
+      new ChatOpenAI({ apiKey: "configuration-required", model: "configuration-required" });
+    let mcpManagement: McpConnectionService | undefined;
+    if (options.managedMcp) {
+      mcpManagement = new McpConnectionService(
+        storage
+          ? new PostgresMcpConnectionRepository(storage.store.pool)
+          : new MemoryMcpConnectionRepository(),
+        options.managedMcp.environment,
+        options.managedMcp.seed,
+      );
+      await mcpManagement.initialize();
+      const management = mcpManagement;
+      managedRuntime = new DynamicMcpRuntime(
+        () => management.runtimeConfiguration(),
+        options.managedMcp.credentialFor,
+      );
+      management.statusProvider = () => managedRuntime!.serverStatuses;
+    }
+    const dynamicMcp = managedRuntime ?? options.dynamicMcp;
     const boot = createAgentPlatformRuntime({
-      model: options.model,
+      model: bootstrapModel,
       checkpointer,
       ...(options.tools === undefined ? {} : { tools: options.tools }),
       ...(options.workspaceRoot === undefined ? {} : { workspaceRoot: options.workspaceRoot }),
@@ -66,6 +145,45 @@ export async function createAgentApplication(options: {
       boot.agent as unknown as StreamingAgent,
       store,
       boot.runtimePolicy,
+      dynamicMcp === undefined && models === undefined
+        ? undefined
+        : async (run, principal) => {
+            const model = models?.modelForVersion(run.modelConfigVersion) ?? bootstrapModel;
+            const snapshot = dynamicMcp
+              ? await dynamicMcp.snapshot()
+              : { tools: [], version: "none" };
+            if (run.resumedFromRunId) {
+              const previous = await store.requireRun(run.resumedFromRunId, principal);
+              if (previous.mcpConfigVersion !== snapshot.version)
+                throw new ServiceError(
+                  "MCP_CONFIGURATION_CHANGED",
+                  "MCP 配置或可用工具已变化，请重新发起操作并确认。",
+                  409,
+                );
+            }
+            await store.setRunMcpConfigVersion(run.id, snapshot.version);
+            const tools = [...(options.tools ?? []), ...snapshot.tools];
+            if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
+              throw new Error("Configured Tool names conflict.");
+            return createAgentPlatformRuntime({ ...options, model, tools, checkpointer })
+              .agent as unknown as StreamingAgent;
+          },
+      (run, principal) => {
+        const model = models?.describeVersion(run.modelConfigVersion);
+        return usage.collector({
+          tenantId: principal.tenantId,
+          userId: principal.id,
+          userName: principal.displayName,
+          sessionId: run.sessionId,
+          runId: run.id,
+          source: "conversation",
+          modelId: model?.id ?? modelConfig.id,
+          modelVersion: run.modelConfigVersion,
+          modelName: model?.name ?? modelConfig.model,
+          provider: model?.provider ?? modelConfig.provider,
+          model: model?.model ?? modelConfig.model,
+        });
+      },
     );
     const service = new AgentService(
       store,
@@ -73,30 +191,46 @@ export async function createAgentApplication(options: {
       runner,
       {
         models: [{ ...modelConfig, enabled: true }],
-        mcpServers: options.mcpServers ?? [],
-        mcpTools: options.mcpTools ?? [],
+        get mcpServers() {
+          return dynamicMcp?.serverStatuses ?? options.mcpServers ?? [];
+        },
+        get mcpTools() {
+          return dynamicMcp?.toolStatuses ?? options.mcpTools ?? [];
+        },
         platformExtensions: options.platformExtensions ?? [],
       },
-      options.resolveMcpEvidence,
+      managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence,
+      models,
     );
     const identity = options.identity ?? new MockIdentityProvider();
     const embedTickets = new EmbedTicketService(identity);
-    const handler = createApiHandler({ identity, service, embedTickets });
+    const handler = createApiHandler({
+      identity,
+      service,
+      embedTickets,
+      usage,
+      ...(mcpManagement ? { mcpManagement } : {}),
+    });
     return Promise.resolve({
       ...boot,
       checkpointer,
       dispose: async () => {
         await runner.close();
+        await managedRuntime?.close();
         await storage?.close();
       },
       embedTickets,
       handler,
       identity,
       runner,
+      mcpManagement,
+      usage,
+      models,
       service,
       store,
     });
   } catch (error) {
+    await managedRuntime?.close();
     await storage?.close();
     throw error;
   }

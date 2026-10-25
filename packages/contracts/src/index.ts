@@ -25,3 +25,21 @@ export {
 } from "./sse/assistant-events.js";
 export * from "./ag-ui/index.js";
 export { openApiDocument } from "./http/openapi.js";
+export type {
+  McpApprovalDto,
+  McpAuthProfileDto,
+  McpConnectionInput,
+  McpConnectionDto,
+  McpConfigurationDto,
+  McpDiscoveryDto,
+} from "./http/mcp-management.js";
+
+export type { ModelDto, ModelInput, ModelConfigurationDto } from "./http/model-management.js";
+
+export type {
+  TokenUsageTotals,
+  TokenUsageGroup,
+  TokenUsageCall,
+  TokenUsageQuery,
+  TokenUsageReport,
+} from "./http/token-usage.js";

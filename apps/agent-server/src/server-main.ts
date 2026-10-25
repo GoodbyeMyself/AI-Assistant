@@ -1,5 +1,4 @@
-import { ChatOpenAI } from "@langchain/openai";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   loadApprovedPlatformExtensions,
   readPlatformExtensionDeploymentConfig,
@@ -13,10 +12,7 @@ import {
 } from "./composition/mcp-bootstrap.js";
 import { importInstalledPlatformExtension } from "./composition/platform-extension-bootstrap.js";
 import { createNodeHttpServer } from "./http/node-http.js";
-import {
-  connectApprovedHttpMcps,
-  readHttpMcpDeploymentConfig,
-} from "./composition/http-mcp-bootstrap.js";
+import { readHttpMcpDeploymentConfig } from "./composition/http-mcp-bootstrap.js";
 import { HttpProfileIdentityProvider } from "./modules/identity/http-profile-identity.js";
 
 function envValue(name: string): string | undefined {
@@ -24,54 +20,35 @@ function envValue(name: string): string | undefined {
   return value === undefined || value.length === 0 ? undefined : value;
 }
 
-const deepSeekKey = envValue("DEEPSEEK_API_KEY");
-const apiKey = deepSeekKey ?? envValue("OPENAI_API_KEY");
-if (apiKey === undefined) throw new Error("DEEPSEEK_API_KEY or OPENAI_API_KEY is required.");
-const baseURL = envValue("DEEPSEEK_BASE_URL");
-const modelName =
-  envValue("MODEL_NAME") ?? (deepSeekKey === undefined ? "gpt-5-mini" : "deepseek-chat");
 const port = Number(process.env["SERVER_PORT"] ?? "3000");
 const host = process.env["SERVER_HOST"] ?? "127.0.0.1";
 if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   throw new Error("SERVER_PORT must be an integer between 1 and 65535.");
 }
-const model = new ChatOpenAI({
-  apiKey,
-  model: modelName,
-  temperature: 0,
-  maxTokens: 2_048,
-  maxRetries: 1,
-  timeout: 30_000,
-  streamUsage: false,
-  ...(deepSeekKey === undefined ? {} : { modelKwargs: { thinking: { type: "disabled" } } }),
-  ...(baseURL === undefined ? {} : { configuration: { baseURL } }),
-});
 const developmentMcpConfig = readDevelopmentMcpDeploymentConfig(process.env, process.execPath);
 const httpMcpFile = envValue("MCP_HTTP_CONFIG_FILE");
 if (httpMcpFile !== undefined && envValue("MCP_HTTP_SERVERS") !== undefined)
   throw new Error("Use either MCP_HTTP_CONFIG_FILE or MCP_HTTP_SERVERS.");
-const httpMcpConfig = readHttpMcpDeploymentConfig(
-  httpMcpFile === undefined
-    ? process.env
-    : { ...process.env, MCP_HTTP_SERVERS: readFileSync(httpMcpFile, "utf8") },
-);
-if (developmentMcpConfig !== undefined && httpMcpConfig !== undefined)
+const hasHttpMcpConfig = httpMcpFile !== undefined || envValue("MCP_HTTP_SERVERS") !== undefined;
+const loadHttpMcpConfig = () => {
+  if (httpMcpFile !== undefined && !existsSync(httpMcpFile)) return undefined;
+  const raw =
+    httpMcpFile === undefined ? process.env["MCP_HTTP_SERVERS"] : readFileSync(httpMcpFile, "utf8");
+  if (raw && Buffer.byteLength(raw, "utf8") > 1048576)
+    throw new Error("MCP configuration is too large.");
+  return readHttpMcpDeploymentConfig({ ...process.env, MCP_HTTP_SERVERS: raw });
+};
+if (developmentMcpConfig !== undefined && hasHttpMcpConfig)
   throw new Error("Configure either stdio or HTTP MCP, not both.");
-const mcpConfig = httpMcpConfig ?? developmentMcpConfig;
 const identityFile = envValue("IDENTITY_HTTP_CONFIG_FILE");
 const identity =
   identityFile === undefined
     ? undefined
     : new HttpProfileIdentityProvider(JSON.parse(readFileSync(identityFile, "utf8")));
 const mcpRuntime =
-  httpMcpConfig !== undefined
-    ? await connectApprovedHttpMcps(
-        httpMcpConfig,
-        identity === undefined ? undefined : (context) => identity.credentialFor(context),
-      )
-    : developmentMcpConfig === undefined
-      ? undefined
-      : await connectApprovedDevelopmentMcps(developmentMcpConfig);
+  developmentMcpConfig === undefined
+    ? undefined
+    : await connectApprovedDevelopmentMcps(developmentMcpConfig);
 const extensionConfig = readPlatformExtensionDeploymentConfig(process.env);
 const extensionRuntime =
   extensionConfig === undefined
@@ -97,11 +74,25 @@ const skillPermissions: readonly FilesystemPermission[] = [
   { operations: ["write"], paths: ["/**"], mode: "deny" },
 ];
 const application = await createAgentApplication({
+  ...(developmentMcpConfig === undefined
+    ? {
+        managedMcp: {
+          environment: process.env,
+          seed: loadHttpMcpConfig,
+          ...(identity
+            ? {
+                credentialFor: (context: Parameters<typeof identity.credentialFor>[0]) =>
+                  identity.credentialFor(context),
+              }
+            : {}),
+        },
+      }
+    : {}),
   ...(identity === undefined ? {} : { identity }),
   ...(mcpRuntime?.resolveEvidence === undefined
     ? {}
     : { resolveMcpEvidence: mcpRuntime.resolveEvidence }),
-  model,
+  managedModels: { environment: process.env },
   ...(envValue("DATABASE_URL") === undefined ? {} : { databaseUrl: envValue("DATABASE_URL")! }),
   ...(tools.length === 0 ? {} : { tools }),
   ...(mcpRuntime === undefined
@@ -115,12 +106,6 @@ const application = await createAgentApplication({
         skills: [...extensionRuntime.skills],
         permissions: skillPermissions,
       }),
-  modelConfig: {
-    id: "default",
-    provider: deepSeekKey === undefined ? "openai" : "deepseek",
-    model: modelName,
-    version: "1",
-  },
 }).catch(async (error: unknown) => {
   await Promise.all([mcpRuntime?.close(), extensionRuntime?.close()]);
   throw error;
@@ -147,9 +132,11 @@ server.once("error", (error) => {
 server.listen(port, host, () =>
   console.log(
     `Agent Server listening for deployment '${process.env["DEPLOYMENT_ID"] ?? "local"}' on http://${host}:${port}` +
-      (mcpConfig === undefined
-        ? " without MCP Servers"
-        : ` with MCP Servers '${mcpConfig.servers.map((server) => server.serverId).join(", ")}'`) +
+      (application.mcpManagement !== undefined
+        ? " with administrator-managed MCP connections"
+        : mcpRuntime === undefined
+          ? " without MCP Servers"
+          : " with configuration-managed MCP connections") +
       (extensionConfig === undefined
         ? " without Platform Extensions"
         : ` with Platform Extensions '${extensionConfig.map((item) => item.approval.id).join(", ")}'`),

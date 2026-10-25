@@ -25,9 +25,9 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
     "test:identity-http": "pnpm --filter @assistant/agent-server... build && node --test tests/identity/http-profile-identity.test.mjs",
-    "test": "pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike",
+    "test": "pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage",
     "test:postgres": "pnpm --filter @assistant/agent-server... build && node --env-file=deploy/.env.local --test tests/postgres/persistence.test.mjs",
-    "test:mcp-1": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/client-runtime.test.mjs tests/mcp-1/agent-server-mcp-config.test.mjs tests/mcp-1/write-approval.test.mjs tests/mcp-1/query-evidence.test.mjs",
+    "test:mcp-1": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/client-runtime.test.mjs tests/mcp-1/agent-server-mcp-config.test.mjs tests/mcp-1/write-approval.test.mjs tests/mcp-1/query-evidence.test.mjs tests/mcp-1/dynamic-runtime.test.mjs tests/mcp-1/connection-management.test.mjs",
     "test:mcp-http": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/http-runtime.test.mjs",
     "test:mcp-1:stdio": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/stdio-integration.test.mjs",
     "test:mcp-1:stdio:multi": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/multi-stdio-integration.test.mjs",
@@ -41,7 +41,9 @@
     "serve:ag-ui-hitl-fixture": "pnpm --filter @assistant/agent-server... build && node tests/ag-ui-hitl/browser-fixture-server.mjs",
     "test:ag-ui-chat-core": "pnpm --filter @assistant/assistant-ui... build && node --test tests/ag-ui-chat-core/chat-store.test.mjs",
     "test:copilotkit-spike": "pnpm --filter @assistant/agent-server... --filter @assistant/copilotkit-shell-spike build && node --test apps/copilotkit-shell-spike/tests/http-agent.test.mjs",
-    "typecheck": "pnpm build && pnpm -r --if-present typecheck"
+    "typecheck": "pnpm build && pnpm -r --if-present typecheck",
+    "test:models": "pnpm --filter @assistant/agent-server... build && node --test tests/models/model-management.test.mjs",
+    "test:usage": "pnpm --filter @assistant/agent-server... build && node --test tests/usage/token-usage.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.2",

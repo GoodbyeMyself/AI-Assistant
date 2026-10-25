@@ -6,12 +6,13 @@ services:
     environment:
       DATABASE_URL: postgresql://assistant:${POSTGRES_PASSWORD:?Initialize the local environment first}@postgres:5432/assistant
       ASSISTANT_LOCAL_DEMO: "true"
-      MCP_DELEGATION_SECRET: ${MCP_DELEGATION_SECRET:?Initialize the local environment first}
-      MCP_HTTP_CONFIG_FILE: /opt/assistant/local-mcp-approval.json
+      MCP_DELEGATION_SECRET: ${MCP_DELEGATION_SECRET:-}
+      MCP_HTTP_CONFIG_FILE: /opt/assistant/mcp/servers.json
+      MCP_AUTH_PROFILES: ${MCP_AUTH_PROFILES:-[]}
       IDENTITY_HTTP_CONFIG_FILE: /opt/assistant/identity-http.json
       PLATFORM_EXTENSIONS: ${PLATFORM_EXTENSIONS:?Initialize the approved platform extensions first}
     volumes:
-      - ./out/local-mcp-approval.json:/opt/assistant/local-mcp-approval.json:ro
+      - ./mcp:/opt/assistant/mcp:ro
       - ./identity-http.local.json:/opt/assistant/identity-http.json:ro
     depends_on:
       postgres:

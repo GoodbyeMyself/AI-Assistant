@@ -19,6 +19,7 @@ export interface SessionRecord {
   readonly tenantId: string;
   readonly threadId: string;
   title: string;
+  modelId?: string;
   readonly mode: "assistant" | "standalone";
   status: "active" | "archived" | "deleted";
   readonly createdAt: string;
@@ -34,6 +35,7 @@ export interface RunRecord {
   readonly modelConfigVersion: string;
   status: "queued" | "running" | "interrupted" | "completed" | "failed" | "cancelled";
   errorCode?: string;
+  mcpConfigVersion?: string;
   readonly resumedFromRunId?: string;
   readonly interruptId?: string;
   readonly createdAt: string;
@@ -106,6 +108,7 @@ export class InMemoryAgentStore {
     principal: VerifiedPrincipal,
     mode: SessionRecord["mode"],
     title?: string,
+    modelId?: string,
   ): SessionRecord {
     const id = randomUUID();
     const record: SessionRecord = {
@@ -116,6 +119,7 @@ export class InMemoryAgentStore {
       title: title ?? "New conversation",
       mode,
       status: "active",
+      ...(modelId === undefined ? {} : { modelId }),
       createdAt: new Date().toISOString(),
     };
     this.#sessions.set(id, record);
@@ -148,12 +152,29 @@ export class InMemoryAgentStore {
   patchSession(
     id: string,
     principal: VerifiedPrincipal,
-    patch: { title?: string; archived?: boolean },
+    patch: { title?: string; archived?: boolean; modelId?: string },
   ): SessionRecord {
     const session = this.requireSession(id, principal);
+    if (patch.modelId !== undefined) {
+      if (
+        this.#activeRuns.has(id) ||
+        [...this.#interrupts.values()].some((i) => i.sessionId === id && i.status === "pending")
+      )
+        throw new ServiceError("RUN_CONFLICT", "执行或二次确认期间不能切换模型。", 409);
+      session.modelId = patch.modelId;
+    }
     if (patch.title !== undefined) session.title = patch.title;
     if (patch.archived !== undefined) session.status = patch.archived ? "archived" : "active";
     return structuredClone(session);
+  }
+
+  hasUnfinishedModelRuns(modelId: string): boolean {
+    return [...this.#runs.values()].some(
+      (run) =>
+        run.modelConfigVersion.startsWith(modelId + "@") &&
+        (["queued", "running"].includes(run.status) ||
+          [...this.#interrupts.values()].some((i) => i.runId === run.id && i.status === "pending")),
+    );
   }
 
   deleteSession(id: string, principal: VerifiedPrincipal): void {
@@ -166,8 +187,12 @@ export class InMemoryAgentStore {
     contextSnapshotId: string;
     clientRequestId: string;
     message: string;
+    modelConfigVersion?: string;
+    expectedModelId?: string;
   }): { run: RunRecord; created: boolean } {
     const session = this.requireSession(input.sessionId, input.principal);
+    if (input.expectedModelId !== undefined && input.expectedModelId !== (session.modelId ?? ""))
+      throw new ServiceError("MODEL_CONFIGURATION_CONFLICT", "会话模型已变化，请刷新后重试。", 409);
     if (session.status !== "active")
       throw new ServiceError("SESSION_NOT_ACTIVE", "Session is not active.", 409);
     this.requireSnapshot(input.contextSnapshotId, input.principal);
@@ -195,7 +220,7 @@ export class InMemoryAgentStore {
       contextSnapshotId: input.contextSnapshotId,
       clientRequestId: input.clientRequestId,
       message: input.message,
-      modelConfigVersion: this.modelConfigVersion,
+      modelConfigVersion: input.modelConfigVersion ?? this.modelConfigVersion,
       status: "queued",
       createdAt: new Date().toISOString(),
     };
@@ -480,6 +505,12 @@ export class InMemoryAgentStore {
       evidence: structuredClone(evidence),
       createdAt: new Date().toISOString(),
     });
+  }
+
+  setRunMcpConfigVersion(id: string, version: string): void {
+    const run = this.#runs.get(id);
+    if (!run) throw notFound();
+    run.mcpConfigVersion = version;
   }
 
   getEvidence(referenceId: string, principal: VerifiedPrincipal) {

@@ -1,0 +1,43 @@
+.token-usage-page {
+  padding-bottom: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.token-usage-filters {
+  gap: 16px 0;
+  margin-bottom: 16px;
+}
+.token-usage-metric {
+  height: 100%;
+}
+.token-usage-caption {
+  color: #595959;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.token-usage-chart {
+  overflow-x: auto;
+  min-height: 232px;
+}
+.token-usage-chart:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+.token-usage-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.token-usage-dot-input {
+  background: #1677ff;
+}
+.token-usage-dot-output {
+  background: #13a8a8;
+}
+@media (max-width: 600px) {
+  .token-usage-filters .ant-form-item {
+    margin-inline-end: 0;
+    width: 100%;
+  }
+}

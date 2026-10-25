@@ -1,0 +1,10 @@
+[
+  {
+    "serverId": "business-mcp",
+    "enabled": false,
+    "endpoint": "https://mcp.example.com/mcp",
+    "allowedHosts": ["mcp.example.com"],
+    "authentication": "none",
+    "approvals": []
+  }
+]

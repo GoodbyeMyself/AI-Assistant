@@ -6,11 +6,20 @@ import {
   type AssistantEvent,
   type AssistantView,
   type ResumeRunRequest,
+  type McpConfigurationDto,
+  type McpConnectionInput,
+  type McpDiscoveryDto,
+  type ModelDto,
+  type ModelInput,
+  type ModelConfigurationDto,
+  type TokenUsageQuery,
+  type TokenUsageReport,
 } from "@assistant/contracts";
 
 export interface SessionDto {
   id: string;
   title: string;
+  modelId?: string;
   mode: "assistant" | "standalone";
   status: "active" | "archived" | "deleted";
   createdAt: string;
@@ -88,8 +97,16 @@ export interface AssistantTransportOptions {
 /** Chat Shell 所需的最小端口；管理页面 API 不进入该边界。 */
 export interface ChatAgentPort<TEvent> {
   listSessions(): Promise<{ items: SessionDto[] }>;
-  createSession(input: { title?: string; mode: "assistant" | "standalone" }): Promise<SessionDto>;
-  updateSession(id: string, input: { title?: string; archived?: boolean }): Promise<SessionDto>;
+  listModels?(): Promise<{ items: ModelDto[] }>;
+  createSession(input: {
+    title?: string;
+    modelId?: string;
+    mode: "assistant" | "standalone";
+  }): Promise<SessionDto>;
+  updateSession(
+    id: string,
+    input: { title?: string; archived?: boolean; modelId?: string },
+  ): Promise<SessionDto>;
   deleteSession(id: string): Promise<void>;
   listMessages(sessionId: string): Promise<MessageListDto>;
   createContextSnapshot(
@@ -132,11 +149,18 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     return this.#request("/sessions");
   }
 
-  createSession(input: { title?: string; mode: "assistant" | "standalone" }): Promise<SessionDto> {
+  createSession(input: {
+    title?: string;
+    modelId?: string;
+    mode: "assistant" | "standalone";
+  }): Promise<SessionDto> {
     return this.#request("/sessions", { method: "POST", body: JSON.stringify(input) });
   }
 
-  updateSession(id: string, input: { title?: string; archived?: boolean }): Promise<SessionDto> {
+  updateSession(
+    id: string,
+    input: { title?: string; archived?: boolean; modelId?: string },
+  ): Promise<SessionDto> {
     return this.#request(`/sessions/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify(input),
@@ -191,12 +215,82 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     return this.#request(`/evidence/${encodeURIComponent(referenceId)}`);
   }
 
-  listModels(): Promise<{ items: JsonObject[] }> {
+  getTokenUsage(query: TokenUsageQuery = {}): Promise<TokenUsageReport> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined) params.set(key, String(value));
+    return this.#request("/usage/tokens?" + params.toString());
+  }
+
+  listModels(): Promise<{ items: ModelDto[] }> {
     return this.#request("/models");
   }
 
+  getModelConfiguration(): Promise<ModelConfigurationDto> {
+    return this.#request("/models/configuration");
+  }
+  saveModel(input: ModelInput, edit = false): Promise<ModelConfigurationDto> {
+    return this.#request(
+      "/models/configuration" + (edit ? "/" + encodeURIComponent(input.id) : ""),
+      { method: edit ? "PUT" : "POST", body: JSON.stringify(input) },
+    );
+  }
+  testModel(id: string, revision: number): Promise<{ ok: boolean; message: string }> {
+    return this.#request("/models/configuration/" + encodeURIComponent(id) + "/test", {
+      method: "POST",
+      body: JSON.stringify({ revision }),
+    });
+  }
   listMcpServers(): Promise<{ items: JsonObject[] }> {
     return this.#request("/mcp/servers");
+  }
+
+  getMcpConfiguration(): Promise<McpConfigurationDto> {
+    return this.#request("/mcp/connections");
+  }
+
+  saveMcpConnection(input: McpConnectionInput, edit = false): Promise<McpConfigurationDto> {
+    return this.#request(
+      `/mcp/connections${edit ? `/${encodeURIComponent(input.serverId)}` : ""}`,
+      { method: edit ? "PUT" : "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  testMcpConnection(serverId: string, revision: number): Promise<McpDiscoveryDto> {
+    return this.#request(`/mcp/connections/${encodeURIComponent(serverId)}/test`, {
+      method: "POST",
+      body: JSON.stringify({ revision }),
+    });
+  }
+
+  approveMcpTools(
+    serverId: string,
+    revision: number,
+    discoveryId: string,
+    toolNames: string[],
+  ): Promise<McpConfigurationDto> {
+    return this.#request(`/mcp/connections/${encodeURIComponent(serverId)}/approval`, {
+      method: "POST",
+      body: JSON.stringify({ revision, discoveryId, toolNames }),
+    });
+  }
+
+  setMcpConnectionEnabled(
+    serverId: string,
+    revision: number,
+    enabled: boolean,
+  ): Promise<McpConfigurationDto> {
+    return this.#request(`/mcp/connections/${encodeURIComponent(serverId)}/state`, {
+      method: "POST",
+      body: JSON.stringify({ revision, enabled }),
+    });
+  }
+
+  removeMcpConnection(serverId: string, revision: number): Promise<McpConfigurationDto> {
+    return this.#request(`/mcp/connections/${encodeURIComponent(serverId)}`, {
+      method: "DELETE",
+      body: JSON.stringify({ revision }),
+    });
   }
 
   listMcpTools(): Promise<{ items: JsonObject[] }> {
@@ -367,11 +461,18 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
   constructor(private readonly transport: AssistantApiTransport) {}
 
+  listModels(): Promise<{ items: ModelDto[] }> {
+    return this.transport.listModels();
+  }
+
   listSessions(): Promise<{ items: SessionDto[] }> {
     return this.transport.listSessions();
   }
 
-  updateSession(id: string, input: { title?: string; archived?: boolean }): Promise<SessionDto> {
+  updateSession(
+    id: string,
+    input: { title?: string; archived?: boolean; modelId?: string },
+  ): Promise<SessionDto> {
     return this.transport.updateSession(id, input);
   }
 
@@ -379,7 +480,11 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
     return this.transport.deleteSession(id);
   }
 
-  createSession(input: { title?: string; mode: "assistant" | "standalone" }): Promise<SessionDto> {
+  createSession(input: {
+    title?: string;
+    modelId?: string;
+    mode: "assistant" | "standalone";
+  }): Promise<SessionDto> {
     return this.transport.createSession(input);
   }
 

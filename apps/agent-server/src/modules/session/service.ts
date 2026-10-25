@@ -6,6 +6,7 @@ import {
   resumeRunRequestSchema,
 } from "@assistant/contracts";
 
+import type { ModelService } from "../model/model-service.js";
 import type { ContextService } from "../context/context-service.js";
 import { ServiceError } from "../../shared/errors.js";
 import type { AgentRunner } from "./runner.js";
@@ -38,6 +39,7 @@ export class AgentService {
       query: McpEvidenceQuery,
       principal: VerifiedPrincipal,
     ) => Promise<Record<string, unknown>>,
+    readonly models?: ModelService,
   ) {}
 
   async resolveEvidence(referenceId: string, principal: VerifiedPrincipal) {
@@ -80,12 +82,17 @@ export class AgentService {
 
   createSession(body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(createSessionRequestSchema, body);
-    return this.store.createSession(principal, input.mode, input.title);
+    const modelId =
+      input.modelId ?? this.models?.list(principal).items.find((m) => m.isDefault)?.id;
+    if (modelId) this.models?.select(modelId);
+    return this.store.createSession(principal, input.mode, input.title, modelId);
   }
 
   patchSession(id: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(patchSessionRequestSchema, body);
+    if (input.modelId) this.models?.select(input.modelId);
     return this.store.patchSession(id, principal, {
+      ...(input.modelId === undefined ? {} : { modelId: input.modelId }),
       ...(input.title === undefined ? {} : { title: input.title }),
       ...(input.archived === undefined ? {} : { archived: input.archived }),
     });
@@ -93,13 +100,22 @@ export class AgentService {
 
   async createRun(sessionId: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(createRunRequestSchema, body);
-    const result = await this.store.createRun({ principal, sessionId, ...input });
+    const session = await this.store.requireSession(sessionId, principal);
+    const binding = this.models
+      ? {
+          modelConfigVersion: this.models.version(session.modelId),
+          expectedModelId: session.modelId ?? "",
+        }
+      : {};
+    const result = await this.store.createRun({ principal, sessionId, ...input, ...binding });
     if (result.created) this.runner.start(result.run, principal);
     return result.run;
   }
 
   async resumeRun(runId: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(resumeRunRequestSchema, body);
+    const previous = await this.store.requireRun(runId, principal);
+    this.models?.modelForVersion(previous.modelConfigVersion);
     const result = await this.store.createResumeRun({
       principal,
       interruptedRunId: runId,

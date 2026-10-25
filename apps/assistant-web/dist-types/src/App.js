@@ -1,15 +1,23 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { TokenUsagePage } from "./TokenUsagePage.js";
 import { ModelsPage, McpPage, PlatformExtensionsPage } from "./RuntimePages.js";
 import { assistantAppName } from "./brand.js";
 import { AgUiChatAgentPort, AssistantApiTransport, } from "@assistant/assistant-transport";
-import { AssistantBrandIcon, ChatWorkspace, SessionActionDialog } from "@assistant/assistant-ui";
-import { AppstoreOutlined, ApiOutlined, HomeOutlined, MessageOutlined, SettingOutlined } from "@ant-design/icons";
+import { AssistantBrandIcon, ChatWorkspace, SessionActionDialog, } from "@assistant/assistant-ui";
+import { AppstoreOutlined, ApiOutlined, HomeOutlined, MessageOutlined, SettingOutlined, } from "@ant-design/icons";
 import { PageContainer, ProCard, ProLayout } from "@ant-design/pro-components";
 import { Alert, Button, Select, Space, Table } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useOutletContext, } from "react-router-dom";
 const externalIdentity = import.meta.env["VITE_IDENTITY_MODE"] === "external";
-const PAGE_PATHS = ["/assistant", "/sessions", "/models", "/mcp", "/platform-extensions"];
+const PAGE_PATHS = [
+    "/assistant",
+    "/sessions",
+    "/models",
+    "/token-usage",
+    "/mcp",
+    "/platform-extensions",
+];
 const profileConfig = {
     "user-a": {
         token: "mock-token-user-a",
@@ -33,6 +41,7 @@ const shellRoute = {
         { path: "/assistant", name: "智能对话", icon: _jsx(HomeOutlined, {}) },
         { path: "/sessions", name: "会话管理", icon: _jsx(MessageOutlined, {}) },
         { path: "/models", name: "模型配置", icon: _jsx(SettingOutlined, {}) },
+        { path: "/token-usage", name: "Token 用量", icon: _jsx(AppstoreOutlined, {}) },
         { path: "/mcp", name: "MCP 管理", icon: _jsx(ApiOutlined, {}) },
         { path: "/platform-extensions", name: "平台扩展", icon: _jsx(AppstoreOutlined, {}) },
     ],
@@ -46,7 +55,9 @@ function SessionsPage({ transport }) {
     const [sessions, setSessions] = useState([]);
     const [sessionAction, setSessionAction] = useState();
     const [error, setError] = useState();
-    const load = () => void transport.listSessions().then((result) => setSessions(result.items))
+    const load = () => void transport
+        .listSessions()
+        .then((result) => setSessions(result.items))
         .catch(() => setError("无法加载会话，请稍后重试。"));
     useEffect(load, [transport]);
     return (_jsx(PageContainer, { header: {
@@ -68,7 +79,7 @@ function SessionsPage({ transport }) {
                             },
                         ] }) }), sessionAction !== undefined && (_jsx(SessionActionDialog, { action: sessionAction, onClose: () => setSessionAction(undefined), onRename: async (id, title) => {
                         const updated = await transport.updateSession(id, { title });
-                        setSessions((current) => current.map((session) => session.id === id ? updated : session));
+                        setSessions((current) => current.map((session) => (session.id === id ? updated : session)));
                     }, onDelete: async (id) => {
                         await transport.deleteSession(id);
                         setSessions((current) => current.filter((session) => session.id !== id));
@@ -85,7 +96,13 @@ function HeaderIdentity({ externalIdentity, identityDisplayName, profile, onProf
 }
 function AssistantChatPage({ transport, selectedObject, profileKey, }) {
     const chatTransport = useMemo(() => new AgUiChatAgentPort(transport), [transport]);
-    return (_jsx("div", { className: "assistant-web-chat-host", children: _jsx(ChatWorkspace, { transport: chatTransport, ...(selectedObject === undefined ? {} : { selectedObject }), ...(externalIdentity ? { getContext: () => ({ page: { route: "/assistant", title: "智能助手", type: "assistant" } }) } : {}), workspaceClassName: "codex-workspace" }, profileKey) }));
+    return (_jsx("div", { className: "assistant-web-chat-host", children: _jsx(ChatWorkspace, { transport: chatTransport, ...(selectedObject === undefined ? {} : { selectedObject }), ...(externalIdentity
+                ? {
+                    getContext: () => ({
+                        page: { route: "/assistant", title: "智能助手", type: "assistant" },
+                    }),
+                }
+                : {}), workspaceClassName: "codex-workspace" }, profileKey) }));
 }
 function useAppOutletContext() {
     const context = useOutletContext();
@@ -102,10 +119,14 @@ function SessionsRoute() {
     const { transport } = useAppOutletContext();
     return _jsx(SessionsPage, { transport: transport });
 }
+function TokenUsageRoute() {
+    const { transport, isAdmin } = useAppOutletContext();
+    return _jsx(TokenUsagePage, { transport: transport, isAdmin: isAdmin });
+}
 function DeploymentRoute({ page }) {
     const { transport, isAdmin } = useAppOutletContext();
     if (page === "models")
-        return _jsx(ModelsPage, { transport: transport });
+        return _jsx(ModelsPage, { transport: transport, isAdmin: isAdmin });
     if (page === "mcp")
         return _jsx(McpPage, { transport: transport, isAdmin: isAdmin });
     return _jsx(PlatformExtensionsPage, { transport: transport, isAdmin: isAdmin });
@@ -124,16 +145,21 @@ function AppLayout() {
             .then(async (response) => {
             if (!response.ok)
                 throw new Error("Authentication required.");
-            const value = await response.json();
+            const value = (await response.json());
             if (typeof value.displayName !== "string" || typeof value.isAdmin !== "boolean")
                 throw new Error("Invalid identity.");
             setIdentity({ displayName: value.displayName, isAdmin: value.isAdmin });
-        }).catch(() => { if (!abort.signal.aborted)
-            setIdentityError(true); });
+        })
+            .catch(() => {
+            if (!abort.signal.aborted)
+                setIdentityError(true);
+        });
         return () => abort.abort();
     }, []);
     const current = profileConfig[profile];
-    const transport = useMemo(() => new AssistantApiTransport({ getAccessCredential: () => externalIdentity ? "" : current.token }), [current.token]);
+    const transport = useMemo(() => new AssistantApiTransport({
+        getAccessCredential: () => (externalIdentity ? "" : current.token),
+    }), [current.token]);
     const pathname = normalizePathname(location.pathname);
     const isChatPage = pathname === "/assistant";
     const outletContext = useMemo(() => ({
@@ -143,27 +169,17 @@ function AppLayout() {
         selectedObject: externalIdentity ? undefined : current.object,
     }), [transport, profile, current.object, identity]);
     if (externalIdentity && !identity)
-        return _jsx(Alert, { type: identityError ? "warning" : "info", title: identityError ? "请先登录业务系统，再刷新此页面。" : "正在验证登录身份…", action: identityError ? _jsx("a", { href: String(import.meta.env["VITE_IDENTITY_LOGIN_URL"] ?? "/"), children: "\u524D\u5F80\u767B\u5F55" }) : undefined });
+        return (_jsx(Alert, { type: identityError ? "warning" : "info", title: identityError ? "请先登录业务系统，再刷新此页面。" : "正在验证登录身份…", action: identityError ? (_jsx("a", { href: String(import.meta.env["VITE_IDENTITY_LOGIN_URL"] ?? "/"), children: "\u524D\u5F80\u767B\u5F55" })) : undefined }));
     return (_jsx(ProLayout, { className: isChatPage ? "assistant-web-layout assistant-web-layout--chat" : "assistant-web-layout", title: assistantAppName, logo: _jsx("div", { className: "assistant-web-logo", "aria-hidden": true, children: _jsx(AssistantBrandIcon, {}) }), layout: "mix", fixSiderbar: true, defaultCollapsed: true, collapsed: collapsed, onCollapse: setCollapsed, breakpoint: false, location: { pathname }, route: shellRoute, menuItemRender: (item, dom) => {
             const target = typeof item.path === "string" ? item.path : "/assistant";
             return _jsx(Link, { to: target, children: dom });
         }, siderWidth: 220, contentStyle: isChatPage
             ? { padding: 0, height: "calc(100vh - 56px)", overflow: "hidden" }
-            : ["/models", "/mcp", "/platform-extensions"].includes(pathname)
-                ? {
-                    height: "calc(100dvh - 56px)",
-                    minHeight: 0,
-                    margin: 0,
-                    padding: "24px 24px 32px",
-                    boxSizing: "border-box",
-                    overflowY: "auto",
-                    scrollbarGutter: "stable",
-                }
-                : { minHeight: "calc(100vh - 56px)" }, actionsRender: () => [
+            : { minHeight: "calc(100vh - 56px)" }, actionsRender: () => [
             _jsx(HeaderIdentity, { externalIdentity: externalIdentity, identityDisplayName: identity?.displayName, profile: profile, onProfileChange: setProfile }, "identity"),
         ], children: _jsx(Outlet, { context: outletContext }) }));
 }
 export function App() {
-    return (_jsx(Routes, { children: _jsxs(Route, { element: _jsx(AppLayout, {}), children: [_jsx(Route, { path: "/", element: _jsx(Navigate, { to: "/assistant", replace: true }) }), _jsx(Route, { path: "/assistant", element: _jsx(AssistantRoute, {}) }), _jsx(Route, { path: "/sessions", element: _jsx(SessionsRoute, {}) }), _jsx(Route, { path: "/models", element: _jsx(DeploymentRoute, { page: "models" }) }), _jsx(Route, { path: "/mcp", element: _jsx(DeploymentRoute, { page: "mcp" }) }), _jsx(Route, { path: "/platform-extensions", element: _jsx(DeploymentRoute, { page: "extensions" }) }), _jsx(Route, { path: "/runtime", element: _jsx(Navigate, { to: "/mcp", replace: true }) }), _jsx(Route, { path: "*", element: _jsx(Navigate, { to: "/assistant", replace: true }) })] }) }));
+    return (_jsx(Routes, { children: _jsxs(Route, { element: _jsx(AppLayout, {}), children: [_jsx(Route, { path: "/", element: _jsx(Navigate, { to: "/assistant", replace: true }) }), _jsx(Route, { path: "/assistant", element: _jsx(AssistantRoute, {}) }), _jsx(Route, { path: "/sessions", element: _jsx(SessionsRoute, {}) }), _jsx(Route, { path: "/token-usage", element: _jsx(TokenUsageRoute, {}) }), _jsx(Route, { path: "/models", element: _jsx(DeploymentRoute, { page: "models" }) }), _jsx(Route, { path: "/mcp", element: _jsx(DeploymentRoute, { page: "mcp" }) }), _jsx(Route, { path: "/platform-extensions", element: _jsx(DeploymentRoute, { page: "extensions" }) }), _jsx(Route, { path: "/runtime", element: _jsx(Navigate, { to: "/mcp", replace: true }) }), _jsx(Route, { path: "*", element: _jsx(Navigate, { to: "/assistant", replace: true }) })] }) }));
 }
 //# sourceMappingURL=App.js.map

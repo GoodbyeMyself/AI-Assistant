@@ -119,6 +119,7 @@ export class PostgresAgentStore implements AgentStore {
     principal: VerifiedPrincipal,
     mode: SessionRecord["mode"],
     title?: string,
+    modelId?: string,
   ): Promise<SessionRecord> {
     const record: SessionRecord = {
       id: randomUUID(),
@@ -128,6 +129,7 @@ export class PostgresAgentStore implements AgentStore {
       title: title ?? "New conversation",
       mode,
       status: "active",
+      ...(modelId === undefined ? {} : { modelId }),
       createdAt: new Date().toISOString(),
     };
     await transaction(this.pool, async (db) => {
@@ -170,10 +172,19 @@ export class PostgresAgentStore implements AgentStore {
   async patchSession(
     id: string,
     principal: VerifiedPrincipal,
-    patch: { title?: string; archived?: boolean },
+    patch: { title?: string; archived?: boolean; modelId?: string },
   ): Promise<SessionRecord> {
     return transaction(this.pool, async (db) => {
       const record = await this.session(db, id, principal, true);
+      if (patch.modelId !== undefined) {
+        const busy = await db.query(
+          "SELECT 1 FROM assistant.runs WHERE session_id=$1 AND status IN ('queued','running') UNION ALL SELECT 1 FROM assistant.interrupts WHERE session_id=$1 AND status='pending'",
+          [id],
+        );
+        if (busy.rowCount)
+          throw new ServiceError("RUN_CONFLICT", "执行或二次确认期间不能切换模型。", 409);
+        record.modelId = patch.modelId;
+      }
       if (patch.title !== undefined) record.title = patch.title;
       if (patch.archived !== undefined) record.status = patch.archived ? "archived" : "active";
       await db.query("UPDATE assistant.sessions SET record=$2,updated_at=now() WHERE id=$1", [
@@ -183,6 +194,14 @@ export class PostgresAgentStore implements AgentStore {
       await audit(db, principal, "session.updated", id);
       return record;
     });
+  }
+
+  async hasUnfinishedModelRuns(modelId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "SELECT 1 FROM assistant.runs r WHERE split_part(r.record->>'modelConfigVersion','@',1)=$1 AND (r.status IN ('queued','running') OR EXISTS(SELECT 1 FROM assistant.interrupts i WHERE i.run_id=r.id AND i.status='pending')) LIMIT 1",
+      [modelId],
+    );
+    return !!result.rowCount;
   }
 
   async deleteSession(id: string, principal: VerifiedPrincipal): Promise<void> {
@@ -243,6 +262,12 @@ export class PostgresAgentStore implements AgentStore {
         [session.id, `message:${input.clientRequestId}`],
       );
       if (existing !== undefined) return { run: existing, created: false };
+      if (input.expectedModelId !== undefined && input.expectedModelId !== (session.modelId ?? ""))
+        throw new ServiceError(
+          "MODEL_CONFIGURATION_CONFLICT",
+          "会话模型已变化，请刷新后重试。",
+          409,
+        );
       await this.snapshot(db, input.contextSnapshotId, input.principal);
       const pending = await db.query(
         "SELECT 1 FROM assistant.interrupts WHERE session_id=$1 AND status='pending'",
@@ -263,7 +288,7 @@ export class PostgresAgentStore implements AgentStore {
         contextSnapshotId: input.contextSnapshotId,
         clientRequestId: input.clientRequestId,
         message: input.message,
-        modelConfigVersion: this.modelConfigVersion,
+        modelConfigVersion: input.modelConfigVersion ?? this.modelConfigVersion,
         status: "queued",
         createdAt: new Date().toISOString(),
       };
@@ -651,6 +676,14 @@ export class PostgresAgentStore implements AgentStore {
     )
       throw notFound();
     return record;
+  }
+
+  async setRunMcpConfigVersion(id: string, version: string): Promise<void> {
+    const result = await this.pool.query(
+      "UPDATE assistant.runs SET record=jsonb_set(record,'{mcpConfigVersion}',to_jsonb($2::text)),updated_at=now() WHERE id=$1",
+      [id, version],
+    );
+    if (!result.rowCount) throw notFound();
   }
 
   async getEvidence(referenceId: string, principal: VerifiedPrincipal) {

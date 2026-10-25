@@ -2,6 +2,24 @@
 
 更新日期：2026-10-25
 
+## MCP 可视化连接管理（ADR-045，已部署）
+
+- 已增加数据库配置仓库、管理员控制接口、共享 DTO/Transport 与管理页面。新增连接默认停用；测试仅发现工具，明确审批所选工具后启用；编辑目标或认证会清空旧批准。支持启停与移除，配置和审计同事务，乐观锁防止旧配置覆盖。
+- 平台数据库成为唯一连接来源，首次导入既有连接及认证引用，后续不再按 JSON 动态覆盖。公开服务只允许公网 HTTPS，认证配置绑定 Origin，页面不能读取任意环境变量或回显密钥。未知工具保持未批准，已批准工具仍校验 Schema/风险。原 AG-UI 写确认、来源再鉴权和旧审批快照检查继续生效。
+- 后端/API 专项 11/11、lint 和 typecheck（含构建）通过；完整回归 91/91、身份专项 3/3、独立 PostgreSQL 测试库 2/2 通过。数据库已备份，pack:local 和三应用镜像更新、部署健康检查通过。当前业务管理员已通过用户授权的验证码登录，不记录密码、验证码或业务 JWT。
+- 真实 Web 验证：新增停用的临时连接、编辑名称、刷新后保持、无效地址测试失败并保持未启用、移除自身测试配置全部通过；真实 Product A 发现 22 个工具，风险/Schema/摘要与既有批准匹配，重新批准相同清单及停用/启用通过。最终数据库 revision=6、仅保留原业务连接与认证配置，22 项批准，变更审计完整。
+- 新 Run `d59c23f3-7102-4808-9e49-871f58b0ac11` 通过数据库配置调用真实 list_data_sources，返回编号 2、4 两条数据源；来源 `mcp_f4021a36-828d-480c-864f-cf5094260ad1` 按当前身份重新鉴权及摘要核验通过。未执行业务写入。截图及完整记录见 [可视化 MCP 管理验收](acceptance/evolution/mcp-connection-management-2026-10-25.md)。
+
+## 平台与 MCP 部署解耦（ADR-044，已部署）
+
+- 平台打包不再读取相邻仓库的批准清单，生命周期与健康检查只覆盖 assistant-agents 四个服务。连接 JSON 移至 deploy/mcp/servers.json，初始化仅迁移一次本平台旧配置；空配置、离线 MCP 均不阻断平台启动。
+- MCP 部署也改为读取自己 deploy/.env.local，不再读取平台环境文件或使用平台分组命令。已从当前运行 MCP 安全迁移相同认证密钥至其独立且被 Git 忽略的环境文件；平台连接配置保留 1 个 Server、22 项批准。未旋转密钥或重启容器。
+- DynamicMcpRuntime 按新 Run 加载当前批准配置，逐连接隔离、并行发现，缓存 30 秒、失败冷却 5 秒后由后续请求恢复，无后台重试。配置可增删/启停/换地址，无需重打包平台；调用前校验批准，旧审批遇到快照变化拒绝并展示明确提示。
+- 当前业务身份、写入确认和来源重新鉴权保持。公开/服务凭证与当前用户凭证分开配置，不将服务账号视为用户业务授权；无业务契约或产品路由进入平台，无数据库结构迁移。
+- 新增/补充动态连接、资源释放、配置失效/恢复、官方 Runtime 离线运行、审批快照与 HTTP 凭证隔离测试，并加入现有测试命令。用户本轮明确要求直接更新环境，据此执行 pnpm lint、typecheck（含 build）、test（84/84）、test:identity-http（3/3）及 pack:local，全部通过。业务网络回归中的测试夹具与下面的真实容器验证分开记录。
+- 本轮实际检查：PowerShell AST、修改的 JavaScript 语法、平台与 MCP 各自 Compose config --quiet、Git 空白检查通过；这些静态检查不替代类型检查、运行测试和部署验收。
+- 已更新 Agent Server、Web、Embed 镜像。真实停止 MCP 后，平台独立启动和 verify-local 通过；随后通过 MCP 自身环境文件恢复服务。生产容器中同一 DynamicMcpRuntime 完成真实 22 工具发现、挂载文件禁用后 0 工具、原文件还原后恢复 22 工具；Agent Server StartedAt 不变，原配置按字节还原，数据与回执卷保留。未执行业务写入。浏览器刷新进入业务登录页，原登录态已失效，本轮未重新完成验证码登录和业务查询；详见 [部署验收记录](acceptance/evolution/mcp-independent-deployment-2026-10-25.md)。
+
 ## 自动查询来源与核验（ADR-043）
 
 - 平台捕获真实 MCP read 返回生成 Run 绑定来源，记录查询时间、批准的 MCP/Tool、Schema 和结果摘要；Shared Chat Core 展示来源，详情按当前权限重新查询并校验摘要，仅匹配时返回接口数据。查询参数留在服务端，认证信息和结果快照不写入来源记录。旧消息不补造依据。
@@ -20,13 +38,11 @@
 - 真实浏览器：list_data_sources 直接查询成功，无确认卡片（Run 16591257-5ec6-48f6-b483-8b2a7c020351）；delete_data_source(id=4) 出现工具/准确参数/删除风险确认卡片（Run 35e6a5e2-c249-4b8e-9e92-5ce9ac7d8729），点击拒绝后停止，原始 MySQL 查询确认 id=4 仍存在。此前一次模型连接错误发生在工具执行前，未造成写入。
 - 2026-10-25 修复拒绝被误判执行失败：确认模块提供专用取消信号，运行器持久化“操作已取消，未执行本次业务写入。”并记录 run.cancelled；复用现有 AG-UI 和共享 UI 取消状态，不新增协议。17/17 相关测试通过，包含真实 LangGraph 拒绝/取消到 Runner/AG-UI 的集成及伪装取消名的异常仍失败；类型检查/构建和 lint 通过。pack:local、agent-server 镜像更新和 deploy/verify-local.mjs 通过。真实浏览器拒绝删除后显示“执行已取消”及上述取消说明；恢复 Run cacc75d8-6293-4c4c-b07c-70d8d4d5aec9 为 cancelled，只有 run.started/message.delta/run.cancelled，无 run.failed、无 MCP 调用，MySQL 确认 id=4 仍存在，完整交互验收通过。历史失败 Run 62b5d19b-5304-40f0-b110-bf9f1f8d3222 保留原审计结果，不改写。
 
-
 ## Product A 服务/资源路径迁移（ADR-040）
 
 - Demo 的四个业务服务迁移为服务名/资源路径，网关、Controller、Nginx、开发代理、页面及 MCP YAML/内容批准已同步。平台业务边界、MCP Schema/风险批准不变。
 - 旧 /api 业务入口撤除；网关显式保护新前缀，新增鉴权回归 14/14；数据源测试 4/4、Maven 打包、双前端类型检查和构建、宿主回归 7/7、MCP 类型检查及测试 15/15 通过。
 - Demo 六个相关服务镜像和 MCP 镜像已更新，容器健康。网关/管理端/门户三入口各通过新接口 6/6、匿名拒绝 6/6、旧路径撤除 4/4；IoT 两个 Swagger 文档入口正常。真实 MCP 四类 CRUD、部分更新、回执去重及统计全部通过，临时记录已清理。浏览器数据源页面读取及编辑成功，助手重新调用查询返回现有编号 2、4 两条记录；旧有业务数据和回执卷保留。
-
 
 ## MCP CRUD 与逐微服务 YAML（ADR-039）
 
@@ -34,7 +50,6 @@
 - 平台接入通用 write/destructive 风险、持久 interrupt 审批和签名断言；业务映射未进入平台。回执卷防止同调用重复写入，未知状态拒绝重发。
 - 已通过：MCP 15/15、Product B 7/7、平台相关回归 20/20（含真实 LangGraph 审批/取消）、主仓类型检查/构建和 lint、MCP 类型检查，以及 Docker 中真实 MCP CRUD/部分更新/去重/删除后不存在。
 - MCP/agents 已更新并健康。真实浏览器完成 create_data_source 审批中断、点击确认、恢复写入和 host-navigation 跳转；数据源编号 4（MCP页面审批验收-20261024）已在页面显示。中断 Run 5303fbd9-541a-4175-a6f1-7e20b2f4e079，恢复 Run 3270a019-1e73-4a90-91cf-2085d35db02d。保留该非敏感测试记录供体验，其他接口临时记录已清理。
-
 
 ## 用户提供的助手 SVG（待用户构建验证）
 
@@ -615,6 +630,7 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 修复 pnpm 隔离布局下的 Extension 解析：bare package 由 Agent Server Composition Root 从自身依赖
   解析后交给通用 Loader 校验，避免 Runtime 包目录无法看到消费方 Extension；专项测试覆盖真实已安装
   `host-navigation` 包解析。
+
 # Product A YAML 接口配置补充（2026-10-24）
 
 - 对应 ADR-034：MCP 仓 Product A 增加启动时 YAML 快照加载、受限 Schema 校验、单次只读网关请求和自动 Tool 注册；一文件可声明多个 Tool。现有四个代码 Tool 保留。
@@ -624,13 +640,14 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 
 # Demo Product A 业务接口补充（2026-10-24）
 
-- ADR-035：Demo Product A 增加独立 Spring Boot 业务 API，提供授权目录搜索、表详情与只读批量评分，前后端共用 catalog.json。MCP config/tools 增加三个 demo_ 查询，旧 examples/mock 已删除。
+- ADR-035：Demo Product A 增加独立 Spring Boot 业务 API，提供授权目录搜索、表详情与只读批量评分，前后端共用 catalog.json。MCP config/tools 增加三个 demo\_ 查询，旧 examples/mock 已删除。
 - 现有本地 Docker 编排增加 product-a-api；用户预先 Maven 构建 JAR，pack:local 复制产物与 MCP 配置，并仅为固定 YAML 摘要批准三个明确 Tool。平台 Runtime 不持有业务契约。
 - 最终业务授权由 Demo API 执行；验签恢复主体，按既有演示用户隔离对象。数据仍为演示数据，不生成可信 Evidence。
 - 本轮 mvn -B test：4项测试通过，覆盖真实 Spring Controller、认证、权限、分页和参数校验；Compose config 与脚本语法检查通过。新增前端 JSON 引入、MCP 本地 HTTP 配置、Docker 打包与全链路 pnpm 门禁待用户验证，未运行任何 pnpm 命令。
+
 # 真实 Product A 与独立部署迁移（2026-10-24，ADR-036）
 
-- 新 Product A 保留自身前后端与 MySQL/Nacos；MCP business 模式只注册五个真实只读 YAML Tool，原有 Mock 不暴露到这套部署。旧 ADR-035 演示 API 与旧 demo_ 配置已退出当前流程。
+- 新 Product A 保留自身前后端与 MySQL/Nacos；MCP business 模式只注册五个真实只读 YAML Tool，原有 Mock 不暴露到这套部署。旧 ADR-035 演示 API 与旧 demo\_ 配置已退出当前流程。
 - 平台增加配置化 HTTP profile 认证与内存凭证仓；Cookie 保持 HttpOnly，iframe 通过一次性 ticket 获得短期平台凭证，业务 JWT 不进入 Session/Graph/Tool 参数。MCP 每次恢复真实业务主体，原网关执行原系统授权；输出按字段白名单裁剪。
 - 三个 Compose 项目为 assistant-product-a、assistant-mcp、assistant-agents；最后一组仅 postgres、agent-server、assistant-web、assistant-embed。构建、批准产物和生命周期分仓，主仓只做平台与部署配置。
 - 按用户明确授权清理旧 assistant-local 六容器、旧演示 PostgreSQL 卷和主仓三个旧业务部署副本，保留旧治理业务容器及其他项目。用户随后明确授权 Codex 执行后续命令至部署完成，本次依此执行 pnpm 门禁。
@@ -651,3 +668,19 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 通用Loader公开mountIframeAssistant模块导出，Vite设置preserveEntrySignatures=exports-only确保产物保留该导出；原HTML声明式自动挂载保持兼容，未改MCP业务契约、权限或认证路径。身份通知仅控制UI，授权仍由服务端及原业务系统校验。
 - 实际命令：宿主node --test测试7/7，Govern typecheck/build，平台pnpm typecheck（含build）与lint，以及Embed独立typecheck/build均通过。更新Embed与业务Web两个镜像；HTTP确认入口脚本MIME、HTML配置、Loader导出和部署健康检查通过。本轮未重跑平台全量test，服务端与MCP未改。
 - 浏览器：真实退出和验证码重新登录后助手恢复且仅一个入口；SPA切页保持同一iframe，按钮跳转成功。新会话Run `ab225a4c-5166-4674-8b92-c933204a89fa`完成真实元数据任务查询并生成导航视图，实际跳转`/data-governance/metadata-collection`；事件包含两个tool.completed、view.created、run.completed。详细接入和更新方法见Demo仓product-a/deploy/README.md。
+
+
+## 动态模型管理与会话切换（2026-10-25，ADR-046）
+
+用户确认实施数据库模型管理、DeepSeek/通义千问支持、Web/Embed 会话选择。新增模型注册表、AES-GCM 密钥加密、管理员 CRUD（以停用替代删除）、真实工具调用连接测试；模型配置进入数据库，环境仅保留稳定加密主密钥。既有 DeepSeek 配置仅首次导入。复用官方 Deep Agents，每 Run 固定模型配置版本、共享既有检查点；活动/待确认会话禁止切换，所引用模型禁止编辑，普通用户不获密钥或管理权限。
+
+用户已明确授权“授权本次任务执行并部署”，仅本次允许执行必要 pnpm 检查、构建和打包；不改写 AGENTS.md。已备份现有 PostgreSQL 并生成持久化主密钥，未修改业务数据。新增验证分为 Mock 提供商的运行时/安全测试、真实 PostgreSQL 测试、部署后真实 DeepSeek 调用与浏览器验收；千问无真实 Key 时不得宣称真实集成通过。最终结果见本次验收记录。
+
+动态模型管理最终验证：构建、类型检查、Lint、105 项自动测试通过；平台 4 服务健康，模型页面保存与刷新持久化、DeepSeek 真实工具调用、MCP 数据源查询、Evidence 当前身份核验和双端选择器通过。首次真实调用的外部连接失败如实记录于验收，不计为成功。千问真实调用待有效 Key。生产注册表只传主密钥、不传模型环境变量仍可加载 default@2。详见 docs/acceptance/evolution/dynamic-model-management-2026-10-25.md。
+
+
+## Token 用量多维统计（2026-10-25，ADR-047）
+
+用户确认实施并明确授权本次检查、构建、打包和部署。范围为平台真实用量采集、PostgreSQL 幂等调用记录、按当前租户/本人隔离的统计接口与 Token 用量页。通过官方继承回调覆盖主会话、工具前后、子任务和上下文摘要；连接测试也计入并标记来源。按日/周/月、模型、用户筛选，含分页调用明细。忽略估算，缺失用量单列未知，不补造历史或计算费用。
+
+已完成 10 项专项验证，包含真实官方 Deep Agents + Mock 模型的工具、子任务和摘要路径；4 项真实 PostgreSQL 测试通过，新增统计 SQL 与内存口径一致、分页/隔离/参数化/遗留 running 恢复验证。已备份当前生产数据库；全量门禁、部署和浏览器真实模型验收进行中，结果以本次验收文件为准。

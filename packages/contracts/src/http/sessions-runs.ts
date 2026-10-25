@@ -6,14 +6,22 @@ import { z } from "zod";
 /** `POST /api/v1/sessions` */
 export const createSessionRequestSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
+  modelId: z.string().min(1).max(64).optional(),
   /** assistant：嵌入/助手 Shell；standalone：独立 Web 会话壳。 */
   mode: z.enum(["assistant", "standalone"]),
 });
 
 /** `PATCH /api/v1/sessions/{id}`；至少提供 title 或 archived 之一。 */
 export const patchSessionRequestSchema = z
-  .object({ title: z.string().trim().min(1).max(200).optional(), archived: z.boolean().optional() })
-  .refine((value) => value.title !== undefined || value.archived !== undefined);
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    archived: z.boolean().optional(),
+    modelId: z.string().min(1).max(64).optional(),
+  })
+  .refine(
+    (value) =>
+      value.title !== undefined || value.archived !== undefined || value.modelId !== undefined,
+  );
 
 /**
  * `POST /api/v1/sessions/{id}/runs`。
