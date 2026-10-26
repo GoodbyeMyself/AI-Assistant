@@ -87,3 +87,9 @@ Deep-Agents-AI-Assistant-MCP/
 
 平台单独覆盖连接批准、Schema 漂移、SSRF/TLS、凭证传输、预算、审计和 Tool Factory。不存在跨
 Product A/B 的业务契约一致性门禁。
+## A2UI 输入声明接入（2026-10-26，主仓 ADR-049）
+
+Product A 的 create_data_source 在原生 inputSchema 中显式声明表单和中文字段标题。业务 Schema、必填校验、
+授权与真实 API 仍属于本 MCP；平台只执行通用 A2UI 渲染和持久化交互。字段提交与写批准分开，
+不通过 MCP 长请求等待用户，不新增业务 UI/Agent Loop，也不宣称实现标准 Elicitation。
+该声明进入原有 Schema 摘要，需要重新发现与批准；测试、部署和真实浏览器验收均待用户执行。

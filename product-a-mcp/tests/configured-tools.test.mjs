@@ -7,9 +7,30 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { loadConfiguredTools, parseToolYaml } from "../dist/configured-tools/load.js";
 import { executeConfiguredTool } from "../dist/configured-tools/execute.js";
 import { registerConfiguredTools } from "../dist/configured-tools/register.js";
-import { projectResult } from "../dist/configured-tools/schema.js";
+import { compileSchema, projectResult } from "../dist/configured-tools/schema.js";
 
 const yaml = readFileSync(new URL("./fixtures/metadata.yaml", import.meta.url), "utf8");
+test("data source form is explicitly declared in discovered schema while business validation stays required", async () => {
+  const tools = loadConfiguredTools(fileURLToPath(new URL("../config/tools/", import.meta.url)));
+  const create = tools.find((tool) => tool.name === "create_data_source");
+  const validator = compileSchema(create.inputSchema);
+  assert.throws(() => validator.parse({}));
+  assert.throws(() => validator.parse({ name: "Example", type: "OTHER" }));
+  assert.throws(() => validator.parse({ name: "Example", type: "DATABASE", password: "never-accepted" }));
+  assert.deepEqual(validator.parse({ name: "Example", type: "DATABASE" }), { name: "Example", type: "DATABASE" });
+  const server = new McpServer({ name: "form-schema-test", version: "1" });
+  registerConfiguredTools(server, [create]);
+  const client = new Client({ name: "form-client", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  try {
+    await Promise.all([server.connect(b), client.connect(a)]);
+    const definition = (await client.listTools()).tools[0];
+    assert.deepEqual(definition.inputSchema["x-a2ui-form"], { version: 1, title: "新建数据源" });
+    assert.deepEqual(definition.inputSchema.required, ["name", "type"]);
+    assert.equal(definition.inputSchema.properties.name.title, "名称");
+    assert.equal(definition.annotations.readOnlyHint, false);
+  } finally { await client.close(); await server.close(); }
+});
 test("four microservice YAMLs expose 10 reads and 12 governed CRUD writes", () => {
   const tools = loadConfiguredTools(fileURLToPath(new URL("../config/tools/", import.meta.url)));
   assert.equal(tools.length, 22);

@@ -82,6 +82,9 @@ tools:
     risk: write
     inputSchema:
       type: object
+      x-a2ui-form:
+        version: 1
+        title: 新建数据源
       additionalProperties: false
       required:
         - name
@@ -89,16 +92,20 @@ tools:
       properties:
         name:
           type: string
+          title: 名称
           maxLength: 100
           minLength: 1
         type:
           type: string
+          title: 类型
+          description: DATABASE 表示数据库，FILE_SYSTEM 表示文件系统。
           maxLength: 50
           enum:
             - DATABASE
             - FILE_SYSTEM
         description:
           type: string
+          title: 描述
           maxLength: 500
     request:
       method: POST

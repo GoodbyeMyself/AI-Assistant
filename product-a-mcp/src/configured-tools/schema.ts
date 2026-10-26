@@ -19,6 +19,22 @@ const nodeDefinition = z.object({
 
 /** Deliberately limited JSON Schema subset. Unsupported keywords fail at startup. */
 export function compileSchema(raw: unknown, depth = 0): z.ZodType {
+  const annotated = z.object({
+    title: z.string().min(1).max(100).optional(),
+    description: z.string().max(500).optional(),
+    "x-a2ui-form": z.object({ version: z.literal(1), title: z.string().min(1).max(100) }).strict().optional(),
+  }).passthrough().parse(raw);
+  const { title, description, "x-a2ui-form": form, ...validation } = annotated;
+  if (form !== undefined && (depth !== 0 || validation["type"] !== "object"))
+    throw new Error("Form declarations are only supported on root object inputs.");
+  return compileCoreSchema(validation, depth).meta({
+    ...(title === undefined ? {} : { title }),
+    ...(description === undefined ? {} : { description }),
+    ...(form === undefined ? {} : { "x-a2ui-form": form }),
+  });
+}
+
+function compileCoreSchema(raw: unknown, depth = 0): z.ZodType {
   if (depth > 8) throw new Error("Schema nesting exceeds 8.");
   const node = nodeDefinition.parse(raw);
   const allowed: Record<string, string[]> = {

@@ -46,3 +46,20 @@ Schema 只支持 object、array、string、number、integer、boolean。对象�
 2026-10-24 路径迁移：四个业务服务已改为服务名/资源名路径，原 /api 业务入口撤除；Controller、网关、前端和 YAML 同步发布。工具名称、输入输出 Schema 与风险不变，平台批准摘要继续匹配。网关仍强制验证新路径的业务身份。
 
 2026-10-25（ADR-042）：已知数据源被元数据任务引用的 HTTP 409，经工具名、失败标记与固定错误格式核验后映射为安全中文提示，通过 MCP 错误元数据交给平台展示；不透传原始响应。未知失败保持通用提示。原写入审批、引用保护和 pending 回执不重发规则不变。
+## A2UI 表单声明（主仓 ADR-049）
+
+`create_data_source` 的 inputSchema 已显式加入 `x-a2ui-form: { version: 1, title: 新建数据源 }`，
+并为名称、类型、描述设置中文 title；字段约束、业务 API 和 required 不变。
+Schema 编译器把 title、description 和根级声明作为 Zod metadata 交给实际 MCP SDK 序列化，
+不将展示提示作为参数，也不把表单提交视为写入批准。
+
+主平台的固定 A2UI Catalog 将该声明展示为对话表单；字段收集使用平台持久化中断，
+没有启用 MCP 标准 Elicitation，也不在本仓实现 Session/Run/AG-UI/Agent Loop。
+业务实际执行仍要求完整字段、当前主体权限与原有可信签名写证明；密码和连接凭证继续在业务页面配置。
+
+新增展示声明会改变 tools/list 的输入 Schema 摘要。构建和发布 MCP 后，须在平台重新发现并由管理员批准
+变化的工具；本次没有改动生产批准。只支持非敏感、扁平简单字段，其他操作需在各自 MCP 显式声明，
+不能通过给描述添加文字来自动获得平台 UI 或执行权限。
+
+新增 SDK tools/list 和编译器校验测试尚未执行；请由用户在本项目运行 `pnpm build`、`pnpm typecheck`、
+`pnpm test`，再配合主平台工程门禁与真实双端验收。测试中的业务调用是 Mock，不能替代真实接口验收。

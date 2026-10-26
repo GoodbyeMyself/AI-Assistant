@@ -5,7 +5,7 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 export async function productAApprovals() {
   const approvedFiles = {
-  "data-source.yaml": "043a32d1bdaeb6f6663170525d4def29109f266fb933fbfde5c5aa54d343c784",
+  "data-source.yaml": "a37f1c139ec83121762f324a1e38f1cfc471e5af469d2e003e1514f158882d5b",
   "data-metadata.yaml": "14b48da9b519746a2074d005ae92a11fbf7cd5ca67e38e42daf4ea8c1b873e23",
   "iot-device.yaml": "ffb5ded0c32330240427df461725d26f20249e98da8a81e480b2c2b02d082b50",
   "iot-collection.yaml": "dd4a6c98696fa476154efc1f359ad9352286e92e6b522f560daeed6b84b20b78"
