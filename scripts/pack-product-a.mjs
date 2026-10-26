@@ -19,4 +19,9 @@ run(["--filter", "@business-mcp/product-a", "--prod", "--legacy", "deploy", out]
 if (!existsSync(resolve(out, "dist/http.js"))) throw new Error("Product A HTTP build artifact is missing.");
 cpSync(resolve(root, "product-a-mcp/config"), resolve(out, "config"), { recursive: true });
 writeFileSync(resolve(out, "approvals.json"), JSON.stringify(await productAApprovals(), null, 2));
+if (process.platform === "win32") {
+  const normalizer = resolve(root, "deploy/normalize-links.cjs");
+  const result = spawnSync(process.execPath, [normalizer, out], { stdio: "inherit" });
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
 console.log("Product A MCP deploy bundle ready.");
