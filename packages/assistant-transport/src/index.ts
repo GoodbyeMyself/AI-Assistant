@@ -5,6 +5,7 @@ import {
   type AgUiEvent,
   type AssistantEvent,
   type AssistantView,
+  type A2uiForm,
   type ResumeRunRequest,
   type McpConfigurationDto,
   type McpConnectionInput,
@@ -42,6 +43,7 @@ export interface PendingInterruptDto {
   reason: string;
   message?: string;
   expiresAt?: string;
+  form?: A2uiForm;
 }
 
 export interface MessageListDto {

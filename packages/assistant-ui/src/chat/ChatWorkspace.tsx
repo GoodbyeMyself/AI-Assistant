@@ -4,7 +4,7 @@ import type {
   MessageDto,
   SessionDto,
 } from "@assistant/assistant-transport";
-import type { AgUiEvent, HostNavigationAction, ModelDto } from "@assistant/contracts";
+import type { AgUiEvent, HostNavigationAction, ModelDto, A2uiFormAction, ResumeRunRequest } from "@assistant/contracts";
 import type { RawHostContext } from "@assistant/context";
 import {
   FolderOutlined,
@@ -15,10 +15,11 @@ import {
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import { Conversations } from "@ant-design/x";
-import { Alert, Button, Divider, Popover, Select, Spin } from "antd";
-import { useCallback, useEffect, useReducer, useState, type ReactNode } from "react";
+import { Alert, Button, Divider, Popover, Spin } from "antd";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { ChatComposer } from "./ChatComposer.js";
+import { ChatModelSelect } from "./ChatModelSelect.js";
 import { MessageList } from "./MessageList.js";
 import { chatReducer, initialChatState } from "./store.js";
 import type { ApprovalRequest, ChatMessage } from "./types.js";
@@ -52,6 +53,7 @@ function toMessages(result: MessageListDto): ChatMessage[] {
     reason: interrupt.reason,
     ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
     ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
+    ...(interrupt.form === undefined ? {} : { form: interrupt.form }),
     status: "pending",
   }));
   const lastAssistantIndex = messages.findLastIndex((message) => message.role === "assistant");
@@ -107,7 +109,7 @@ export function ChatWorkspace({
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [sessionAction, setSessionAction] = useState<SessionAction>();
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
-  const canCompose = selectedObject !== undefined || getContext !== undefined;
+  const resolvingInterrupts = useRef(new Set<string>());
   const sessionBusy =
     state.activeRunId !== undefined ||
     state.messages.some((message) => message.status === "loading");
@@ -142,7 +144,7 @@ export function ChatWorkspace({
   const createSession = useCallback(async () => {
     setError(undefined);
     try {
-      const session = await transport.createSession({ title: "数据质量分析", mode });
+      const session = await transport.createSession({ title: "新会话", mode });
       setSessions((current) => [session, ...current]);
       setActiveSessionId(session.id);
       dispatch({ type: "reset", messages: [] });
@@ -184,7 +186,7 @@ export function ChatWorkspace({
   }, [activeSessionId, transport]);
 
   const submit = async (message: string) => {
-    if (!canCompose || modelBusy) return;
+    if (modelBusy) return;
     setError(undefined);
     try {
       const sessionId = activeSessionId ?? (await createSession());
@@ -213,17 +215,17 @@ export function ChatWorkspace({
           approvals: [],
         },
       });
-      const capturedContext =
+      const capturedContext: RawHostContext =
         getContext === undefined
-          ? {
-              page: { type: "standalone-assistant", route: "/assistant", title: "企业数据助手" },
-              object: {
-                type: selectedObject!.type,
-                rawId: selectedObject!.id,
-                name: selectedObject!.name,
-              },
-              business: { domain: "data-governance", module: "quality" },
-            }
+          ? selectedObject === undefined
+            ? {}
+            : {
+                object: {
+                  type: selectedObject.type,
+                  rawId: selectedObject.id,
+                  name: selectedObject.name,
+                },
+              }
           : await getContext();
       const snapshot = await transport.createContextSnapshot(capturedContext, mode);
       const run = await transport.createRun(sessionId, {
@@ -248,17 +250,25 @@ export function ChatWorkspace({
     if (state.activeRunId !== undefined) void transport.cancelRun(state.activeRunId);
   };
 
-  const resolveApproval = async (approval: ApprovalRequest, decision: "approved" | "rejected") => {
+  const resolveApproval = async (
+    approval: ApprovalRequest,
+    decision: "approved" | "rejected",
+    form?: A2uiFormAction,
+  ) => {
+    const responseKey = `${approval.runId}:${approval.id}`;
+    if (resolvingInterrupts.current.has(responseKey)) return;
+    resolvingInterrupts.current.add(responseKey);
+    let accepted = false;
     setError(undefined);
-    dispatch({ type: "approval-status", interruptId: approval.id, status: "submitting" });
+    dispatch({ type: "approval-status", interruptId: approval.id, interruptRunId: approval.runId, status: "submitting" });
     try {
       const localId = crypto.randomUUID();
-      const response =
+      const response: ResumeRunRequest =
         decision === "approved"
           ? {
               interruptId: approval.id,
               status: "resolved" as const,
-              payload: { approved: true as const },
+              payload: form === undefined ? { approved: true as const } : { form },
               clientRequestId: localId,
             }
           : {
@@ -270,9 +280,11 @@ export function ChatWorkspace({
       const run = await transport.resumeRun(approval.runId, response);
       const runId = run.runId ?? run.id;
       if (runId === undefined) throw new Error("Missing resumed run ID");
+      accepted = true;
       dispatch({
         type: "resume-bound",
         interruptId: approval.id,
+        interruptRunId: approval.runId,
         decision,
         runId,
         assistant: {
@@ -292,8 +304,13 @@ export function ChatWorkspace({
         dispatch({ type: "failed", message: "Agent 恢复执行失败，请重试。" });
       if (final.status === "cancelled") dispatch({ type: "cancelled" });
     } catch {
-      dispatch({ type: "approval-status", interruptId: approval.id, status: "pending" });
-      setError("无法提交确认结果；操作尚未继续，请重试。");
+      if (!accepted)
+        dispatch({ type: "approval-status", interruptId: approval.id, interruptRunId: approval.runId, status: "pending" });
+      else
+        dispatch({ type: "failed", message: "连接中断，请刷新会话查看最新执行状态。" });
+      setError("无法确认提交结果，请刷新会话查看最新状态后再重试。");
+    } finally {
+      resolvingInterrupts.current.delete(responseKey);
     }
   };
 
@@ -488,60 +505,6 @@ export function ChatWorkspace({
             </div>
           )}
         </header>
-        {transport.listModels && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "8px 16px",
-              borderBottom: "1px solid #f0f0f0",
-              flexWrap: "wrap",
-            }}
-          >
-            <span style={{ fontSize: 12, color: "#595959" }}>当前模型</span>
-            <Select
-              aria-label="切换会话模型"
-              style={{ minWidth: 160, maxWidth: "100%", flex: 1 }}
-              size="small"
-              placeholder={modelsLoaded && models.length === 0 ? "请管理员先配置模型" : "选择模型"}
-              value={
-                sessions.find((s) => s.id === activeSessionId)?.modelId ??
-                models.find((m) => m.isDefault)?.id ??
-                null
-              }
-              loading={modelBusy || !modelsLoaded}
-              disabled={
-                loading || sessionBusy || hasPendingApproval || modelBusy || !activeSessionId
-              }
-              options={models.map((m) => ({
-                value: m.id,
-                label: m.name + (m.isDefault ? "（默认）" : ""),
-              }))}
-              onOpenChange={(open) => {
-                if (open)
-                  void transport.listModels!()
-                    .then((r) => setModels(r.items))
-                    .catch(() => setError("刷新模型列表失败。"));
-              }}
-              onChange={(modelId: string) => {
-                if (!activeSessionId) return;
-                setModelBusy(true);
-                setError(undefined);
-                void transport
-                  .updateSession(activeSessionId, { modelId })
-                  .then((updated) =>
-                    setSessions((items) => items.map((s) => (s.id === updated.id ? updated : s))),
-                  )
-                  .catch(() => setError("模型切换失败；执行或二次确认期间不能切换，请刷新后重试。"))
-                  .finally(() => setModelBusy(false));
-              }}
-            />
-            {hasPendingApproval && (
-              <span style={{ fontSize: 12, color: "#8c6d1f" }}>请先处理待确认操作</span>
-            )}
-          </div>
-        )}
         {error && (
           <Alert closable onClose={() => setError(undefined)} type="error" showIcon title={error} />
         )}
@@ -556,26 +519,88 @@ export function ChatWorkspace({
               messages={state.messages}
               transport={transport}
               {...(selectedObject?.name ? { objectName: selectedObject.name } : {})}
-              {...(panelLayout ? { prompts, onPrompt: (value) => void submit(value) } : {})}
-              onApproval={(approval, decision) => void resolveApproval(approval, decision)}
+              {...(panelLayout || useSessionHeader
+                ? {
+                    prompts,
+                    onPrompt: (value) => void submit(value),
+                    welcomeVariant: panelLayout ? "panel" : "independent",
+                    welcomeTitle: panelLayout ? "有什么我能帮你的吗？" : resolvedHeading,
+                    ...(panelLayout
+                      ? { welcomeDescription: "结合当前页面上下文，快速开始可信分析。" }
+                      : useSessionHeader
+                        ? {
+                            welcomeDescription:
+                              "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。",
+                          }
+                        : {}),
+                    ...(panelLayout ? { compactEvidenceOverlay: true } : {}),
+                  }
+                : {})}
+              onApproval={(approval, decision, form) => void resolveApproval(approval, decision, form)}
               {...(onHostAction === undefined ? {} : { onHostAction })}
             />
           )}
         </div>
-        <ChatComposer
-          loading={state.activeRunId !== undefined}
-          disabled={
-            !canCompose ||
-            hasPendingApproval ||
-            modelBusy ||
-            (transport.listModels !== undefined && modelsLoaded && models.length === 0) ||
-            sessionAction !== undefined
-          }
-          objectName={composerObjectName}
-          {...(panelLayout ? { placeholder: "发消息..." } : {})}
-          onSubmit={(value) => void submit(value)}
-          onCancel={cancel}
-        />
+        <div className="assistant-composer-region">
+          {transport.listModels ? (
+            <div className="assistant-composer-model-rail">
+              <div className="assistant-composer-shell">
+                <ChatModelSelect
+                  models={models}
+                  modelsLoaded={modelsLoaded}
+                  modelBusy={modelBusy}
+                  modelId={
+                    sessions.find((s) => s.id === activeSessionId)?.modelId ??
+                    models.find((m) => m.isDefault)?.id ??
+                    null
+                  }
+                  disabled={
+                    loading || sessionBusy || hasPendingApproval || modelBusy || !activeSessionId
+                  }
+                  hasPendingApproval={hasPendingApproval}
+                  onRefreshModels={() => {
+                    void transport
+                      .listModels!()
+                      .then((r) => setModels(r.items))
+                      .catch(() => setError("刷新模型列表失败。"));
+                  }}
+                  onChange={(modelId) => {
+                    if (!activeSessionId) return;
+                    setModelBusy(true);
+                    setError(undefined);
+                    void transport
+                      .updateSession(activeSessionId, { modelId })
+                      .then((updated) =>
+                        setSessions((items) =>
+                          items.map((s) => (s.id === updated.id ? updated : s)),
+                        ),
+                      )
+                      .catch(() =>
+                        setError("模型切换失败；执行或二次确认期间不能切换，请刷新后重试。"),
+                      )
+                      .finally(() => setModelBusy(false));
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
+          <div className="assistant-composer-shell">
+            <ChatComposer
+              key={activeSessionId ?? "new-session"}
+              loading={state.activeRunId !== undefined}
+              disabled={
+                hasPendingApproval ||
+                modelBusy ||
+                (transport.listModels !== undefined && modelsLoaded && models.length === 0) ||
+                sessionAction !== undefined
+              }
+              objectName={composerObjectName}
+              {...(panelLayout ? { placeholder: "发消息..." } : {})}
+              onSubmit={(value) => void submit(value)}
+              onCancel={cancel}
+            />
+          </div>
+        </div>
       </section>
       {sessionAction !== undefined && (
         <SessionActionDialog

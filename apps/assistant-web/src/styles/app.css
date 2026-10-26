@@ -40,8 +40,73 @@ select {
   font-weight: 700;
 }
 
+.assistant-web-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
 .assistant-web-layout.ant-pro-layout {
-  min-height: 100%;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+/* 管理页：主内容区独立滚动，避免 body 被 overflow:hidden 裁切 */
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-layout-container {
+  min-height: 0;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-layout-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-inline: 0;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container,
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-warp,
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-container,
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-content {
+  width: 100%;
+  max-width: none;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 滚动只交给外层 assistant-web-admin-scroll，避免内层窄栏滚动条右侧留白 */
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-content {
+  flex: 1;
+  min-height: 0;
+  overflow: visible;
+}
+
+.assistant-web-admin-scroll {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .assistant-web-layout .ant-pro-global-header-logo h1 {
@@ -156,10 +221,22 @@ select {
 .codex-workspace .assistant-chat-scroll {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   padding: 12px clamp(20px, 5vw, 48px);
   overflow: hidden auto;
   overscroll-behavior: contain;
   background: #f7f7f8;
+}
+
+.codex-workspace .assistant-independent-welcome {
+  flex: 1;
+  justify-content: center;
+  padding: 16px 8px 32px;
+}
+
+.codex-workspace .assistant-independent-welcome {
+  max-width: min(560px, 100%);
 }
 
 .codex-workspace .assistant-empty .ant-empty-description {
@@ -170,15 +247,55 @@ select {
   text-align: center;
 }
 
-.codex-workspace .assistant-composer {
+.codex-workspace .assistant-composer-region {
   flex-shrink: 0;
-  width: min(760px, calc(100% - 48px));
-  margin: 0 auto 16px;
-  padding: 0 0 8px;
+  border-top: 0;
+  background: #f3f4f6;
+  padding-inline: 24px;
+}
+
+.codex-workspace .assistant-composer-shell {
+  width: 100%;
+  max-width: 760px;
+}
+
+.codex-workspace .assistant-composer-model-rail {
+  padding: 10px 0 0;
+}
+
+.codex-workspace .assistant-composer-model-rail .assistant-composer-shell {
+  background: #eceef2;
+  border-color: #e5e7eb;
+}
+
+.codex-workspace .assistant-composer-region > .assistant-composer-shell:last-child {
+  padding: 0 0 16px;
+}
+
+.codex-workspace .assistant-composer {
+  width: 100%;
+  margin: 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.codex-workspace .assistant-composer-model-rail + .assistant-composer-shell .ant-sender {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-color: #e5e7eb;
+}
+
+.codex-workspace .assistant-model-select.ant-select {
+  width: auto;
+  max-width: 168px;
+}
+
+.codex-workspace .assistant-model-select.ant-select-sm .ant-select-selector {
+  background: #fff !important;
+  border-color: #e5e7eb !important;
 }
 
 .codex-workspace .assistant-composer .ant-sender {

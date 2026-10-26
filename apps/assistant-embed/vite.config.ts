@@ -27,15 +27,25 @@ export default defineConfig(() => {
   const iframeBridgeSrc = fileURLToPath(
     new URL("../../packages/iframe-bridge/src/index.ts", import.meta.url),
   );
+  const assistantUiSrc = fileURLToPath(
+    new URL("../../packages/assistant-ui/src/index.ts", import.meta.url),
+  );
+  const assistantUiStyles = fileURLToPath(
+    new URL("../../packages/assistant-ui/src/styles.css", import.meta.url),
+  );
 
   return {
     plugins: [react(), assistantLoaderAlias()],
     define: { "import.meta.env.VITE_BUILD_INFO": JSON.stringify(createBuildInfo()) },
     resolve: {
-      alias: {
-        // Dev 默认读 dist，改 src 后不 build 会看不到 loader 样式等行为变更。
-        "@assistant/iframe-bridge": iframeBridgeSrc,
-      },
+      alias: [
+        { find: "@assistant/assistant-ui/styles.css", replacement: assistantUiStyles },
+        { find: "@assistant/assistant-ui", replacement: assistantUiSrc },
+        {
+          find: "@assistant/iframe-bridge",
+          replacement: iframeBridgeSrc,
+        },
+      ],
     },
     server: {
       port,

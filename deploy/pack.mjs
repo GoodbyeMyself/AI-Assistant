@@ -59,6 +59,9 @@ cpSync(resolve(repoRoot, "apps/assistant-embed/dist"), resolve(bundleDir, "embed
   recursive: true,
 });
 requireFile(resolve(bundleDir, "server/dist/server-main.js"));
+requireFile(
+  resolve(bundleDir, "server/node_modules/@assistant/mcp-client-runtime/dist/query-evidence.js"),
+);
 requireFile(resolve(bundleDir, "web/index.html"));
 requireFile(resolve(bundleDir, "embed/index.html"));
 
@@ -83,5 +86,12 @@ writeFileSync(
 if (bundleDir !== outDir) {
   rmSync(outDir, { recursive: true, force: true });
   renameSync(stagingDir, outDir);
+}
+if (process.platform === "win32") {
+  const normalizer = resolve(repoRoot, "deploy/docker/normalize-deploy-links.cjs");
+  const result = spawnSync(process.execPath, [normalizer, resolve(bundleDir, "server")], {
+    stdio: "inherit",
+  });
+  if (result.status !== 0) process.exit(result.status ?? 1);
 }
 console.log(`Platform deploy bundle ready at ${outDir}`);

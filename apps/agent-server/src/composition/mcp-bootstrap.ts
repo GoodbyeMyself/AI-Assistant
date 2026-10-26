@@ -1,4 +1,5 @@
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
+import { collectMcpToolForm } from "../modules/mcp/tool-form.js";
 import type { McpEvidenceQuery } from "@assistant/evidence";
 import type { VerifiedPrincipal } from "@assistant/context";
 import { isAbsolute } from "node:path";
@@ -194,6 +195,7 @@ async function connectApprovedDevelopmentMcp(
         client: connection.client,
         approvedTools: snapshot.approved,
         approveWrite: requireMcpToolConfirmation,
+        collectForm: collectMcpToolForm,
       }),
     );
     const serverStatus = Object.freeze({

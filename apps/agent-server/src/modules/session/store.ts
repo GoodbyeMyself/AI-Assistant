@@ -2,6 +2,7 @@ import type { Evidence } from "@assistant/evidence";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
   assistantViewSchema,
+  validateInterruptResponse,
   type AssistantEvent,
   type AssistantEventType,
   type AssistantInterrupt,
@@ -313,9 +314,10 @@ export class InMemoryAgentStore {
     principal: VerifiedPrincipal,
   ): PendingInterruptRecord {
     this.requireSession(sessionId, principal);
-    const value = [...this.#interrupts.values()].find(
+    const candidates = [...this.#interrupts.values()].filter(
       (item) => item.sessionId === sessionId && item.id === interruptId,
     );
+    const value = candidates.find((item) => item.status === "pending") ?? candidates.at(-1);
     if (
       value === undefined ||
       value.ownerId !== principal.id ||
@@ -349,6 +351,11 @@ export class InMemoryAgentStore {
       throw new ServiceError("INTERRUPT_ALREADY_RESOLVED", "Interrupt is no longer pending.", 409);
     if (interruptedRun.status !== "interrupted")
       throw new ServiceError("RUN_NOT_INTERRUPTED", "Run is not awaiting input.", 409);
+    try {
+      validateInterruptResponse(interrupt, input.response);
+    } catch {
+      throw new ServiceError("INVALID_INPUT", "Form values or response type are invalid.", 400);
+    }
     if (
       input.response.status === "resolved" &&
       interrupt.expiresAt !== undefined &&

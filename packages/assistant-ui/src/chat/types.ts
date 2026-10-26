@@ -1,4 +1,4 @@
-import type { AgUiEvent, AssistantView } from "@assistant/contracts";
+import type { AgUiEvent, AssistantView, A2uiForm } from "@assistant/contracts";
 
 export interface ChatMessage {
   id: string;
@@ -17,6 +17,7 @@ export interface ApprovalRequest {
   reason: string;
   message?: string;
   expiresAt?: string;
+  form?: A2uiForm;
   status: "pending" | "submitting" | "approved" | "rejected";
 }
 
@@ -40,11 +41,13 @@ export type ChatAction =
   | {
       type: "approval-status";
       interruptId: string;
+      interruptRunId: string;
       status: ApprovalRequest["status"];
     }
   | {
       type: "resume-bound";
       interruptId: string;
+      interruptRunId: string;
       decision: "approved" | "rejected";
       runId: string;
       assistant: ChatMessage;

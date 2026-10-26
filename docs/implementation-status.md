@@ -1,6 +1,6 @@
 # 实施状态
 
-更新日期：2026-10-25
+更新日期：2026-10-26
 
 ## MCP 可视化连接管理（ADR-045，已部署）
 
@@ -686,3 +686,22 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 已完成 10 项专项验证，包含真实官方 Deep Agents + Mock 模型的工具、子任务和摘要路径；4 项真实 PostgreSQL 测试通过，新增统计 SQL 与内存口径一致、分页/隔离/参数化/遗留 running 恢复验证。已备份当前生产数据库；全量门禁、部署和浏览器真实模型验收进行中，结果以本次验收文件为准。
 
 2026-10-26 Token 统计发布验收完成：116 项自动测试、Lint、构建、类型检查及平台四服务健康检查通过。浏览器真实 DeepSeek 连接测试与 MCP 查询产生 4 条记录，3 次已知共 15,756 Token，1 次连接失败未知如实保留；数据库和页面汇总、模型/用户/来源筛选与日周月口径一致，重复刷新无重复计数。新入口 /token-usage 已发布，普通用户/租户隔离由 HTTP 和真实 PostgreSQL 测试验证。千问真实调用仍待有效 Key。详见 docs/acceptance/evolution/token-usage-2026-10-26.md。
+## 新会话默认标题与上下文修复（2026-10-26，ADR-048）
+
+- Shared Chat Core 新建会话标题由硬编码“数据质量分析”改为“新会话”；创建请求仍只传标题和模式，不携带 Context，不复用旧 Thread 或消息。按会话 ID 重建 Composer，清空草稿与分析模板选择。
+- 独立 Web 使用 standalone 模式，不再注入演示身份关联的默认业务对象或虚拟页面。无显式上下文时允许提问，发送消息创建空 Raw Context 的服务端快照；共享组件不再补入 data-governance/quality 业务默认值。
+- 嵌入助手仍在发送消息时获取宿主明确提供的最新 Context，以保留页面感知和导航动作；新建会话本身不创建 ContextSnapshot 或 Run。权限、MCP 批准和 Evidence 当前主体重新鉴权保持原服务端规则。
+- 已检查源码调用链和 git diff --check；未执行 pnpm、自动测试、Lint、类型检查或构建，未部署，真实浏览器验证待用户执行。旧会话标题不批量修改。
+## A2UI 受控表单（2026-10-26，ADR-049）
+
+- 实现 A2UI v0.9 + 固定自有 Catalog 的原生 Ant Design 表单 Renderer，两种 Shell 共用；支持扁平字符串、数字、整数、布尔、字符串枚举及长度/范围校验，不支持任意脚本或完整 Basic Catalog。
+- 业务 MCP 在 inputSchema 显式声明并经原 Schema 摘要批准，主仓不持有业务字段。先持久化填表中断，结构化提交并校验后，再进入原 write 二次确认；取消/拒绝不调用业务写入。复用现有 JSONB/Checkpoint/AG-UI metadata，无新数据库表。
+- 内存与 PostgreSQL Store 校验类型、字段、Surface、当前主体/租户/归属、过期和状态；无效提交不消费。历史 API 可恢复待填写表单，连续 Graph interrupt 按 Run + ID 隔离。原 MCP 批准漂移、签名写证明、业务回执和 Evidence 鉴权沿用。
+- Product A MCP 独立为 create_data_source 声明表单与中文标签；需重新构建、发现并批准变化的 Schema。没有更新生产批准、发布产物或部署。
+- 新增 `test:a2ui`、PostgreSQL 持久化用例及 MCP tools/list 声明测试。三个相关测试脚本的 `node --check` 和两个仓库 `git diff --check` 已通过；这些只是静态语法/差异检查。全部运行测试、Lint、类型检查、构建、真实模型与双端浏览器验收尚未执行，不能记作通过。新 workspace 依赖及 lockfile 待用户 `pnpm install`。
+- 实施范围、限制、验证命令见 [A2UI 受控表单](architecture-v2.0/24-A2UI受控表单.md)。
+## A2UI 嵌入表单提交修复（2026-10-26，ADR-049 补充）
+
+- 用户真实浏览器报告 sandbox 未授权 allow-forms，原生 submit 被阻止。共享 A2uiFormCard 改为 Ant Design Form 的 div 容器和普通按钮，通过 form.submit() 执行字段校验、onFinish 和现有受控 resume API；普通输入框回车沿用同一路径，输入法组字、下拉选择和多行文本不触发提交。
+- iframe 继续仅允许 allow-scripts/allow-same-origin，不扩大 sandbox 权限，不改变服务端字段校验、审批或 MCP 写证明。独立 Web 与 Embed 共用修复。
+- 新增 SSR 回归用例，验证保留可访问表单语义、字段及按钮，同时不存在原生 form/submit。静态检查结果见本次报告；运行回归、Lint、typecheck/build 及更新部署后的真实点击仍待用户验证，未执行 pnpm。

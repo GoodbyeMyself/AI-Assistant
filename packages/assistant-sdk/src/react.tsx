@@ -1,4 +1,9 @@
-import { ChatWorkspace, resolveAssistantColorPrimary } from "@assistant/assistant-ui";
+import {
+  ASSISTANT_OVERLAY_Z_INDEX,
+  AssistantXProvider,
+  ChatWorkspace,
+  resolveAssistantColorPrimary,
+} from "@assistant/assistant-ui";
 import { ConfigProvider } from "antd";
 import {
   createContext,
@@ -150,12 +155,15 @@ function AssistantSurfaceTheme({ children }: { children: ReactNode }) {
           colorPrimary,
           borderRadius: 10,
           fontFamily: "Inter, system-ui, sans-serif",
+          zIndexPopupBase: ASSISTANT_OVERLAY_Z_INDEX,
         },
       }}
     >
-      <div className="assistant-sdk-theme" style={brandStyle}>
-        {children}
-      </div>
+      <AssistantXProvider>
+        <div className="assistant-sdk-theme" style={brandStyle}>
+          {children}
+        </div>
+      </AssistantXProvider>
     </ConfigProvider>
   );
 }

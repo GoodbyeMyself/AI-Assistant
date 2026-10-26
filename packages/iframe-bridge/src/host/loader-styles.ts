@@ -22,7 +22,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
     }
     .assistant-loader-mark svg { width: 36px; height: 36px; }
     .assistant-loader-standalone {
-      position: absolute; top: 8px; right: 120px; z-index: 3;
+      position: absolute; top: 8px; right: 52px; z-index: 5;
       display: grid; place-items: center; width: 36px; height: 36px;
       border-radius: 6px; color: #1f1f1f; text-decoration: none;
     }
@@ -68,7 +68,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
     }
     .assistant-loader-frame { width: 100%; height: 100%; border: 0; background: #f8fbfa; }
     .assistant-loader-close {
-      position: absolute; top: 8px; right: 8px; z-index: 3; display: grid; place-items: center;
+      position: absolute; top: 8px; right: 8px; z-index: 5; display: grid; place-items: center;
       width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px;
       color: #1f1f1f; background: transparent; cursor: pointer;
       font: 400 18px/1 "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;

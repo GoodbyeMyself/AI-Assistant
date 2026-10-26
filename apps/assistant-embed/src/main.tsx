@@ -1,5 +1,5 @@
 import "antd/dist/reset.css";
-import "../../../packages/assistant-ui/src/styles.css";
+import "@assistant/assistant-ui/styles.css";
 import "@assistant/assistant-sdk/styles.css";
 import "./styles.css";
 

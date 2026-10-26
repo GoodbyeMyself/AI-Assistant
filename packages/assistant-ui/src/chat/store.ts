@@ -3,6 +3,7 @@ import {
   EventType,
   VIEW_CREATED_EVENT_NAME,
   assistantViewSchema,
+  a2uiFormSchema,
   enterpriseAssistantCustomEventSchema,
   getAgUiEventCursor,
 } from "@assistant/contracts";
@@ -80,7 +81,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       messages: state.messages.map((message) => ({
         ...message,
         approvals: message.approvals.map((approval) =>
-          approval.id === action.interruptId ? { ...approval, status: action.status } : approval,
+          approval.id === action.interruptId && approval.runId === action.interruptRunId ? { ...approval, status: action.status } : approval,
         ),
       })),
     };
@@ -92,7 +93,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         ...state.messages.map((message) => ({
           ...message,
           approvals: message.approvals.map((approval) =>
-            approval.id === action.interruptId
+            approval.id === action.interruptId && approval.runId === action.interruptRunId
               ? { ...approval, status: action.decision }
               : approval,
           ),
@@ -233,11 +234,14 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
               reason: interrupt.reason,
               ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
               ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
+              ...(interrupt.reason === "a2ui_form"
+                ? { form: a2uiFormSchema.parse(interrupt.metadata?.["a2uiForm"] as unknown) }
+                : {}),
               status: "pending" as const,
             })),
       executionSteps: upsertStep(message.executionSteps, {
         key: "run",
-        title: cancelled ? "已取消" : interrupted ? "等待你的确认" : "分析完成",
+        title: cancelled ? "已取消" : interrupts?.some((item) => item.reason === "a2ui_form") ? "等待填写表单" : interrupted ? "等待你的确认" : "分析完成",
         status: cancelled ? "error" : interrupted ? "pending" : "success",
       }),
     }));

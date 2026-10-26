@@ -3,7 +3,7 @@ import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import { defaultAgentRuntimePolicy, type AgentRuntimePolicy } from "@assistant/agent-runtime";
 import {
   assistantViewSchema,
-  enterpriseApprovalInterruptValueSchema,
+  enterpriseInterruptValueSchema,
   hostNavigationActionSchema,
   type AssistantInterrupt,
   type HostNavigationAction,
@@ -474,14 +474,15 @@ export class AgentRunner {
     if (rawInterrupts.length > 1)
       throw new Error("Parallel interrupts are not supported by the governed approval flow.");
     return rawInterrupts.map((interrupt) => {
-      const value = enterpriseApprovalInterruptValueSchema.parse(interrupt.value);
+      const value = enterpriseInterruptValueSchema.parse(interrupt.value);
       return {
         id: interrupt.id ?? randomUUID(),
         reason: value.reason,
         message: value.message,
         ...(value.toolCallId === undefined ? {} : { toolCallId: value.toolCallId }),
-        ...(value.responseSchema === undefined ? {} : { responseSchema: value.responseSchema }),
+        ...(!("responseSchema" in value) || value.responseSchema === undefined ? {} : { responseSchema: value.responseSchema }),
         ...(value.expiresAt === undefined ? {} : { expiresAt: value.expiresAt }),
+        ...("form" in value ? { form: value.form } : {}),
       };
     });
   }

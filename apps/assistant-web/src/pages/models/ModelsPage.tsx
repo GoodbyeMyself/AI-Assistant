@@ -130,7 +130,7 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
     <PageContainer
       header={{
         title: "模型配置",
-        subTitle: "管理 DeepSeek 和阿里通义千问；保存后无需重新部署，在会话顶部选择模型。",
+        subTitle: "管理 DeepSeek 和阿里通义千问；保存后无需重新部署，在对话输入框上方选择模型。",
       }}
     >
       <main id="main-content">

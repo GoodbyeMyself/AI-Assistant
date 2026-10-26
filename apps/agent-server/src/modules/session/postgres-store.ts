@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
   assistantViewSchema,
+  validateInterruptResponse,
   type AssistantEvent,
   type AssistantEventType,
   type AssistantInterrupt,
@@ -419,7 +420,7 @@ export class PostgresAgentStore implements AgentStore {
     await this.requireSession(sessionId, principal);
     const [value] = await records<PendingInterruptRecord>(
       this.pool,
-      "SELECT record FROM assistant.interrupts WHERE session_id=$1 AND id=$2 ORDER BY created_at DESC LIMIT 1",
+      "SELECT record FROM assistant.interrupts WHERE session_id=$1 AND id=$2 ORDER BY (status='pending') DESC,created_at DESC LIMIT 1",
       [sessionId, interruptId],
     );
     if (value === undefined) throw notFound();
@@ -455,6 +456,11 @@ export class PostgresAgentStore implements AgentStore {
         );
       if (interruptedRun.status !== "interrupted")
         throw new ServiceError("RUN_NOT_INTERRUPTED", "Run is not awaiting input.", 409);
+      try {
+        validateInterruptResponse(interrupt, input.response);
+      } catch {
+        throw new ServiceError("INVALID_INPUT", "Form values or response type are invalid.", 400);
+      }
       if (
         input.response.status === "resolved" &&
         interrupt.expiresAt !== undefined &&

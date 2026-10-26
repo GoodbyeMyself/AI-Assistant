@@ -1,10 +1,10 @@
 .assistant-sdk-root {
   --assistant-sdk-layer: 1200;
+  --assistant-overlay-z: 10000;
   --assistant-brand: var(--assistant-sdk-color-primary, #1677ff);
   color: #102a2c;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   line-height: 1.5;
-  isolation: isolate;
 }
 
 .assistant-sdk-theme {

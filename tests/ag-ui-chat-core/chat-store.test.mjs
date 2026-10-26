@@ -190,6 +190,7 @@ test("renders a standard AG-UI interrupt and prepares the resumed run", () => {
   state = chatReducer(state, {
     type: "resume-bound",
     interruptId: "approve-publish-orders",
+    interruptRunId: runId,
     decision: "approved",
     runId: "33333333-3333-4333-8333-333333333333",
     assistant: {

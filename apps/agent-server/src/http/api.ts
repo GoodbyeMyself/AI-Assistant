@@ -281,6 +281,7 @@ export function createApiHandler(options: {
             reason: interrupt.reason,
             ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
             ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
+            ...(interrupt.form === undefined ? {} : { form: interrupt.form }),
           })),
         });
       const createRunMatch = url.pathname.match(/^\/api\/v1\/sessions\/([0-9a-f-]+)\/runs$/i);

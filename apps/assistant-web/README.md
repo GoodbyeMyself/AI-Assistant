@@ -4,8 +4,11 @@
 
 ## 主要内容
 
-- `src/App.tsx`：独立 Web 的页面路由和管理视图。
-- `src/app.css`：Codex 风格 Shell 与浮动输入框样式。
+- `src/app/App.tsx`：路由表与页面入口组件。
+- `src/layout/`：`ProLayout` 壳层、身份展示与 `Outlet` 上下文。
+- `src/pages/`：按功能划分的管理页与智能对话页。
+- `src/config/`：品牌名、导航菜单、本地/外部身份配置。
+- `src/styles/app.css`：Codex 风格 Shell 与浮动输入框样式。
 - `tests/`：会话、流式回答、Evidence 和管理视图的浏览器回归。
 
 ## 边界

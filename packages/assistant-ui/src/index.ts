@@ -15,7 +15,9 @@ export type {
   PublicExecutionStep,
 } from "./chat/types.js";
 export {
+  ASSISTANT_OVERLAY_Z_INDEX,
   DEFAULT_ASSISTANT_COLOR_PRIMARY,
   resolveAssistantColorPrimary,
   type AssistantColorTheme,
 } from "./theme/theme.js";
+export { AssistantXProvider } from "./theme/AssistantXProvider.js";

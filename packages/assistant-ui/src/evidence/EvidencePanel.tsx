@@ -15,19 +15,34 @@ import {
   Space,
   Typography,
 } from "antd";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
+
+const EVIDENCE_DRAWER_BODY_CLASS = "assistant-evidence-drawer-active";
 
 export function EvidencePanel({
   referenceIds,
   transport,
+  compactOverlay = false,
 }: {
   referenceIds: readonly string[];
   transport: ChatAgentPort<AgUiEvent>;
+  /** 嵌入浮层：更高遮罩、略增高底部抽屉，避免与宿主顶栏桥接按钮抢右上角 */
+  compactOverlay?: boolean;
 }) {
   const [selected, setSelected] = useState<string>();
   const [evidence, setEvidence] = useState<EvidenceDto>();
   const [error, setError] = useState<string>();
   const request = useRef(0);
+  const drawerOpen = selected !== undefined;
+
+  useEffect(() => {
+    document.body.classList.toggle(EVIDENCE_DRAWER_BODY_CLASS, drawerOpen);
+    return () => {
+      document.body.classList.remove(EVIDENCE_DRAWER_BODY_CLASS);
+    };
+  }, [drawerOpen]);
 
   if (referenceIds.length === 0) return null;
   const open = (referenceId: string) => {
@@ -49,6 +64,9 @@ export function EvidencePanel({
           );
       });
   };
+
+  const drawerHeight = compactOverlay ? "88%" : "min(720px, 85vh)";
+
   return (
     <>
       <Card size="small" title={`数据来源 · ${referenceIds.length} 条查询依据`}>
@@ -65,7 +83,26 @@ export function EvidencePanel({
       </Card>
       <Drawer
         title="数据来源核验"
-        open={selected !== undefined}
+        open={drawerOpen}
+        placement="bottom"
+        size={drawerHeight}
+        rootClassName="assistant-evidence-drawer assistant-evidence-drawer--bottom"
+        classNames={{ mask: "assistant-evidence-drawer-mask" }}
+        zIndex={ASSISTANT_OVERLAY_Z_INDEX}
+        mask
+        maskClosable
+        destroyOnHidden
+        getContainer={() => document.body}
+        rootStyle={{ zIndex: ASSISTANT_OVERLAY_Z_INDEX }}
+        styles={{
+          mask: {
+            background: "rgba(0, 0, 0, 0.55)",
+          },
+          header: {
+            position: "relative",
+            zIndex: 2,
+          },
+        }}
         onClose={() => {
           request.current++;
           setSelected(undefined);

@@ -10,6 +10,7 @@ import {
 } from "@assistant/mcp-client-runtime";
 import { signMcpWriteApproval } from "./mcp-write-approval.js";
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
+import { collectMcpToolForm } from "../modules/mcp/tool-form.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
 
 const serverSchema = z
@@ -254,6 +255,7 @@ export async function connectApprovedHttpMcps(
           client: discovery.client,
           approvedTools: snapshot.approved,
           approveWrite: requireMcpToolConfirmation,
+          collectForm: collectMcpToolForm,
           invokeTool: async (request, options, context) => {
             hooks.assertCurrent?.();
             const identity = z

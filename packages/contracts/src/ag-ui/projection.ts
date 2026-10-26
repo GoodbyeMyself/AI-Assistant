@@ -241,6 +241,7 @@ export function projectAssistantEventToAgUi(
           ? {}
           : { responseSchema: interrupt.responseSchema }),
         ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
+        ...(interrupt.form === undefined ? {} : { metadata: { a2uiForm: interrupt.form } }),
       }));
       return projectCandidates(
         event,

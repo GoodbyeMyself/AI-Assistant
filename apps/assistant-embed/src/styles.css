@@ -1,4 +1,5 @@
 :root {
+  --assistant-overlay-z: 10000;
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
   color: #1a1a1a;
   background: #fff;
@@ -44,8 +45,8 @@ body,
 
 .assistant-embed-page .assistant-chat-header--panel {
   background: #fff;
-  /* 与宿主 .assistant-loader-close（36×36，right: 8px）同一顶栏行，避免与 + / 列表重叠 */
-  padding-right: 48px;
+  /* 与宿主桥接层顶栏（关闭 36×36 + 可选独立页入口）同一行，仅助手内按钮避让 */
+  padding-right: 88px;
 }
 
 .assistant-embed-page .assistant-heading-mark {
@@ -69,8 +70,13 @@ body,
   scrollbar-width: thin;
 }
 
-.assistant-embed-page .assistant-panel-welcome h2 {
+.assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-title {
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+.assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-prompts .ant-prompts-item {
+  border-color: #ececec;
+  background: #fafafa;
 }
 
 .assistant-embed-page .assistant-message-content,
@@ -84,11 +90,41 @@ body,
   margin-left: 0;
 }
 
+.assistant-embed-page .assistant-composer-region {
+  flex-shrink: 0;
+  border-top: 1px solid #ececec;
+  background: #f3f4f6;
+  padding-inline: 16px;
+}
+
+.assistant-embed-page .assistant-composer-shell {
+  width: 100%;
+  max-width: none;
+}
+
+.assistant-embed-page .assistant-composer-model-rail {
+  padding: 6px 0 0;
+}
+
+.assistant-embed-page .assistant-composer-model-rail .assistant-composer-shell {
+  background: #eceef2;
+  border-color: #e8e8e8;
+}
+
+.assistant-embed-page .assistant-composer-region > .assistant-composer-shell:last-child {
+  padding: 0 0 12px;
+}
+
 .assistant-embed-page .assistant-composer {
-  padding: 8px 16px 16px;
+  padding: 0;
   border-top: 0;
-  background: #fff;
+  background: transparent;
   box-shadow: none;
+}
+
+.assistant-embed-page .assistant-composer-model-rail + .assistant-composer-shell .ant-sender {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .assistant-embed-page .ant-sender {
@@ -107,7 +143,4 @@ body,
     padding-inline: 16px;
   }
 
-  .assistant-embed-page .assistant-panel-welcome h2 {
-    font-size: 24px;
-  }
 }

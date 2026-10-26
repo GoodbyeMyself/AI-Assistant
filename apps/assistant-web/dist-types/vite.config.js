@@ -29,9 +29,21 @@ export default defineConfig(({ mode }) => {
     if (!Number.isInteger(port) || port < 1 || port > 65_535) {
         throw new Error("ASSISTANT_WEB_PORT must be a valid TCP port.");
     }
+    const assistantUiSrc = fileURLToPath(new URL("../../packages/assistant-ui/src/index.ts", import.meta.url));
+    const assistantUiStyles = fileURLToPath(new URL("../../packages/assistant-ui/src/styles.css", import.meta.url));
     return {
         envDir: repoRoot,
         plugins: [react(), logApiProxyTarget(apiTarget, devOrigin)],
+        resolve: {
+            alias: [
+                // 须先于包根别名，否则 styles 会被解析成 index.ts/styles.css
+                { find: "@assistant/assistant-ui/styles.css", replacement: assistantUiStyles },
+                {
+                    find: "@assistant/assistant-ui",
+                    replacement: assistantUiSrc,
+                },
+            ],
+        },
         define: {
             "import.meta.env.VITE_BUILD_INFO": JSON.stringify(createBuildInfo()),
             "import.meta.env.VITE_ASSISTANT_APP_NAME": JSON.stringify(appName),

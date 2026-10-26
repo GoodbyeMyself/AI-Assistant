@@ -162,3 +162,8 @@ Runner 提升为该 View；普通文本、MCP Tool Result 和客户端 Context �
 ## 10. Contract Testing
 
 所有 API 产生 OpenAPI 文档与 Zod Validator；前端代码应从共享契约使用类型或由生成器生成客户端。集成测试必须覆盖 API 正常、401、403、404、409、429、5xx、超时、数据不足、SSE 重连、并发 Run 与幂等请求。
+## A2UI 表单输入扩展（ADR-049）
+
+在现有中断之外增加持久化 `input`/`a2ui_form` 中断。AG-UI 标准 interrupt.metadata.a2uiForm 携带受限 A2UI v0.9 Surface 快照；会话历史 pendingInterrupts.form 携带同一数据，以便刷新恢复。没有新增通用 Tool 执行端点。
+
+`POST /runs/:id/resume` 的 resolved payload 除原 `{approved:true}` 外，可接收 `{form:{action:{name:"submit",surfaceId,sourceComponentId:"submit",timestamp,context:{values}}}}`。服务端按已登记中断种类匹配响应，并校验 Surface 与字段；填写值与批准布尔值不能互换。取消仍使用原 cancelled 请求，不提交字段。填表恢复后还须独立写确认，具体版本和限制见 [A2UI 受控表单](24-A2UI受控表单.md)。

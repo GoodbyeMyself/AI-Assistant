@@ -99,6 +99,7 @@ export function ChatComposer({
   disabled,
   objectName,
   placeholder,
+  topSlot,
   onSubmit,
   onCancel,
 }: {
@@ -106,6 +107,7 @@ export function ChatComposer({
   disabled?: boolean;
   objectName: string;
   placeholder?: string;
+  topSlot?: ReactNode;
   onSubmit: (value: string) => void;
   onCancel: () => void;
 }) {
@@ -137,6 +139,7 @@ export function ChatComposer({
 
   return (
     <div className="assistant-composer">
+      {topSlot}
       <Sender
         value={value}
         loading={loading}

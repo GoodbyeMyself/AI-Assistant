@@ -1,6 +1,7 @@
 import { resolveMcpToolExecutionDecision } from "./tool-execution-policy.js";
 import { createMcpQueryEvidence, MCP_QUERY_EVIDENCE_ARTIFACT } from "./query-evidence.js";
 import { DynamicStructuredTool } from "@langchain/core/tools";
+import { a2uiFormInputSchema, type FormValues } from "@assistant/contracts";
 
 import type { ApprovedMcpTool } from "./tool-discovery.js";
 import type { McpClientPort, McpJsonObjectSchema } from "./types.js";
@@ -31,6 +32,13 @@ export interface CreateMcpLangChainToolsOptions {
     context: unknown,
     toolCallId: string,
   ) => string;
+  /** Collects input using a persisted interrupt, before the separate write confirmation. */
+  readonly collectForm?: (
+    tool: ApprovedMcpTool,
+    initialValues: Record<string, unknown>,
+    context: unknown,
+    toolCallId: string,
+  ) => FormValues;
   readonly invokeTool?: (
     request: Parameters<McpClientPort["callTool"]>[0],
     options: NonNullable<Parameters<McpClientPort["callTool"]>[1]>,
@@ -62,6 +70,12 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
   }
   const names = new Set<string>();
   return options.approvedTools.map((approved) => {
+    const hasForm = Object.hasOwn(approved.inputSchema, "x-a2ui-form");
+    if (hasForm) {
+      a2uiFormInputSchema.parse(approved.inputSchema);
+      if (approved.riskLevel !== "write" || !options.collectForm)
+        throw new Error("A2UI forms require an approved write Tool and a persisted input handler.");
+    }
     const name = modelToolName(approved.serverId, approved.name);
     if (names.has(name)) throw new Error(`MCP model Tool name conflict for '${name}'.`);
     names.add(name);
@@ -73,8 +87,10 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
       unknown
     >({
       name,
-      description: approved.description,
-      schema: approved.inputSchema,
+      description: hasForm
+        ? `${approved.description}\n此操作使用交互表单。用户提出创建意图时立即调用，即使字段尚未齐全；仅预填用户明确提供的字段，其余省略，不编造。表单填写后仍需单独确认写入。`
+        : approved.description,
+      schema: hasForm ? { ...approved.inputSchema, required: [] } : approved.inputSchema,
       responseFormat: "content_and_artifact",
       func: async (input, _runManager, config) => {
         const invoke: NonNullable<CreateMcpLangChainToolsOptions["invokeTool"]> =
@@ -85,6 +101,11 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
           | undefined;
         let writeKey: string | undefined;
         config?.signal?.throwIfAborted();
+        if (hasForm) {
+          if (!options.collectForm || !runtime?.toolCall?.id)
+            throw new Error("A2UI input requires a governed handler and Tool call identity.");
+          input = options.collectForm(approved, input, runtime.context, runtime.toolCall.id);
+        }
         if (resolveMcpToolExecutionDecision(approved.riskLevel) === "confirm") {
           if (!options.approveWrite || !runtime?.toolCall?.id)
             throw new Error(

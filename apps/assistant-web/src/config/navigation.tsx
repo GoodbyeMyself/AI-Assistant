@@ -1,0 +1,35 @@
+import {
+  AppstoreOutlined,
+  ApiOutlined,
+  HomeOutlined,
+  MessageOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
+
+export const PAGE_PATHS = [
+  "/assistant",
+  "/sessions",
+  "/models",
+  "/token-usage",
+  "/mcp",
+  "/platform-extensions",
+] as const;
+
+export type PagePath = (typeof PAGE_PATHS)[number];
+
+export function normalizePathname(pathname: string): PagePath {
+  if (PAGE_PATHS.includes(pathname as PagePath)) return pathname as PagePath;
+  return "/assistant";
+}
+
+export const shellRoute = {
+  path: "/",
+  routes: [
+    { path: "/assistant", name: "智能对话", icon: <HomeOutlined /> },
+    { path: "/sessions", name: "会话管理", icon: <MessageOutlined /> },
+    { path: "/models", name: "模型配置", icon: <SettingOutlined /> },
+    { path: "/token-usage", name: "Token 用量", icon: <AppstoreOutlined /> },
+    { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
+    { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
+  ],
+};

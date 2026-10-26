@@ -1,8 +1,10 @@
 import type { ChatAgentPort } from "@assistant/assistant-transport";
-import type { AgUiEvent, HostNavigationAction } from "@assistant/contracts";
+import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
 import { RobotOutlined, UserOutlined } from "@ant-design/icons";
 import { Actions, Bubble, Think } from "@ant-design/x";
-import { Avatar, Empty, Space } from "antd";
+import { Avatar, Space } from "antd";
+
+import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
 import { useState } from "react";
 
 import { EvidencePanel } from "../evidence/EvidencePanel.js";
@@ -10,6 +12,7 @@ import { ExecutionTimeline } from "../execution/ExecutionTimeline.js";
 import { AssistantViewRenderer } from "../view/AssistantViewRenderer.js";
 import { SafeContent } from "../view/SafeContent.js";
 import { ApprovalCard } from "./ApprovalCard.js";
+import { A2uiFormCard } from "./A2uiFormCard.js";
 import type { ApprovalRequest, ChatMessage } from "./types.js";
 
 const bubbleRoles = {
@@ -66,11 +69,13 @@ function AssistantMessageBody({
   transport,
   onApproval,
   onHostAction,
+  compactEvidenceOverlay,
 }: {
   message: ChatMessage;
   transport: ChatAgentPort<AgUiEvent>;
-  onApproval: (approval: ApprovalRequest, decision: "approved" | "rejected") => void;
+  onApproval: (approval: ApprovalRequest, decision: "approved" | "rejected", form?: A2uiFormAction) => void;
   onHostAction?: (action: HostNavigationAction) => void;
+  compactEvidenceOverlay?: boolean;
 }) {
   const answerText = message.content.trim();
   const isStreaming = message.status === "loading";
@@ -105,10 +110,16 @@ function AssistantMessageBody({
           ))
         : null}
       {message.approvals.map((approval) => (
-        <ApprovalCard key={approval.id} approval={approval} onDecision={onApproval} />
+        approval.form === undefined
+          ? <ApprovalCard key={approval.id} approval={approval} onDecision={onApproval} />
+          : <A2uiFormCard key={approval.id} approval={approval} onDecision={onApproval} />
       ))}
       {showStructuredResults ? (
-        <EvidencePanel referenceIds={message.evidenceIds} transport={transport} />
+        <EvidencePanel
+          referenceIds={message.evidenceIds}
+          transport={transport}
+          {...(compactEvidenceOverlay ? { compactOverlay: true } : {})}
+        />
       ) : null}
     </Space>
   );
@@ -122,44 +133,70 @@ export function MessageList({
   onPrompt,
   onApproval,
   onHostAction,
+  compactEvidenceOverlay,
+  welcomeVariant,
+  welcomeTitle,
+  welcomeDescription,
 }: {
   messages: ChatMessage[];
   transport: ChatAgentPort<AgUiEvent>;
   objectName?: string;
   prompts?: readonly string[];
   onPrompt?: (value: string) => void;
-  onApproval: (approval: ApprovalRequest, decision: "approved" | "rejected") => void;
+  compactEvidenceOverlay?: boolean;
+  welcomeVariant?: "panel" | "independent";
+  welcomeTitle?: string;
+  welcomeDescription?: string;
+  onApproval: (approval: ApprovalRequest, decision: "approved" | "rejected", form?: A2uiFormAction) => void;
   onHostAction?: (action: HostNavigationAction) => void;
 }) {
-  if (messages.length === 0 && prompts !== undefined && onPrompt !== undefined)
+  if (
+    messages.length === 0 &&
+    prompts !== undefined &&
+    onPrompt !== undefined &&
+    welcomeVariant === "independent"
+  )
     return (
-      <div className="assistant-panel-welcome">
-        <h2>有什么我能帮你的吗？</h2>
-        {objectName ? <p className="assistant-panel-object">当前对象 · {objectName}</p> : null}
-        <div className="assistant-suggest">
-          <span>为你推荐</span>
-          {prompts.map((prompt) => (
-            <button key={prompt} type="button" onClick={() => onPrompt(prompt)}>
-              {prompt}
-            </button>
-          ))}
-        </div>
-      </div>
+      <AssistantIndependentWelcome
+        variant="independent"
+        title={welcomeTitle ?? "有什么我能帮你的吗？"}
+        description={
+          welcomeDescription ??
+          "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。"
+        }
+        {...(objectName === undefined ? {} : { objectName })}
+        prompts={prompts}
+        onPrompt={onPrompt}
+      />
+    );
+  if (
+    messages.length === 0 &&
+    prompts !== undefined &&
+    onPrompt !== undefined &&
+    welcomeVariant === "panel"
+  )
+    return (
+      <AssistantIndependentWelcome
+        variant="panel"
+        title={welcomeTitle ?? "有什么我能帮你的吗？"}
+        description={welcomeDescription ?? "结合当前页面上下文，快速开始可信分析。"}
+        {...(objectName === undefined ? {} : { objectName })}
+        prompts={prompts}
+        onPrompt={onPrompt}
+      />
     );
   if (messages.length === 0)
     return (
-      <div className="assistant-welcome">
-        <Empty
-          className="assistant-empty"
-          description={<span>选择业务对象后，询问数据质量、趋势或异常。</span>}
-        />
-        {objectName ? (
-          <div className="assistant-context-chip assistant-context-chip--welcome">
-            <span>当前对象</span>
-            <strong>{objectName}</strong>
-          </div>
-        ) : null}
-      </div>
+      <AssistantIndependentWelcome
+        title={welcomeTitle ?? "有什么我能帮你的吗？"}
+        description={
+          welcomeDescription ??
+          "选择业务对象或带上页面上下文后，询问数据质量、趋势或异常。"
+        }
+        {...(objectName === undefined ? {} : { objectName })}
+        prompts={[]}
+        onPrompt={() => {}}
+      />
     );
   return (
     <Bubble.List
@@ -181,6 +218,7 @@ export function MessageList({
               message={message}
               transport={transport}
               onApproval={onApproval}
+              {...(compactEvidenceOverlay ? { compactEvidenceOverlay: true } : {})}
               {...(onHostAction === undefined ? {} : { onHostAction })}
             />
           ) : (

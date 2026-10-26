@@ -4,12 +4,67 @@ import test from "node:test";
 import { createPostgresStorage } from "../../apps/agent-server/dist/index.js";
 import { PostgresMcpConnectionRepository } from "../../apps/agent-server/dist/modules/mcp/connection-repository.js";
 import { McpConnectionService } from "../../apps/agent-server/dist/modules/mcp/connection-service.js";
+import { a2uiFormInputSchema, createA2uiForm } from "../../packages/contracts/dist/index.js";
 
 const databaseUrl = process.env["TEST_DATABASE_URL"];
 if (!databaseUrl)
   throw new Error("TEST_DATABASE_URL is required; use a dedicated local test database.");
 if (!new URL(databaseUrl).pathname.endsWith("_test"))
   throw new Error("Persistence tests require a dedicated database with a name ending in _test.");
+
+test("PostgreSQL restores A2UI forms, rolls back invalid responses and consumes a submission once", async () => {
+  const principal = { id: `form-${randomUUID()}`, tenantId: `test-${randomUUID()}`,
+    displayName: "Form test", permissionScopes: [], authorizedObjectIds: [], authorizationRef: "test" };
+  let storage = await createPostgresStorage(databaseUrl, "test@1");
+  let sessionId;
+  try {
+    const session = await storage.store.createSession(principal, "standalone", "Durable form");
+    sessionId = session.id;
+    const snapshotId = randomUUID();
+    await storage.store.saveSnapshot({ id: snapshotId, version: 1, ownerId: principal.id,
+      tenantId: principal.tenantId, mode: "standalone", capturedAt: new Date().toISOString(),
+      context: { user: { id: principal.id }, permissions: { scopes: [] } } });
+    const { run } = await storage.store.createRun({ principal, sessionId, contextSnapshotId: snapshotId,
+      message: "Create record", clientRequestId: "start-form" });
+    const form = createA2uiForm(a2uiFormInputSchema.parse({ type: "object", additionalProperties: false,
+      properties: { label: { type: "string", minLength: 1, maxLength: 40 } }, required: ["label"],
+      "x-a2ui-form": { version: 1, title: "Create record" } }),
+    { surfaceId: randomUUID(), serverId: "test-mcp", toolName: "create_record", schemaDigest: "a".repeat(64) }, {});
+    const pending = { id: randomUUID(), reason: "a2ui_form", form,
+      expiresAt: new Date(Date.now() + 60000).toISOString() };
+    await storage.store.registerInterrupts(run.id, [pending]);
+    await storage.store.finishRun(run.id, "interrupted", { interrupts: [pending] });
+    await storage.close();
+    storage = await createPostgresStorage(databaseUrl, "test@1");
+    assert.deepEqual((await storage.store.listPendingInterrupts(sessionId, principal))[0].form, form);
+    await assert.rejects(storage.store.listPendingInterrupts(sessionId, { ...principal, id: "other" }), { code: "NOT_FOUND" });
+    await assert.rejects(storage.store.createResumeRun({ principal, interruptedRunId: run.id,
+      response: { interruptId: pending.id, status: "resolved", payload: { approved: true }, clientRequestId: "bypass" } }), { code: "INVALID_INPUT" });
+    assert.equal((await storage.store.listPendingInterrupts(sessionId, principal)).length, 1);
+    const response = { interruptId: pending.id, status: "resolved", clientRequestId: "submit-once",
+      payload: { form: { action: { name: "submit", surfaceId: form.surfaceId, sourceComponentId: "submit",
+        timestamp: new Date().toISOString(), context: { values: { label: "Example" } } } } } };
+    const results = await Promise.all([
+      storage.store.createResumeRun({ principal, interruptedRunId: run.id, response }),
+      storage.store.createResumeRun({ principal, interruptedRunId: run.id, response }),
+    ]);
+    assert.equal(results.filter((value) => value.created).length, 1);
+    assert.equal(results[0].run.id, results[1].run.id);
+    assert.equal((await storage.store.listPendingInterrupts(sessionId, principal)).length, 0);
+    await storage.store.finishRun(results[0].run.id, "cancelled", {});
+  } finally {
+    const db = storage.store.pool;
+    if (sessionId) {
+      await db.query("DELETE FROM assistant.events WHERE run_id IN (SELECT id FROM assistant.runs WHERE tenant_id=$1)", [principal.tenantId]);
+      await db.query("DELETE FROM assistant.interrupts WHERE session_id=$1", [sessionId]);
+      await db.query("DELETE FROM assistant.runs WHERE tenant_id=$1", [principal.tenantId]);
+      await db.query("DELETE FROM assistant.sessions WHERE id=$1", [sessionId]);
+    }
+    await db.query("DELETE FROM assistant.context_snapshots WHERE tenant_id=$1", [principal.tenantId]);
+    await db.query("DELETE FROM assistant.audit_events WHERE tenant_id=$1", [principal.tenantId]);
+    await storage.close();
+  }
+});
 
 test("PostgreSQL MCP registry persists edits and audit, imports once, and rejects concurrent stale writes", async () => {
   const principal = {
