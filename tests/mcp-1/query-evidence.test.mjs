@@ -23,8 +23,7 @@ const principal = {
   authorizationRef: "mock-auth:viewer",
 };
 
-async function fixture() {
-  const result = { items: [{ id: 1, name: "Visible record" }], total: 1 };
+async function fixture(result = { items: [{ id: 1, name: "Visible record" }], total: 1 }) {
   const client = {
     listTools: async () => ({
       tools: [
@@ -124,6 +123,21 @@ async function fixture() {
     },
   };
 }
+
+test("Mock MCP results and evidence rechecks use the same protected representation", async () => {
+  const phone = ["138", "0000", "0000"].join("");
+  const email = ["alice", "example.com"].join("@");
+  const f = await fixture({ items: [{ phone, email }], total: 1 });
+  const answer = f.store.listMessages(f.session.id, principal).at(-1);
+  assert.equal(answer.evidenceRefs.length, 1);
+  const evidence = await f.service.resolveEvidence(answer.evidenceRefs[0], principal);
+  assert.equal(evidence.verification, "matched");
+  assert.equal(evidence.execution.sensitivePolicyVersion, "sensitive-v1");
+  assert.deepEqual(evidence.result.items[0], { phone: "138****0000", email: "a***@example.com" });
+  assert.ok(!JSON.stringify(evidence).includes(phone));
+  assert.ok(!JSON.stringify(evidence).includes(email));
+  await f.runner.close();
+});
 
 test("actual ToolNode artifact produces run-bound provenance and reauthorizes result details", async () => {
   const f = await fixture();

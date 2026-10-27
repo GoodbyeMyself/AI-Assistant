@@ -1,5 +1,6 @@
 import type { McpToolRiskLevel } from "./tool-execution-policy.js";
 import { createHash } from "node:crypto";
+import { assertSensitiveInputSafe } from "@assistant/contracts";
 
 import type { Tool } from "@modelcontextprotocol/client";
 
@@ -103,6 +104,15 @@ export async function discoverMcpTools(
   const { tools } = await client.listTools(undefined, { timeout: options.timeoutMs ?? 10_000 });
   const names = new Set<string>();
   const candidates = tools.map((definition) => {
+    assertSensitiveInputSafe(definition.description ?? "");
+    assertSensitiveInputSafe(definition.inputSchema);
+    const outputToInspect: Record<string, unknown> = { ...definition.outputSchema };
+    const privacyMetadata = outputToInspect["x-assistant-data-policy"];
+    if (isRecord(privacyMetadata) && typeof privacyMetadata["digest"] === "string" &&
+        /^[a-f0-9]{64}$/.test(privacyMetadata["digest"])) {
+      outputToInspect["x-assistant-data-policy"] = { ...privacyMetadata, digest: "sha256" };
+    }
+    assertSensitiveInputSafe(outputToInspect);
     if (names.has(definition.name)) throw new Error(`Duplicate MCP Tool '${definition.name}'.`);
     names.add(definition.name);
     const inputSchema = requireObjectSchema(

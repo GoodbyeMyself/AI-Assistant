@@ -1,10 +1,12 @@
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
 import {
+  createMiddleware,
   modelCallLimitMiddleware,
   summarizationMiddleware,
   toolCallLimitMiddleware,
   type AgentMiddleware,
 } from "langchain";
+import { assertSensitiveInputSafe } from "@assistant/contracts";
 import { z } from "zod";
 
 interface SummarizationMiddlewareOptions {
@@ -123,6 +125,25 @@ export function createRuntimePolicyMiddleware(
   policy: AgentRuntimePolicy,
 ): readonly AgentMiddleware[] {
   return [
+    createMiddleware({
+      name: "SensitiveDataGuard",
+      beforeModel: (state) => {
+        for (const message of state.messages) {
+          assertSensitiveInputSafe(message.content);
+          if ("tool_calls" in message) assertSensitiveInputSafe(message.tool_calls ?? []);
+        }
+      },
+      wrapModelCall: async (request, handler) => {
+        for (const message of request.messages) {
+          assertSensitiveInputSafe(message.content);
+          if ("tool_calls" in message) assertSensitiveInputSafe(message.tool_calls ?? []);
+        }
+        const response = await handler(request);
+        assertSensitiveInputSafe(response.content);
+        assertSensitiveInputSafe(response.tool_calls ?? []);
+        return response;
+      },
+    }),
     createSummarizationMiddleware({
       model,
       trigger: { tokens: policy.contextCompression.triggerTokens },

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ApprovedMcpTool } from "./tool-discovery.js";
+import { SENSITIVE_POLICY_VERSION } from "@assistant/contracts";
 
 export const MCP_QUERY_EVIDENCE_ARTIFACT = "com.deep-agents.platform/query-evidence";
 export const digestMcpResult = (result: unknown): string =>
@@ -26,6 +27,7 @@ export function createMcpQueryEvidence(
       schemaDigest: tool.schemaDigest,
       arguments: structuredClone(input),
       resultDigest: digestMcpResult(result),
+      sensitivePolicyVersion: SENSITIVE_POLICY_VERSION,
     },
   };
 }

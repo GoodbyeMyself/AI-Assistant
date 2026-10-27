@@ -44,3 +44,4 @@ export type {
   TokenUsageReport,
 } from "./http/token-usage.js";
 export * from "./ui/a2ui.js";
+export * from "./privacy/sensitive-data.js";

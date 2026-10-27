@@ -250,6 +250,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   if (event.type === EventType.RUN_ERROR) {
     const safePublicMessage =
       event.code === "MCP_BUSINESS_REJECTED" ||
+      event.code === "SENSITIVE_DATA_BLOCKED" ||
       event.code === "MCP_CONFIGURATION_CHANGED" ||
       event.code === "MODEL_CONFIGURATION_CHANGED" ||
       event.code === "MODEL_UNAVAILABLE";

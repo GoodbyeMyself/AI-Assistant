@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AIMessage, HumanMessage } from "@langchain/core/messages";
 
 import {
   createRuntimePolicyMiddleware,
@@ -16,8 +17,23 @@ test("builds one summarizer and independent tool/model call guards", () => {
 
   assert.deepEqual(
     middleware.map((entry) => entry.name),
-    ["SummarizationMiddleware", "ToolCallLimitMiddleware", "ModelCallLimitMiddleware"],
+    ["SensitiveDataGuard", "SummarizationMiddleware", "ToolCallLimitMiddleware", "ModelCallLimitMiddleware"],
   );
+});
+
+test("model guard rejects sensitive history before invocation and generated tool arguments before return", async () => {
+  const guard = createRuntimePolicyMiddleware({}, defaultAgentRuntimePolicy)[0];
+  const phone = ["138", "0000", "0000"].join("");
+  assert.throws(() => guard.beforeModel({ messages: [new HumanMessage(phone)] }));
+  let invoked = false;
+  await assert.rejects(guard.wrapModelCall({ messages: [new HumanMessage(phone)] }, async () => {
+    invoked = true;
+    return new AIMessage("ok");
+  }));
+  assert.equal(invoked, false);
+  await assert.rejects(guard.wrapModelCall({ messages: [new HumanMessage("query")] }, async () =>
+    new AIMessage({ content: "", tool_calls: [{ id: "call", name: "query", args: { phone }, type: "tool_call" }] }),
+  ));
 });
 
 test("resolves one immutable runtime policy with governed defaults", () => {

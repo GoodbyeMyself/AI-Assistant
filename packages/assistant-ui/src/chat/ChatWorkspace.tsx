@@ -4,6 +4,7 @@ import type {
   MessageDto,
   SessionDto,
 } from "@assistant/assistant-transport";
+import { AssistantApiError } from "@assistant/assistant-transport";
 import type { AgUiEvent, HostNavigationAction, ModelDto, A2uiFormAction, ResumeRunRequest } from "@assistant/contracts";
 import type { RawHostContext } from "@assistant/context";
 import {
@@ -241,8 +242,10 @@ export function ChatWorkspace({
       if (final.status === "failed")
         dispatch({ type: "failed", message: "Agent 执行失败，请重试。" });
       if (final.status === "cancelled") dispatch({ type: "cancelled" });
-    } catch {
-      dispatch({ type: "failed", message: "连接中断，已保留当前结果；请稍后重试。" });
+    } catch (error) {
+      dispatch({ type: "failed", message: error instanceof AssistantApiError &&
+        error.code === "SENSITIVE_INPUT_BLOCKED"
+        ? error.message : "连接中断，已保留当前结果；请稍后重试。" });
     }
   };
 
@@ -303,12 +306,13 @@ export function ChatWorkspace({
       if (final.status === "failed")
         dispatch({ type: "failed", message: "Agent 恢复执行失败，请重试。" });
       if (final.status === "cancelled") dispatch({ type: "cancelled" });
-    } catch {
+    } catch (error) {
       if (!accepted)
         dispatch({ type: "approval-status", interruptId: approval.id, interruptRunId: approval.runId, status: "pending" });
       else
         dispatch({ type: "failed", message: "连接中断，请刷新会话查看最新执行状态。" });
-      setError("无法确认提交结果，请刷新会话查看最新状态后再重试。");
+      setError(error instanceof AssistantApiError && error.code === "SENSITIVE_INPUT_BLOCKED"
+        ? error.message : "无法确认提交结果，请刷新会话查看最新状态后再重试。");
     } finally {
       resolvingInterrupts.current.delete(responseKey);
     }

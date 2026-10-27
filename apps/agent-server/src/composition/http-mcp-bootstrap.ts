@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { protectSensitiveOutput } from "@assistant/contracts";
 import { z } from "zod";
 import {
   connectApprovedHttpMcp,
@@ -245,7 +246,7 @@ export async function connectApprovedHttpMcps(
             JSON.stringify(result.structuredContent).length > 262144
           )
             throw new Error("Evidence query denied or unavailable.");
-          return result.structuredContent as Record<string, unknown>;
+          return protectSensitiveOutput(result.structuredContent) as Record<string, unknown>;
         } finally {
           await connection.close();
         }

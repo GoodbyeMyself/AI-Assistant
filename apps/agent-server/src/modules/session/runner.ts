@@ -5,6 +5,8 @@ import {
   assistantViewSchema,
   enterpriseInterruptValueSchema,
   hostNavigationActionSchema,
+  assertSensitiveInputSafe,
+  SensitiveDataError,
   type AssistantInterrupt,
   type HostNavigationAction,
   type ResumeRunRequest,
@@ -419,6 +421,7 @@ export class AgentRunner {
     evidenceRefs: ReadonlySet<string>,
     capabilityStatuses: readonly ("success" | "partial" | "error")[],
   ) {
+    assertSensitiveInputSafe(text);
     try {
       for (const referenceId of evidenceRefs)
         await this.store.requireEvidenceForRun(referenceId, run.id, principal);
@@ -447,6 +450,8 @@ export class AgentRunner {
 
     let current = error;
     for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+      if (current instanceof SensitiveDataError)
+        return { code: "SENSITIVE_DATA_BLOCKED", message: "检测到敏感信息，已阻止其进入助手。请在原业务页面处理。" };
       if (current instanceof McpToolInvocationError && current.code === "MCP_BUSINESS_REJECTED")
         return { code: current.code, message: current.message };
       if (current.name === "ToolCallLimitExceededError")

@@ -52,7 +52,7 @@ function formEvent(form, values = valid) {
   return { action: { name: "submit", sourceComponentId: "submit", surfaceId: form.surfaceId,
     timestamp: new Date().toISOString(), context: { values } } };
 }
-function fixture() {
+function fixture(toolResult = { content: [], structuredContent: { ok: true } }) {
   const calls = [];
   const definition = {
     name: "create_record", description: "Create a record", inputSchema: schema,
@@ -63,7 +63,7 @@ function fixture() {
     schemaDigest: "a".repeat(64), definition };
   const client = { callTool: async (request) => {
     calls.push(request);
-    return { content: [], structuredContent: { ok: true } };
+    return toolResult;
   } };
   const tools = createMcpLangChainTools({ client, approvedTools: [tool],
     approveWrite: requireMcpToolConfirmation, collectForm: collectMcpToolForm });
@@ -159,6 +159,27 @@ test("real LangGraph flow waits for input, then a separate approval, and execute
   assert.equal(f.calls.length, 1);
   assert.deepEqual(f.calls[0].arguments, valid);
   assert.match(f.calls[0]._meta["com.deep-agents.platform/write-key"], /^[a-f0-9]{64}$/);
+  const checkpoint = await f.graph.getState({ configurable: { thread_id: f.session.threadId } });
+  const toolMessage = checkpoint.values.messages.findLast((message) => message.getType() === "tool");
+  assert.match(toolMessage.content, /\[平台执行状态：executed\]/);
+  assert.match(toolMessage.content, /填写和平台二次确认已完成/);
+  assert.match(toolMessage.content, /"ok":true/);
+});
+
+test("a rejected MCP write does not return an executed form receipt", async () => {
+  const f = fixture({ isError: true, content: [] });
+  const input = await start(f);
+  const filled = await f.service.resumeRun(input.runId, response(input), principal);
+  await f.runner.wait(filled.id);
+  const approval = f.store.listPendingInterrupts(f.session.id, principal)[0];
+  const run = await f.service.resumeRun(approval.runId, { interruptId: approval.id, status: "resolved",
+    payload: { approved: true }, clientRequestId: "confirm-rejected-result" }, principal);
+  await f.runner.wait(run.id);
+  assert.equal(f.store.requireRun(run.id, principal).status, "failed");
+  assert.equal(f.calls.length, 1);
+  const checkpoint = await f.graph.getState({ configurable: { thread_id: f.session.threadId } });
+  assert.equal(checkpoint.values.messages.some((message) => message.getType() === "tool" &&
+    typeof message.content === "string" && message.content.includes("[平台执行状态：executed]")), false);
 });
 
 test("HTTP rejects wrong owners, forged surfaces, invalid fields and approval bypass without consuming the form", async () => {

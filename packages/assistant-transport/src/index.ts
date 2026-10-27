@@ -66,7 +66,7 @@ export interface EvidenceDto {
   source: { type: string; id?: string; name?: string; title?: string };
   collectedAt?: string;
   dataScope?: Record<string, unknown>;
-  execution?: { serverId: string; toolName: string; schemaDigest: string; resultDigest: string };
+  execution?: { serverId: string; toolName: string; schemaDigest: string; resultDigest: string; sensitivePolicyVersion?: string };
   verification?: "matched";
   verifiedAt?: string;
   result?: Record<string, unknown>;

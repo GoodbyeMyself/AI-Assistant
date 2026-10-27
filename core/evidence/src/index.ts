@@ -6,6 +6,7 @@ export const mcpEvidenceQuerySchema = z.object({
   schemaDigest: z.string().regex(/^[a-f0-9]{64}$/),
   arguments: z.record(z.string(), z.unknown()),
   resultDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  sensitivePolicyVersion: z.string().min(1).max(100).optional(),
 });
 export type McpEvidenceQuery = z.infer<typeof mcpEvidenceQuerySchema>;
 
@@ -68,6 +69,8 @@ export function resolveEvidence(record: EvidenceRecord): ResolvedEvidence {
             toolName: record.evidence.query.toolName,
             schemaDigest: record.evidence.query.schemaDigest,
             resultDigest: record.evidence.query.resultDigest,
+            ...(record.evidence.query.sensitivePolicyVersion === undefined
+              ? {} : { sensitivePolicyVersion: record.evidence.query.sensitivePolicyVersion }),
           },
         }),
   });

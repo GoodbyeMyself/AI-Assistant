@@ -4,6 +4,10 @@ import {
   createSessionRequestSchema,
   patchSessionRequestSchema,
   resumeRunRequestSchema,
+  assertSensitiveInputSafe,
+  protectSensitiveOutput,
+  SensitiveDataError,
+  SENSITIVE_POLICY_VERSION,
 } from "@assistant/contracts";
 
 import type { ModelService } from "../model/model-service.js";
@@ -22,6 +26,15 @@ function parseOrThrow<T>(
   if (!parsed.success)
     throw new ServiceError("INVALID_INPUT", "Request does not satisfy the API contract.", 400);
   return parsed.data;
+}
+
+function requireSafeInput(value: unknown): void {
+  try {
+    assertSensitiveInputSafe(value);
+  } catch (error) {
+    if (!(error instanceof SensitiveDataError)) throw error;
+    throw new ServiceError("SENSITIVE_INPUT_BLOCKED", "输入包含敏感信息，请在原业务页面处理，不要在助手中填写明文。", 400);
+  }
 }
 
 export class AgentService {
@@ -45,7 +58,9 @@ export class AgentService {
   async resolveEvidence(referenceId: string, principal: VerifiedPrincipal) {
     const evidence = await this.store.getEvidence(referenceId, principal);
     const { query } = await this.store.getEvidenceQuery(referenceId, principal);
-    if (!query) return evidence;
+    if (!query) return protectSensitiveOutput(evidence) as typeof evidence;
+    if (query.sensitivePolicyVersion !== undefined && query.sensitivePolicyVersion !== SENSITIVE_POLICY_VERSION)
+      throw new ServiceError("EVIDENCE_CHANGED", "来源的脱敏策略已变化，请重新查询。", 409);
     if (!this.readEvidence)
       throw new ServiceError("EVIDENCE_UNAVAILABLE", "Evidence cannot be reauthorized.", 403);
     let result: Record<string, unknown>;
@@ -58,15 +73,16 @@ export class AgentService {
         403,
       );
     }
-    if (digestMcpResult(result) !== query.resultDigest)
+    const safeResult = protectSensitiveOutput(result) as Record<string, unknown>;
+    if (digestMcpResult(safeResult) !== query.resultDigest)
       throw new ServiceError("EVIDENCE_CHANGED", "Source data has changed; run a new query.", 409);
     // Recheck session ownership/deletion after the asynchronous business authorization.
     await this.store.getEvidence(referenceId, principal);
     return {
-      ...evidence,
+      ...(protectSensitiveOutput(evidence) as typeof evidence),
       verification: "matched" as const,
       verifiedAt: new Date().toISOString(),
-      result,
+      result: safeResult,
     };
   }
 
@@ -75,13 +91,17 @@ export class AgentService {
     mode: "assistant" | "standalone",
     principal: VerifiedPrincipal,
   ): Promise<ContextSnapshot> {
+    requireSafeInput(body);
     const snapshot = await this.contexts.create(body, mode, principal);
+    requireSafeInput({ page: snapshot.context.page, object: snapshot.context.object,
+      business: snapshot.context.business, hostActions: snapshot.context.hostActions });
     await this.store.saveSnapshot(snapshot);
     return snapshot;
   }
 
   createSession(body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(createSessionRequestSchema, body);
+    if (input.title !== undefined) requireSafeInput(input.title);
     const modelId =
       input.modelId ?? this.models?.list(principal).items.find((m) => m.isDefault)?.id;
     if (modelId) this.models?.select(modelId);
@@ -90,6 +110,7 @@ export class AgentService {
 
   patchSession(id: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(patchSessionRequestSchema, body);
+    if (input.title !== undefined) requireSafeInput(input.title);
     if (input.modelId) this.models?.select(input.modelId);
     return this.store.patchSession(id, principal, {
       ...(input.modelId === undefined ? {} : { modelId: input.modelId }),
@@ -101,6 +122,7 @@ export class AgentService {
   async createRun(sessionId: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(createRunRequestSchema, body);
     const session = await this.store.requireSession(sessionId, principal);
+    requireSafeInput(input.message);
     const binding = this.models
       ? {
           modelConfigVersion: this.models.version(session.modelId),
@@ -115,6 +137,8 @@ export class AgentService {
   async resumeRun(runId: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(resumeRunRequestSchema, body);
     const previous = await this.store.requireRun(runId, principal);
+    if (input.status === "resolved" && "form" in input.payload)
+      requireSafeInput(input.payload.form.action.context.values);
     this.models?.modelForVersion(previous.modelConfigVersion);
     const result = await this.store.createResumeRun({
       principal,
