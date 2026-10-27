@@ -528,12 +528,12 @@ body.assistant-evidence-drawer-active #root {
   box-shadow: 0 -16px 48px rgb(15 23 42 / 18%);
 }
 
-.assistant-evidence-drawer--bottom .ant-drawer-header {
+.assistant-evidence-drawer .ant-drawer-header {
   flex-shrink: 0;
   border-bottom: 1px solid #f0f0f0;
 }
 
-.assistant-evidence-drawer--bottom .ant-drawer-body {
+.assistant-evidence-drawer .ant-drawer-body {
   overflow: auto;
   overscroll-behavior: contain;
 }

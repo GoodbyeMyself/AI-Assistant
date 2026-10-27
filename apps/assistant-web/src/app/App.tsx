@@ -8,6 +8,7 @@ import { ModelsPage } from "../pages/models/ModelsPage.js";
 import { PlatformExtensionsPage } from "../pages/platform-extensions/PlatformExtensionsPage.js";
 import { SessionsPage } from "../pages/sessions/SessionsPage.js";
 import { TokenUsagePage } from "../pages/token-usage/TokenUsagePage.js";
+import { ProtectionAuditPage } from "../pages/protection-audit/ProtectionAuditPage.js";
 
 function AssistantRoute() {
   const { transport, profile } = useAppOutletContext();
@@ -22,6 +23,11 @@ function SessionsRoute() {
 function TokenUsageRoute() {
   const { transport, isAdmin } = useAppOutletContext();
   return <TokenUsagePage transport={transport} isAdmin={isAdmin} />;
+}
+
+function ProtectionAuditRoute() {
+  const { transport, isAdmin } = useAppOutletContext();
+  return <ProtectionAuditPage transport={transport} isAdmin={isAdmin} />;
 }
 
 function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
@@ -39,6 +45,7 @@ export function App() {
         <Route path="/assistant" element={<AssistantRoute />} />
         <Route path="/sessions" element={<SessionsRoute />} />
         <Route path="/token-usage" element={<TokenUsageRoute />} />
+        <Route path="/protection-audit" element={<ProtectionAuditRoute />} />
         <Route path="/models" element={<DeploymentRoute page="models" />} />
         <Route path="/mcp" element={<DeploymentRoute page="mcp" />} />
         <Route path="/platform-extensions" element={<DeploymentRoute page="extensions" />} />

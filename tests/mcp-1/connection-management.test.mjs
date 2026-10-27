@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createServer } from "node:http";
+import { createHash, createHmac } from "node:crypto";
 import { McpConnectionService } from "../../apps/agent-server/dist/modules/mcp/connection-service.js";
 import { MemoryMcpConnectionRepository } from "../../apps/agent-server/dist/modules/mcp/connection-repository.js";
 import { readHttpMcpDeploymentConfig } from "../../apps/agent-server/dist/composition/http-mcp-bootstrap.js";
@@ -52,6 +54,35 @@ async function fixture(options = {}) {
   await service.initialize();
   return service;
 }
+
+test("audit query requires platform admin and signs a bounded request to the approved MCP", async (t) => {
+  const secret = "test-audit-shared-secret-".repeat(4);
+  const delegation = "test-delegation-secret-".repeat(4);
+  let calls = 0;
+  const server = createServer(async (request, response) => {
+    calls++;
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const body = Buffer.concat(chunks).toString("utf8");
+    const [payload, signature] = request.headers.authorization.slice("Bearer ".length).split(".");
+    assert.equal(signature, createHmac("sha256", secret).update(payload).digest("base64url"));
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+    assert.equal(claims.tenant, admin.tenantId);
+    assert.equal(claims.digest, createHash("sha256").update(body).digest("hex"));
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ items: [] }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const port = server.address().port;
+  const environment = { ASSISTANT_LOCAL_DEMO: "true", MCP_AUDIT_SERVER_ID: "business-mcp", MCP_AUDIT_SHARED_SECRET: secret, MCP_DELEGATION_SECRET: delegation };
+  const service = await fixture({ environment, seed: () => ({ secret: delegation, servers: [{ serverId: "business-mcp", endpoint: `http://127.0.0.1:${port}/mcp`, allowedHosts: [`127.0.0.1:${port}`], localDemoHttp: true, enabled: true, authentication: "current-user", approvals: [] }] }) });
+  await assert.rejects(service.protectionAudit({}, user), { code: "FORBIDDEN" });
+  await assert.rejects(service.protectionAudit({ limit: 101 }, admin), { code: "INVALID_INPUT" });
+  assert.equal(calls, 0);
+  assert.deepEqual(await service.protectionAudit({ limit: 10 }, admin), { items: [] });
+  assert.equal(calls, 1);
+});
 
 test("administrator saves disabled connection, discovers without granting tools, approves subset and manages lifecycle", async () => {
   let discoveries = 0;

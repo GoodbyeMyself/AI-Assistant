@@ -143,6 +143,11 @@ export function createApiHandler(options: {
           { "cache-control": "no-store" },
         );
       }
+      if (url.pathname === "/api/v1/mcp/protection-audit" && request.method === "GET" && options.mcpManagement) {
+        for (const key of url.searchParams.keys())
+          if (url.searchParams.getAll(key).length !== 1) throw new ServiceError("INVALID_INPUT", "审计查询参数不能重复。", 400);
+        return json(await options.mcpManagement.protectionAudit(Object.fromEntries(url.searchParams), principal), 200, { "cache-control": "no-store" });
+      }
       if (url.pathname === "/api/v1/mcp/connections" && options.mcpManagement) {
         if (request.method === "GET")
           return json(options.mcpManagement.list(principal), 200, { "cache-control": "no-store" });

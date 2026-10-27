@@ -29,6 +29,7 @@ export interface McpConnectionRepository {
     action: string,
     serverId: string,
   ): Promise<void>;
+  auditProtectionRead(principal: VerifiedPrincipal, serverId: string): Promise<void>;
 }
 export const connectionConflict = () =>
   new ServiceError("MCP_CONFIGURATION_CONFLICT", "配置已被修改，请刷新后重试。", 409);
@@ -45,12 +46,19 @@ export class MemoryMcpConnectionRepository implements McpConnectionRepository {
     this.state = structuredClone(state);
     return Promise.resolve();
   }
+  auditProtectionRead(): Promise<void> { return Promise.resolve(); }
 }
 
 /** The platform's exclusive database runner lease also owns this registry cache. */
 export class PostgresMcpConnectionRepository implements McpConnectionRepository {
   readonly persistence = "postgres";
   constructor(private readonly pool: Pool) {}
+  async auditProtectionRead(principal: VerifiedPrincipal, serverId: string): Promise<void> {
+    await this.pool.query(
+      "INSERT INTO assistant.audit_events(id,owner_id,tenant_id,action,resource_id,outcome) VALUES($1,$2,$3,'mcp.protection_audit.read',$4,'attempt')",
+      [randomUUID(), principal.id, principal.tenantId, serverId],
+    );
+  }
   async initialize(seed: () => McpRegistryState): Promise<McpRegistryState> {
     await this.pool.query(`CREATE TABLE IF NOT EXISTS assistant.mcp_configuration (
       id text PRIMARY KEY CHECK (id='deployment'), revision integer NOT NULL,

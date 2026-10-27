@@ -138,8 +138,11 @@ export function ChatWorkspace({
 
   const refreshSessions = useCallback(async () => {
     const result = await transport.listSessions();
-    setSessions(result.items.filter((item) => item.status === "active"));
-    return result.items;
+    const items = result.items
+      .filter((item) => item.status === "active")
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    setSessions(items);
+    return items;
   }, [transport]);
 
   const createSession = useCallback(async () => {
@@ -522,6 +525,7 @@ export function ChatWorkspace({
             <MessageList
               messages={state.messages}
               transport={transport}
+              compactEvidenceOverlay={mode === "assistant"}
               {...(selectedObject?.name ? { objectName: selectedObject.name } : {})}
               {...(panelLayout || useSessionHeader
                 ? {
@@ -537,7 +541,6 @@ export function ChatWorkspace({
                               "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。",
                           }
                         : {}),
-                    ...(panelLayout ? { compactEvidenceOverlay: true } : {}),
                   }
                 : {})}
               onApproval={(approval, decision, form) => void resolveApproval(approval, decision, form)}

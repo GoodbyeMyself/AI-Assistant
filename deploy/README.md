@@ -94,6 +94,8 @@ MCP 离线不影响平台启动，也不会使平台跳过身份验证。不要�
 
 JSON 仅保存环境变量名称；实际 REPORTING_MCP_TOKEN 必须显式注入 agent-server 容器，不提交或发送。
 本地 Compose 已映射 MCP_AUTH_PROFILES；新的凭证变量还需在自己的 environment 覆盖中注入。
+
+脱敏审计页面需额外提供 `MCP_AUDIT_SERVER_ID`（已启用 MCP 的 Server ID）和 `MCP_AUDIT_SHARED_SECRET`（至少 64 字符，且与 `MCP_DELEGATION_SECRET` 不同）；对应 MCP 的独立部署需提供同一个审计 Server ID 和审计密钥。通过各自环境文件或密钥管理配置，不在脚本中读取另一个仓库，不提交或输出密钥。未配置时审计页面提示不可用，业务工具仍按原配置运行；页面仅能查询新 SQLite 审计记录，旧 JSON 需由 MCP 容器管理员单独查询。
 认证方式支持 current-user、bearer、none 和兼容本地演示的 local-delegation。
 current-user 沿用当前用户业务凭证；bearer 是服务账号，不代表逐用户授权。
 发现专用凭证可使用 discoveryTokenEnv。localDemoHttp 仅用于部署方明确批准的本地例外，需要本地演示开关。

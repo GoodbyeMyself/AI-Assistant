@@ -65,7 +65,8 @@ export function EvidencePanel({
       });
   };
 
-  const drawerHeight = compactOverlay ? "88%" : "min(720px, 85vh)";
+  const drawerPlacement = compactOverlay ? "bottom" : "right";
+  const drawerSize = compactOverlay ? "88%" : "min(720px, 100vw)";
 
   return (
     <>
@@ -84,9 +85,9 @@ export function EvidencePanel({
       <Drawer
         title="数据来源核验"
         open={drawerOpen}
-        placement="bottom"
-        size={drawerHeight}
-        rootClassName="assistant-evidence-drawer assistant-evidence-drawer--bottom"
+        placement={drawerPlacement}
+        size={drawerSize}
+        rootClassName={`assistant-evidence-drawer assistant-evidence-drawer--${drawerPlacement}`}
         classNames={{ mask: "assistant-evidence-drawer-mask" }}
         zIndex={ASSISTANT_OVERLAY_Z_INDEX}
         mask

@@ -26,6 +26,25 @@ export interface SessionDto {
   createdAt: string;
 }
 
+export interface ProtectionAuditRecord {
+  id: string;
+  timestamp: string;
+  tool: string;
+  policyDigest: string;
+  status: "processed" | "blocked";
+  removed: number;
+  masked: number;
+  actorRef: string;
+}
+export interface ProtectionAuditQuery {
+  limit?: number;
+  before?: string;
+  tool?: string;
+  status?: "processed" | "blocked";
+  from?: string;
+  to?: string;
+}
+
 export interface MessageDto {
   id: string;
   sessionId: string;
@@ -222,6 +241,12 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     for (const [key, value] of Object.entries(query))
       if (value !== undefined) params.set(key, String(value));
     return this.#request("/usage/tokens?" + params.toString());
+  }
+
+  getProtectionAudit(query: ProtectionAuditQuery = {}): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, String(value));
+    return this.#request("/mcp/protection-audit?" + params.toString());
   }
 
   listModels(): Promise<{ items: ModelDto[] }> {
