@@ -13,7 +13,7 @@ export async function productAApprovals() {
   "data-metadata/update_metadata_task.yaml": "669d60cd94de0dc5483c80f8a82abd6bd09ccc8340086e0cf85c4f3bd35b219a",
   "data-source/create_data_source.yaml": "e260b71b63a4d713c9286c863fa128cd30dc96584a7770768eeb2cdc9c83ff2d",
   "data-source/delete_data_source.yaml": "2e1ccd3fd19af353bffad3363ecc43f4238c9ac99992948d1b6df2c7b1d72f03",
-  "data-source/get_data_source.yaml": "f37946e3d81b4002a806d34022bfe72d9d351e90c8a44494d21a4e7b53bbe6eb",
+  "data-source/get_data_source.yaml": "e6182e35589b0ac13fe523922937a1019e4d8571c79d2f7caeb60029a280e004",
   "data-source/list_data_sources.yaml": "932eeb8235158fe44909a6c81c34569bce18fe9fa4be0979d449d894538294db",
   "data-source/update_data_source.yaml": "4733add92ac5944b230148b18913903c119ff274a57aff743eb63e4b0953c515",
   "iot-collection/create_device_collection_task.yaml": "92ec14a674083dc22056ccc6f0356fe1df1798a1d5f112fa445114e4bf7a4906",

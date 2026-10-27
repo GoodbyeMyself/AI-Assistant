@@ -41,7 +41,7 @@
   },
   {
     "toolName": "get_data_source",
-    "schemaDigest": "12952a4e542ff6d230dd068a78c61a5d73de7fd42458909618db6414ea251269",
+    "schemaDigest": "4bf99d6fb749862233771975e1685523b80d1f024365f2955603489c37841d9b",
     "riskLevel": "read"
   },
   {

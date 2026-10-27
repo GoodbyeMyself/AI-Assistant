@@ -22,6 +22,10 @@ tools:
       successPath: success
       dataPath: data
       project: true
+      # 脱敏配置：将详情中的 name 遮盖为 ***
+      protection:
+        - path: name
+          action: mask
       outputSchema:
         type: object
         additionalProperties: false
