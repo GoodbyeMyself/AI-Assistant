@@ -51,7 +51,7 @@ export default defineConfig(() => {
       port,
       strictPort: true,
       headers: {
-        "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors ${hostOrigin}`,
+        "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; frame-ancestors ${hostOrigin}`,
       },
       proxy: { "/api": { target: apiTarget, changeOrigin: false } },
     },

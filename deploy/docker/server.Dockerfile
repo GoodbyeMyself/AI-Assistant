@@ -10,6 +10,8 @@ ENV NODE_ENV=production \
     SERVER_HOST=0.0.0.0 \
     SERVER_PORT=3000
 
+RUN mkdir -p /var/lib/assistant/attachments && chown node:node /var/lib/assistant/attachments
+
 USER node
 
 EXPOSE 3000

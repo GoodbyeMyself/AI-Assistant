@@ -5,6 +5,7 @@ import { Actions, Bubble, Think } from "@ant-design/x";
 import { Avatar, Space } from "antd";
 
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
+import { MessageAttachments } from "./MessageAttachments.js";
 import { useState } from "react";
 
 import { EvidencePanel } from "../evidence/EvidencePanel.js";
@@ -73,7 +74,11 @@ function AssistantMessageBody({
 }: {
   message: ChatMessage;
   transport: ChatAgentPort<AgUiEvent>;
-  onApproval: (approval: ApprovalRequest, decision: "approved" | "rejected", form?: A2uiFormAction) => void;
+  onApproval: (
+    approval: ApprovalRequest,
+    decision: "approved" | "rejected",
+    form?: A2uiFormAction,
+  ) => void;
   onHostAction?: (action: HostNavigationAction) => void;
   compactEvidenceOverlay?: boolean;
 }) {
@@ -109,11 +114,13 @@ function AssistantMessageBody({
             />
           ))
         : null}
-      {message.approvals.map((approval) => (
-        approval.form === undefined
-          ? <ApprovalCard key={approval.id} approval={approval} onDecision={onApproval} />
-          : <A2uiFormCard key={approval.id} approval={approval} onDecision={onApproval} />
-      ))}
+      {message.approvals.map((approval) =>
+        approval.form === undefined ? (
+          <ApprovalCard key={approval.id} approval={approval} onDecision={onApproval} />
+        ) : (
+          <A2uiFormCard key={approval.id} approval={approval} onDecision={onApproval} />
+        ),
+      )}
       {showStructuredResults ? (
         <EvidencePanel
           referenceIds={message.evidenceIds}
@@ -147,7 +154,11 @@ export function MessageList({
   welcomeVariant?: "panel" | "independent";
   welcomeTitle?: string;
   welcomeDescription?: string;
-  onApproval: (approval: ApprovalRequest, decision: "approved" | "rejected", form?: A2uiFormAction) => void;
+  onApproval: (
+    approval: ApprovalRequest,
+    decision: "approved" | "rejected",
+    form?: A2uiFormAction,
+  ) => void;
   onHostAction?: (action: HostNavigationAction) => void;
 }) {
   if (
@@ -161,8 +172,7 @@ export function MessageList({
         variant="independent"
         title={welcomeTitle ?? "有什么我能帮你的吗？"}
         description={
-          welcomeDescription ??
-          "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。"
+          welcomeDescription ?? "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。"
         }
         {...(objectName === undefined ? {} : { objectName })}
         prompts={prompts}
@@ -190,8 +200,7 @@ export function MessageList({
       <AssistantIndependentWelcome
         title={welcomeTitle ?? "有什么我能帮你的吗？"}
         description={
-          welcomeDescription ??
-          "选择业务对象或带上页面上下文后，询问数据质量、趋势或异常。"
+          welcomeDescription ?? "选择业务对象或带上页面上下文后，询问数据质量、趋势或异常。"
         }
         {...(objectName === undefined ? {} : { objectName })}
         prompts={[]}
@@ -222,7 +231,16 @@ export function MessageList({
               {...(onHostAction === undefined ? {} : { onHostAction })}
             />
           ) : (
-            message.content
+            <Space orientation="vertical" size={8}>
+              {message.content}
+              {message.sessionId && Boolean(message.attachments?.length) && (
+                <MessageAttachments
+                  files={message.attachments!}
+                  sessionId={message.sessionId}
+                  transport={transport}
+                />
+              )}
+            </Space>
           ),
         };
       })}

@@ -1,5 +1,5 @@
-/** 默认浮层宽度：原 448px + 120px */
-export const ASSISTANT_PANEL_DEFAULT_WIDTH = 568;
+/** 默认浮层宽度：为输入框底部工具与模型、语音、发送操作留足空间。 */
+export const ASSISTANT_PANEL_DEFAULT_WIDTH = 620;
 
 export const ASSISTANT_PANEL_MIN_WIDTH = 360;
 

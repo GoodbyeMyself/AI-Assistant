@@ -31,4 +31,9 @@ export const createRunRequestSchema = z.object({
   message: z.string().trim().min(1).max(10_000),
   contextSnapshotId: z.string().uuid(),
   clientRequestId: z.string().trim().min(1).max(200),
+  attachmentIds: z
+    .array(z.string().uuid())
+    .max(20)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .optional(),
 });

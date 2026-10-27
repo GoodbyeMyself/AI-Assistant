@@ -1,4 +1,7 @@
 import { UsageService } from "../modules/usage/usage-service.js";
+import { AttachmentService } from "../modules/attachments/service.js";
+import { AttachmentRepository } from "../modules/attachments/repository.js";
+import type { AttachmentConfiguration } from "../modules/attachments/config.js";
 import {
   MemoryUsageRepository,
   PostgresUsageRepository,
@@ -36,6 +39,7 @@ import {
 } from "../modules/mcp/connection-repository.js";
 
 export async function createAgentApplication(options: {
+  attachments?: AttachmentConfiguration;
   model?: BaseLanguageModel;
   managedModels?: { environment: NodeJS.ProcessEnv };
   tools?: readonly StructuredToolInterface[];
@@ -81,7 +85,15 @@ export async function createAgentApplication(options: {
     storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
   const checkpointer = storage?.checkpointer ?? new MemorySaver();
   let managedRuntime: DynamicMcpRuntime | undefined;
+  const attachments = options.attachments
+    ? new AttachmentService(
+        options.attachments,
+        new AttachmentRepository(storage?.store.pool),
+        store,
+      )
+    : undefined;
   try {
+    await attachments?.initialize();
     const usage = new UsageService(
       storage ? new PostgresUsageRepository(storage.store.pool) : new MemoryUsageRepository(),
     );
@@ -185,6 +197,9 @@ export async function createAgentApplication(options: {
         });
       },
     );
+    runner.attachmentContextProvider = attachments
+      ? (run, principal) => attachments.context(run.sessionId, run.attachments ?? [], principal)
+      : undefined;
     const service = new AgentService(
       store,
       new ContextService(new MockContextAuthorizer()),
@@ -201,6 +216,7 @@ export async function createAgentApplication(options: {
       },
       managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence,
       models,
+      attachments,
     );
     const identity = options.identity ?? new MockIdentityProvider();
     const embedTickets = new EmbedTicketService(identity);
@@ -216,6 +232,7 @@ export async function createAgentApplication(options: {
       checkpointer,
       dispose: async () => {
         await runner.close();
+        await attachments?.close();
         await managedRuntime?.close();
         await storage?.close();
       },
@@ -230,6 +247,7 @@ export async function createAgentApplication(options: {
       store,
     });
   } catch (error) {
+    await attachments?.close();
     await managedRuntime?.close();
     await storage?.close();
     throw error;

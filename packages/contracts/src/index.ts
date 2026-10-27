@@ -45,3 +45,4 @@ export type {
 } from "./http/token-usage.js";
 export * from "./ui/a2ui.js";
 export * from "./privacy/sensitive-data.js";
+export * from "./http/attachments.js";

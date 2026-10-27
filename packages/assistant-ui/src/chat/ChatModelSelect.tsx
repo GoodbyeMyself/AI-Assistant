@@ -21,12 +21,15 @@ export function ChatModelSelect({
   onChange: (modelId: string) => void;
 }) {
   return (
-    <div className="assistant-model-bar assistant-model-bar--in-rail">
+    <div
+      className="assistant-model-bar"
+      title={hasPendingApproval ? "请先处理待确认操作" : "切换会话模型"}
+    >
       <Select
         aria-label="切换会话模型"
         className="assistant-model-select"
         size="small"
-        variant="outlined"
+        variant="borderless"
         popupMatchSelectWidth={false}
         listHeight={280}
         style={{ width: "auto", maxWidth: 168 }}
@@ -43,9 +46,6 @@ export function ChatModelSelect({
         }}
         onChange={onChange}
       />
-      {hasPendingApproval && (
-        <span className="assistant-model-bar-hint">请先处理待确认操作</span>
-      )}
     </div>
   );
 }

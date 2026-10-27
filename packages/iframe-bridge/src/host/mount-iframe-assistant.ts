@@ -17,8 +17,12 @@ import type { IframeAssistantHost, IframeAssistantHostOptions } from "./types.js
 export function mountIframeAssistant(options: IframeAssistantHostOptions): IframeAssistantHost {
   const iframeUrl = new URL(options.iframeUrl, location.href);
   const targetOrigin = canonicalOrigin(iframeUrl.href);
-  const standaloneUrl = options.standaloneUrl === undefined ? undefined : new URL(options.standaloneUrl, location.href);
-  if (standaloneUrl !== undefined && (!/^https?:$/.test(standaloneUrl.protocol) || standaloneUrl.username || standaloneUrl.password))
+  const standaloneUrl =
+    options.standaloneUrl === undefined ? undefined : new URL(options.standaloneUrl, location.href);
+  if (
+    standaloneUrl !== undefined &&
+    (!/^https?:$/.test(standaloneUrl.protocol) || standaloneUrl.username || standaloneUrl.password)
+  )
     throw new Error("The independent assistant page must use an HTTP(S) URL without credentials.");
   const channelId = crypto.randomUUID();
   const assistantTitle = options.title?.trim().slice(0, 80) || "企业业务智能助手";
@@ -71,7 +75,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
   iframe.className = "assistant-loader-frame";
   iframe.title = assistantTitle;
   iframe.src = iframeUrl.href;
-  iframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
+  iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads");
   const resizeHandle = document.createElement("button");
   resizeHandle.type = "button";
   resizeHandle.className = "assistant-panel-resize-handle";
@@ -93,7 +97,10 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     externalIcon.setAttribute("stroke-linejoin", "round");
     externalIcon.setAttribute("viewBox", "0 0 24 24");
     const externalPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    externalPath.setAttribute("d", "M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5");
+    externalPath.setAttribute(
+      "d",
+      "M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5",
+    );
     externalIcon.setAttribute("aria-hidden", "true");
     externalIcon.append(externalPath);
     standaloneButton.append(externalIcon);

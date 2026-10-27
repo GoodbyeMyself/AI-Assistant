@@ -94,7 +94,8 @@ body,
   flex-shrink: 0;
   border-top: 1px solid #ececec;
   background: #f3f4f6;
-  padding-inline: 16px;
+  padding-inline: 12px;
+  padding-top: 12px;
 }
 
 .assistant-embed-page .assistant-composer-shell {
@@ -127,7 +128,7 @@ body,
   border-top-right-radius: 0;
 }
 
-.assistant-embed-page .ant-sender {
+.assistant-embed-page .ant-sender-main {
   border-color: #ececec;
   border-radius: 22px;
   background: #fff;

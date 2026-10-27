@@ -14,6 +14,8 @@
     }
   },
   "scripts": {
+    "test:attachments": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-transport... --filter @assistant/assistant-ui... build && node --test tests/attachments/attachments.test.mjs",
+    "test:attachments:postgres": "pnpm --filter @assistant/agent-server... build && node --env-file=deploy/.env.local --test tests/attachments/postgres.test.mjs",
     "build": "pnpm -r --if-present build",
     "dev:server": "pnpm --filter @assistant/agent-server serve",
     "dev:web": "pnpm --filter @assistant/assistant-web dev",
@@ -25,7 +27,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
     "test:identity-http": "pnpm --filter @assistant/agent-server... build && node --test tests/identity/http-profile-identity.test.mjs",
-    "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui",
+    "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui && pnpm test:attachments",
     "test:a2ui": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/a2ui/forms.test.mjs",
     "test:postgres": "pnpm --filter @assistant/agent-server... build && node --env-file=deploy/.env.local --test tests/postgres/persistence.test.mjs",
     "test:privacy": "pnpm --filter @assistant/agent-server... build && node --test tests/privacy/sensitive-data.test.mjs",

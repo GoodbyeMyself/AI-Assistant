@@ -114,6 +114,9 @@ function messageWithContext(message: string, snapshot: ContextSnapshot): string 
 }
 
 export class AgentRunner {
+  attachmentContextProvider:
+    | ((run: RunRecord, principal: VerifiedPrincipal) => Promise<string>)
+    | undefined;
   readonly #controllers = new Map<string, AbortController>();
   readonly #completions = new Map<string, Promise<void>>();
 
@@ -226,7 +229,14 @@ export class AgentRunner {
       };
       const agentInput =
         input.type === "message"
-          ? { messages: [new HumanMessage(messageWithContext(run.message, snapshot))] }
+          ? {
+              messages: [
+                new HumanMessage(
+                  messageWithContext(run.message, snapshot) +
+                    ((await this.attachmentContextProvider?.(run, principal)) ?? ""),
+                ),
+              ],
+            }
           : new Command({
               resume:
                 input.response.status === "resolved"
@@ -451,7 +461,10 @@ export class AgentRunner {
     let current = error;
     for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
       if (current instanceof SensitiveDataError)
-        return { code: "SENSITIVE_DATA_BLOCKED", message: "检测到敏感信息，已阻止其进入助手。请在原业务页面处理。" };
+        return {
+          code: "SENSITIVE_DATA_BLOCKED",
+          message: "检测到敏感信息，已阻止其进入助手。请在原业务页面处理。",
+        };
       if (current instanceof McpToolInvocationError && current.code === "MCP_BUSINESS_REJECTED")
         return { code: current.code, message: current.message };
       if (current.name === "ToolCallLimitExceededError")
@@ -485,7 +498,9 @@ export class AgentRunner {
         reason: value.reason,
         message: value.message,
         ...(value.toolCallId === undefined ? {} : { toolCallId: value.toolCallId }),
-        ...(!("responseSchema" in value) || value.responseSchema === undefined ? {} : { responseSchema: value.responseSchema }),
+        ...(!("responseSchema" in value) || value.responseSchema === undefined
+          ? {}
+          : { responseSchema: value.responseSchema }),
         ...(value.expiresAt === undefined ? {} : { expiresAt: value.expiresAt }),
         ...("form" in value ? { form: value.form } : {}),
       };

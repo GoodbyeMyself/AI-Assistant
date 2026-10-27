@@ -741,3 +741,89 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 表单工具描述明确“填写/确认阶段以 interrupt 暂停，正常返回发生在业务接口执行之后”；通过非错误 MCP 返回及结果大小检查后，平台在模型可见 ToolMessage 中附加通用 executed 阶段回执，再保留原业务 JSON。不会把批准本身当作业务成功，也不解释任何产品字段或提升 Tool 输出为系统授权。
 - Agent 系统规则要求恢复执行后依据实际返回说明结果，不再要求重复填表/确认，不为改善回答重复写入；错误或不确定结果不得宣称成功。MCP 原生 Schema/返回与批准摘要不变，旧历史不改写。
 - 扩充官方图 + Mock MCP 回归，断言最终 ToolMessage 包含执行阶段与原结果，MCP 拒绝时不产生完成回执。运行测试、Lint、类型检查/构建、真实模型和发布验证待用户执行；未执行 pnpm，未新增业务记录或模型请求。
+
+## 发送框 Suggestion 快捷指令（2026-10-27）
+
+- 共享 ChatComposer 使用已安装 @ant-design/x 2.9.0 的 Suggestion，输入 / 打开通用写作提示，支持英文指令或中文标签过滤；空匹配关闭，键盘方向键、回车选择和 Escape 关闭沿用官方组件。
+- 总结、解释、对比、核对依据只填入可编辑草稿，由用户另行发送；不注册 MCP Tool，不改变业务授权、Context 或 Evidence。分析模板启用、输入禁用和 Run 运行时不显示快捷指令；会话切换沿用 Composer key 隔离。
+- 已核对安装包类型和键盘实现，执行 Prettier 与 git diff --check；未执行 pnpm、Lint、typecheck、build 或浏览器交互验证，未部署。待用户运行 pnpm lint、pnpm typecheck、pnpm build，并在独立 Web/嵌入助手验证筛选、键盘选择不误发、输入法、禁用与会话切换。
+- 无 API/权限契约或架构决策变更，无新增 ADR。
+
+## 模型选择移入发送框底栏（2026-10-27）
+
+- Shared ChatComposer 增加 modelSlot，ChatWorkspace 将原模型选择器放到发送按钮左侧，移除输入框上方独立模型区域及拼接圆角样式。ChatModelSelect 使用无边框紧凑样式；窄屏底部工具栏允许换行，模型名称保留截断。
+- 保留原模型列表刷新、会话更新、错误提示和加载/待审批禁用逻辑，待审批提示改为选择器悬停说明。不改变 API、权限、Context、Evidence 或 ADR。
+- 已执行 Prettier 和 git diff --check；未运行任何 pnpm 命令，lint/typecheck/build 与双端浏览器验收待用户执行，未构建或部署。
+
+## Sender 内置语音输入（2026-10-27）
+
+- 共享 ChatComposer 启用已安装 Ant Design X 2.9.0 的 allowSpeech，复用现有 footer actionNode，在模型选择右侧、发送按钮左侧显示官方麦克风按钮。识别结果按官方 Sender 逻辑写入普通草稿或模板文本，不自动发送；运行或输入禁用时不提供语音入口。
+- 使用官方浏览器 SpeechRecognition/webkitSpeechRecognition，不新增语音服务、上传 API 或密钥。浏览器不支持或已拒绝麦克风权限时，由官方组件禁用按钮；识别可用性与实际语音处理方式取决于浏览器，不能宣称离线识别。会话切换卸载 Composer 时沿用官方停止识别清理逻辑。
+- 已检查安装包 allowSpeech 类型、useSpeech、Sender actionNode 与草稿回填实现；未运行 pnpm，lint/typecheck/build 和真实中文语音、权限拒绝、HTTPS/iframe 环境验收均待用户验证，未部署。无 API/权限/Context/Evidence 契约或 ADR 变更。
+
+## 嵌入助手默认面板加宽（2026-10-27）
+
+- 声明式 iframe Loader 的默认宽度由 568px 增至 620px（按用户指定），为发送框底部工具、模型、语音与发送按钮提供空间。保留视口宽度上限、小屏全宽和左侧拖动调整能力。
+- git diff --check 通过；未运行 pnpm，lint/typecheck/build 与更新 Loader 后的浏览器显示验证待用户执行，未更新部署产物或部署。无权限、API、Context、Evidence 或 ADR 变更。
+
+## Sender.Header 附件交互（2026-10-27，前端本地预览）
+
+- 参考用户示例接入官方 Attachments + Sender.Header，底部附件按钮可展开/折叠，折叠时有附件圆点；支持选择、拖拽、粘贴、图片本地预览与删除。最多 5 个、单文件 10 MB，扩展名白名单与图片 MIME 预览限制仅为客户端交互约束，不能替代未来上传接口的服务端校验。
+- 当前 Transport/Run 契约没有附件上传或文件关联能力；本次未伪造上传成功，界面明确仅本地预览，含附件时拦截发送并提示移除，保留文字草稿。Blob URL 按文件 uid 管理，移除与卸载释放，切换会话沿用 Composer 重建隔离。
+- 本次仅前端交互，不是完整附件问答能力。真实上传、身份/会话归属、存储/扫描/解析及模型多模态输入仍未实现。无服务端权限或协议变更，无新增 ADR。
+- Prettier 与 git diff --check 通过；pnpm lint/typecheck/build、双端拖拽/粘贴/移除与资源回收验证未执行，未构建或部署。
+
+## 附件选择限制集中配置（2026-10-27）
+
+- 新增 packages/assistant-ui/src/config/attachments.ts，以 maxFiles 与 maxFileSizeMB 统一配置共享前端附件数量和单文件大小。ChatComposer 的数量校验、大小校验、列表截断、标题计数及提示文案统一读取配置，默认仍为 5 个、10 MB（按 1024 × 1024 字节换算）。
+- 配置属于构建时前端配置，修改后需重新构建并更新 Web/Embed 资源；不是运行时热加载或服务端上传限制。附件仍仅本地预览，无 API/权限契约变更，无新增 ADR。
+- Prettier、git diff --check 通过；pnpm lint/typecheck/build 与界面验收未执行，未部署。
+
+## 附件面板浮层与提示精简（2026-10-27）
+
+- 按用户要求移除附件顶部常驻状态说明；保留文件校验错误和未接入上传时的发送拦截提示，不把本地文件当作已上传。
+- Sender.Header 改为输入框上方绝对定位浮层，间距 8px，限制最大高度并允许内部滚动，展开不占据会话布局高度。保留折叠、预览、移除和配置限制。
+- Prettier、git diff --check 通过；pnpm 门禁和双端实际布局验证未执行，未部署。无 API/权限/Context/Evidence 或 ADR 变更。
+
+- 附件布局后续调整：按用户最新要求恢复 Sender.Header 随输入框展开占用布局空间，取消绝对定位浮层与浮层阴影；保留 13px 提示字体、最大高度和内部滚动。差异检查通过，pnpm 门禁及界面验证待用户执行，未部署。
+
+## 附件展开动画滚动条修复（2026-10-27）
+
+- 对照官方 Sender.Header API 与本地 2.9.0 源码：移除 Header 动画根上的 max-height/overflow-y:auto，恢复官方 CSSMotion 高度测量及 overflow:hidden；通过官方 styles.content 将高度限制和滚动移至内部内容区。
+- Sender 外框样式选择器缩窄至 ant-sender-main，避免 Header 与 Sender.Switch 同带 ant-sender 类时误获得外框边框、圆角与阴影。保留附件区域占用布局空间的展开方式。
+- Prettier 与 git diff --check 通过；未执行 pnpm，运行门禁及真实展开/收起无闪烁验收待用户验证，未部署。
+
+## 附件按钮状态与嵌入图片预览修复（2026-10-27，ADR-055）
+
+- 有附件时附件按钮持续灰色背景，折叠后的 Badge 红点保持依附完整按钮。
+- 用户截图显示 Blob 图片被 CSP img-src 拒绝；开发 Embed Vite 与生产 Nginx 模板同时增加 img-src blob:，不改变脚本/连接/宿主嵌入策略。真正上传和模型附件输入仍未实现。
+- Prettier 与 git diff --check 已执行；pnpm lint/typecheck/build 与真实浏览器预览验收待用户执行。开发 CSP 修改需重新启动对应开发服务；生产需更新 Nginx 配置并刷新页面，未部署。
+
+- 附件分隔圆角双端修复补充：嵌入 Shell 的 .assistant-embed-page .ant-sender 仍会给 Header 加 22px 圆角与阴影，现缩窄为 .ant-sender-main；独立 Web 的外框阴影规则同步缩窄，避免影响 Header/Switch。差异检查通过，pnpm 门禁和实际显示验证待用户执行，未部署。
+
+## 会话附件上传与文档问答第一阶段（2026-10-27，ADR-056）
+
+- 替换前端仅本地预览：真实认证上传、排队和处理状态、重试/移除、创建 Run 成功后清空、失败保留、消息附件卡片及历史恢复、鉴权文本查看和下载；Web/Embed 共用。首期仅 TXT/MD/CSV/文本型 PDF/DOCX，选择器与服务端类型一致，不宣称图片或扫描件可分析。
+- 新增 attachments 服务、Worker 文本解析与 ZIP 预检、私有文件存储、PostgreSQL 元数据/引用和审计；原生 HTTP 改为背压流式输入，非上传 JSON 保留 64 KiB 限制。附件绑定当前主体/租户/会话，Run 固定摘要/解析版本；提取资料经敏感检查后以不可信 HumanMessage 数据进入原 Deep Agents，无业务 MCP 变更。
+- deploy/attachments.example.json 经 ATTACHMENTS_CONFIG_FILE 加载；前端改为读取服务端 policy，移除旧前端硬编码配置文件。默认 5 个/单个 10 MiB/合计 30 MiB，可配置。新增私有 Docker 卷、Nginx 大小上限和 Loader allow-downloads。未发送文件过期清理；已发送文件不单独删除，沿用会话软删除与 checkpoint 保留策略。
+- 新增专项真实格式解析、Mock StreamingAgent 输入、HTTP/Transport、隔离/敏感/预算/ZIP 防护/过期及真实 PostgreSQL 重启恢复用例。新增 test:attachments、test:attachments:postgres，并将前者纳入 test。运行测试尚未执行；不宣称真实模型/双端集成已通过。
+- 新增 pdfjs-dist 5.4.624、mammoth 1.13.0、fflate 0.8.2；未安装、未修改 lockfile，待用户 pnpm install。已执行 Prettier、测试脚本 node --check、git diff --check；lint/typecheck/build/专项及全量测试均待用户执行。未修改已有 deploy/out 产物、未更新容器、未连接生产数据库或模型。
+- 配置、API、数据保留、安全限制、备份回滚与验收命令见 docs/architecture-v2.0/25-会话附件上传与文档问答.md；现有数据库备份脚本不包含附件卷，不能当作完整附件备份。首期未接入杀毒引擎，不能将结构校验称为病毒扫描。
+
+- 本轮最终静态结果：28 个变更/新增 TypeScript 文件仅语法解析 0 错误；专项测试脚本 node --check 通过；附件模块、界面与配置的 Prettier 检查通过；按仓库换行设置执行 git diff --check 通过。这些不包含类型检查、依赖加载、解析器执行、数据库执行或真实模型验证。运行门禁继续待用户执行。
+
+- 用户反馈附件阶段 pnpm lint 失败（171 项）：已确认 contracts/transport 的现有 dist 声明尚未包含新增附件 API，造成大量 error typed value 连锁错误；修正建议顺序为 pnpm typecheck（其内先 build）再 pnpm lint。同时修复 HTTP JSON 与文件上传 reader 的 unknown→Uint8Array 运行校验及 repository 仅类型导入。未禁用规则或修改生成声明，未执行 pnpm；修复后运行门禁待用户反馈。
+
+- 用户执行 typecheck：contracts、transport、agent-server 等构建通过，assistant-ui 在 Attachments.accept 处因 exactOptionalPropertyTypes 拒绝显式 undefined。已改为策略存在时条件传入 accept；无策略时省略该属性，上传入口仍禁用。格式与差异检查通过，修复后的 typecheck/lint 待用户重跑，未执行 pnpm。
+
+- 用户反馈修复后 pnpm typecheck、pnpm lint 均通过；typecheck 脚本包含 pnpm build，因此该轮递归构建也已通过。结果来自用户实际执行反馈，Codex 未独立复跑。附件专项、专用 PostgreSQL 测试、全量回归、真实模型及双端浏览器验收仍待执行，未部署。
+
+- 用户进一步确认 pnpm test:attachments、pnpm test:attachments:postgres、pnpm test 全部执行通过。结合此前 typecheck（含 build）与 lint 通过反馈，本阶段自动化命令门禁通过；Codex 未独立复跑，不推测测试数量。真实模型文档问答、独立 Web/嵌入助手上传重试/移除/历史/下载验收及部署尚无完成反馈，继续待验证。
+
+- 附件阶段部署完成（2026-10-27）：用户自行完成 pnpm pack:local，Codex 停止无活动 Run 的 Agent Server 后备份 PostgreSQL、保留旧镜像标签，并通过不含 pnpm 的 local-compose.ps1 更新平台。新增附件卷与迁移版本 2 生效，原 19 条 Run 记录保留，平台健康和 Web/Embed HTTP 检查通过。新资源一致性、存储写权限、Blob CSP/下载 Loader 与附件未认证接口 401 验证通过。未更新业务/MCP，未调用真实模型，登录后双端上传/问答/历史/下载验收仍待完成。详情见 docs/acceptance/evolution/attachments-deployment-2026-10-27.md。
+
+- 消息附件展示调整（2026-10-27）：按用户要求使用已安装 Ant Design X 2.9.0 FileCard 取代附件文字按钮，复用官方扩展名图标、文件大小与名称省略。卡片支持键盘操作和窄屏宽度限制，点击仍走现有鉴权文本查看与下载；不设置公开 src，不改变附件权限或协议。Prettier/差异检查通过，pnpm typecheck/lint 及实际展示验证待用户执行，未更新部署。
+
+- 独立 Web 会话头部按钮完善（2026-10-27）：原占位“会话概要”按钮接入与助手面板共用的会话列表 Popover，选择后切换并关闭；右上角“更多”仅展示当前会话的重命名、删除，复用既有 SessionActionDialog 与服务端接口。无活动会话、执行中或已有操作弹窗时禁用更多，保留原左侧会话列表和新建按钮。格式与差异检查通过，pnpm 门禁/浏览器验证待用户执行，未部署，无权限或契约变更。
+
+- 上述头部按钮说明按用户澄清修正：独立 Web 移除右上角会话列表按钮，仅使用左侧会话列表；同款 Popover 只保留在助手面板。独立 Web 的“更多”仍仅提供当前会话重命名、删除。差异检查通过，未执行 pnpm 或部署。

@@ -1,0 +1,359 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { AttachmentService } from "../../apps/agent-server/dist/modules/attachments/service.js";
+import { AttachmentRepository } from "../../apps/agent-server/dist/modules/attachments/repository.js";
+import { readAttachmentConfiguration } from "../../apps/agent-server/dist/modules/attachments/config.js";
+import { attachmentConfigurationSchema } from "../../apps/agent-server/dist/modules/attachments/config.js";
+import { MessageAttachments } from "../../packages/assistant-ui/dist/chat/MessageAttachments.js";
+import {
+  InMemoryAgentStore,
+  AgentRunner,
+  AgentService,
+  ContextService,
+  MockContextAuthorizer,
+  createApiHandler,
+  MockIdentityProvider,
+  createNodeHttpServer,
+} from "../../apps/agent-server/dist/index.js";
+import { AssistantApiTransport } from "../../packages/assistant-transport/dist/index.js";
+
+const require = createRequire(new URL("../../apps/agent-server/package.json", import.meta.url));
+const { zipSync, strToU8 } = require("fflate");
+const uiRequire = createRequire(
+  new URL("../../packages/assistant-ui/package.json", import.meta.url),
+);
+const { createElement } = uiRequire("react");
+const { renderToStaticMarkup } = uiRequire("react-dom/server");
+const principal = {
+  id: "user-a",
+  tenantId: "tenant-a",
+  displayName: "A",
+  authorizedObjectIds: [],
+  permissionScopes: [],
+  authorizationRef: "mock-auth:user-a",
+};
+
+test("attachment limits reject invalid configuration and filenames render as text", () => {
+  const config = readAttachmentConfiguration({});
+  assert.equal(attachmentConfigurationSchema.safeParse({ ...config, maxFiles: 0 }).success, false);
+  assert.equal(
+    attachmentConfigurationSchema.safeParse({ ...config, maxFileSizeMB: 100 }).success,
+    false,
+  );
+  const html = renderToStaticMarkup(
+    createElement(MessageAttachments, {
+      files: [
+        {
+          id: randomUUID(),
+          name: "<img src=x onerror=alert(1)>.txt",
+          size: 1,
+          digest: "a".repeat(64),
+          parserVersion: "documents-v1",
+        },
+      ],
+      sessionId: randomUUID(),
+      transport: { attachmentText: async () => ({ sections: [] }) },
+    }),
+  );
+  assert.doesNotMatch(html, /<img\b/);
+  assert.match(html, /&lt;img/);
+});
+
+async function fixture(t, overrides = {}) {
+  const root = await mkdtemp(join(tmpdir(), "assistant-attachments-"));
+  const config = { ...readAttachmentConfiguration({}), storageDirectory: root, ...overrides };
+  const store = new InMemoryAgentStore();
+  const repository = new AttachmentRepository();
+  const attachments = new AttachmentService(config, repository, store);
+  await attachments.initialize();
+  const session = store.createSession(principal, "standalone");
+  const captured = [];
+  const agent = {
+    stream: async (input) => {
+      captured.push(input);
+      return (async function* () {})();
+    },
+  };
+  const runner = new AgentRunner(agent, store);
+  runner.attachmentContextProvider = (run, actor) =>
+    attachments.context(run.sessionId, run.attachments ?? [], actor);
+  const service = new AgentService(
+    store,
+    new ContextService(new MockContextAuthorizer()),
+    runner,
+    undefined,
+    undefined,
+    undefined,
+    attachments,
+  );
+  const snapshot = await service.createSnapshot({}, "standalone", principal);
+  const handler = createApiHandler({ identity: new MockIdentityProvider(), service });
+  t.after(async () => {
+    await runner.close();
+    await attachments.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const upload = (name, contents, actor = principal) =>
+    attachments.upload(
+      session.id,
+      new Request("http://test/upload", {
+        method: "POST",
+        headers: { "x-file-name": encodeURIComponent(name) },
+        body: contents,
+      }),
+      actor,
+    );
+  return {
+    root,
+    store,
+    repository,
+    attachments,
+    session,
+    service,
+    runner,
+    snapshot,
+    captured,
+    handler,
+    upload,
+  };
+}
+
+test("real text parsing, safe model context, message references and request idempotency", async (t) => {
+  const f = await fixture(t);
+  const file = await f.upload("report.txt", "Quarter revenue: 42.\nGrowth: 7%.");
+  assert.equal(file.status, "ready");
+  const input = {
+    message: "Summarize the report",
+    contextSnapshotId: f.snapshot.id,
+    clientRequestId: randomUUID(),
+    attachmentIds: [file.id],
+  };
+  const run = await f.service.createRun(f.session.id, input, principal);
+  await f.runner.wait(run.id);
+  assert.match(f.captured[0].messages[0].content, /Quarter revenue: 42/);
+  assert.match(f.captured[0].messages[0].content, /untrusted data/);
+  assert.match(f.captured[0].messages[0].content, /行 1/);
+  assert.equal(f.store.listMessages(f.session.id, principal)[0].attachments[0].digest, file.digest);
+  assert.equal((await f.service.createRun(f.session.id, input, principal)).id, run.id);
+  await assert.rejects(
+    f.service.createRun(f.session.id, { ...input, message: "Changed" }, principal),
+    { code: "IDEMPOTENCY_CONFLICT" },
+  );
+  await assert.rejects(f.attachments.remove(f.session.id, file.id, principal), {
+    code: "ATTACHMENT_IN_USE",
+  });
+});
+
+test("owner, tenant, session and deletion checks cover metadata, text and download", async (t) => {
+  const f = await fixture(t);
+  const file = await f.upload("report.md", "# Report\nSafe facts.");
+  for (const actor of [
+    { ...principal, id: "other" },
+    { ...principal, tenantId: "other" },
+  ]) {
+    await assert.rejects(f.attachments.require(f.session.id, file.id, actor), {
+      code: "NOT_FOUND",
+    });
+    await assert.rejects(f.attachments.sections(f.session.id, file.id, actor), {
+      code: "NOT_FOUND",
+    });
+    await assert.rejects(f.attachments.download(f.session.id, file.id, actor), {
+      code: "NOT_FOUND",
+    });
+  }
+  const other = f.store.createSession(principal, "standalone");
+  await assert.rejects(f.attachments.selected(other.id, [file.id], principal), {
+    code: "NOT_FOUND",
+  });
+  const response = await f.attachments.download(f.session.id, file.id, principal);
+  assert.match(response.headers.get("content-disposition"), /^attachment;/);
+  assert.equal(await response.text(), "# Report\nSafe facts.");
+  f.store.deleteSession(f.session.id, principal);
+  await assert.rejects(f.attachments.download(f.session.id, file.id, principal), {
+    code: "NOT_FOUND",
+  });
+});
+
+test("invalid binary, sensitive content, size and extraction budget fail without retained raw data", async (t) => {
+  const f = await fixture(t, { maxFileSizeMB: 0.001, maxExtractedCharacters: 1000 });
+  await assert.rejects(f.upload("image.png", new Uint8Array([1, 2])), { code: "UNSUPPORTED_FILE" });
+  await assert.rejects(f.upload("../escape.txt", "text"), { code: "INVALID_FILE_NAME" });
+  for (const [name, data] of [
+    ["binary.txt", new Uint8Array([0, 1])],
+    ["secret.txt", "password=never-log-this"],
+    ["big.txt", "x".repeat(2000)],
+  ]) {
+    const file = await f.upload(name, data);
+    assert.equal(file.status, "failed");
+    await assert.rejects(readFile(join(f.root, file.id, "original")), { code: "ENOENT" });
+    await assert.rejects(f.attachments.selected(f.session.id, [file.id], principal), {
+      code: "ATTACHMENT_NOT_READY",
+    });
+  }
+});
+
+test("document archive verification rejects expansion bombs and external entity declarations", async (t) => {
+  const f = await fixture(t, { maxExpandedBytes: 10000 });
+  const contents = (body) =>
+    zipSync({
+      "[Content_Types].xml": strToU8(
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+      ),
+      "word/document.xml": strToU8(body),
+    });
+  const bomb = await f.upload("bomb.docx", contents("x".repeat(20000)));
+  assert.equal(bomb.status, "failed");
+  const entity = await f.upload(
+    "entity.docx",
+    contents('<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a/>'),
+  );
+  assert.equal(entity.status, "failed");
+});
+
+test("real DOCX extracts paragraphs; text and CSV preserve physical line locations", async (t) => {
+  const f = await fixture(t);
+  const docx = zipSync({
+    "[Content_Types].xml": strToU8(
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    ),
+    "_rels/.rels": strToU8(
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    ),
+    "word/document.xml": strToU8(
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Document sample</w:t></w:r></w:p></w:body></w:document>',
+    ),
+  });
+  const file = await f.upload("sample.docx", docx);
+  assert.equal(file.status, "ready", file.error);
+  assert.match(
+    (await f.attachments.sections(f.session.id, file.id, principal))[0].text,
+    /Document sample/,
+  );
+  const csv = await f.upload("sample.csv", "name,count\nexample,42");
+  assert.equal(csv.status, "ready");
+  assert.equal(
+    (await f.attachments.sections(f.session.id, csv.id, principal))[0].location,
+    "行 1–2",
+  );
+});
+
+test("real PDF extracts page text; blank PDF is rejected without claiming OCR", async (t) => {
+  const f = await fixture(t);
+  function pdf(text) {
+    const stream = text ? "BT /F1 12 Tf 20 100 Td (Document sample) Tj ET" : "";
+    const objects = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    ];
+    let output = "%PDF-1.4\n";
+    const offsets = [0];
+    objects.forEach((object, index) => {
+      offsets.push(Buffer.byteLength(output));
+      output += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    });
+    const xref = Buffer.byteLength(output);
+    output += `xref\n0 6\n0000000000 65535 f \n${offsets
+      .slice(1)
+      .map((offset) => String(offset).padStart(10, "0") + " 00000 n \n")
+      .join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    return output;
+  }
+  const file = await f.upload("sample.pdf", pdf(true));
+  assert.equal(file.status, "ready", file.error);
+  assert.match(
+    (await f.attachments.sections(f.session.id, file.id, principal))[0].text,
+    /Document sample/,
+  );
+  assert.equal((await f.upload("blank.pdf", pdf(false))).status, "failed");
+});
+
+test("real Node HTTP streams a file larger than JSON limit through authenticated transport", async (t) => {
+  const f = await fixture(t);
+  const server = createNodeHttpServer(f.handler);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(
+    () =>
+      new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+      }),
+  );
+  const transport = new AssistantApiTransport({
+    apiBaseUrl: `http://127.0.0.1:${server.address().port}/api/v1`,
+    getAccessCredential: async () => "mock-token-user-a",
+  });
+  assert.equal((await transport.attachmentPolicy()).maxFiles, 5);
+  const file = await transport.uploadAttachment(
+    f.session.id,
+    new File(["a".repeat(70000)], "large.txt"),
+  );
+  assert.equal(file.status, "ready", file.error);
+  assert.equal((await transport.downloadAttachment(f.session.id, file.id)).size, 70000);
+  await transport.removeAttachment(f.session.id, file.id);
+  await assert.rejects(transport.attachmentText(f.session.id, file.id));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/sessions`, {
+    method: "POST",
+    headers: { authorization: "Bearer mock-token-user-a", "content-type": "application/json" },
+    body: "x".repeat(70000),
+  });
+  assert.equal(response.status, 413);
+});
+
+test("limits bind each run; attachment versions and combined context cannot be bypassed", async (t) => {
+  const f = await fixture(t, { maxFiles: 1, maxRunCharacters: 10 });
+  const a = await f.upload("a.txt", "12345678901");
+  await assert.rejects(f.attachments.selected(f.session.id, [a.id], principal), {
+    code: "ATTACHMENT_CONTEXT_TOO_LONG",
+  });
+  await assert.rejects(f.attachments.selected(f.session.id, [a.id, a.id], principal), {
+    code: "INVALID_ATTACHMENTS",
+  });
+  await assert.rejects(
+    f.attachments.context(f.session.id, [{ ...a, digest: "1".repeat(64) }], principal),
+    { code: "ATTACHMENT_CHANGED" },
+  );
+  await writeFile(
+    join(f.root, a.id, "text.json"),
+    JSON.stringify([{ location: "行 1", text: "Changed" }]),
+  );
+  await assert.rejects(f.attachments.sections(f.session.id, a.id, principal), {
+    code: "ATTACHMENT_CHANGED",
+  });
+});
+
+test("expired unused drafts are removed; referenced documents survive cleanup and service restart", async (t) => {
+  const f = await fixture(t);
+  const unused = await f.upload("unused.txt", "Unused sample.");
+  const used = await f.upload("used.txt", "Retained sample.");
+  f.store.createRun({
+    principal,
+    sessionId: f.session.id,
+    contextSnapshotId: f.snapshot.id,
+    clientRequestId: randomUUID(),
+    message: "Read",
+    attachments: [used],
+  });
+  for (const file of [unused, used]) {
+    const record = await f.repository.get(file.id);
+    await f.repository.save({
+      ...record,
+      createdAt: new Date(Date.now() - 48 * 3600000).toISOString(),
+    });
+  }
+  await f.attachments.close();
+  const restarted = new AttachmentService(f.attachments.config, f.repository, f.store);
+  await restarted.initialize();
+  t.after(() => restarted.close());
+  await assert.rejects(restarted.require(f.session.id, unused.id, principal), {
+    code: "NOT_FOUND",
+  });
+  assert.equal((await restarted.require(f.session.id, used.id, principal)).status, "ready");
+});

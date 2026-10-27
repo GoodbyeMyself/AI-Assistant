@@ -15,6 +15,12 @@ import {
   type ModelConfigurationDto,
   type TokenUsageQuery,
   type TokenUsageReport,
+  attachmentPolicySchema,
+  attachmentDtoSchema,
+  type AttachmentPolicy,
+  type AttachmentDto,
+  type AttachmentSummary,
+  type AttachmentSection,
 } from "@assistant/contracts";
 
 export interface SessionDto {
@@ -46,6 +52,7 @@ export interface ProtectionAuditQuery {
 }
 
 export interface MessageDto {
+  attachments?: readonly AttachmentSummary[];
   id: string;
   sessionId: string;
   runId: string;
@@ -85,7 +92,13 @@ export interface EvidenceDto {
   source: { type: string; id?: string; name?: string; title?: string };
   collectedAt?: string;
   dataScope?: Record<string, unknown>;
-  execution?: { serverId: string; toolName: string; schemaDigest: string; resultDigest: string; sensitivePolicyVersion?: string };
+  execution?: {
+    serverId: string;
+    toolName: string;
+    schemaDigest: string;
+    resultDigest: string;
+    sensitivePolicyVersion?: string;
+  };
   verification?: "matched";
   verifiedAt?: string;
   result?: Record<string, unknown>;
@@ -117,6 +130,11 @@ export interface AssistantTransportOptions {
 
 /** Chat Shell 所需的最小端口；管理页面 API 不进入该边界。 */
 export interface ChatAgentPort<TEvent> {
+  attachmentPolicy?(): Promise<AttachmentPolicy>;
+  uploadAttachment?(sessionId: string, file: File, signal?: AbortSignal): Promise<AttachmentDto>;
+  removeAttachment?(sessionId: string, id: string): Promise<void>;
+  attachmentText?(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }>;
+  downloadAttachment?(sessionId: string, id: string): Promise<Blob>;
   listSessions(): Promise<{ items: SessionDto[] }>;
   listModels?(): Promise<{ items: ModelDto[] }>;
   createSession(input: {
@@ -136,7 +154,12 @@ export interface ChatAgentPort<TEvent> {
   ): Promise<{ id: string; version: string; capturedAt: string }>;
   createRun(
     sessionId: string,
-    input: { message: string; contextSnapshotId: string; clientRequestId: string },
+    input: {
+      message: string;
+      contextSnapshotId: string;
+      clientRequestId: string;
+      attachmentIds?: string[];
+    },
   ): Promise<RunDto>;
   getRun(runId: string): Promise<RunDto>;
   cancelRun(runId: string): Promise<{ status: string }>;
@@ -166,6 +189,50 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     this.#reconnectAttempts = options.reconnectAttempts ?? 2;
   }
 
+  async attachmentPolicy(): Promise<AttachmentPolicy> {
+    return attachmentPolicySchema.parse(await this.#request("/attachments/policy"));
+  }
+  async uploadAttachment(
+    sessionId: string,
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<AttachmentDto> {
+    return attachmentDtoSchema.parse(
+      await this.#request(
+        `/sessions/${encodeURIComponent(sessionId)}/attachments`,
+        {
+          method: "POST",
+          body: file,
+          headers: {
+            "content-type": "application/octet-stream",
+            "x-file-name": encodeURIComponent(file.name),
+          },
+          ...(signal ? { signal } : {}),
+        },
+        false,
+      ),
+    );
+  }
+  removeAttachment(sessionId: string, id: string): Promise<void> {
+    return this.#request(
+      `/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  }
+  attachmentText(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }> {
+    return this.#request(
+      `/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}/text`,
+    );
+  }
+  async downloadAttachment(sessionId: string, id: string): Promise<Blob> {
+    const token = await this.#credential();
+    const response = await this.#fetch(
+      `${this.#baseUrl}/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}/content`,
+      { headers: { authorization: `Bearer ${token}` } },
+    );
+    if (!response.ok) await this.#throwResponse(response);
+    return response.blob();
+  }
   listSessions(): Promise<{ items: SessionDto[] }> {
     return this.#request("/sessions");
   }
@@ -209,7 +276,12 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 
   createRun(
     sessionId: string,
-    input: { message: string; contextSnapshotId: string; clientRequestId: string },
+    input: {
+      message: string;
+      contextSnapshotId: string;
+      clientRequestId: string;
+      attachmentIds?: string[];
+    },
   ): Promise<RunDto> {
     return this.#request(`/sessions/${encodeURIComponent(sessionId)}/runs`, {
       method: "POST",
@@ -243,9 +315,12 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     return this.#request("/usage/tokens?" + params.toString());
   }
 
-  getProtectionAudit(query: ProtectionAuditQuery = {}): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string }> {
+  getProtectionAudit(
+    query: ProtectionAuditQuery = {},
+  ): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string }> {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, String(value));
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined) params.set(key, String(value));
     return this.#request("/mcp/protection-audit?" + params.toString());
   }
 
@@ -488,6 +563,21 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
   constructor(private readonly transport: AssistantApiTransport) {}
 
+  attachmentPolicy() {
+    return this.transport.attachmentPolicy();
+  }
+  uploadAttachment(sessionId: string, file: File, signal?: AbortSignal) {
+    return this.transport.uploadAttachment(sessionId, file, signal);
+  }
+  removeAttachment(sessionId: string, id: string) {
+    return this.transport.removeAttachment(sessionId, id);
+  }
+  attachmentText(sessionId: string, id: string) {
+    return this.transport.attachmentText(sessionId, id);
+  }
+  downloadAttachment(sessionId: string, id: string) {
+    return this.transport.downloadAttachment(sessionId, id);
+  }
   listModels(): Promise<{ items: ModelDto[] }> {
     return this.transport.listModels();
   }
@@ -528,7 +618,12 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
 
   createRun(
     sessionId: string,
-    input: { message: string; contextSnapshotId: string; clientRequestId: string },
+    input: {
+      message: string;
+      contextSnapshotId: string;
+      clientRequestId: string;
+      attachmentIds?: string[];
+    },
   ): Promise<RunDto> {
     return this.transport.createRun(sessionId, input);
   }

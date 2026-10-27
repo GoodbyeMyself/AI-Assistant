@@ -5,7 +5,15 @@ import type {
   SessionDto,
 } from "@assistant/assistant-transport";
 import { AssistantApiError } from "@assistant/assistant-transport";
-import type { AgUiEvent, HostNavigationAction, ModelDto, A2uiFormAction, ResumeRunRequest } from "@assistant/contracts";
+import type {
+  AttachmentPolicy,
+  AttachmentSummary,
+  AgUiEvent,
+  HostNavigationAction,
+  ModelDto,
+  A2uiFormAction,
+  ResumeRunRequest,
+} from "@assistant/contracts";
 import type { RawHostContext } from "@assistant/context";
 import {
   FolderOutlined,
@@ -16,7 +24,7 @@ import {
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import { Conversations } from "@ant-design/x";
-import { Alert, Button, Divider, Popover, Spin } from "antd";
+import { Alert, Button, Divider, Dropdown, Popover, Spin } from "antd";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { ChatComposer } from "./ChatComposer.js";
@@ -42,6 +50,8 @@ const toMessage = (message: MessageDto): ChatMessage => ({
   evidenceIds: [...message.evidenceRefs],
   views: [...(message.views ?? [])],
   approvals: [],
+  attachments: [...(message.attachments ?? [])],
+  sessionId: message.sessionId,
 });
 
 function toMessages(result: MessageListDto): ChatMessage[] {
@@ -108,6 +118,22 @@ export function ChatWorkspace({
   const [models, setModels] = useState<ModelDto[]>([]);
   const [modelBusy, setModelBusy] = useState(false);
   const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [attachmentPolicy, setAttachmentPolicy] = useState<AttachmentPolicy>();
+  const activeSessionRef = useRef(activeSessionId);
+  activeSessionRef.current = activeSessionId;
+  useEffect(() => {
+    let disposed = false;
+    setAttachmentPolicy(undefined);
+    void transport
+      .attachmentPolicy?.()
+      .then((policy) => {
+        if (!disposed) setAttachmentPolicy(policy);
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+    };
+  }, [transport]);
   const [sessionAction, setSessionAction] = useState<SessionAction>();
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const resolvingInterrupts = useRef(new Set<string>());
@@ -189,12 +215,15 @@ export function ChatWorkspace({
     };
   }, [activeSessionId, transport]);
 
-  const submit = async (message: string) => {
-    if (modelBusy) return;
+  const submit = async (
+    message: string,
+    attachments: AttachmentSummary[] = [],
+  ): Promise<boolean> => {
+    if (modelBusy || sessionBusy) return false;
     setError(undefined);
     try {
       const sessionId = activeSessionId ?? (await createSession());
-      if (sessionId === undefined) return;
+      if (sessionId === undefined) return false;
       const localId = crypto.randomUUID();
       dispatch({
         type: "submit",
@@ -202,6 +231,8 @@ export function ChatWorkspace({
           id: `user:${localId}`,
           role: "user",
           content: message,
+          attachments,
+          sessionId,
           status: "success",
           executionSteps: [],
           evidenceIds: [],
@@ -236,19 +267,36 @@ export function ChatWorkspace({
         message,
         contextSnapshotId: snapshot.id,
         clientRequestId: localId,
+        ...(attachments.length ? { attachmentIds: attachments.map((file) => file.id) } : {}),
       });
       const runId = run.runId ?? run.id;
       if (runId === undefined) throw new Error("Missing run ID");
       dispatch({ type: "run-bound", runId });
-      for await (const event of transport.watchRun(runId)) dispatch({ type: "event", event });
-      const final = await transport.getRun(runId);
-      if (final.status === "failed")
-        dispatch({ type: "failed", message: "Agent 执行失败，请重试。" });
-      if (final.status === "cancelled") dispatch({ type: "cancelled" });
+      void (async () => {
+        try {
+          for await (const event of transport.watchRun(runId)) {
+            if (activeSessionRef.current === sessionId) dispatch({ type: "event", event });
+          }
+          const final = await transport.getRun(runId);
+          if (activeSessionRef.current !== sessionId) return;
+          if (final.status === "failed")
+            dispatch({ type: "failed", message: "Agent 执行失败，请重试。" });
+          if (final.status === "cancelled") dispatch({ type: "cancelled" });
+        } catch {
+          if (activeSessionRef.current === sessionId)
+            dispatch({ type: "failed", message: "连接中断，请刷新会话查看执行状态。" });
+        }
+      })();
+      return true;
     } catch (error) {
-      dispatch({ type: "failed", message: error instanceof AssistantApiError &&
-        error.code === "SENSITIVE_INPUT_BLOCKED"
-        ? error.message : "连接中断，已保留当前结果；请稍后重试。" });
+      dispatch({
+        type: "failed",
+        message:
+          error instanceof AssistantApiError
+            ? error.message
+            : "连接中断，已保留当前结果；请稍后重试。",
+      });
+      return false;
     }
   };
 
@@ -266,7 +314,12 @@ export function ChatWorkspace({
     resolvingInterrupts.current.add(responseKey);
     let accepted = false;
     setError(undefined);
-    dispatch({ type: "approval-status", interruptId: approval.id, interruptRunId: approval.runId, status: "submitting" });
+    dispatch({
+      type: "approval-status",
+      interruptId: approval.id,
+      interruptRunId: approval.runId,
+      status: "submitting",
+    });
     try {
       const localId = crypto.randomUUID();
       const response: ResumeRunRequest =
@@ -311,11 +364,18 @@ export function ChatWorkspace({
       if (final.status === "cancelled") dispatch({ type: "cancelled" });
     } catch (error) {
       if (!accepted)
-        dispatch({ type: "approval-status", interruptId: approval.id, interruptRunId: approval.runId, status: "pending" });
-      else
-        dispatch({ type: "failed", message: "连接中断，请刷新会话查看最新执行状态。" });
-      setError(error instanceof AssistantApiError && error.code === "SENSITIVE_INPUT_BLOCKED"
-        ? error.message : "无法确认提交结果，请刷新会话查看最新状态后再重试。");
+        dispatch({
+          type: "approval-status",
+          interruptId: approval.id,
+          interruptRunId: approval.runId,
+          status: "pending",
+        });
+      else dispatch({ type: "failed", message: "连接中断，请刷新会话查看最新执行状态。" });
+      setError(
+        error instanceof AssistantApiError && error.code === "SENSITIVE_INPUT_BLOCKED"
+          ? error.message
+          : "无法确认提交结果，请刷新会话查看最新状态后再重试。",
+      );
     } finally {
       resolvingInterrupts.current.delete(responseKey);
     }
@@ -379,6 +439,42 @@ export function ChatWorkspace({
     ),
   );
 
+  const sessionListButton = (
+    <Popover
+      trigger="click"
+      placement="bottomRight"
+      open={sessionListOpen}
+      onOpenChange={setSessionListOpen}
+      classNames={{ root: "assistant-session-popover" }}
+      content={
+        <div className="assistant-session-menu">
+          {sessions.length === 0 ? (
+            <p className="assistant-session-menu-empty">还没有会话</p>
+          ) : (
+            <Conversations
+              {...(activeSessionId === undefined ? {} : { activeKey: activeSessionId })}
+              items={sessionItems}
+              menu={sessionMenu}
+              onActiveChange={(key) => {
+                setActiveSessionId(key);
+                setSessionListOpen(false);
+              }}
+            />
+          )}
+        </div>
+      }
+    >
+      <Button
+        type="text"
+        className="assistant-header-icon"
+        icon={<UnorderedListOutlined />}
+        aria-label="会话列表"
+        aria-expanded={sessionListOpen}
+      />
+    </Popover>
+  );
+  const activeSessionMenu = activeSessionId ? sessionMenu({ key: activeSessionId }) : undefined;
+
   return (
     <div
       className={[
@@ -434,8 +530,22 @@ export function ChatWorkspace({
                 </span>
               </div>
               <div className="assistant-session-actions">
-                <Button type="text" icon={<MoreOutlined />} aria-label="更多操作" />
-                <Button type="text" icon={<UnorderedListOutlined />} aria-label="会话概要" />
+                <Dropdown
+                  trigger={["click"]}
+                  placement="bottomRight"
+                  disabled={!activeSessionMenu || sessionBusy || sessionAction !== undefined}
+                  menu={{
+                    items: activeSessionMenu?.items ?? [],
+                    onClick: ({ key }) => activeSessionMenu?.onClick({ key }),
+                  }}
+                >
+                  <Button
+                    type="text"
+                    icon={<MoreOutlined />}
+                    aria-label="更多操作"
+                    disabled={!activeSessionMenu || sessionBusy || sessionAction !== undefined}
+                  />
+                </Dropdown>
                 <Divider orientation="vertical" />
                 <Button
                   type="text"
@@ -465,38 +575,7 @@ export function ChatWorkspace({
                   disabled={sessionBusy || sessionAction !== undefined}
                   onClick={() => void createSession()}
                 />
-                <Popover
-                  trigger="click"
-                  placement="bottomRight"
-                  open={sessionListOpen}
-                  onOpenChange={setSessionListOpen}
-                  classNames={{ root: "assistant-session-popover" }}
-                  content={
-                    <div className="assistant-session-menu">
-                      {sessions.length === 0 ? (
-                        <p className="assistant-session-menu-empty">还没有会话</p>
-                      ) : (
-                        <Conversations
-                          {...(activeSessionId === undefined ? {} : { activeKey: activeSessionId })}
-                          items={sessionItems}
-                          menu={sessionMenu}
-                          onActiveChange={(key) => {
-                            setActiveSessionId(key);
-                            setSessionListOpen(false);
-                          }}
-                        />
-                      )}
-                    </div>
-                  }
-                >
-                  <Button
-                    type="text"
-                    className="assistant-header-icon"
-                    icon={<UnorderedListOutlined />}
-                    aria-label="会话列表"
-                    aria-expanded={sessionListOpen}
-                  />
-                </Popover>
+                {sessionListButton}
               </div>
             </>
           ) : (
@@ -543,54 +622,14 @@ export function ChatWorkspace({
                         : {}),
                   }
                 : {})}
-              onApproval={(approval, decision, form) => void resolveApproval(approval, decision, form)}
+              onApproval={(approval, decision, form) =>
+                void resolveApproval(approval, decision, form)
+              }
               {...(onHostAction === undefined ? {} : { onHostAction })}
             />
           )}
         </div>
         <div className="assistant-composer-region">
-          {transport.listModels ? (
-            <div className="assistant-composer-model-rail">
-              <div className="assistant-composer-shell">
-                <ChatModelSelect
-                  models={models}
-                  modelsLoaded={modelsLoaded}
-                  modelBusy={modelBusy}
-                  modelId={
-                    sessions.find((s) => s.id === activeSessionId)?.modelId ??
-                    models.find((m) => m.isDefault)?.id ??
-                    null
-                  }
-                  disabled={
-                    loading || sessionBusy || hasPendingApproval || modelBusy || !activeSessionId
-                  }
-                  hasPendingApproval={hasPendingApproval}
-                  onRefreshModels={() => {
-                    void transport
-                      .listModels!()
-                      .then((r) => setModels(r.items))
-                      .catch(() => setError("刷新模型列表失败。"));
-                  }}
-                  onChange={(modelId) => {
-                    if (!activeSessionId) return;
-                    setModelBusy(true);
-                    setError(undefined);
-                    void transport
-                      .updateSession(activeSessionId, { modelId })
-                      .then((updated) =>
-                        setSessions((items) =>
-                          items.map((s) => (s.id === updated.id ? updated : s)),
-                        ),
-                      )
-                      .catch(() =>
-                        setError("模型切换失败；执行或二次确认期间不能切换，请刷新后重试。"),
-                      )
-                      .finally(() => setModelBusy(false));
-                  }}
-                />
-              </div>
-            </div>
-          ) : null}
           <div className="assistant-composer-shell">
             <ChatComposer
               key={activeSessionId ?? "new-session"}
@@ -601,9 +640,59 @@ export function ChatWorkspace({
                 (transport.listModels !== undefined && modelsLoaded && models.length === 0) ||
                 sessionAction !== undefined
               }
+              modelSlot={
+                transport.listModels ? (
+                  <ChatModelSelect
+                    models={models}
+                    modelsLoaded={modelsLoaded}
+                    modelBusy={modelBusy}
+                    modelId={
+                      sessions.find((s) => s.id === activeSessionId)?.modelId ??
+                      models.find((m) => m.isDefault)?.id ??
+                      null
+                    }
+                    disabled={
+                      loading || sessionBusy || hasPendingApproval || modelBusy || !activeSessionId
+                    }
+                    hasPendingApproval={hasPendingApproval}
+                    onRefreshModels={() => {
+                      void transport.listModels!()
+                        .then((r) => setModels(r.items))
+                        .catch(() => setError("刷新模型列表失败。"));
+                    }}
+                    onChange={(modelId) => {
+                      if (!activeSessionId) return;
+                      setModelBusy(true);
+                      setError(undefined);
+                      void transport
+                        .updateSession(activeSessionId, { modelId })
+                        .then((updated) =>
+                          setSessions((items) =>
+                            items.map((s) => (s.id === updated.id ? updated : s)),
+                          ),
+                        )
+                        .catch(() =>
+                          setError("模型切换失败；执行或二次确认期间不能切换，请刷新后重试。"),
+                        )
+                        .finally(() => setModelBusy(false));
+                    }}
+                  />
+                ) : null
+              }
               objectName={composerObjectName}
-              {...(panelLayout ? { placeholder: "发消息..." } : {})}
-              onSubmit={(value) => void submit(value)}
+              {...(attachmentPolicy &&
+              activeSessionId &&
+              transport.uploadAttachment &&
+              transport.removeAttachment
+                ? {
+                    attachmentPolicy,
+                    onUploadAttachment: (file: File, signal: AbortSignal) =>
+                      transport.uploadAttachment!(activeSessionId, file, signal),
+                    onRemoveAttachment: (id: string) =>
+                      transport.removeAttachment!(activeSessionId, id),
+                  }
+                : {})}
+              onSubmit={(value, files) => submit(value, files)}
               onCancel={cancel}
             />
           </div>

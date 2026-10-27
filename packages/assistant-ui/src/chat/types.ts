@@ -1,6 +1,8 @@
-import type { AgUiEvent, AssistantView, A2uiForm } from "@assistant/contracts";
+import type { AgUiEvent, AssistantView, A2uiForm, AttachmentSummary } from "@assistant/contracts";
 
 export interface ChatMessage {
+  attachments?: readonly AttachmentSummary[];
+  sessionId?: string;
   id: string;
   role: "user" | "assistant";
   content: string;

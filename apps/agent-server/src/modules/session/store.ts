@@ -8,6 +8,7 @@ import {
   type AssistantInterrupt,
   type AssistantView,
   type ResumeRunRequest,
+  type AttachmentSummary,
 } from "@assistant/contracts";
 import { resolveEvidence, type EvidenceRecord } from "@assistant/evidence";
 import { randomUUID } from "node:crypto";
@@ -26,6 +27,7 @@ export interface SessionRecord {
   readonly createdAt: string;
 }
 export interface RunRecord {
+  readonly attachments?: readonly AttachmentSummary[];
   readonly id: string;
   readonly sessionId: string;
   readonly ownerId: string;
@@ -52,6 +54,7 @@ export interface PendingInterruptRecord extends AssistantInterrupt {
   resolvedAt?: string;
 }
 export interface MessageRecord {
+  readonly attachments?: readonly AttachmentSummary[];
   readonly id: string;
   readonly sessionId: string;
   readonly runId: string;
@@ -183,6 +186,7 @@ export class InMemoryAgentStore {
   }
 
   createRun(input: {
+    attachments?: readonly AttachmentSummary[];
     principal: VerifiedPrincipal;
     sessionId: string;
     contextSnapshotId: string;
@@ -221,6 +225,7 @@ export class InMemoryAgentStore {
       contextSnapshotId: input.contextSnapshotId,
       clientRequestId: input.clientRequestId,
       message: input.message,
+      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       modelConfigVersion: input.modelConfigVersion ?? this.modelConfigVersion,
       status: "queued",
       createdAt: new Date().toISOString(),
@@ -234,6 +239,7 @@ export class InMemoryAgentStore {
       runId: run.id,
       role: "user",
       content: run.message,
+      ...(run.attachments?.length ? { attachments: run.attachments } : {}),
       evidenceRefs: [],
       createdAt: new Date().toISOString(),
     });
@@ -249,6 +255,12 @@ export class InMemoryAgentStore {
     )
       throw notFound();
     return value;
+  }
+
+  hasAttachmentReference(id: string): boolean {
+    return [...this.#runs.values()].some((run) =>
+      run.attachments?.some((attachment) => attachment.id === id),
+    );
   }
 
   setRunStatus(id: string, status: RunRecord["status"], errorCode?: string): void {

@@ -11,26 +11,43 @@ class NodeRequestError extends Error {
   }
 }
 
-async function readBody(request: IncomingMessage): Promise<Uint8Array | undefined> {
-  if (request.method === "GET" || request.method === "HEAD") return undefined;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const unknownChunk: unknown = chunk;
-    const bytes =
-      typeof unknownChunk === "string"
-        ? Buffer.from(unknownChunk)
-        : unknownChunk instanceof Uint8Array
-          ? unknownChunk
-          : undefined;
-    if (bytes === undefined)
-      throw new NodeRequestError("INVALID_REQUEST_BODY", 400, "Invalid request body.");
-    size += bytes.byteLength;
-    if (size > 64 * 1024)
-      throw new NodeRequestError("PAYLOAD_TOO_LARGE", 413, "Request body is too large.");
-    chunks.push(bytes);
-  }
-  return chunks.length === 0 ? undefined : Buffer.concat(chunks);
+/** Backpressure without buffering the full upload. Cancelling drains HTTP input so errors can return. */
+function requestStream(request: IncomingMessage): ReadableStream<Uint8Array> {
+  let detach = () => {};
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      request.pause();
+      const onData = (chunk: Buffer) => {
+        controller.enqueue(chunk);
+        request.pause();
+      };
+      const onEnd = () => {
+        detach();
+        controller.close();
+      };
+      const onError = () => {
+        detach();
+        controller.error(new Error("Request interrupted"));
+      };
+      detach = () => {
+        request.off("data", onData);
+        request.off("end", onEnd);
+        request.off("error", onError);
+        request.off("aborted", onError);
+      };
+      request.on("data", onData);
+      request.once("end", onEnd);
+      request.once("error", onError);
+      request.once("aborted", onError);
+    },
+    pull() {
+      request.resume();
+    },
+    cancel() {
+      detach();
+      request.resume();
+    },
+  });
 }
 
 async function dispatch(
@@ -45,13 +62,20 @@ async function dispatch(
       else if (value !== undefined) headers.set(name, value);
     }
     const host = headers.get("host") ?? "127.0.0.1";
-    const requestBody = await readBody(request);
+    const hasBody = request.method !== "GET" && request.method !== "HEAD";
+    const abort = new AbortController();
+    const onAborted = () => abort.abort();
+    request.once("aborted", onAborted);
     const webRequest = new Request(`http://${host}${request.url ?? "/"}`, {
       method: request.method ?? "GET",
       headers,
-      ...(requestBody === undefined ? {} : { body: requestBody }),
+      signal: abort.signal,
+      ...(hasBody ? { body: requestStream(request), duplex: "half" } : {}),
     });
     const webResponse = await handler(webRequest);
+    request.off("aborted", onAborted);
+    if (webRequest.body && !webRequest.body.locked)
+      await webRequest.body.cancel().catch(() => undefined);
     response.statusCode = webResponse.status;
     webResponse.headers.forEach((value, name) => response.setHeader(name, value));
     if (webResponse.body === null) {

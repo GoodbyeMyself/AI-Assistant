@@ -171,3 +171,13 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 管理员查看当前租户所有用户；普通用户只看本人。支持日期范围、日/周/月、模型、用户和调用来源组合筛选。默认近 30 天，单次最多 366 天，北京时间且周一为周起点。总览和分组展示已知输入/输出/总 Token、缓存命中、调用次数和未知调用，明细包含会话与 Run、模型配置版本及调用结果。模型连接测试也会产生真实用量，可通过来源筛选排除。
 
 只统计本功能上线后采集的实际用量，不补造旧记录。流式中断、供应商错误或网络失败可能导致用量未知，不能据此认为没有费用；供应商账单仍是费用依据。本页不估算费用。缓存与推理 Token 不重复加入总量。服务异常重启后，未完成的记录标记为结果未知，真实已返回用量正常保留。
+
+## 会话附件第一阶段（未部署，待验证）
+
+附件配置统一在 attachments.example.json，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
+
+新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。依赖锁更新和真实模型/双端验收完成前不要宣称发布通过。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已调整，但需要重新构建更新后才生效。
+
+上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
+
+首期支持 TXT/MD/CSV/文本型 PDF/DOCX；扫描件、图片理解、XLSX/PPTX 暂不支持。无病毒扫描引擎，若部署方强制杀毒，须先接入扫描能力。详细边界及验收见 [会话附件上传与文档问答](../docs/architecture-v2.0/25-会话附件上传与文档问答.md)。

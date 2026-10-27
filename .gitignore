@@ -39,3 +39,4 @@ auto-imports.d.ts
 .env.*
 !.env.example
 /deploy/mcp/servers.json
+/.data/

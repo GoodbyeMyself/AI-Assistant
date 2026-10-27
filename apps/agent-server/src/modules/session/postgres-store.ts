@@ -289,16 +289,23 @@ export class PostgresAgentStore implements AgentStore {
         contextSnapshotId: input.contextSnapshotId,
         clientRequestId: input.clientRequestId,
         message: input.message,
+        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
         modelConfigVersion: input.modelConfigVersion ?? this.modelConfigVersion,
         status: "queued",
         createdAt: new Date().toISOString(),
       };
       await this.insertRun(db, run, `message:${input.clientRequestId}`);
+      if (run.attachments?.length)
+        await db.query(
+          "INSERT INTO assistant.attachment_run_refs(attachment_id,run_id) SELECT unnest($1::uuid[]),$2::uuid",
+          [run.attachments.map((file) => file.id), run.id],
+        );
       await this.writeMessage(db, {
         sessionId: session.id,
         runId: run.id,
         role: "user",
         content: run.message,
+        ...(run.attachments?.length ? { attachments: run.attachments } : {}),
         evidenceRefs: [],
       });
       return { run, created: true };
@@ -307,6 +314,14 @@ export class PostgresAgentStore implements AgentStore {
 
   async requireRun(id: string, principal: VerifiedPrincipal): Promise<RunRecord> {
     return this.run(this.pool, id, principal);
+  }
+
+  async hasAttachmentReference(id: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "SELECT 1 FROM assistant.attachment_run_refs WHERE attachment_id=$1 LIMIT 1",
+      [id],
+    );
+    return Boolean(result.rowCount);
   }
 
   private async run(db: Db, id: string, principal: VerifiedPrincipal): Promise<RunRecord> {

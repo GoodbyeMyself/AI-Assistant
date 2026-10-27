@@ -14,6 +14,7 @@ import type { ModelService } from "../model/model-service.js";
 import type { ContextService } from "../context/context-service.js";
 import { ServiceError } from "../../shared/errors.js";
 import type { AgentRunner } from "./runner.js";
+import type { AttachmentService } from "../attachments/service.js";
 import type { AgentStore } from "./agent-store.js";
 import type { McpEvidenceQuery } from "@assistant/evidence";
 import { digestMcpResult } from "@assistant/mcp-client-runtime";
@@ -33,7 +34,11 @@ function requireSafeInput(value: unknown): void {
     assertSensitiveInputSafe(value);
   } catch (error) {
     if (!(error instanceof SensitiveDataError)) throw error;
-    throw new ServiceError("SENSITIVE_INPUT_BLOCKED", "输入包含敏感信息，请在原业务页面处理，不要在助手中填写明文。", 400);
+    throw new ServiceError(
+      "SENSITIVE_INPUT_BLOCKED",
+      "输入包含敏感信息，请在原业务页面处理，不要在助手中填写明文。",
+      400,
+    );
   }
 }
 
@@ -53,13 +58,17 @@ export class AgentService {
       principal: VerifiedPrincipal,
     ) => Promise<Record<string, unknown>>,
     readonly models?: ModelService,
+    readonly attachments?: AttachmentService,
   ) {}
 
   async resolveEvidence(referenceId: string, principal: VerifiedPrincipal) {
     const evidence = await this.store.getEvidence(referenceId, principal);
     const { query } = await this.store.getEvidenceQuery(referenceId, principal);
     if (!query) return protectSensitiveOutput(evidence) as typeof evidence;
-    if (query.sensitivePolicyVersion !== undefined && query.sensitivePolicyVersion !== SENSITIVE_POLICY_VERSION)
+    if (
+      query.sensitivePolicyVersion !== undefined &&
+      query.sensitivePolicyVersion !== SENSITIVE_POLICY_VERSION
+    )
       throw new ServiceError("EVIDENCE_CHANGED", "来源的脱敏策略已变化，请重新查询。", 409);
     if (!this.readEvidence)
       throw new ServiceError("EVIDENCE_UNAVAILABLE", "Evidence cannot be reauthorized.", 403);
@@ -93,8 +102,12 @@ export class AgentService {
   ): Promise<ContextSnapshot> {
     requireSafeInput(body);
     const snapshot = await this.contexts.create(body, mode, principal);
-    requireSafeInput({ page: snapshot.context.page, object: snapshot.context.object,
-      business: snapshot.context.business, hostActions: snapshot.context.hostActions });
+    requireSafeInput({
+      page: snapshot.context.page,
+      object: snapshot.context.object,
+      business: snapshot.context.business,
+      hostActions: snapshot.context.hostActions,
+    });
     await this.store.saveSnapshot(snapshot);
     return snapshot;
   }
@@ -121,17 +134,40 @@ export class AgentService {
 
   async createRun(sessionId: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(createRunRequestSchema, body);
-    const session = await this.store.requireSession(sessionId, principal);
-    requireSafeInput(input.message);
-    const binding = this.models
-      ? {
-          modelConfigVersion: this.models.version(session.modelId),
-          expectedModelId: session.modelId ?? "",
-        }
-      : {};
-    const result = await this.store.createRun({ principal, sessionId, ...input, ...binding });
-    if (result.created) this.runner.start(result.run, principal);
-    return result.run;
+    if (input.attachmentIds?.length && !this.attachments)
+      throw new ServiceError("ATTACHMENTS_UNAVAILABLE", "附件服务不可用。", 503);
+    const create = async () => {
+      const session = await this.store.requireSession(sessionId, principal);
+      requireSafeInput(input.message);
+      const binding = this.models
+        ? {
+            modelConfigVersion: this.models.version(session.modelId),
+            expectedModelId: session.modelId ?? "",
+          }
+        : {};
+      const attachments = await this.attachments?.selected(
+        sessionId,
+        input.attachmentIds ?? [],
+        principal,
+      );
+      const result = await this.store.createRun({
+        principal,
+        sessionId,
+        ...input,
+        ...binding,
+        ...(attachments?.length ? { attachments } : {}),
+      });
+      // Idempotency keys cannot silently change the referenced documents or question.
+      if (
+        result.run.message !== input.message ||
+        JSON.stringify(result.run.attachments?.map((a) => a.id) ?? []) !==
+          JSON.stringify(input.attachmentIds ?? [])
+      )
+        throw new ServiceError("IDEMPOTENCY_CONFLICT", "重复请求的内容不一致。", 409);
+      if (result.created) this.runner.start(result.run, principal);
+      return result.run;
+    };
+    return this.attachments ? this.attachments.withOwnerLock(principal, create) : create();
   }
 
   async resumeRun(runId: string, body: unknown, principal: VerifiedPrincipal) {

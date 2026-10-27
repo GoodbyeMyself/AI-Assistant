@@ -8,6 +8,19 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: { title: "Enterprise AI Assistant API", version: "1.0.0-m3" },
   paths: {
+    "/api/v1/attachments/policy": {
+      get: { summary: "Server enforced attachment selection policy" },
+    },
+    "/api/v1/sessions/{id}/attachments": {
+      post: { summary: "Stream a document and prepare bounded safe text" },
+    },
+    "/api/v1/sessions/{id}/attachments/{attachmentId}": { get: {}, delete: {} },
+    "/api/v1/sessions/{id}/attachments/{attachmentId}/content": {
+      get: { summary: "Download an owned document" },
+    },
+    "/api/v1/sessions/{id}/attachments/{attachmentId}/text": {
+      get: { summary: "Read authorized document sections" },
+    },
     "/api/v1/ag-ui": { post: { summary: "Run an agent using AG-UI 1.0 input and SSE events" } },
     "/api/v1/context/snapshots": { post: { summary: "Create an authorized context snapshot" } },
     "/api/v1/sessions": {
@@ -35,7 +48,11 @@ export const openApiDocument = {
     "/api/v1/models/configuration/{id}/test": {
       post: { summary: "Test model connectivity and tool calling" },
     },
-    "/api/v1/usage/tokens": {get:{summary:"Actual provider token usage; tenant admin or self scope, date/model/user filters"}},
+    "/api/v1/usage/tokens": {
+      get: {
+        summary: "Actual provider token usage; tenant admin or self scope, date/model/user filters",
+      },
+    },
     "/api/v1/models": { get: { summary: "List safe model metadata for this deployment" } },
     "/api/v1/identity": {
       get: {

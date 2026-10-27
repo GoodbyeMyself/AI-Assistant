@@ -19,6 +19,7 @@ import { createAgUiRun } from "./ag-ui-run.js";
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "x-content-type-options": "nosniff",
+  "cache-control": "no-store",
 };
 
 function json(body: unknown, status = 200, headers?: Record<string, string>): Response {
@@ -29,9 +30,26 @@ async function body(request: Request): Promise<unknown> {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > 64 * 1024)
     throw new ServiceError("PAYLOAD_TOO_LARGE", "Request body is too large.", 413);
-  const text = await request.text();
-  if (text.length > 64 * 1024)
-    throw new ServiceError("PAYLOAD_TOO_LARGE", "Request body is too large.", 413);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  try {
+    while (reader) {
+      const result = await reader.read();
+      if (result.done) break;
+      const bytes: unknown = result.value;
+      if (!(bytes instanceof Uint8Array))
+        throw new ServiceError("INVALID_REQUEST_BODY", "Invalid request body.", 400);
+      size += bytes.byteLength;
+      if (size > 64 * 1024)
+        throw new ServiceError("PAYLOAD_TOO_LARGE", "Request body is too large.", 413);
+      chunks.push(bytes);
+    }
+  } finally {
+    await reader?.cancel().catch(() => undefined);
+    reader?.releaseLock();
+  }
+  const text = Buffer.concat(chunks).toString("utf8");
   if (text.length === 0) return {};
   try {
     return JSON.parse(text) as unknown;
@@ -133,6 +151,43 @@ export function createApiHandler(options: {
       if (!limiter.check(principal.id))
         throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
 
+      const attachmentService = options.service.attachments;
+      if (url.pathname === "/api/v1/attachments/policy" && request.method === "GET") {
+        if (!attachmentService)
+          throw new ServiceError("ATTACHMENTS_UNAVAILABLE", "附件服务未启用。", 503);
+        return json(attachmentService.policy, 200, { "cache-control": "no-store" });
+      }
+      const attachmentMatch = url.pathname.match(
+        /^\/api\/v1\/sessions\/([0-9a-f-]+)\/attachments(?:\/([0-9a-f-]+))?(?:\/(content|text))?$/i,
+      );
+      if (attachmentMatch && attachmentService) {
+        const sessionId = attachmentMatch[1]!;
+        const id = attachmentMatch[2];
+        const action = attachmentMatch[3];
+        if (!id && !action && request.method === "POST")
+          return json(await attachmentService.upload(sessionId, request, principal), 201, {
+            "cache-control": "no-store",
+          });
+        if (id && !action && request.method === "GET")
+          return json(
+            attachmentService.dto(await attachmentService.require(sessionId, id, principal)),
+            200,
+            { "cache-control": "no-store" },
+          );
+        if (id && !action && request.method === "DELETE") {
+          await attachmentService.remove(sessionId, id, principal);
+          return new Response(null, { status: 204 });
+        }
+        if (id && action === "content" && request.method === "GET")
+          return attachmentService.download(sessionId, id, principal);
+        if (id && action === "text" && request.method === "GET")
+          return json(
+            { sections: await attachmentService.sections(sessionId, id, principal) },
+            200,
+            { "cache-control": "no-store" },
+          );
+      }
+
       if (url.pathname === "/api/v1/usage/tokens" && request.method === "GET" && options.usage) {
         for (const key of url.searchParams.keys())
           if (url.searchParams.getAll(key).length !== 1)
@@ -143,10 +198,22 @@ export function createApiHandler(options: {
           { "cache-control": "no-store" },
         );
       }
-      if (url.pathname === "/api/v1/mcp/protection-audit" && request.method === "GET" && options.mcpManagement) {
+      if (
+        url.pathname === "/api/v1/mcp/protection-audit" &&
+        request.method === "GET" &&
+        options.mcpManagement
+      ) {
         for (const key of url.searchParams.keys())
-          if (url.searchParams.getAll(key).length !== 1) throw new ServiceError("INVALID_INPUT", "审计查询参数不能重复。", 400);
-        return json(await options.mcpManagement.protectionAudit(Object.fromEntries(url.searchParams), principal), 200, { "cache-control": "no-store" });
+          if (url.searchParams.getAll(key).length !== 1)
+            throw new ServiceError("INVALID_INPUT", "审计查询参数不能重复。", 400);
+        return json(
+          await options.mcpManagement.protectionAudit(
+            Object.fromEntries(url.searchParams),
+            principal,
+          ),
+          200,
+          { "cache-control": "no-store" },
+        );
       }
       if (url.pathname === "/api/v1/mcp/connections" && options.mcpManagement) {
         if (request.method === "GET")

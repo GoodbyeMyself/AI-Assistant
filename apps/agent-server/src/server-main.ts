@@ -12,6 +12,7 @@ import {
 } from "./composition/mcp-bootstrap.js";
 import { importInstalledPlatformExtension } from "./composition/platform-extension-bootstrap.js";
 import { createNodeHttpServer } from "./http/node-http.js";
+import { readAttachmentConfiguration } from "./modules/attachments/config.js";
 import { readHttpMcpDeploymentConfig } from "./composition/http-mcp-bootstrap.js";
 import { HttpProfileIdentityProvider } from "./modules/identity/http-profile-identity.js";
 
@@ -74,6 +75,7 @@ const skillPermissions: readonly FilesystemPermission[] = [
   { operations: ["write"], paths: ["/**"], mode: "deny" },
 ];
 const application = await createAgentApplication({
+  attachments: readAttachmentConfiguration(process.env),
   ...(developmentMcpConfig === undefined
     ? {
         managedMcp: {
