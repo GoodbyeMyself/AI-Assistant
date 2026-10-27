@@ -1,0 +1,47 @@
+version: 1
+tools:
+  - name: get_device
+    description: 按编号查询设备摘要，不返回连接凭据或配置。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /iot-device/devices/{id}
+      pathParams:
+        id: id
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - deviceCode
+          - deviceName
+          - deviceType
+          - onlineStatus
+          - enabled
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          deviceCode:
+            type: string
+          deviceName:
+            type: string
+          deviceType:
+            type: string
+          onlineStatus:
+            type: string
+          enabled:
+            type: boolean

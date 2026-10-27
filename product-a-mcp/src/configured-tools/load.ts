@@ -1,5 +1,5 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import { compileSchema, toolDefinition, type ConfiguredTool } from "./schema.js";
@@ -41,11 +41,30 @@ export function parseToolYaml(source: string): ConfiguredTool[] {
   return config.tools;
 }
 
+/** Root YAMLs and one level of service directories; never follow symbolic links. */
+export function listToolYamlFiles(directory: string): string[] {
+  const names: string[] = [];
+  for (const entry of readdirSync(directory).sort()) {
+    const path = resolve(directory, entry);
+    const stat = lstatSync(path);
+    if (stat.isSymbolicLink()) throw new Error("Symbolic links are not allowed in tool configuration.");
+    if (stat.isFile() && /\.ya?ml$/i.test(entry)) names.push(entry);
+    else if (stat.isDirectory()) {
+      for (const child of readdirSync(path).sort()) {
+        const childStat = lstatSync(join(path, child));
+        if (childStat.isSymbolicLink() || childStat.isDirectory()) throw new Error("Invalid nested tool configuration.");
+        if (childStat.isFile() && /\.ya?ml$/i.test(child)) names.push(`${entry}/${child}`);
+      }
+    }
+  }
+  if (names.length > 128) throw new Error("Too many YAML files.");
+  return names.sort();
+}
+
 /** Explicit deployment directory; no directory exposes no business Tools. */
 export function loadConfiguredTools(directory = process.env["PRODUCT_A_MCP_TOOLS_DIR"]): ConfiguredTool[] {
   if (directory === undefined) return [];
-  const names = readdirSync(directory).filter((name) => /\.ya?ml$/i.test(name)).sort();
-  if (names.length > 64) throw new Error("Too many YAML files.");
+  const names = listToolYamlFiles(directory);
   const tools = names.flatMap((name) => {
     const path = resolve(directory, name);
     const stat = lstatSync(path);

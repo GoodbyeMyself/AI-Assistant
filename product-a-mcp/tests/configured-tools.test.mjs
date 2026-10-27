@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
-import { loadConfiguredTools, parseToolYaml } from "../dist/configured-tools/load.js";
+import { listToolYamlFiles, loadConfiguredTools, parseToolYaml } from "../dist/configured-tools/load.js";
 import { executeConfiguredTool } from "../dist/configured-tools/execute.js";
 import { registerConfiguredTools } from "../dist/configured-tools/register.js";
 import { compileSchema, projectResult } from "../dist/configured-tools/schema.js";
@@ -36,12 +36,33 @@ test("data source form is explicitly declared in discovered schema while busines
     assert.equal(definition.outputSchema["x-assistant-data-policy"].digest, protectionDigest(create.response.protection));
   } finally { await client.close(); await server.close(); }
 });
-test("four microservice YAMLs expose 10 reads and 12 governed CRUD writes", () => {
+test("four service directories expose 22 one-tool files", () => {
+  const paths = listToolYamlFiles(fileURLToPath(new URL("../config/tools/", import.meta.url)));
+  assert.equal(paths.length, 22);
+  assert.ok(paths.every((path) => path.split("/").length === 2));
+  for (const path of paths) {
+    const definitions = parseToolYaml(readFileSync(new URL(`../config/tools/${path}`, import.meta.url), "utf8"));
+    assert.equal(definitions.length, 1);
+    assert.equal(path.split("/").at(-1), `${definitions[0].name}.yaml`);
+  }
   const tools = loadConfiguredTools(fileURLToPath(new URL("../config/tools/", import.meta.url)));
   assert.equal(tools.length, 22);
   assert.equal(tools.filter(tool => tool.risk === "read").length, 10);
   assert.equal(tools.filter(tool => tool.risk === "write").length, 8);
   assert.equal(tools.filter(tool => tool.risk === "destructive").length, 4);
+});
+
+test("loader supports legacy root files and one service level while rejecting duplicates and deeper directories", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "tool-layout-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "service"));
+  writeFileSync(join(dir, "old.yaml"), yaml);
+  writeFileSync(join(dir, "service", "new.yaml"), yaml.replace("get_configured_table_detail", "get_second_detail"));
+  assert.equal(loadConfiguredTools(dir).length, 2);
+  writeFileSync(join(dir, "service", "new.yaml"), yaml);
+  assert.throws(() => loadConfiguredTools(dir));
+  mkdirSync(join(dir, "service", "nested"));
+  assert.throws(() => listToolYamlFiles(dir));
 });
 const auth = {
   signal: new AbortController().signal,

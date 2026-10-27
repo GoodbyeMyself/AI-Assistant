@@ -1,13 +1,13 @@
 # Product A：按微服务配置 MCP
 
-一个业务系统运行一个 `product-a-mcp`；每个业务微服务维护一个 YAML：
+一个业务系统运行一个 `product-a-mcp`；每个业务微服务使用独立目录，每个工具维护一个 YAML：
 
 | 配置 | 原业务接口 | 工具 |
 |---|---|---|
-| `config/tools/data-source.yaml` | `/data-source/sources` | 数据源列表、详情、新增、修改、删除 |
-| `config/tools/data-metadata.yaml` | `/data-metadata/tasks`、`/data-metadata/workbench/overview` | 元数据任务 CRUD、工作台统计 |
-| `config/tools/iot-device.yaml` | `/iot-device/devices` | 设备 CRUD |
-| `config/tools/iot-collection.yaml` | `/iot-collection/tasks`、`/iot-collection/telemetry/overview` | 采集任务 CRUD、真实遥测数量 |
+| `config/tools/data-source/` | `/data-source/sources` | 数据源列表、详情、新增、修改、删除 |
+| `config/tools/data-metadata/` | `/data-metadata/tasks`、`/data-metadata/workbench/overview` | 元数据任务 CRUD、工作台统计 |
+| `config/tools/iot-device/` | `/iot-device/devices` | 设备 CRUD |
+| `config/tools/iot-collection/` | `/iot-collection/tasks`、`/iot-collection/telemetry/overview` | 采集任务 CRUD、真实遥测数量 |
 
 当前共 22 个工具：10 个 read、8 个 write、4 个 destructive。认证中心和网关用于身份和转发，不创建没有业务工具的空 YAML。旧 `product-a.yaml` 已移除，工具名称不加微服务前缀，保留已有查询名称。
 
@@ -22,7 +22,7 @@
 - 修改使用 `request.mergeFrom.fields` 指定需要保留的原记录字段：以同一业务身份 GET 当前详情，仅在 MCP 内合并，再执行 PUT。模型只提供要修改的字段；不会读取连接凭据、内部 JSON 配置。无修改字段时拒绝请求。
 - `response.successPath` 检查业务成功标记，写工具强制声明；`dataPath` 提取数据，`wrap` 包装列表，`project: true` 按输出 Schema 递归保留字段。DELETE 直接投影原接口的 success 标记。
 
-Schema 只支持 object、array、string、number、integer、boolean。对象必须 additionalProperties:false；支持 required、enum、minLength/maxLength、minimum/maximum、maxItems。拒绝未知关键字、表达式、脚本、绝对 URL、身份字段映射及重复工具名。每文件最多 64 工具、256 KiB，整个目录最多 128 工具。
+Schema 只支持 object、array、string、number、integer、boolean。对象必须 additionalProperties:false；支持 required、enum、minLength/maxLength、minimum/maximum、maxItems。拒绝未知关键字、表达式、脚本、绝对 URL、身份字段映射及重复工具名。项目按每文件一个工具维护；加载器兼容旧根目录 YAML，允许一级服务目录，禁止更深目录和符号链接。每文件最多 64 工具、256 KiB，整个目录最多 128 个 YAML 文件和 128 工具。
 
 ## 写操作的审批与回执
 
@@ -39,7 +39,7 @@ Schema 只支持 object、array、string、number、integer、boolean。对象�
 
 ## 更新流程
 
-修改所属微服务 YAML → 核对真实 DTO 和输出字段 → 审核并更新 `scripts/product-a-approvals.mjs` 的固定文件摘要（新增文件需加入显式批准清单）→ 类型检查、测试、打包 → 刷新平台批准产物 → 更新 MCP 和平台服务。
+修改所属微服务目录下的接口 YAML → 核对真实 DTO 和输出字段 → 审核并更新 `scripts/product-a-approvals.mjs` 的固定文件摘要（新增文件需加入显式批准清单）→ 类型检查、测试、打包 → 核对平台批准快照 → 更新 MCP 服务。仅目录调整且工具 Schema 和风险不变时无需改变平台已批准契约；其他尚待部署的 Schema 变更仍须按各自要求审批。
 
 目录在进程启动时加载，无热更新；新增 YAML 不会自动获得执行权限。详细命令见仓库 `deploy/README.md`。Mock 单测与真实 Docker CRUD 验收分开；`node scripts/verify-product-a-crud.mjs` 会创建并清理专属临时业务记录，使用本地测试身份在内存中签名，不替代浏览器审批验收。
 

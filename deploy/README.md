@@ -17,7 +17,7 @@ pnpm test
 pnpm pack:product-a
 ```
 
-生成 `deploy/out/product-a-mcp`，包含运行代码、四个业务微服务 YAML 和 22 个 Tool 的 `approvals.json`。
+生成 `deploy/out/product-a-mcp`，包含运行代码、四个业务微服务目录下的 22 个接口 YAML 和 22 个 Tool 的 `approvals.json`。
 不发布测试、旧 Mock 或示例源码；YAML 内容变化需审核固定内容摘要，不自动批准发现结果。
 
 ## 2. 独立配置与启动
@@ -56,7 +56,7 @@ docker compose --env-file .env.local -f docker-compose.yml up -d --build --wait
 
 新增接口或修改 YAML：
 
-1. 修改 `product-a-mcp/config/tools/` 对应微服务文件，核对真实 API、参数和输出投影。
+1. 修改 `product-a-mcp/config/tools/` 对应微服务目录下的接口文件，核对真实 API、参数和输出投影。
 2. 审核后更新 `scripts/product-a-approvals.mjs` 的固定 YAML 摘要；增删工具同步名称清单。
 3. 执行本仓检查、测试、打包和 MCP 镜像更新。
 4. 平台管理员打开 MCP 管理页，测试对应连接，核对本仓发布的 `approvals.json`、工具风险和 Schema，再选择需要的工具并批准。

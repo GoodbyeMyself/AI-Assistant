@@ -1,0 +1,50 @@
+version: 1
+tools:
+  - name: list_devices
+    description: 查询真实设备列表，不返回连接配置或凭证。 对应宿主动作键 product-a.devices；仅使用宿主已声明动作进行导航。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /iot-device/devices
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      wrap: items
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - items
+        properties:
+          items:
+            type: array
+            maxItems: 1000
+            items:
+              type: object
+              additionalProperties: false
+              required:
+                - id
+                - deviceCode
+                - deviceName
+                - deviceType
+                - onlineStatus
+                - enabled
+              properties:
+                id:
+                  type: integer
+                  minimum: 0
+                deviceCode:
+                  type: string
+                deviceName:
+                  type: string
+                deviceType:
+                  type: string
+                onlineStatus:
+                  type: string
+                enabled:
+                  type: boolean

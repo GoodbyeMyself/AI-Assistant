@@ -1,0 +1,62 @@
+version: 1
+tools:
+  - name: update_data_source
+    description: 修改数据源。必须经用户审批后执行。只提交需要修改的字段，其余原配置保留。不接受密码、Token 或认证信息；凭据在业务页面配置。
+    risk: write
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+        type:
+          type: string
+          maxLength: 50
+          enum:
+            - DATABASE
+            - FILE_SYSTEM
+        description:
+          type: string
+          maxLength: 500
+    request:
+      method: PUT
+      path: /data-source/sources/{id}
+      pathParams:
+        id: id
+      body:
+        name: name
+        type: type
+        description: description
+      mergeFrom:
+        fields:
+          - name
+          - type
+          - connectionUrl
+          - username
+          - description
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - name
+          - type
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          name:
+            type: string
+          type:
+            type: string
