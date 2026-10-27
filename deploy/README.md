@@ -81,6 +81,7 @@ docker compose --env-file .env.local -f docker-compose.yml stop
 ```
 
 `write-receipts` 命名卷保存写入回执，路径 `/var/lib/product-a-mcp/receipts`。
+同一卷的 `/var/lib/product-a-mcp/protection-audit` 保存脱敏处理审计；需随回执卷备份，禁止随普通更新删除。生产模式缺少可写的审计目录时拒绝业务调用。部署管理员可执行 `docker compose --env-file .env.local -f docker-compose.yml exec product-a-mcp node dist/protection-audit-query.js --limit 50` 查询安全摘要；此操作要求容器访问权限。日志保留和归档由部署方负责。
 普通更新和停止保留此卷，不执行 `down -v`。pending 代表结果未确定，需核对业务记录，禁止自动重放。
 单实例最多 10000 条回执，按部署制度备份、核对与归档。
 

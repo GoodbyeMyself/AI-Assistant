@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import { compileSchema, toolDefinition, type ConfiguredTool } from "./schema.js";
+import { validateProtectionRules } from "./data-protection.js";
 
 export function parseToolYaml(source: string): ConfiguredTool[] {
   if (Buffer.byteLength(source) > 262144) throw new Error("YAML exceeds 256 KiB.");
@@ -19,6 +20,7 @@ export function parseToolYaml(source: string): ConfiguredTool[] {
     if (tool.risk !== "read" && !tool.response.successPath) throw new Error("Writes require a business success marker.");
     const input = compileSchema(tool.inputSchema);
     compileSchema(tool.response.outputSchema);
+    validateProtectionRules(tool.response.outputSchema, tool.response.protection);
     if (!(input instanceof z.ZodObject) || !(compileSchema(tool.response.outputSchema) instanceof z.ZodObject))
       throw new Error("Tool input/output roots must be objects.");
     const fields = Object.keys(input.shape);

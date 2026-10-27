@@ -4,12 +4,16 @@ import { PLATFORM_GOVERNANCE_META_KEY } from "../schemas/constants.js";
 import { executeConfiguredTool } from "./execute.js";
 import { compileSchema, type ConfiguredTool } from "./schema.js";
 import { ProductABusinessRejection } from "./business-error.js";
+import { DATA_PROTECTION_POLICY, protectionDigest } from "./data-protection.js";
 
 export function registerConfiguredTools(server: McpServer, tools: readonly ConfiguredTool[]): void {
   for (const tool of tools) {
     server.registerTool(tool.name, {
       description: tool.description,
-      inputSchema: compileSchema(tool.inputSchema), outputSchema: compileSchema(tool.response.outputSchema),
+      inputSchema: compileSchema(tool.inputSchema),
+      outputSchema: compileSchema(tool.response.outputSchema).meta({
+        "x-assistant-data-policy": { version: DATA_PROTECTION_POLICY.version, digest: protectionDigest(tool.response.protection) },
+      }),
       annotations: { readOnlyHint: tool.risk === "read", destructiveHint: tool.risk === "destructive", idempotentHint: tool.risk === "read", openWorldHint: false },
       _meta: { [PLATFORM_GOVERNANCE_META_KEY]: { protocolVersion: "1", riskLevel: tool.risk } },
     }, async (input, context) => {

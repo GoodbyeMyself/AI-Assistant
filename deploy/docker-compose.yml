@@ -16,6 +16,7 @@ services:
       PRODUCT_A_GATEWAY_ALLOW_LOCAL_HTTP: "true"
       PRODUCT_A_TENANT_ID: product-a
       PRODUCT_A_WRITE_RECEIPTS_DIR: /var/lib/product-a-mcp/receipts
+      PRODUCT_A_PROTECTION_AUDIT_DIR: /var/lib/product-a-mcp/protection-audit
     volumes:
       - write-receipts:/var/lib/product-a-mcp
     networks: [integration]

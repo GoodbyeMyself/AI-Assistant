@@ -91,6 +91,10 @@ export const toolDefinition = z.object({
     successPath: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)*$/).optional(),
     dataPath: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)*$/).optional(),
     outputSchema: z.unknown(),
+    protection: z.array(z.object({
+      path: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*(\.(?:[a-zA-Z][a-zA-Z0-9_]*|\*))*$/).max(200),
+      action: z.enum(["remove", "mask"]),
+    }).strict()).max(64).default([]),
   }).strict(),
 }).strict();
 export type ConfiguredTool = z.infer<typeof toolDefinition>;

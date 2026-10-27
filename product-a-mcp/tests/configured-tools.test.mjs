@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -8,6 +10,8 @@ import { loadConfiguredTools, parseToolYaml } from "../dist/configured-tools/loa
 import { executeConfiguredTool } from "../dist/configured-tools/execute.js";
 import { registerConfiguredTools } from "../dist/configured-tools/register.js";
 import { compileSchema, projectResult } from "../dist/configured-tools/schema.js";
+import { protectProductAResult, protectConfiguredResult, protectionDigest, validateProtectionRules } from "../dist/configured-tools/data-protection.js";
+import { persistProtectionAudit, queryProtectionAudit } from "../dist/configured-tools/protection-audit.js";
 
 const yaml = readFileSync(new URL("./fixtures/metadata.yaml", import.meta.url), "utf8");
 test("data source form is explicitly declared in discovered schema while business validation stays required", async () => {
@@ -29,6 +33,7 @@ test("data source form is explicitly declared in discovered schema while busines
     assert.deepEqual(definition.inputSchema.required, ["name", "type"]);
     assert.equal(definition.inputSchema.properties.name.title, "名称");
     assert.equal(definition.annotations.readOnlyHint, false);
+    assert.equal(definition.outputSchema["x-assistant-data-policy"].digest, protectionDigest(create.response.protection));
   } finally { await client.close(); await server.close(); }
 });
 test("four microservice YAMLs expose 10 reads and 12 governed CRUD writes", () => {
@@ -43,6 +48,97 @@ const auth = {
   authInfo: { token: "test-only-token", clientId: "test", scopes: [],
     extra: { subjectId: "test-subject", tenantId: "test-tenant" } },
 };
+
+test("Product A protects nested output and removes credentials and identity fields", () => {
+  const phone = ["138", "0000", "0000"].join("");
+  const email = ["alice", "example.com"].join("@");
+  const identity = ["110105", "19491231", "002X"].join("");
+  assert.deepEqual(protectProductAResult({ items: [{ phone, email, idCard: identity, password: "synthetic-secret" }], tokenCount: 7 }), {
+    items: [{ phone: "138****0000", email: "a***@example.com" }], tokenCount: 7,
+  });
+  assert.throws(() => protectProductAResult({ phone: 13800000000 }));
+  assert.throws(() => protectProductAResult({ email: "not-an-email" }));
+});
+
+test("field policies validate schema paths, protect nested arrays and emit value-free audit", (t) => {
+  const schema = { type: "object", additionalProperties: false, required: ["items"], properties: {
+    items: { type: "array", items: { type: "object", additionalProperties: false, required: ["name"], properties: {
+      name: { type: "string" }, note: { type: "string" },
+    } } },
+  } };
+  const rules = [{ path: "items.*.name", action: "mask" }, { path: "items.*.note", action: "remove" }];
+  validateProtectionRules(schema, rules);
+  assert.throws(() => validateProtectionRules(schema, [{ path: "items.*.name", action: "remove" }]));
+  assert.throws(() => validateProtectionRules(schema, [{ path: "items.*.missing", action: "mask" }]));
+  assert.throws(() => validateProtectionRules(schema, [...rules, rules[0]]));
+  assert.notEqual(protectionDigest(rules), protectionDigest([]));
+  const events = [];
+  t.mock.method(console, "error", (event) => events.push(JSON.parse(event)));
+  const raw = { items: [{ name: "synthetic-private-name", note: "synthetic-private-note" }] };
+  assert.deepEqual(protectConfiguredResult(raw, rules, "test_tool"), { items: [{ name: "***" }] });
+  assert.equal(raw.items[0].name, "synthetic-private-name");
+  assert.equal(events[0].event, "data_protection");
+  assert.equal(events[0].masked, 1);
+  assert.equal(events[0].removed, 1);
+  assert.ok(!JSON.stringify(events).includes("synthetic-private"));
+});
+
+test("configured field policy changes the approved digest and applies to gateway results", async (t) => {
+  const configured = yaml.replace("      outputSchema:", "      protection:\n        - path: name\n          action: mask\n      outputSchema:");
+  const [tool] = parseToolYaml(configured);
+  assert.notEqual(protectionDigest(tool.response.protection), protectionDigest([]));
+  assert.throws(() => parseToolYaml(configured.replace("action: mask", "action: remove")));
+  const oldBase = process.env.PRODUCT_A_GATEWAY_BASE_URL;
+  process.env.PRODUCT_A_GATEWAY_BASE_URL = "https://approved.example";
+  t.after(() => {
+    if (oldBase === undefined) delete process.env.PRODUCT_A_GATEWAY_BASE_URL;
+    else process.env.PRODUCT_A_GATEWAY_BASE_URL = oldBase;
+  });
+  t.mock.method(globalThis, "fetch", async () => Response.json({ data: { tableId: "orders", name: "synthetic-name" } }));
+  assert.deepEqual(await executeConfiguredTool(tool, { tableId: "orders" }, auth), { tableId: "orders", name: "***" });
+});
+
+test("protection audit persists safe records, paginates, and fails closed when unavailable", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "protection-audit-"));
+  const keys = ["NODE_ENV", "PRODUCT_A_PROTECTION_AUDIT_DIR", "PRODUCT_A_MCP_DELEGATION_SECRET"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key]; else process.env[key] = previous[key];
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+  process.env.NODE_ENV = "production";
+  process.env.PRODUCT_A_PROTECTION_AUDIT_DIR = dir;
+  process.env.PRODUCT_A_MCP_DELEGATION_SECRET = "synthetic-test-secret-".repeat(4);
+  const event = { event: "data_protection", tool: "list_records", policyDigest: protectionDigest([]), status: "processed", removed: 1, masked: 2 };
+  persistProtectionAudit(event, auth);
+  persistProtectionAudit({ ...event, tool: "other_tool" }, auth);
+  const page = queryProtectionAudit(dir, { limit: 1 });
+  assert.equal(page.items.length, 1);
+  assert.equal(queryProtectionAudit(dir, { limit: 1, before: page.nextCursor }).items.length, 1);
+  assert.equal(queryProtectionAudit(dir, { limit: 10, tool: "list_records" }).items.length, 1);
+  assert.ok(!JSON.stringify(page).includes("test-subject"));
+  assert.ok(!JSON.stringify(page).includes("test-only-token"));
+  assert.throws(() => queryProtectionAudit(dir, { limit: 1, before: "../private" }));
+  delete process.env.PRODUCT_A_PROTECTION_AUDIT_DIR;
+  assert.throws(() => persistProtectionAudit(event, auth));
+});
+
+test("Mock gateway result is protected before the MCP response", async (t) => {
+  const oldBase = process.env.PRODUCT_A_GATEWAY_BASE_URL;
+  process.env.PRODUCT_A_GATEWAY_BASE_URL = "https://approved.example";
+  t.after(() => {
+    if (oldBase === undefined) delete process.env.PRODUCT_A_GATEWAY_BASE_URL;
+    else process.env.PRODUCT_A_GATEWAY_BASE_URL = oldBase;
+  });
+  const phone = ["138", "0000", "0000"].join("");
+  t.mock.method(globalThis, "fetch", async () => Response.json({ data: { tableId: "orders", name: `Contact ${phone}` } }));
+  const [tool] = parseToolYaml(yaml);
+  const result = await executeConfiguredTool(tool, { tableId: "orders" }, auth);
+  assert.equal(result.name, "Contact 138****0000");
+  assert.ok(!JSON.stringify(result).includes(phone));
+});
 
 test("approved output projection strips connection details and nested task configuration", () => {
   const schema = { type: "object", additionalProperties: false, required: ["items"], properties: {
@@ -112,15 +208,19 @@ test("MCP discovers configured schemas and rejects duplicate Tool names", async 
 });
 
 test("production HTTP gateway requires verified business mode and an approved local origin", async (t) => {
-  const keys = ["NODE_ENV", "PRODUCT_A_AUTH_MODE", "PRODUCT_A_GATEWAY_ALLOWED_ORIGIN", "PRODUCT_A_GATEWAY_ALLOW_LOCAL_HTTP", "PRODUCT_A_GATEWAY_BASE_URL"];
+  const auditDir = mkdtempSync(join(tmpdir(), "protection-prod-"));
+  const keys = ["NODE_ENV", "PRODUCT_A_AUTH_MODE", "PRODUCT_A_GATEWAY_ALLOWED_ORIGIN", "PRODUCT_A_GATEWAY_ALLOW_LOCAL_HTTP", "PRODUCT_A_GATEWAY_BASE_URL", "PRODUCT_A_PROTECTION_AUDIT_DIR", "PRODUCT_A_MCP_DELEGATION_SECRET"];
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   t.after(() => {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
       else process.env[key] = previous[key];
     }
+    rmSync(auditDir, { recursive: true, force: true });
   });
   process.env.NODE_ENV = "production";
+  process.env.PRODUCT_A_PROTECTION_AUDIT_DIR = auditDir;
+  process.env.PRODUCT_A_MCP_DELEGATION_SECRET = "synthetic-test-secret-".repeat(4);
   process.env.PRODUCT_A_AUTH_MODE = "business";
   process.env.PRODUCT_A_GATEWAY_ALLOWED_ORIGIN = "http://product-a-gateway:8080";
   process.env.PRODUCT_A_GATEWAY_BASE_URL = "http://product-a-gateway:8080";
@@ -134,8 +234,13 @@ test("production HTTP gateway requires verified business mode and an approved lo
   const [tool] = parseToolYaml(yaml);
   await assert.rejects(executeConfiguredTool(tool, { tableId: "orders" }, verifiedAuth));
   process.env.PRODUCT_A_GATEWAY_ALLOW_LOCAL_HTTP = "true";
+  delete process.env.PRODUCT_A_PROTECTION_AUDIT_DIR;
+  await assert.rejects(executeConfiguredTool(tool, { tableId: "orders" }, verifiedAuth));
+  assert.equal(calls, 0);
+  process.env.PRODUCT_A_PROTECTION_AUDIT_DIR = auditDir;
   await executeConfiguredTool(tool, { tableId: "orders" }, verifiedAuth);
   assert.equal(calls, 1);
+  assert.equal(queryProtectionAudit(auditDir, { limit: 10 }).items.length, 1);
   for (const target of ["http://external.example:8080", "http://product-a-gateway:80"]) {
     process.env.PRODUCT_A_GATEWAY_BASE_URL = target;
     await assert.rejects(executeConfiguredTool(tool, { tableId: "orders" }, verifiedAuth));

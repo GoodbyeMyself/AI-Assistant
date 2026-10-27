@@ -1,112 +1,112 @@
 [
   {
     "toolName": "list_metadata_tasks",
-    "schemaDigest": "596749ad9c9a15cf17aa6998f218e880300bc8772950c5270f8dc912fe2ffbc4",
+    "schemaDigest": "a857d905a7fb84e959bdfdfa7635a09b16cada59651fe5920dbfa194237ed5a5",
     "riskLevel": "read"
   },
   {
     "toolName": "get_metadata_task",
-    "schemaDigest": "099aad65b3e7a7bd45df11fb38f299355ae4aa30dcfe177595abb21532dfdcfd",
+    "schemaDigest": "e7151b8c6fc10e5aaed1e899b1346cd306e9cead86a543918714ad37d45889a9",
     "riskLevel": "read"
   },
   {
     "toolName": "create_metadata_task",
-    "schemaDigest": "e5e987dbbaa61fa2378f088142ee9811610d363ffbac6ce43bb31cca236626d2",
+    "schemaDigest": "b8bf4442d3276c0e0a9595eabd6644b8157fe0a22a70433326bca20ab898b11b",
     "riskLevel": "write"
   },
   {
     "toolName": "update_metadata_task",
-    "schemaDigest": "3a9a1b8f93ac7ebcaf8bb1eab5f922f3bd7a7acc25aa4a4ec6fc3b94d9029ab9",
+    "schemaDigest": "bea0f290360a6e19a6de038992b982903bd4798c28030353b266027e3d3f2c0b",
     "riskLevel": "write"
   },
   {
     "toolName": "delete_metadata_task",
-    "schemaDigest": "4e2ce81475c28ed49e8419477763006d0455e87b756fdcc3bec9c6cb7afccfcc",
+    "schemaDigest": "4856942acb84c4f5b759a2f01f92149ea35eeab1d7d1560fd48c2a0d2c1cdf60",
     "riskLevel": "destructive"
   },
   {
     "toolName": "get_workbench_overview",
-    "schemaDigest": "e9ad1cdc20d05db14d2d2b83fdafab3050a45872878accc96cc66e046beb1cda",
+    "schemaDigest": "c5c6294e0ae16f4912e0c47acc6eee417e26196de057d84b9a8e789051400357",
     "riskLevel": "read"
   },
   {
     "toolName": "list_data_sources",
-    "schemaDigest": "92ad7e272b0c4893307e2dc56f8b078a2c652d8c3bb0dc24ed289b9a309a64a4",
+    "schemaDigest": "e10368cb23fd45992d9b8f03193b9ab8621c294811c5f77e1925f69282ab837f",
     "riskLevel": "read"
   },
   {
     "toolName": "get_data_source",
-    "schemaDigest": "8c39aa1da154f515dea9f494e4cfbfc4b1104a19157c4a4495f7c989bbb35345",
+    "schemaDigest": "12952a4e542ff6d230dd068a78c61a5d73de7fd42458909618db6414ea251269",
     "riskLevel": "read"
   },
   {
     "toolName": "create_data_source",
-    "schemaDigest": "156a7d063ac776f6eee1c2618eff8695dd17392dcfb70a256e098ab3a8d4ddca",
+    "schemaDigest": "672f9fcb08101fe00005304e4a72f8cfe3cadddd6036ad12b868eadbd7ea801c",
     "riskLevel": "write"
   },
   {
     "toolName": "update_data_source",
-    "schemaDigest": "ef1388bf1eb58eed43ec41502f0d38e0dc3c00c8d9d1a7f0f3a24c81d975a756",
+    "schemaDigest": "ba1a25fd931ef9a9244e491e13226669d58f263eb7bc14efd7f57f55c4819bc7",
     "riskLevel": "write"
   },
   {
     "toolName": "delete_data_source",
-    "schemaDigest": "4e2ce81475c28ed49e8419477763006d0455e87b756fdcc3bec9c6cb7afccfcc",
+    "schemaDigest": "4856942acb84c4f5b759a2f01f92149ea35eeab1d7d1560fd48c2a0d2c1cdf60",
     "riskLevel": "destructive"
   },
   {
     "toolName": "list_device_collection_tasks",
-    "schemaDigest": "8a6b324275adbb6b1b60e152020464d2c82d6ba710804c96f63b1b8934928b2c",
+    "schemaDigest": "0bde1b509e18c5814ae961fedb3654650ec41e92a8568f84132d8079fa26d4de",
     "riskLevel": "read"
   },
   {
     "toolName": "get_device_collection_task",
-    "schemaDigest": "df1433f3e5dfc5098bf442691fe19611b71728af30bdb174a72e1524a7bc913d",
+    "schemaDigest": "6879cca6617765a1d5369934368647e95086433e39cd7b9b71fd50f36a33f6d2",
     "riskLevel": "read"
   },
   {
     "toolName": "create_device_collection_task",
-    "schemaDigest": "d0fa80664ca8a68fd9a56f96450f730fc6e5d3444602f0f1d190ab7263f15b18",
+    "schemaDigest": "c7107bcda761c6661658130db0ec84d29ae01c2b16cc1150b94b83203811dcf8",
     "riskLevel": "write"
   },
   {
     "toolName": "update_device_collection_task",
-    "schemaDigest": "12e7d63cc3d3f8534bf0d67fe2372f16b541cbeb5d40f38179c246cb68ece68f",
+    "schemaDigest": "805628cb0652aaa6b4f5e3c1e36470de89a1d9682d97c0eb850317ccd73b62b8",
     "riskLevel": "write"
   },
   {
     "toolName": "delete_device_collection_task",
-    "schemaDigest": "4e2ce81475c28ed49e8419477763006d0455e87b756fdcc3bec9c6cb7afccfcc",
+    "schemaDigest": "4856942acb84c4f5b759a2f01f92149ea35eeab1d7d1560fd48c2a0d2c1cdf60",
     "riskLevel": "destructive"
   },
   {
     "toolName": "get_telemetry_overview",
-    "schemaDigest": "3bfaa2265c7790754648399e423944d5affe6a8e19e6b0a2f7358492e8431401",
+    "schemaDigest": "3c4ddd2dc57ea7ee5e82784f70d4aa2b53c98fe92c00acc36656421d5a347cfd",
     "riskLevel": "read"
   },
   {
     "toolName": "list_devices",
-    "schemaDigest": "0561d2f561100a311ce76c6d1a4f84acb544f23db96c4a8329b1e0388344b928",
+    "schemaDigest": "6ef1e851c586052d6a4a90f422b4c4fea70527cab2e5166b319c72bd52d047c5",
     "riskLevel": "read"
   },
   {
     "toolName": "get_device",
-    "schemaDigest": "621eb8ea6f1b527969f037bfe3c89120c92adcb9f4edc57ba05346565dbea0c5",
+    "schemaDigest": "9c1eed9e3d36e7c7f7e05bd5e22a45968b37b4e35b6c5c0333a08a197e177a80",
     "riskLevel": "read"
   },
   {
     "toolName": "create_device",
-    "schemaDigest": "3167b471a966c724d8d04579f68abb29bd8c667d4c3a5c8a9c0a9f968fd43aed",
+    "schemaDigest": "10e8811c8cab44189ea341a7a90f9a49fd514433f4b991ae07d91eda3099997e",
     "riskLevel": "write"
   },
   {
     "toolName": "update_device",
-    "schemaDigest": "97769bcdae0405d6c4a89e6b205e776fa153d5f3215749c119eefbabe951af56",
+    "schemaDigest": "c2a0103e8960265a4704f25cfded23750f7faefd37f2b3c3c856783d19f7da14",
     "riskLevel": "write"
   },
   {
     "toolName": "delete_device",
-    "schemaDigest": "4e2ce81475c28ed49e8419477763006d0455e87b756fdcc3bec9c6cb7afccfcc",
+    "schemaDigest": "4856942acb84c4f5b759a2f01f92149ea35eeab1d7d1560fd48c2a0d2c1cdf60",
     "riskLevel": "destructive"
   }
 ]

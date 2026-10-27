@@ -4,6 +4,8 @@ import { resolveProductARequestContext } from "../api/auth-context.js";
 import type { ProductAAuthSource } from "../api/auth-source.js";
 import { gatewayFetch } from "../api/gateway-fetch.js";
 import { compileSchema, projectResult, type ConfiguredTool } from "./schema.js";
+import { protectConfiguredResult } from "./data-protection.js";
+import { persistProtectionAudit, prepareProtectionAudit } from "./protection-audit.js";
 
 export async function executeConfiguredTool(tool: ConfiguredTool, raw: unknown, auth: ProductAAuthSource) {
   const input = compileSchema(tool.inputSchema).parse(raw) as Record<string, unknown>;
@@ -44,12 +46,14 @@ export async function executeConfiguredTool(tool: ConfiguredTool, raw: unknown, 
       (process.env["NODE_ENV"] === "production" && base.protocol !== "https:" && !businessHttp))
     throw new Error("Invalid approved gateway URL.");
   const context = resolveProductARequestContext(auth);
+  prepareProtectionAudit(auth);
+  const protect = (data: unknown) => protectConfiguredResult(data, tool.response.protection, tool.name, (event) => persistProtectionAudit(event, auth));
   let receipt: ReturnType<typeof beginWrite> | undefined;
   if (tool.risk !== "read") {
     const key = requireWriteApproval(tool.name, input, auth);
     if (tool.request.method === "PUT" && Object.keys(body).length === 0) throw new Error("No update fields supplied.");
     receipt = beginWrite(key, tool.name, input, auth);
-    if (receipt.cached) return compileSchema(tool.response.outputSchema).parse(receipt.cached) as Record<string, unknown>;
+    if (receipt.cached) return compileSchema(tool.response.outputSchema).parse(protect(receipt.cached)) as Record<string, unknown>;
   }
   if (tool.request.mergeFrom) {
     const baselineResponse = await gatewayFetch({ ...context, forwardHeaders: {} }, path, { method: "GET", redirect: "error", signal });
@@ -76,7 +80,10 @@ export async function executeConfiguredTool(tool: ConfiguredTool, raw: unknown, 
     }
     if (tool.response.wrap) data = { [tool.response.wrap]: data };
     if (tool.response.project) data = projectResult(data, tool.response.outputSchema);
-    const result = compileSchema(tool.response.outputSchema).parse(data) as Record<string, unknown>;
+    const outputSchema = compileSchema(tool.response.outputSchema);
+    // Preserve strict upstream contract validation before removing sensitive fields.
+    const validated = outputSchema.parse(data);
+    const result = outputSchema.parse(protect(validated)) as Record<string, unknown>;
     receipt?.complete(result);
     return result;
 }
