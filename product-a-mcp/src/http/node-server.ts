@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import type { ProductAHttpServerConfig } from "./config.js";
 import { resolveAuthInfoFromRequest, unauthorizedResponse } from "./verify-bearer.js";
+import { handleProtectionAuditAdmin } from "./protection-audit-admin.js";
 
 async function readRequestBody(req: IncomingMessage): Promise<Buffer | undefined> {
   if (req.method === "GET" || req.method === "HEAD" || req.method === "DELETE") {
@@ -74,6 +75,11 @@ export function startProductAMcpNodeHttpServer(
       if (pathname === "/health" && req.method === "GET") {
         res.writeHead(200, { "content-type": "application/json" });
         res.end('{"status":"ready","businessData":"upstream-api"}');
+        return;
+      }
+      if (pathname === "/admin/protection-audit/query") {
+        const body = await readRequestBody(req);
+        await writeWebResponse(res, await handleProtectionAuditAdmin(toWebRequest(req, body, publicOrigin)));
         return;
       }
       if (pathname !== config.path) {

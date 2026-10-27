@@ -11,7 +11,7 @@ import { executeConfiguredTool } from "../dist/configured-tools/execute.js";
 import { registerConfiguredTools } from "../dist/configured-tools/register.js";
 import { compileSchema, projectResult } from "../dist/configured-tools/schema.js";
 import { protectProductAResult, protectConfiguredResult, protectionDigest, validateProtectionRules } from "../dist/configured-tools/data-protection.js";
-import { persistProtectionAudit, queryProtectionAudit } from "../dist/configured-tools/protection-audit.js";
+import { persistProtectionAudit, queryProtectionAudit, queryLegacyProtectionAudit } from "../dist/configured-tools/protection-audit.js";
 
 const yaml = readFileSync(new URL("./fixtures/metadata.yaml", import.meta.url), "utf8");
 test("data source form is explicitly declared in discovered schema while business validation stays required", async () => {
@@ -139,11 +139,24 @@ test("protection audit persists safe records, paginates, and fails closed when u
   assert.equal(page.items.length, 1);
   assert.equal(queryProtectionAudit(dir, { limit: 1, before: page.nextCursor }).items.length, 1);
   assert.equal(queryProtectionAudit(dir, { limit: 10, tool: "list_records" }).items.length, 1);
+  assert.equal(queryProtectionAudit(dir, { limit: 10, status: "blocked" }).items.length, 0);
+  assert.equal(queryProtectionAudit(dir, { limit: 10, status: "processed" }).items.length, 2);
+  assert.throws(() => queryProtectionAudit(dir, { limit: 10, from: "bad-date" }));
   assert.ok(!JSON.stringify(page).includes("test-subject"));
   assert.ok(!JSON.stringify(page).includes("test-only-token"));
   assert.throws(() => queryProtectionAudit(dir, { limit: 1, before: "../private" }));
   delete process.env.PRODUCT_A_PROTECTION_AUDIT_DIR;
   assert.throws(() => persistProtectionAudit(event, auth));
+});
+
+test("legacy audit records remain separately queryable without migration", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "protection-legacy-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const id = "11111111-1111-4111-8111-111111111111";
+  const record = { event: "data_protection", tool: "list_records", policyDigest: "a".repeat(64), status: "processed", removed: 0, masked: 1,
+    id, timestamp: "2026-10-27T01:55:43.374Z", tenantRef: "b".repeat(64), actorRef: "c".repeat(64) };
+  writeFileSync(join(dir, `20261027T015543374Z-${id}.json`), JSON.stringify(record));
+  assert.deepEqual(queryLegacyProtectionAudit(dir, { limit: 10 }).items, [record]);
 });
 
 test("Mock gateway result is protected before the MCP response", async (t) => {

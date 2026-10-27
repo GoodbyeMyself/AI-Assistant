@@ -33,6 +33,8 @@ if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 写入证明校验；由部署方安全地将相同值分别提供给 MCP 和获批客户端，不在启动脚本中读取另一个仓库。
 现有部署迁移时保留原密钥，不重新生成，不删除回执卷。新部署生成的随机密钥应通过环境或秘密管理提供，不提交文件。
 
+若启用脱敏审计管理页面，额外配置 `MCP_AUDIT_SERVER_ID`（与平台注册的 MCP Server ID 一致）和 `MCP_AUDIT_SHARED_SECRET`（至少 64 字符，独立于委派密钥）；在平台部署环境中单独提供相同两个值。未配置时业务工具可用，审计页面返回不可用；切勿在终端输出、Git 或页面中粘贴密钥。
+
 本地网络 `assistant-integration` 可独立创建；已存在时跳过：
 
 ```powershell
@@ -81,7 +83,7 @@ docker compose --env-file .env.local -f docker-compose.yml stop
 ```
 
 `write-receipts` 命名卷保存写入回执，路径 `/var/lib/product-a-mcp/receipts`。
-同一卷的 `/var/lib/product-a-mcp/protection-audit` 保存脱敏处理审计；需随回执卷备份，禁止随普通更新删除。生产模式缺少可写的审计目录时拒绝业务调用。部署管理员可执行 `docker compose --env-file .env.local -f docker-compose.yml exec product-a-mcp node dist/protection-audit-query.js --limit 50` 查询安全摘要；此操作要求容器访问权限。日志保留和归档由部署方负责。
+同一卷的 `/var/lib/product-a-mcp/protection-audit` 保存脱敏处理审计；新事件写入 SQLite，旧 JSON 文件不迁移。需随回执卷备份，禁止随普通更新删除。备份数据库时必须使用一致性快照或 SQLite 备份机制并涵盖 WAL，不能只复制运行中的主文件。生产模式缺少可写的审计目录或数据库时拒绝业务调用。部署管理员可执行 `docker compose --env-file .env.local -f docker-compose.yml exec product-a-mcp node dist/protection-audit-query.js --limit 50` 查询新记录，增加 `--storage legacy` 可单独查询旧记录；此操作要求容器访问权限。日志保留和归档由部署方负责。
 普通更新和停止保留此卷，不执行 `down -v`。pending 代表结果未确定，需核对业务记录，禁止自动重放。
 单实例最多 10000 条回执，按部署制度备份、核对与归档。
 

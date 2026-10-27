@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/server.test.mjs tests/auth-context.test.mjs tests/configured-tools.test.mjs tests/business-auth.test.mjs tests/write-governance.test.mjs",
+    "test": "node --test tests/server.test.mjs tests/auth-context.test.mjs tests/configured-tools.test.mjs tests/business-auth.test.mjs tests/write-governance.test.mjs tests/protection-audit-admin.test.mjs",
     "serve:stdio": "node dist/stdio.js",
     "serve:http": "node dist/http.js"
   },

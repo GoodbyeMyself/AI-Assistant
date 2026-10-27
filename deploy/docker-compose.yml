@@ -17,6 +17,8 @@ services:
       PRODUCT_A_TENANT_ID: product-a
       PRODUCT_A_WRITE_RECEIPTS_DIR: /var/lib/product-a-mcp/receipts
       PRODUCT_A_PROTECTION_AUDIT_DIR: /var/lib/product-a-mcp/protection-audit
+      PRODUCT_A_AUDIT_AUDIENCE: ${MCP_AUDIT_SERVER_ID:-}
+      PRODUCT_A_AUDIT_SHARED_SECRET: ${MCP_AUDIT_SHARED_SECRET:-}
     volumes:
       - write-receipts:/var/lib/product-a-mcp
     networks: [integration]

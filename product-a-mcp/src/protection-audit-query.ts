@@ -1,4 +1,4 @@
-import { queryProtectionAudit } from "./configured-tools/protection-audit.js";
+import { queryLegacyProtectionAudit, queryProtectionAudit } from "./configured-tools/protection-audit.js";
 
 try {
   const args = process.argv.slice(2);
@@ -6,17 +6,26 @@ try {
   for (let index = 0; index < args.length; index += 2) {
     const name = args[index];
     const value = args[index + 1];
-    if (!name || !["--limit", "--before", "--tool"].includes(name) || !value || Object.hasOwn(values, name))
+    if (!name || !["--limit", "--before", "--tool", "--status", "--from", "--to", "--storage"].includes(name) || !value || Object.hasOwn(values, name))
       throw new Error("Invalid query arguments.");
     values[name] = value;
   }
   const directory = process.env["PRODUCT_A_PROTECTION_AUDIT_DIR"];
   if (!directory) throw new Error("Audit directory is not configured.");
-  const output = queryProtectionAudit(directory, {
+  const storage = values["--storage"] ?? "database";
+  if (!["database", "legacy"].includes(storage)) throw new Error("Invalid storage selection.");
+  if (storage === "legacy" && (values["--status"] || values["--from"] || values["--to"])) throw new Error("Unsupported legacy query.");
+  const status = values["--status"];
+  if (status !== undefined && status !== "processed" && status !== "blocked") throw new Error("Invalid status.");
+  const options: Parameters<typeof queryProtectionAudit>[1] = {
     limit: Number(values["--limit"] ?? "50"),
     ...(values["--before"] === undefined ? {} : { before: values["--before"] }),
     ...(values["--tool"] === undefined ? {} : { tool: values["--tool"] }),
-  });
+    ...(status === undefined ? {} : { status }),
+    ...(values["--from"] === undefined ? {} : { from: values["--from"] }),
+    ...(values["--to"] === undefined ? {} : { to: values["--to"] }),
+  };
+  const output = storage === "legacy" ? queryLegacyProtectionAudit(directory, options) : queryProtectionAudit(directory, options);
   process.stdout.write(`${JSON.stringify(output)}\n`);
 } catch {
   process.stderr.write("Audit query failed. Check configuration and arguments.\n");

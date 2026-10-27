@@ -45,7 +45,7 @@ protection:
 
 每次执行字段保护会输出 `data_protection` 结构化事件，并在配置审计目录时持久保存；记录包含工具名、策略摘要、处理状态、字段规则命中数量以及使用服务端密钥计算的主体/租户引用，不记录字段名、字段值、身份原文或凭据。该记录描述保护处理，不代表业务调用最终成功，也不包含第一期通用规则的命中数。
 
-生产模式必须配置 `PRODUCT_A_PROTECTION_AUDIT_DIR` 和现有委派密钥。调用业务 API 前检查审计目录，记录落盘失败时拒绝返回结果；如果写入业务 API 成功后审计落盘失败，既有 pending 回执不会自动重试，必须人工核对。日志的可用空间、备份、保留期和归档由部署方管理。委派密钥轮换后主体引用会变化。
+生产模式必须配置 `PRODUCT_A_PROTECTION_AUDIT_DIR` 和现有委派密钥。新记录写入该目录下 MCP 自有的 SQLite 数据库；schema version 1 只增新库，不导入或删除旧 JSON 文件。调用业务 API 前检查审计目录和数据库，记录落盘失败时拒绝返回结果；如果写入业务 API 成功后审计落盘失败，既有 pending 回执不会自动重试，必须人工核对。可用空间、备份、保留期和归档由部署方管理。委派密钥轮换后主体引用会变化。
 
 审计查询仅供有容器或卷访问权限的部署管理员使用，不向 MCP 客户端或模型开放：
 
@@ -53,6 +53,12 @@ protection:
 node dist/protection-audit-query.js --limit 50
 node dist/protection-audit-query.js --limit 50 --tool list_data_sources
 node dist/protection-audit-query.js --limit 50 --before '<上一页返回的 nextCursor>'
+node dist/protection-audit-query.js --limit 50 --status blocked
+node dist/protection-audit-query.js --limit 50 --storage legacy
 ```
 
-查询单页最多 100 条；文件超过 100000 个时需先按保留制度备份归档。该文件存储不提供篡改证明、分布式并发归档或网页查询。
+查询单页最多 100 条；数据库支持 `--from`、`--to` UTC ISO 时间过滤；历史 JSON 文件使用 `--storage legacy` 单独查询，旧文件超过 100000 个时需先按制度备份归档，旧游标和新数据库游标不能混用。数据库位于单实例本地卷，使用 Node 22 的实验性 `node:sqlite`，不适用于跨主机多副本共享；备份需要一致性快照，包含 SQLite WAL 状态，不可只复制运行中的数据库文件。回滚保留整个卷和 SQLite 数据库，旧版本只查询旧文件，新记录不会自动回写旧文件。该实现不提供篡改证明或分布式采集。
+
+平台管理员页面查询新数据库时，需在 MCP 部署中提供 `PRODUCT_A_AUDIT_AUDIENCE`（与平台批准的 Server ID 一致）和独立的 `PRODUCT_A_AUDIT_SHARED_SECRET`。密钥至少 64 字符，并且必须与现有委派密钥不同；两个服务通过各自部署环境配置相同审计密钥，不写入代码或日志。未配置时管理查询失败关闭，普通业务工具不受影响。只接受短时、绑定请求内容的签名；MCP 验签并限制到本部署租户，同时持久记录授权查询尝试。旧 JSON 文件仍仅供容器管理员使用 `--storage legacy` 查询，不能通过页面查询。
+
+管理员查询会把数据库从 schema version 1 前向迁移至 version 2。回退到只支持 version 1 的旧程序时，该程序将拒绝 version 2 数据库并可能阻断业务调用；需要保留整个新卷和一致性备份，安排兼容版本或受控恢复，不自动降级数据库。
