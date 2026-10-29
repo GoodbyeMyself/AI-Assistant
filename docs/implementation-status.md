@@ -867,3 +867,31 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 正文来源引用已于 2026-10-28 部署：用户明确授权 Codex 本次直接执行 pnpm，pnpm pack:local 和平台 Compose 更新成功。数据库、附件卷、配置和旧镜像均已备份；部署健康、双端实际资源摘要一致、引用实现存在、来源/会话未认证 401、历史 Run 数量保留检查通过。真实模型和双端交互验收由用户后续执行，未代办或宣称通过；业务系统与 MCP 未更新。详见 docs/acceptance/evolution/inline-citations-deployment-2026-10-28.md。
 
 - 正文来源编号对齐调整（2026-10-29）：根据用户真实截图，将共享 .assistant-inline-citation 的 vertical-align 从 super 改为 middle，使编号与所在行正文垂直居中，保留原大小、颜色及点击核验。仅 CSS 展示变更，无权限/契约/ADR 变更；差异检查通过，未运行 pnpm，未重新构建或部署，双端显示待验证。
+## assistant-ui / shadcn 官方执行过程组件接入（2026-10-29，代码门禁通过，专项与视觉验收待完成）
+
+- 用户已执行官方 CLI 安装。Shared Chat Core 使用 assistant-ui standalone Reasoning/ThinkingIndicator 和 shadcn Base UI Trace，替代原 Think/ThoughtChain 双卡片；保留官方 shimmer 与折叠动画，不新增聊天 Runtime 或 Cloud 服务。生成文件已适配 NodeNext 相对导入、cn、布局 Effect 路径与 Base UI className 类型；Reasoning 增加可本地化 label 及可关闭的文字渐隐层（离散工具行不遮挡）。来源与本地适配见 packages/assistant-ui/src/components/README.md。
+- 复用既有公开 executionSteps：执行时展开、开始回答及完成后收起，失败/待确认展开；技术详情使用 Trace 子折叠，Run 标记不计入工具步骤数。取消或缺失结果不冒充成功，工具失败优先于 Run 成功摘要。服务端授权、Context、Evidence 和 AG-UI 契约不变；不展示私有推理。
+- Tailwind 在共享 UI 包 build 内编译到 dist/ai-elements.css，由现有共享 styles.css 引入，Web/Embed/SDK 复用；不启用全局 Preflight，基础规则和主题变量限定到 assistant-ai-elements 容器。开发前须先 build；修改组件 utility class 时可使用包内 dev:styles watcher。用户补充安装 Base UI、tw-animate-css、Tailwind CLI 已在本地依赖可见，lockfile 由用户 pnpm 更新。
+- Node 22.17 首次直接加载 TS 测试失败（未知扩展名），加 --experimental-strip-types 后 6/6 逻辑测试通过；覆盖失败、待确认、取消、缺失工具结果、步骤计数和收起时机，非真实模型/视觉验收。专项脚本已纳入这些用例。Prettier 格式化及静态差异检查已执行；pnpm lint/typecheck/build、完整 chat-core 专项及双端浏览器效果待用户执行，未部署。选型补充记录在 ADR-010，无权限/协议变更。
+
+- 用户随后确认补充依赖安装完成，pnpm lint、pnpm typecheck、pnpm build 全部通过，按用户真实执行反馈更新，Codex 未独立复跑。此前“待用户执行”的三项代码门禁状态由本条取代；pnpm test:ag-ui-chat-core 尚未收到结果，双端动画、键盘、窄面板和历史恢复验收仍待完成，未部署。
+## Product A 本地登录 CORS 修复（2026-10-29，重启后登录待验证）
+
+- 真实空载荷请求 /api/auth-center/login：Origin 8000 返回 403 Invalid CORS request，已批准的 Origin 19001 返回 400 参数校验失败，确认本地来源被业务服务 CORS 拒绝。
+- Demo 仓 Govern 的 dev 业务代理显式设置上游 Origin 为 PRODUCT_A_GATEWAY_DEV_ORIGIN（默认 http://127.0.0.1:19001）。只影响本地 dev 业务代理，test/pre、助手票据代理、Docker 白名单、业务登录和权限校验不变。主仓本地调试文档已更新；不得将此开发代理作为公共代理部署。
+- Node 实际加载代理配置并使用其目标/头部发送空载荷，验证返回 400 参数校验失败，且 test/pre/票据代理无该头部修改；未使用账号或凭证。配置差异检查通过，未执行 pnpm；本地服务重启后的真实登录、助手握手待用户验证，未部署。
+## 通用 dev-host 本地调试壳（2026-10-29，新增依赖待重新安装，门禁待验证）
+
+- apps/dev-host 提供内存 Token 输入与真实 identity 验证、通用宿主 Context 编辑、交互记录、悬浮助手与完整独立 Web 切换；无 Product A/B 业务契约或业务 API。根命令 pnpm dev:host 同时启动 Vite 与共享 UI 样式监听，默认只监听 127.0.0.1:5314，API 代理到固定配置的真实后端。
+- 悬浮模式复用正式 mountIframeAssistant 与 Embed 入口、短期票据和原桥接。Web 模式复用现有 App / AppLayout 与管理路由；AppLayout 新增可选 getAccessCredential 注入，仍请求服务端 identity，普通用户不获得管理权限，正式入口不传入时保持原身份模式。dev-only Vite 别名复用本仓现有入口，正式部署不依赖 dev-host。
+- Token 不持久化到浏览器存储、Cookie、URL 或日志；Web iframe 凭证消息校验同源、指定窗口、随机 channel 与消息类型，清除后卸载视图。Context 不授予权限；仍连接真实会话、模型、MCP、Evidence 与审批。开发壳静态构建后禁用凭证界面，不进入正式 pack 产物。
+- Node 直接执行 4 项 Token/消息边界逻辑测试通过，启动脚本语法检查通过。用户首次安装后，为完整 Web 补充的 react-router-dom / Ant Design X 依赖尚未链接；用户 pnpm typecheck 在包含的 build 中因 TS2307 失败，已核对 manifest 声明与缺失链接，须再次 pnpm install 后重跑。未宣称本轮 lint/typecheck/build 通过；真实 Token 与浏览器热更新待验证，未部署。主仓调试文档已将 dev-host 设为推荐入口。
+## dev-host 独立助手按钮补充（2026-10-29）
+
+- 悬浮挂载补传 standaloneUrl，恢复正式容器的右上角独立助手按钮；打开本地 /?view=web，新标签页默认选择完整 Web 视图。未传 Token 到 URL 或浏览器存储，新标签页需要独立粘贴验证；壳内切换继续复用当前内存凭证。
+- 无新增凭证共享、权限、Context 或 Evidence 契约；沿用 ADR-010 dev-host 边界。格式与差异检查已执行，本次 pnpm 门禁及按钮真实点击待用户验证，未部署。
+## dev-host 本地 Token 持久化（2026-10-29，待用户门禁与浏览器验证）
+
+- 用户明确要求刷新不再重复粘贴 Token，dev-host 改为 identity 验证成功后保存到当前站点 localStorage，按真实后端完整地址隔离。页面刷新和新标签页读取后重新验证，401/403 删除保存值，未验证前不挂载助手；存储不可用时提示并允许手动连接。
+- 清除会删除本地保存值并卸载当前视图；storage 事件通知同站点其他调试标签页同步清除/重新验证。Token 不进入 URL、Cookie、源码或日志，正式 Web/Embed 身份默认行为不变。此条取代本轮早先“dev-host Token 仅内存”的要求，范围仅为开发调试壳；ADR-010 开发补充同步更新。
+- Node 直接运行专项共 6/6 通过，其中持久化恢复、后端隔离及异常值清除使用内存 Storage 替身，不代表真实浏览器或真实身份验证。pnpm lint/typecheck/build、真实刷新/新标签页/跨页清除待用户执行，未部署。

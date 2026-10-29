@@ -1,0 +1,65 @@
+# dev-host：本地助手调试壳
+
+一个通用开发宿主，手动粘贴真实后端认可的 Bearer Token，调试现有悬浮助手和完整独立 Web 页面。无需启动 Product A 或登录业务前端。
+
+## 启动
+
+在主仓根目录执行（所有 pnpm 命令由开发者本人运行）：
+
+```powershell
+cd E:\Deep-Agents-AI-Assistant
+pnpm install
+pnpm build
+$env:ASSISTANT_API_TARGET="http://127.0.0.1:3411"
+pnpm dev:host
+```
+
+依赖和共享包构建产物已就绪时，日常只需最后两条命令。新 workspace 或 package.json 依赖变化后须重新 install。默认打开 <http://127.0.0.1:5314>。
+
+dev:host 同时启动 Vite 和共享 UI 的 Tailwind 样式监听，不需要另外运行 dev:styles、dev:embed 或 dev:web。修改共享 UI、SDK、iframe bridge、Embed 与 Web 源码会通过本地源码别名参与热更新。环境变量或代理配置变化需重启。
+
+## 使用
+
+1. 从实际业务环境获取平台认可的访问 Token，粘贴原始值或 `Bearer ...`，点击“验证并连接”。不要粘贴 Cookie 整行、模型 Key 或在聊天中发送 Token。
+2. 壳通过真实 `/api/v1/identity` 验证身份，401/403 不会回退到 Mock 身份。
+3. **悬浮助手**：直接复用正式 `mountIframeAssistant`，通过真实 `/api/v1/embed/tickets` 换取票据，在同源 embed.html 中运行现有 Embed Shell。
+4. **独立 Web**：在隔离 iframe 中运行现有 App、会话和管理路由；使用 MemoryRouter 隔离宿主 URL。管理员入口与 API 权限仍依据真实后端身份，普通 Token 不授予管理权限。
+   悬浮面板右上角的“打开独立助手”会在新标签页打开 `/?view=web`，默认选中独立 Web。验证成功的 Token 保存在当前站点 localStorage；新标签页自动读取并重新验证，无需再次粘贴。也可以点击壳顶部“独立 Web”直接切换。
+5. 编辑并应用 Context，仅影响悬浮模式后续请求；已经运行的 ContextSnapshot 不变。导航请求仅记录，不执行未知业务路由。
+6. 点击“重新挂载”重新初始化视图；点击“清除”卸载视图并删除当前后端对应的本地 Token；整页刷新会自动恢复并验证保存值。清除会通知同站点其他 dev-host 标签页卸载视图，但不删除服务端会话，也不撤销已签发凭证。
+
+## 配置
+
+| 环境变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| ASSISTANT_API_TARGET | http://127.0.0.1:3411 | 实际 Agent Server；允许配置可信 HTTP(S) 后端，不接受带用户名/密码、查询串或 fragment 的地址 |
+| ASSISTANT_DEV_HOST_PORT | 5314 | 调试壳端口，只监听 127.0.0.1 |
+
+API 地址也可来自主仓根目录 .env；不要将 Token 写入环境配置。后端必须按现有可信身份流程认可该 Token；壳不会把任意业务 Token 转换为有效平台身份。
+
+## 凭证与发布边界
+
+- 按用户明确要求，验证成功的 Token 保存在当前站点 localStorage，键按后端完整地址隔离，仅供本地开发。刷新和新标签页会自动读取并再次验证身份；身份返回 401/403 时删除保存值。Token 不写入 sessionStorage、Cookie、URL、源码或调试日志；密码框读取后清空。“清除”同时删除本地保存值，浏览器禁用存储时会提示并继续允许手动连接。
+- 独立 Web 的凭证消息同时校验 origin、指定窗口、随机 channel 和消息类型；不使用通配符 targetOrigin。iframe 助手继续沿用原票据和桥接协议。
+- API 仅代理到进程配置的固定后端，不提供任意目标转发入口；保留浏览器 Origin 供票据校验，不改写业务登录来源。开发壳只用于本机，不部署为公共 Token 代理。
+- 手动配置 Token 不代替服务端鉴权。界面 Context、Mock 布局或本地菜单不构成授权；模型、MCP、会话、Evidence 与写审批继续来自真实后端。
+- dev-host 为开发应用，打包后的页面禁用认证调试入口；正式 pack 脚本不打包该应用。实际 API 请求会读取/操作真实服务，请按原有业务流程操作。
+- AppLayout 的可选 getAccessCredential 注入点只负责传输已有凭证；正式 Web 入口不传入时保持原身份模式。
+
+## 验证与排查
+
+```powershell
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm test:dev-host
+```
+
+- 找不到 react-router-dom 等依赖：确认 package.json 更新后在根目录重新执行 pnpm install。
+- 找不到共享包 dist：先执行 pnpm build。
+- 无法验证身份：检查后端地址与 Token 有效期，观察身份接口的状态码；不要将 Token 贴到日志或聊天。
+- 5314 被占用：停止原调试宿主，或设置 ASSISTANT_DEV_HOST_PORT 后重启。
+- 直接打开 embed.html / web.html 无法认证：从 dev-host 首页操作，它们依赖父页面的可信握手。
+- 凭证校验通过但工具失败：按真实后端权限、模型、MCP 配置排查，不将 Token 配置状态视为业务集成成功。
+
+逻辑专项测试不代替真实 Token、浏览器热更新、iframe 握手和双端交互验收。

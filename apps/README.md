@@ -10,6 +10,7 @@
 | `agent-server/` | 唯一服务端 Composition Root；装配身份、Session、Run、ContextSnapshot、MCP Tools、Agent Runtime、REST/SSE 和 Evidence |
 | `assistant-web/` | 独立 React 助手 Web，提供聊天、会话和少量管理页面 |
 | `assistant-embed/` | iframe 内的 Assistant Shell，以及声明式 `assistant-loader.js` 发布入口 |
+| `dev-host/` | 仅本地使用的 Token 调试壳，复用现有 Embed 与完整 Web 页面；见 [启动说明](./dev-host/README.md) |
 | `copilotkit-shell-spike/` | 隔离的 AG-UI / CopilotKit 兼容性实验；可选 Shell，不替换默认 Ant Design X。详见 [copilotkit-shell-spike/README.md](./copilotkit-shell-spike/README.md) |
 
 业务产品演示不放在主仓，统一位于独立仓库 `E:\Deep-Agents-AI-Assistant-Demo`。
@@ -33,6 +34,7 @@
 pnpm dev:server
 pnpm dev:web
 pnpm dev:embed
+pnpm dev:host             # 手动粘贴真实 Token；自动启动样式监听
 pnpm dev:copilotkit-spike   # 需 agent-server（默认 :3000）；见 copilotkit-shell-spike README
 ```
 

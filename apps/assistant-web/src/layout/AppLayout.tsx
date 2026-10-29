@@ -11,16 +11,25 @@ import { normalizePathname, shellRoute } from "../config/navigation.js";
 import type { AppOutletContext } from "./outlet-context.js";
 import { HeaderIdentity } from "./HeaderIdentity.js";
 
-export function AppLayout() {
+export function AppLayout({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
+  const authenticatedExternally = externalIdentity || getAccessCredential !== undefined;
   const location = useLocation();
   const [profile, setProfile] = useState<Profile>("user-a");
   const [collapsed, setCollapsed] = useState(true);
   const [identity, setIdentity] = useState<{ displayName: string; isAdmin: boolean }>();
   const [identityError, setIdentityError] = useState(false);
   useEffect(() => {
-    if (!externalIdentity) return;
+    if (!authenticatedExternally) return;
     const abort = new AbortController();
-    void fetch("/api/v1/identity", { credentials: "same-origin", signal: abort.signal })
+    void fetch("/api/v1/identity", {
+      credentials: getAccessCredential ? "omit" : "same-origin",
+      ...(getAccessCredential
+        ? { headers: { authorization: `Bearer ${getAccessCredential()}` } }
+        : {}),
+      cache: "no-store",
+      redirect: "error",
+      signal: abort.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error("Authentication required.");
         const value = (await response.json()) as { displayName?: unknown; isAdmin?: unknown };
@@ -32,14 +41,15 @@ export function AppLayout() {
         if (!abort.signal.aborted) setIdentityError(true);
       });
     return () => abort.abort();
-  }, []);
+  }, [authenticatedExternally, getAccessCredential]);
   const current = profileConfig[profile];
   const transport = useMemo(
     () =>
       new AssistantApiTransport({
-        getAccessCredential: () => (externalIdentity ? "" : current.token),
+        getAccessCredential: () =>
+          getAccessCredential?.() ?? (externalIdentity ? "" : current.token),
       }),
-    [current.token],
+    [current.token, getAccessCredential],
   );
   const pathname = normalizePathname(location.pathname);
   const isChatPage = pathname === "/assistant";
@@ -47,13 +57,13 @@ export function AppLayout() {
     () => ({
       transport,
       profile,
-      isAdmin: externalIdentity ? identity?.isAdmin === true : profile === "admin",
-      selectedObject: externalIdentity ? undefined : current.object,
+      isAdmin: authenticatedExternally ? identity?.isAdmin === true : profile === "admin",
+      selectedObject: authenticatedExternally ? undefined : current.object,
     }),
-    [transport, profile, current.object, identity],
+    [transport, profile, current.object, identity, authenticatedExternally],
   );
 
-  if (externalIdentity && !identity)
+  if (authenticatedExternally && !identity)
     return (
       <Alert
         type={identityError ? "warning" : "info"}
@@ -105,7 +115,7 @@ export function AppLayout() {
       actionsRender={() => [
         <HeaderIdentity
           key="identity"
-          externalIdentity={externalIdentity}
+          externalIdentity={authenticatedExternally}
           identityDisplayName={identity?.displayName}
           profile={profile}
           onProfileChange={setProfile}

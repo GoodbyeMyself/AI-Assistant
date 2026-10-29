@@ -1,3 +1,5 @@
+@import "../dist/ai-elements.css";
+
 :root {
   --assistant-ink: #102a2c;
   --assistant-muted: #667674;
@@ -398,9 +400,6 @@
 .assistant-approval small {
   color: var(--assistant-muted);
 }
-.assistant-think {
-  width: 100%;
-}
 .assistant-navigation-action .ant-card-body {
   display: flex;
   align-items: center;
@@ -423,68 +422,19 @@
 }
 .assistant-execution {
   width: 100%;
-  margin: 0 0 2px;
-  padding: 10px 12px;
-  border: 1px solid #f0f0f0;
-  border-radius: 10px;
-  background: #fafafa;
+  min-width: 0;
 }
-.assistant-execution-toggle {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 9px;
-  align-items: center;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  color: var(--assistant-ink);
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+.assistant-execution-content {
+  padding: 8px 0 4px 24px;
 }
-.assistant-execution-toggle:focus-visible {
-  outline: 2px solid var(--assistant-brand);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
-.assistant-execution-toggle > .anticon:last-child {
-  color: var(--assistant-muted);
-  transition: transform 160ms ease;
-}
-.assistant-execution-toggle > .anticon:last-child.is-expanded {
-  transform: rotate(90deg);
-}
-.assistant-execution-status {
-  color: #52c41a;
-}
-.assistant-execution-status.is-loading {
-  color: var(--assistant-brand);
-}
-.assistant-execution-status.is-error,
-.assistant-execution-status.is-abort {
-  color: #d4380d;
-}
-.assistant-execution-summary {
-  display: grid;
-  gap: 2px;
-}
-.assistant-execution-summary strong {
-  font-size: 13px;
-  font-weight: 650;
-}
-.assistant-execution-summary small {
-  color: var(--assistant-muted);
-  font-size: 11px;
-}
-.assistant-execution-details {
-  margin-top: 10px;
-  padding: 10px 2px 2px;
-  border-top: 1px solid #dfece8;
+.assistant-execution-detail {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .assistant-private-note {
   display: block;
-  margin-top: 8px;
+  margin-top: 12px;
   color: var(--assistant-muted);
   font-size: 11px;
 }

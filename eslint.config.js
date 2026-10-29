@@ -66,7 +66,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["deploy/**/*.{mjs,cjs}"],
+    files: ["deploy/**/*.{mjs,cjs}", "apps/dev-host/dev.mjs"],
     languageOptions: { globals: globals.node },
   },
   eslintConfigPrettier,

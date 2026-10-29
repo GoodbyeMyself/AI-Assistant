@@ -1,7 +1,7 @@
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
 import { RobotOutlined, UserOutlined } from "@ant-design/icons";
-import { Actions, Bubble, Think } from "@ant-design/x";
+import { Actions, Bubble } from "@ant-design/x";
 import { Avatar, Space } from "antd";
 
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
@@ -100,20 +100,11 @@ function AssistantMessageBody({
 
   return (
     <Space orientation="vertical" size={12} className="assistant-message-content">
-      {isStreaming && answerText.length === 0 ? (
-        <Think
-          className="assistant-think"
-          title="思考中"
-          loading={answerText.length === 0}
-          blink={answerText.length > 0}
-          defaultExpanded
-        >
-          {answerText.length === 0
-            ? "正在理解你的问题并编排可信业务能力…"
-            : "正在整理结论，请稍候…"}
-        </Think>
-      ) : null}
-      <ExecutionTimeline steps={message.executionSteps} status={message.status} />
+      <ExecutionTimeline
+        steps={message.executionSteps}
+        status={message.status}
+        answering={answerText.length > 0}
+      />
       <EvidencePanel
         answer={presentation.text}
         streaming={isStreaming || presentation.presenting}

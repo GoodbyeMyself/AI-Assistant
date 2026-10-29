@@ -37,10 +37,10 @@ function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
   return <PlatformExtensionsPage transport={transport} isAdmin={isAdmin} />;
 }
 
-export function App() {
+export function App({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
+      <Route element={<AppLayout {...(getAccessCredential ? { getAccessCredential } : {})} />}>
         <Route path="/" element={<Navigate to="/assistant" replace />} />
         <Route path="/assistant" element={<AssistantRoute />} />
         <Route path="/sessions" element={<SessionsRoute />} />
