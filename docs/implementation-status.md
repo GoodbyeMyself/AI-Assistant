@@ -915,3 +915,111 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 用户确认悬浮模式异常且部署正常后继续只读比对：近期两边身份指纹、模型配置与 MCP 配置指纹一致；部署样本携带 /workplace 页面，本地样本归一化后仅剩 user/permissions。未读取用户正文、工具参数或凭证。此前事件计数只能证明没有记录到调用，不能排除前端上下文差异。
 - 已定位 dev-host 默认 page 缺少 type；现有 ContextAuthorizer 仅在 raw.page.type 存在时保留 page，而正式宿主包含 business-page。修复 dev-host 默认 Context 为完整 debug-page，并在 Context 编辑时拒绝缺 page.type 或不完整 object.type/rawId 的输入，避免提示应用成功却被服务端丢弃。不修改服务端或伪造业务对象，也不保证调试页面与正式业务页面下模型决策相同。
 - Node 直接运行 dev-host 9/9 测试通过，其中以构建好的既有服务端 ContextAuthorizer 验证默认页面归一化后保留路由；属于本地逻辑/Mock 主体验证，不是模型/MCP 集成成功。需刷新 dev-host 加载新的默认上下文，再以匹配的真实 Context 和新会话复验；pnpm 门禁待用户，未部署。平台 Context/Evidence/权限契约不变。
+## 消息区白底与头像/气泡统一（2026-10-29）
+
+- 助手消息头像复用 AssistantBrandIcon，与顶栏 Logo 同源；用户头像使用浅灰底与灰色图标，用户提问气泡改为浅灰 #f3f4f6。共享消息区及独立 Web 的覆盖背景改为白色。
+- 助手回答使用已安装 Ant Design X 的 borderless variant，内容透明、无边框/阴影/额外气泡内边距，保留 Bubble.List 的消息布局、滚动、操作及结构化结果。未改 Context、模型、事件消费、工具、Evidence 或权限逻辑，无新增 ADR。
+- 通过已运行的 dev-host 临时组件样例检查：用户气泡实际 rgb(243,244,246)，助手内容透明、padding 0、shadow none，Logo 与灰色用户头像正常显示；样例不调用模型，临时源码已清理。截图 .data/ui-previews/chat-neutral-2026-10-29.png。格式与差异检查通过，pnpm lint/typecheck/build 与真实双端会话效果待用户验证，未部署。
+## shadcn Model Selector 接入（2026-10-29，待用户命令门禁）
+
+- 用户通过官方 CLI 安装 dropdown-menu / input-group 及生成依赖。ChatModelSelect 以官方 DropdownMenu + InputGroupButton + RadioGroup/RadioItem 替换 Ant Design Select，按实际 provider 分组，显示当前选中、默认模型、模型原生名称与切换中状态；保留真实列表、打开刷新、原 updateSession(modelId) 和运行/待确认期间禁用逻辑，不增加未被后端支持的 effort 配置。
+- 新生成源码适配 NodeNext 相对导入、type-only React 和 Base UI className 类型；补齐原生主题语义变量、菜单 Portal 主题作用域及平台浮层层级，移除旧 Select 专用 CSS。没有身份、Session/Run、模型授权、Context/Evidence 或后端契约变化，无新增 ADR。
+- 在已运行的 dev-host 临时组件样例中验证分组/当前项、打开刷新回调、鼠标选择更新并关闭、执行中 disabled、Enter 展开与确认，共 5 类交互通过；样例使用示例模型且不请求后端。截图 .data/ui-previews/model-selector-2026-10-29.png，临时源码已清理。格式及差异检查通过；本轮 pnpm lint/typecheck/build、真实会话切换与失败恢复待用户验证，未部署。
+## 悬浮入口波纹与名称提示（2026-10-29）
+
+- iframe-bridge 提取原生 createAssistantLauncher 组件，保留正式宿主 Shadow DOM 入口及开关行为，增加两层低透明度外扩波纹（3.2s 循环、错开 1.6s），hover/focus-visible 时在左侧滑入 Copilot AI Tooltip。去掉重复的原生 title 提示，使用 role=tooltip 和 aria-describedby。
+- 动画仅使用 transform/opacity；减少动态效果时停用波纹和位移过渡。组件样例实际确认波纹 CSS 动画、名称在按钮左侧可见；截图 .data/ui-previews/launcher-wave-2026-10-29.png。样例未挂载会话或请求后端，临时源码已清理。
+- 格式与差异检查通过，pnpm lint/typecheck/build 未执行，真实宿主 hover/键盘及开启面板验收待用户验证；无权限、Context、Evidence 或协议变化，未部署。
+## assistant-ui 官方 Message Actions 替换（2026-10-29）
+
+- 用户通过官方 registry 安装 elements-message-actions 和 use-copy-to-clipboard。MessageList 使用官方 Standalone MessageActions 替换 Ant Design X Actions，复制接官方 Hook 的成功反馈/计时，点赞点踩使用互斥且可取消的 Reaction 状态，沿用原复制内容中的 Evidence 标记到来源编号转换。反馈依旧仅为界面状态，不宣称已提交服务端。
+- 新源码适配 cn / NodeNext 导入与中文可访问名称；重新生成和更多回调改为可选，没有真实功能时不渲染空按钮。复制成功 data 属性用于在 Ant Design reset 共存环境保持官方绿色成功状态；无第二套聊天 Runtime、身份、会话、模型或 Evidence 契约变化。
+- 通过已运行的 dev-host 组件样例验证点赞、点踩替换、取消及隐藏未支持入口，复制状态样例显示绿色勾选 rgb(16,185,129)、普通按钮灰色。样例未请求后端、未写入真实剪贴板，不冒充真实复制成功；临时源码已清理，截图 .data/ui-previews/message-actions-2026-10-29.png。格式与差异检查通过，本轮 pnpm lint/typecheck/build 与真实复制待用户验证，未部署。
+
+## assistant-ui 官方 Model Selector 替换（2026-10-29）
+
+- ChatModelSelect 使用用户安装的 elements-model-selector 官方源码，提供搜索、供应商分组、默认标记、当前选中和键盘操作；保留真实模型列表、刷新、切换回调、加载与待审批禁用规则，选中值仍由现有会话状态控制。
+- 适配 NodeNext/cn 路径、Base UI className 类型与弹层变量、平台弹层层级，以及 cmdk data-selected=true 样式；无身份、会话、模型 API、Context、Evidence 或权限契约变化，无新增 ADR。
+- 已通过现有 dev-host 上的独立组件样例验证搜索过滤、Enter 切换并关闭、方向键打开和禁用状态；使用明确标注的样例模型，不请求后端。截图 .data/ui-previews/model-selector-assistant-ui-2026-10-29.png，临时样例源码验收后清理。格式与 git diff --check 检查通过；pnpm lint/typecheck/build 未执行，待用户验证，未部署。
+
+## Model Selector 对齐官方 Outline 示例（2026-10-29）
+
+- 按用户首张参考图，使用官方 Outline 触发器与无搜索/无供应商标题的紧凑列表，保留名称、真实模型标识和选中勾。加入本地内嵌 DeepSeek/Qwen 品牌 SVG（Lobe Icons，MIT 许可证一并保留），不在运行时请求远程图标。未虚构接口没有的 context window 信息。
+- 已通过 dev-host 独立样例验证打开、选择更新和关闭，截图 .data/ui-previews/model-selector-outline-2026-10-29.png；临时样例已清理，不请求后端。格式与差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证。模型切换/权限/Context/Evidence 契约无变化，无新增 ADR。
+
+## 可信模式按钮文案精简（2026-10-29）
+
+- ChatComposer 将“可信依据：开/关”缩短为“可信模式”，沿用 Sender.Switch 的选中状态，title 显示“可信依据模式：已开启/已关闭”，保留可访问名称；移除不再使用的状态文字固定宽度样式。仅文案展示变化，未改变现有状态逻辑或权限/Context/Evidence 契约，无 ADR 变更。
+- 格式与差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证。
+
+## 输入区窄窗口适配（2026-10-29）
+
+- 使用输入区实际宽度的 CSS 容器查询，小于 600px 隐藏可信模式与分析模板按钮，达到 600px 自动恢复；附件、模型及发送操作保持可见，隐藏时不重置状态。适用于嵌入助手和独立 Web。
+- 修改 ChatComposer.tsx 和 styles.css；格式与差异检查通过。pnpm lint/typecheck/build 未执行，窗口缩放交互待用户验证。无权限、Context、Evidence 或协议变更，无新增 ADR。
+
+## 嵌入助手欢迎页布局优化（2026-10-29）
+
+- 按用户草图将 panel 欢迎区移至顶部，头像在左、标题和说明在右，推荐问题独立排列；调整字号、留白、浅灰背景和入口箭头。小于 360px 的内容宽度压缩头像与间距，保留原推荐回调和独立 Web 版布局。
+- 修改 AssistantIndependentWelcome.tsx、styles.css。dev-host 独立组件样例验证 590px/320px 布局和推荐点击回调，不请求后端；临时样例已清理。格式、差异检查通过，pnpm lint/typecheck/build 未执行，待用户验证。无权限、Context、Evidence 或协议变化，无新增 ADR。
+
+## 欢迎流光卡片与推荐内容宽度（2026-10-29）
+
+- panel 欢迎头部改为白色浅蓝流光边框卡片，CSS 自定义角度驱动 7 秒循环，减少动态效果偏好下静止。推荐项按内容宽度展示、限制最大宽度，保留窄屏换行。
+- dev-host 独立样例验证 590px/320px；DOM 确认动画名与角度值、590px 卡片内推荐项宽度为 258/244/286px。截图 .data/ui-previews/welcome-glow-2026-10-29.png，临时样例已清理；无后端请求。格式与差异检查通过；pnpm lint/typecheck/build 未执行，待用户验证。无权限、Context、Evidence 或协议变化，无新增 ADR。
+
+- 欢迎页推荐区域居中补充（2026-10-29）：推荐容器、标题和各推荐项居中，保留按内容宽度及窄屏换行。格式与差异检查通过；pnpm 门禁与实际界面待用户验证。仅 CSS 展示变化，无契约或 ADR 变化。
+
+## 独立 Web 欢迎页参考图实现（2026-10-29）
+
+- 独立欢迎页改为机器人插画、居中强调标题、说明与三张蓝/橙/绿推荐卡片，增加描述、箭头和浅色波纹；小于 560px 内容宽度改为单列紧凑卡片。panel 流光欢迎区保持独立分支。ChatWorkspace 独立欢迎标题使用问候语，应用背景仅在空会话欢迎页生效。
+- 内置 image_gen 生成透明机器人 PNG，已保存 packages/assistant-ui/src/assets/welcome-robot.png（约 966KiB），提示词及来源说明保存在同目录 README.md。图片本地加载，无外部运行时图片请求。
+- dev-host 独立组件样例验证宽屏三列、390px 单列、推荐点击回调；截图 .data/ui-previews/web-welcome-2026-10-29.png。样例未请求后端，临时文件已清理。格式与差异检查通过；pnpm lint/typecheck/build 未执行，待用户验证。无权限、Context、Evidence 或模型 API 变化，无新增 ADR。
+
+## 独立欢迎页弧面与尺寸收紧（2026-10-29）
+
+- 补充机器人下方大面积白色半椭圆弧面，装饰层不参与点击，限于欢迎内容高度；加强上部淡蓝背景以显现弧线。内容最大宽度 1160px 收紧至 960px，插画高度 140–190px、标题上限 34px、卡片图标 52px，缩小卡片内边距、字号与间隔。
+- 浏览器组件样例验证弧面与紧凑布局，截图 .data/ui-previews/web-welcome-compact-2026-10-29.png，临时样例已清理。格式和差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证。纯样式调整，无权限/Context/Evidence 或 ADR 变化。
+
+- 用户反馈仍偏大，继续收紧独立欢迎页：最大宽度 760px，插画 100–125px，标题上限 28px，图标 40px，卡片标题 13px、说明 12px，进一步缩小间距与内边距。格式/差异检查通过，实际效果与 pnpm 门禁待用户验证。
+
+- 独立欢迎推荐卡片精简（2026-10-29）：移除描述节点和对应样式，只保留图标、标题、箭头；进一步缩小内边距与图标，窄屏改为单行结构。格式和差异检查通过；pnpm 门禁及实际界面待用户验证。无契约或 ADR 变化。
+
+- 欢迎页继续缩小（2026-10-29）：独立内容宽度上限 660px，顶部插画 76–95px、标题上限 24px，推荐图标 26px、箭头 24px，卡片内边距 9px/8px，收紧上下间距。格式与差异检查通过；界面及 pnpm 门禁待用户验证。仅样式变化。
+
+- 独立欢迎页垂直居中（2026-10-29）：在消息内容区内整体居中，保留当前紧凑尺寸；共享样式与 Web 覆盖同步。格式、差异检查通过；实际窗口和 pnpm 门禁待用户验证，无契约变化。
+
+- 独立欢迎推荐卡片标题改为 12px、常规字重 400，响应式覆盖同步缩小（2026-10-29）。格式与差异检查通过；界面及 pnpm 门禁待用户验证。仅样式变化，无契约或 ADR 变化。
+
+- 推荐卡片改为横向三列：图标左侧、12px 常规文案中间、箭头右侧，各宽度一致（2026-10-29）。格式与差异检查通过；界面及 pnpm 门禁待用户验证，无契约变化。
+
+- 独立欢迎页“为你推荐”与上部内容间距增加 24px（16px → 40px，2026-10-29）。格式及差异检查通过；实际界面与 pnpm 门禁待用户验证。仅样式变化。
+
+- 独立欢迎推荐改为纵向单列，列表宽度上限 360px 并居中，卡片内仍为左图标/文案/右箭头；保留推荐区上方增加的 24px 间距（2026-10-29）。格式与差异检查通过；界面及 pnpm 门禁待用户验证。
+
+## 助手式欢迎页参考卡片布局（2026-10-29）
+
+- panel 欢迎页采用本地机器人插画、横向浅蓝流光欢迎卡片及弧面装饰，推荐标题增加蓝色标记，三条纵向推荐使用彩色图标、说明与右侧箭头；说明按当前参考图仅在 panel 展示，独立 Web 保持无描述的紧凑布局。
+- 推荐卡片使用原生 button 调用原 onPrompt，支持键盘与焦点反馈，小于 380px 压缩图标/间距；保留 reduced-motion 设置。复用已有生成素材，无新图片服务请求。
+- dev-host 独立组件样例验证 504px/320px 排版及推荐点击回调；截图 .data/ui-previews/panel-welcome-2026-10-29.png，临时样例已清理。格式与差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证。无权限、Context、Evidence 或协议变化，无新增 ADR。
+
+- 助手式欢迎页继续压缩（2026-10-29）：顶部插画 56px、标题 17px、内边距 14px；推荐图标 34px、标题 12px 常规字重，缩小推荐卡片间距和内边距，窄屏继续压缩。格式与差异检查通过；实际界面与 pnpm 门禁待用户验证。无契约变化。
+
+- 助手式推荐去除描述节点和样式；“为你推荐”改为居中文字、两侧细分割线（2026-10-29）。格式与差异检查通过；实际界面与 pnpm 门禁待用户验证。仅展示变化。
+
+- 欢迎卡动效改为 reasoning 风格的中性灰白横向扫光，移除蓝色渐变底及环绕流光，保留机器人本身配色；减少动态效果时关闭扫光（2026-10-29）。格式/差异检查通过；实际动画与 pnpm 门禁待用户验证，无契约变化。
+
+- 助手欢迎推荐改为 shadcn 风格紧凑列表（2026-10-29）：宽度上限 320px 并居中、40px 最小高度、8px 圆角、灰色细边框和悬停背景，去掉彩色图标底与箭头圆底，图标缩至 16px，保留 12px 常规文案。格式与差异检查通过；界面和 pnpm 门禁待用户验证。无契约变化。
+
+## 执行节点展开引起列表抖动修复（2026-10-29）
+
+- 根据已安装 Ant Design X 源码，autoScroll 使用 column-reverse 与 ResizeObserver 位置修正；改为普通顺序滚动，在消息数据更新且用户贴底时才显式跟随，手动点击执行节点暂停跟随。关闭消息滚动区域的浏览器锚定并预留滚动条空间，避免节点高度动画和多方位置修正冲突。
+- 修改 MessageList.tsx、styles.css；格式及差异检查通过。pnpm lint/typecheck/build 未执行；真实流式追加、浏览历史与多层节点展开需用户回归验证。无权限、Context、Evidence 或协议变化，无新增 ADR。
+
+## Markdown 表格窄列挤压修正（2026-10-29）
+
+- 截图体现已解析行列但短表头与类型被压断行。SafeContent 增加自定义 table 外层滚动区，保留 XMarkdown 子节点及 Evidence 引用逻辑；表格最小宽度 520px，窄窗口仅表格横向滚动，表头不折行并增加轻量表头背景/行边界。
+- 格式与差异检查通过；pnpm lint/typecheck/build 和真实 Markdown 表格/流式引用回归待用户验证，无权限、Context、Evidence 契约变化，无新增 ADR。
+
+- 来源核验成功状态改为紧凑单行：身份核验通过 + 来源数据与本次查询一致；完整解释保留悬停 title，缩小图标、字号、边距，窄屏说明省略（2026-10-29）。仅在 matched 状态显示，保持服务端核验逻辑。格式/差异检查通过；界面及 pnpm 门禁待用户验证，无契约变化。
+
+- 来源核验抽屉顶部圆角改为 8px、标题栏最小高度 44px、内边距 8px/16px、标题 14px；使用已安装 Ant Design Drawer 的 closable placement=end，将标题置左、关闭按钮置右（2026-10-29）。格式与差异检查通过；界面及 pnpm 门禁待用户验证，无契约变化。

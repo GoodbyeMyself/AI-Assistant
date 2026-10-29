@@ -84,7 +84,11 @@ export function EvidencePanel({
         />
       )}
       {referenceIds.length > 0 && !streaming && (
-        <Card size="small" title={`数据来源 · ${referenceIds.length} 条查询依据`}>
+        <Card
+          className="assistant-evidence-card"
+          size="small"
+          title={`数据来源 · ${referenceIds.length} 条查询依据`}
+        >
           <Space orientation="vertical" style={{ width: "100%" }}>
             <Typography.Text type="secondary">
               来源由服务端查询记录生成；模型分析请结合数据核对。
@@ -99,6 +103,7 @@ export function EvidencePanel({
       )}
       <Drawer
         title="数据来源核验"
+        closable={{ placement: "end" }}
         open={drawerOpen}
         placement={drawerPlacement}
         size={drawerSize}
@@ -115,6 +120,8 @@ export function EvidencePanel({
             background: "rgba(0, 0, 0, 0.55)",
           },
           header: {
+            padding: "8px 16px",
+            minHeight: 44,
             position: "relative",
             zIndex: 2,
           },
@@ -130,10 +137,20 @@ export function EvidencePanel({
           <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
             {evidence.verification === "matched" && (
               <Alert
+                className="assistant-evidence-verification"
                 type="success"
                 showIcon
-                title="当前身份核验通过"
-                description="已按当前身份重新查询业务来源，返回数据与本次回答的查询记录一致。"
+                title={
+                  <span className="assistant-evidence-verification-line">
+                    <span className="assistant-evidence-verification-label">身份核验通过</span>
+                    <span
+                      className="assistant-evidence-verification-note"
+                      title="已按当前身份重新查询业务来源，返回数据与本次回答的查询记录一致。"
+                    >
+                      来源数据与本次查询一致
+                    </span>
+                  </span>
+                }
               />
             )}
             <Descriptions column={1} size="small" bordered>

@@ -7,6 +7,7 @@
 @import "tw-shimmer";
 @source "./components";
 @source "./execution";
+@source "./chat/ChatModelSelect.tsx";
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
@@ -21,6 +22,14 @@
   --ring: #a1a1aa;
   --destructive: #dc2626;
   --popover: #fff;
+  --popover-foreground: #18181b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #fff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --input: #e4e4e7;
   --radius: 0.625rem;
   color: var(--foreground);
   font-size: 14px;
@@ -35,6 +44,14 @@
   --ring: #71717a;
   --destructive: #f87171;
   --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --accent: #27272a;
+  --accent-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #18181b;
+  --secondary: #27272a;
+  --secondary-foreground: #fafafa;
+  --input: #3f3f46;
 }
 
 @theme inline {
@@ -46,6 +63,14 @@
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-input: var(--input);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --animate-collapsible-down: collapsible-down var(--animation-duration, 200ms) ease-out;
@@ -128,6 +153,27 @@
 .assistant-ai-elements [data-slot="trace-collapsible-trigger"] {
   min-height: 28px;
   color: var(--muted-foreground);
+}
+.assistant-model-trigger {
+  max-width: 240px;
+  color: var(--foreground);
+}
+.assistant-model-menu {
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(360px, var(--available-height, 360px));
+}
+.assistant-dropdown-positioner,
+.assistant-popover-positioner {
+  z-index: var(--assistant-overlay-z, 10000);
+}
+.assistant-ai-elements[data-slot="message-actions"] button {
+  color: var(--muted-foreground);
+}
+.assistant-ai-elements[data-slot="message-actions"] button[aria-pressed="true"] {
+  color: var(--foreground);
+}
+.assistant-ai-elements[data-slot="message-actions"] button[data-copied="true"] {
+  color: #10b981;
 }
 .assistant-execution [data-slot="code-block-content"] {
   margin: 0;

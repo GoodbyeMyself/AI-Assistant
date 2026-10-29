@@ -611,7 +611,7 @@ export function ChatWorkspace({
                     prompts,
                     onPrompt: (value) => void submit(value),
                     welcomeVariant: panelLayout ? "panel" : "independent",
-                    welcomeTitle: panelLayout ? "有什么我能帮你的吗？" : resolvedHeading,
+                    welcomeTitle: "有什么我能帮你的吗？",
                     ...(panelLayout
                       ? { welcomeDescription: "结合当前页面上下文，快速开始可信分析。" }
                       : useSessionHeader

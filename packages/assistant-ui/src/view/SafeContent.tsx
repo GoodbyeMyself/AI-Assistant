@@ -21,6 +21,16 @@ export function SafeContent({
   );
   const components = useMemo(
     () => ({
+      table: (props: ComponentProps) => (
+        <div
+          className="assistant-markdown-table-scroll"
+          role="region"
+          aria-label="回答表格，可横向滚动"
+          tabIndex={0}
+        >
+          <table>{props.children}</table>
+        </div>
+      ),
       "assistant-evidence": (props: ComponentProps) => {
         const rawIndex: unknown = (props as ComponentProps<{ "data-index"?: string }>)[
           "data-index"

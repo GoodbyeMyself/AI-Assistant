@@ -154,7 +154,6 @@ select {
   padding: 0;
 }
 
-
 .assistant-web-chat-host {
   height: 100%;
   min-height: 0;
@@ -226,17 +225,20 @@ select {
   padding: 12px clamp(20px, 5vw, 48px);
   overflow: hidden auto;
   overscroll-behavior: contain;
-  background: #f7f7f8;
+  background: #fff;
 }
 
-.codex-workspace .assistant-independent-welcome {
+.codex-workspace .assistant-independent-welcome--independent {
   flex: 1;
   justify-content: center;
-  padding: 16px 8px 32px;
+  max-width: 660px;
+  padding: 12px 12px 24px;
 }
 
-.codex-workspace .assistant-independent-welcome {
-  max-width: min(560px, 100%);
+.codex-workspace .assistant-chat-scroll:has(.assistant-independent-welcome--independent) {
+  background:
+    radial-gradient(ellipse at 8% 0%, #dceaff 0, transparent 55%),
+    radial-gradient(ellipse at 100% 8%, #e1f3ff 0, transparent 55%), #fff;
 }
 
 .codex-workspace .assistant-empty .ant-empty-description {
@@ -320,5 +322,4 @@ select {
   .codex-workspace .assistant-conversations {
     display: none;
   }
-
 }

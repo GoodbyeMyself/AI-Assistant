@@ -1,13 +1,16 @@
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
-import { RobotOutlined, UserOutlined } from "@ant-design/icons";
-import { Actions, Bubble } from "@ant-design/x";
+import { UserOutlined } from "@ant-design/icons";
+import { Bubble } from "@ant-design/x";
 import { Avatar, Space } from "antd";
+import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
+import { MessageActions, type Reaction } from "../components/message-actions.js";
+import { useCopyToClipboard } from "../hooks/use-copy-to-clipboard.js";
 
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
 import { MessageAttachments } from "./MessageAttachments.js";
 import { useAnswerPresentation } from "./useAnswerPresentation.js";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 
 import { EvidencePanel } from "../evidence/EvidencePanel.js";
 import { ExecutionTimeline } from "../execution/ExecutionTimeline.js";
@@ -22,26 +25,32 @@ const bubbleRoles = {
     variant: "filled" as const,
     shape: "corner" as const,
     avatar: (
-      <Avatar style={{ backgroundColor: "#91caff", color: "#0958d9" }} icon={<UserOutlined />} />
+      <Avatar style={{ backgroundColor: "#f1f2f4", color: "#8a8f98" }} icon={<UserOutlined />} />
     ),
     styles: {
       content: {
-        backgroundColor: "#e6f4ff",
+        backgroundColor: "#f3f4f6",
         color: "rgba(0, 0, 0, 0.88)",
       },
     },
   },
   ai: {
     placement: "start" as const,
-    variant: "shadow" as const,
+    variant: "borderless" as const,
     shape: "corner" as const,
     footerPlacement: "outer-start" as const,
     avatar: (
-      <Avatar style={{ backgroundColor: "#fde3cf", color: "#f56a00" }} icon={<RobotOutlined />} />
+      <span className="assistant-message-brand-avatar" role="img" aria-label="助手">
+        <AssistantBrandIcon />
+      </span>
     ),
     styles: {
       content: {
-        backgroundColor: "#ffffff",
+        backgroundColor: "transparent",
+        padding: 0,
+        border: "none",
+        borderRadius: 0,
+        boxShadow: "none",
       },
     },
   },
@@ -54,7 +63,8 @@ function AssistantMessageActions({
   content: string;
   referenceIds: readonly string[];
 }) {
-  const [feedback, setFeedback] = useState<"default" | "dislike" | "like">("default");
+  const [reaction, setReaction] = useState<Reaction>(null);
+  const { isCopied, copyToClipboard } = useCopyToClipboard();
   const text = content
     .trim()
     .replace(/\[\[evidence:([^\]\r\n]*)\]\]/g, (_marker: string, referenceId: string) => {
@@ -63,15 +73,13 @@ function AssistantMessageActions({
     });
   if (text.length === 0) return null;
   return (
-    <Actions
-      className="assistant-message-actions"
-      items={[
-        { key: "copy", actionRender: <Actions.Copy text={text} /> },
-        {
-          key: "feedback",
-          actionRender: <Actions.Feedback value={feedback} onChange={setFeedback} />,
-        },
-      ]}
+    <MessageActions
+      className="assistant-ai-elements assistant-message-actions"
+      copied={isCopied}
+      reaction={reaction}
+      regenerating={false}
+      onCopy={() => copyToClipboard(text)}
+      onReactionChange={setReaction}
     />
   );
 }
@@ -161,6 +169,46 @@ export function MessageList({
   ) => void;
   onHostAction?: (action: HostNavigationAction) => void;
 }) {
+  const listRef = useRef<ComponentRef<typeof Bubble.List>>(null);
+  const followBottom = useRef(true);
+  const hasMessages = messages.length > 0;
+  useEffect(() => {
+    const root = listRef.current?.nativeElement;
+    if (!root) return;
+    const inner = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
+    const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
+    const onScroll = (event: Event) => {
+      const element = event.currentTarget as HTMLElement;
+      if (element.scrollHeight <= element.clientHeight) return;
+      followBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
+    };
+    const onDisclosure = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest(".assistant-execution button")) {
+        followBottom.current = false;
+      }
+    };
+    followBottom.current = true;
+    inner?.addEventListener("scroll", onScroll, { passive: true });
+    outer?.addEventListener("scroll", onScroll, { passive: true });
+    root.addEventListener("click", onDisclosure, true);
+    return () => {
+      inner?.removeEventListener("scroll", onScroll);
+      outer?.removeEventListener("scroll", onScroll);
+      root.removeEventListener("click", onDisclosure, true);
+    };
+  }, [hasMessages]);
+  useLayoutEffect(() => {
+    const root = listRef.current?.nativeElement;
+    if (!root || !followBottom.current) return;
+    const frame = requestAnimationFrame(() => {
+      if (!followBottom.current) return;
+      const inner = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
+      const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
+      if (inner) inner.scrollTop = inner.scrollHeight;
+      if (outer) outer.scrollTop = outer.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages]);
   if (
     messages.length === 0 &&
     prompts !== undefined &&
@@ -210,7 +258,8 @@ export function MessageList({
   return (
     <Bubble.List
       className="assistant-message-list"
-      autoScroll
+      ref={listRef}
+      autoScroll={false}
       role={bubbleRoles}
       items={messages.map((message) => {
         const isAssistant = message.role === "assistant";

@@ -1,4 +1,3 @@
-import { createAssistantBrandIcon } from "./brand-icon.js";
 /**
  * 业务宿主一键挂载：Shadow DOM 浮层、embed 票据请求，并委托 `createIframeHostBridge` 完成握手。
  */
@@ -8,6 +7,7 @@ import { createIframeHostBridge } from "../bridge/host-bridge.js";
 import { ASSISTANT_CONTEXT_EVENT, ASSISTANT_HOST_ACTION_EVENT } from "./constants.js";
 import { canonicalOrigin, createEmbedTicket } from "./embed-ticket.js";
 import { loaderStylesheet } from "./loader-styles.js";
+import { createAssistantLauncher } from "./launcher.js";
 import { attachPanelWidthResize } from "./panel-resize.js";
 import type { IframeAssistantHost, IframeAssistantHostOptions } from "./types.js";
 
@@ -38,18 +38,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     options.zIndex ?? 2_147_483_000,
   );
 
-  const launcher = document.createElement("button");
-  launcher.type = "button";
-  launcher.className = "assistant-loader-launcher";
-  launcher.setAttribute("aria-label", "打开智能助手");
-  launcher.setAttribute("aria-expanded", "false");
-  const mark = document.createElement("span");
-  mark.className = "assistant-loader-mark";
-  mark.setAttribute("aria-hidden", "true");
-  const icon = createAssistantBrandIcon();
-  mark.append(icon);
-  launcher.title = "打开智能助手";
-  launcher.append(mark);
+  const launcher = createAssistantLauncher(channelId);
 
   const panel = document.createElement("section");
   panel.className = "floating-assistant-panel";

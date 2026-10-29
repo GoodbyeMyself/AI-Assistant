@@ -1,24 +1,18 @@
 import {
   AlertOutlined,
+  ArrowRightOutlined,
   LineChartOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
-import { Prompts } from "@ant-design/x";
 import type { ReactNode } from "react";
 
-import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
+const welcomeIllustrationUrl = new URL("../../src/assets/welcome-robot.png", import.meta.url).href;
 
 const promptIcons: ReactNode[] = [
   <LineChartOutlined />,
   <AlertOutlined />,
   <SafetyCertificateOutlined />,
 ];
-
-function splitWelcomeTitle(title: string): { primary: string; secondary?: string } {
-  const parts = title.split("·").map((part) => part.trim()).filter((part) => part.length > 0);
-  if (parts.length <= 1) return { primary: title };
-  return { primary: parts[0]!, secondary: parts.slice(1).join(" · ") };
-}
 
 export function AssistantIndependentWelcome({
   title,
@@ -35,44 +29,102 @@ export function AssistantIndependentWelcome({
   onPrompt: (value: string) => void;
   variant?: "independent" | "panel";
 }) {
-  const { primary, secondary } =
-    variant === "panel" ? { primary: title, secondary: undefined } : splitWelcomeTitle(title);
-  const showSubtitle = variant === "independent" && secondary !== undefined;
+  if (variant === "independent") {
+    const highlight = title.indexOf("帮你");
+    return (
+      <section className="assistant-independent-welcome assistant-independent-welcome--independent">
+        <header className="assistant-web-welcome-hero">
+          <div
+            className="assistant-web-welcome-art"
+            style={{ backgroundImage: `url("${welcomeIllustrationUrl}")` }}
+            aria-hidden="true"
+          />
+          <h1 className="assistant-web-welcome-title">
+            {highlight >= 0 ? (
+              <>
+                {title.slice(0, highlight)}
+                <em>帮你</em>
+                {title.slice(highlight + 2)}
+              </>
+            ) : (
+              title
+            )}
+          </h1>
+          <p className="assistant-web-welcome-description">{description}</p>
+          {objectName ? (
+            <p className="assistant-independent-welcome-object">当前对象 · {objectName}</p>
+          ) : null}
+        </header>
+        {prompts.length > 0 ? (
+          <div className="assistant-web-welcome-recommendations">
+            <h2 className="assistant-web-welcome-label">为你推荐</h2>
+            <div className="assistant-web-welcome-grid">
+              {prompts.map((label, index) => (
+                <button
+                  type="button"
+                  className="assistant-web-welcome-card"
+                  data-tone={index % 3}
+                  key={label + index}
+                  onClick={() => onPrompt(label)}
+                >
+                  <span className="assistant-web-welcome-card-icon" aria-hidden="true">
+                    {promptIcons[index % promptIcons.length]}
+                  </span>
+                  <span className="assistant-web-welcome-card-title">{label}</span>
+                  <span className="assistant-web-welcome-card-arrow" aria-hidden="true">
+                    <ArrowRightOutlined />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+  const primary = title;
 
   return (
-    <div
-      className={`assistant-independent-welcome assistant-independent-welcome--${variant}`}
-    >
+    <div className={`assistant-independent-welcome assistant-independent-welcome--${variant}`}>
       <header className="assistant-independent-welcome-hero">
-        <span className="assistant-independent-welcome-icon" aria-hidden>
-          <AssistantBrandIcon />
-        </span>
+        <span
+          className="assistant-panel-welcome-art"
+          style={{ backgroundImage: `url("${welcomeIllustrationUrl}")` }}
+          aria-hidden="true"
+        />
         <div className="assistant-independent-welcome-heading">
           <h1 className="assistant-independent-welcome-title">{primary}</h1>
-          {showSubtitle ? (
-            <p className="assistant-independent-welcome-subtitle">{secondary}</p>
+          <p className="assistant-independent-welcome-description">{description}</p>
+          {objectName ? (
+            <p className="assistant-independent-welcome-object">当前对象 · {objectName}</p>
           ) : null}
         </div>
-        <p className="assistant-independent-welcome-description">{description}</p>
-        {objectName ? (
-          <p className="assistant-independent-welcome-object">当前对象 · {objectName}</p>
-        ) : null}
       </header>
       {prompts.length > 0 ? (
-        <Prompts
-          className="assistant-independent-welcome-prompts"
-          title="为你推荐"
-          vertical
-          fadeIn
-          items={prompts.map((label, index) => ({
-            key: String(index),
-            icon: promptIcons[index % promptIcons.length],
-            label,
-          }))}
-          onItemClick={({ data }) => {
-            if (typeof data.label === "string" && data.label.length > 0) onPrompt(data.label);
-          }}
-        />
+        <section className="assistant-panel-recommendations" aria-label="推荐问题">
+          <h2 className="assistant-panel-recommendations-title">为你推荐</h2>
+          <div className="assistant-panel-recommendations-list">
+            {prompts.map((label, index) => (
+              <button
+                type="button"
+                className="assistant-panel-recommendation"
+                data-tone={index % 3}
+                key={label + index}
+                onClick={() => onPrompt(label)}
+              >
+                <span className="assistant-panel-recommendation-icon" aria-hidden="true">
+                  {promptIcons[index % promptIcons.length]}
+                </span>
+                <span className="assistant-panel-recommendation-copy">
+                  <span className="assistant-panel-recommendation-label">{label}</span>
+                </span>
+                <span className="assistant-panel-recommendation-arrow" aria-hidden="true">
+                  <ArrowRightOutlined />
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
       ) : null}
     </div>
   );

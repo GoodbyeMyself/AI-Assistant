@@ -11,8 +11,34 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       border-radius: 50%; color: #1261ed; background: linear-gradient(145deg, #fff, #e8f2ff);
       box-shadow: 0 8px 24px rgb(18 97 237 / 18%); cursor: pointer;
       pointer-events: auto;
+      isolation: isolate;
       font: 600 14px/1.2 "Microsoft YaHei", "PingFang SC", sans-serif;
       transition: transform 180ms ease, box-shadow 180ms ease, opacity 160ms ease;
+    }
+    .assistant-loader-launcher::before,
+    .assistant-loader-launcher::after {
+      content: ""; position: absolute; inset: -1px; z-index: -1;
+      border: 1px solid rgb(18 97 237 / 32%); border-radius: inherit;
+      background: rgb(18 97 237 / 3%); pointer-events: none; opacity: 0;
+      animation: assistant-launcher-wave 3.2s ease-out infinite;
+    }
+    .assistant-loader-launcher::after { animation-delay: 1.6s; }
+    @keyframes assistant-launcher-wave {
+      0% { transform: scale(1); opacity: .5; }
+      75%, 100% { transform: scale(1.5); opacity: 0; }
+    }
+    .assistant-loader-name {
+      position: absolute; right: calc(100% + 14px); top: 50%;
+      padding: 9px 13px; border: 1px solid #e5e7eb; border-radius: 9px;
+      background: #fff; color: #475569; box-shadow: 0 5px 18px rgb(15 23 42 / 10%);
+      font: 500 13px/20px "Segoe UI", "Microsoft YaHei", sans-serif;
+      white-space: nowrap; pointer-events: none;
+      opacity: 0; visibility: hidden; transform: translate(-8px, -50%);
+      transition: opacity 160ms ease, transform 200ms cubic-bezier(.2,.8,.2,1), visibility 160ms ease;
+    }
+    .assistant-loader-launcher:hover .assistant-loader-name,
+    .assistant-loader-launcher:focus-visible .assistant-loader-name {
+      opacity: 1; visibility: visible; transform: translate(0, -50%);
     }
     .assistant-loader-launcher:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(18 97 237 / 25%); }
     .assistant-loader-launcher[hidden] { display: none; }
@@ -93,7 +119,9 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       .assistant-panel-resize-handle { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .assistant-loader-launcher, .floating-assistant-panel, .assistant-loader-close { transition: none; }
+      .assistant-loader-launcher, .assistant-loader-name, .floating-assistant-panel, .assistant-loader-close { transition: none; }
+      .assistant-loader-launcher::before, .assistant-loader-launcher::after { animation: none; }
+      .assistant-loader-launcher:hover { transform: none; }
     }
   `;
 }

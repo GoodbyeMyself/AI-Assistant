@@ -109,13 +109,6 @@ const analysisModes: Record<AnalysisModeKey, AnalysisMode> = {
 
 const iconButtonStyle = { fontSize: 16 };
 
-const switchValueStyle = {
-  display: "inline-flex",
-  width: 20,
-  justifyContent: "center",
-  alignItems: "center",
-};
-
 export function ChatComposer({
   loading,
   disabled,
@@ -518,20 +511,15 @@ export function ChatComposer({
                     />
                   </Badge>
                   <SenderSwitch
+                    className="assistant-composer-optional-control"
                     value={trustedEvidence}
-                    checkedChildren={
-                      <>
-                        可信依据：<span style={switchValueStyle}>开</span>
-                      </>
-                    }
-                    unCheckedChildren={
-                      <>
-                        可信依据：<span style={switchValueStyle}>关</span>
-                      </>
-                    }
+                    title={`可信依据模式：${trustedEvidence ? "已开启" : "已关闭"}`}
+                    aria-label="可信依据模式"
                     icon={<SafetyCertificateOutlined />}
                     onChange={setTrustedEvidence}
-                  />
+                  >
+                    可信模式
+                  </SenderSwitch>
                   <Dropdown
                     menu={{
                       selectedKeys: activeModeKey ? [activeModeKey] : [],
@@ -540,7 +528,11 @@ export function ChatComposer({
                     }}
                     disabled={disabled ?? false}
                   >
-                    <SenderSwitch value={Boolean(activeMode)} icon={<LineChartOutlined />}>
+                    <SenderSwitch
+                      className="assistant-composer-optional-control"
+                      value={Boolean(activeMode)}
+                      icon={<LineChartOutlined />}
+                    >
                       分析模板
                     </SenderSwitch>
                   </Dropdown>
