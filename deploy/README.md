@@ -181,3 +181,8 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
 
 首期支持 TXT/MD/CSV/文本型 PDF/DOCX；扫描件、图片理解、XLSX/PPTX 暂不支持。无病毒扫描引擎，若部署方强制杀毒，须先接入扫描能力。详细边界及验收见 [会话附件上传与文档问答](../docs/architecture-v2.0/25-会话附件上传与文档问答.md)。
+
+
+## macOS / 旧 Docker Compose
+
+本机已初始化配置时，可在主仓根目录使用 `docker compose --env-file deploy/.env.local -f deploy/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/acceptance/evolution/local-docker-deployment-2026-10-29.md)。

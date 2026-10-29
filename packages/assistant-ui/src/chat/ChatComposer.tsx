@@ -435,7 +435,7 @@ export function ChatComposer({
             {...(activeMode ? { slotConfig: activeMode.slotConfig } : {})}
             placeholder={
               disabled
-                ? "请先选择业务对象"
+                ? (placeholder ?? "当前暂不可发送")
                 : activeMode
                   ? ""
                   : (placeholder ?? "提问或输入 / 使用技能")

@@ -240,10 +240,28 @@
   color: var(--assistant-muted);
   text-align: center;
 }
-.assistant-session-popover .ant-popover-container,
-.assistant-session-popover .ant-popover-inner {
-  padding: 8px;
+.assistant-session-popover.ant-popover .ant-popover-container,
+.assistant-session-popover.ant-popover .ant-popover-inner {
+  padding: 6px;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 12px 32px rgb(24 24 27 / 12%),
+    0 2px 6px rgb(24 24 27 / 4%);
 }
+.assistant-session-popover .assistant-session-menu {
+  max-width: calc(100vw - 48px);
+}
+.assistant-session-popover .assistant-session-menu .ant-conversations {
+  padding: 0;
+  margin: 0;
+  gap: 4px;
+}
+.assistant-session-popover .ant-conversations-item {
+  border-radius: 8px;
+}
+
 .assistant-eyebrow {
   color: var(--assistant-brand);
   font:
@@ -1097,250 +1115,38 @@ body.assistant-evidence-drawer-active #root {
   }
 }
 
-/* Independent Web welcome: illustration hero and three actionable recommendation cards. */
-.assistant-independent-welcome--independent {
-  position: relative;
-  isolation: isolate;
-  max-width: 660px;
+/* Both shells share a quiet, centered mark and a single greeting. */
+.assistant-independent-welcome--independent,
+.assistant-independent-welcome--panel {
+  max-width: 1040px;
   justify-content: center;
-  padding: 12px 12px 24px;
+  padding: 32px 16px;
   box-sizing: border-box;
-  container: assistant-web-welcome / inline-size;
-}
-.assistant-independent-welcome--independent::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  top: clamp(76px, 11vh, 95px);
-  left: -30%;
-  width: 160%;
-  bottom: 0;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: linear-gradient(180deg, rgb(255 255 255 / 96%), #fff 55%);
-  box-shadow: 0 -1px 0 rgb(255 255 255 / 90%);
 }
 .assistant-web-welcome-hero {
-  text-align: center;
-}
-.assistant-web-welcome-art {
-  width: min(260px, 100%);
-  height: clamp(76px, 11vh, 95px);
-  margin: 0 auto 10px;
-  background-position: center;
-  background-size: contain;
-  background-repeat: no-repeat;
-}
-.assistant-web-welcome-title {
-  margin: 0;
-  font-size: clamp(20px, 1.7vw, 24px);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.3;
-  color: #0f172a;
-  overflow-wrap: anywhere;
-}
-.assistant-web-welcome-title em {
-  font-style: normal;
-  color: #1769ff;
-}
-.assistant-web-welcome-description {
-  margin: 6px auto 0;
-  max-width: 680px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: #7a879f;
-}
-.assistant-web-welcome-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin: 40px 0 10px;
-  color: #71809b;
-  font-size: 13px;
-  font-weight: 600;
-}
-.assistant-web-welcome-label::before,
-.assistant-web-welcome-label::after {
-  content: "";
-  width: 64px;
-  height: 1px;
-  background: #dce7f7;
-}
-.assistant-web-welcome-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: min(360px, 100%);
-  margin-inline: auto;
-  gap: 16px;
-}
-.assistant-web-welcome-card {
-  --welcome-tone: #1769ff;
-  --welcome-tint: #edf3ff;
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 9px 8px;
-  overflow: hidden;
-  border: 1px solid #e2ecfb;
-  border-radius: 16px;
-  background: rgb(255 255 255 / 85%);
-  color: #111827;
-  font: inherit;
+  gap: 24px;
   text-align: center;
-  cursor: pointer;
-  box-shadow: 0 10px 32px rgb(67 113 180 / 6%);
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease;
+  transform: translateY(clamp(-56px, -6vh, -24px));
 }
-.assistant-web-welcome-card[data-tone="1"] {
-  --welcome-tone: #ff9a16;
-  --welcome-tint: #fff3e2;
-  border-color: #f5eadb;
+.assistant-web-welcome-mark {
+  display: block;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  color: #b9bbbd;
 }
-.assistant-web-welcome-card[data-tone="2"] {
-  --welcome-tone: #16bd87;
-  --welcome-tint: #e5fbf3;
-  border-color: #ddf1eb;
-}
-.assistant-web-welcome-card::before,
-.assistant-web-welcome-card::after {
-  content: "";
-  position: absolute;
-  bottom: -44px;
-  width: 85%;
-  height: 80px;
-  background: var(--welcome-tint);
-  border-radius: 50%;
-  z-index: -1;
-  pointer-events: none;
-}
-.assistant-web-welcome-card::before {
-  left: -14%;
-  transform: rotate(14deg);
-}
-.assistant-web-welcome-card::after {
-  right: -22%;
-  transform: rotate(-19deg);
-  opacity: 0.7;
-}
-.assistant-web-welcome-card-icon {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 20px;
-  color: var(--welcome-tone);
-  background: var(--welcome-tint);
-  font-size: 16px;
-}
-.assistant-web-welcome-card-title {
-  font-size: 12px;
+.assistant-web-welcome-title {
+  margin: 0;
+  color: #202123;
+  font-size: clamp(22px, 2vw, 28px);
   font-weight: 400;
-  line-height: 1.55;
-}
-.assistant-web-welcome-card-arrow {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-top: 0;
-  border-radius: 50%;
-  color: var(--welcome-tone);
-  background: var(--welcome-tint);
-  font-size: 16px;
-}
-.assistant-web-welcome-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--welcome-tone);
-  box-shadow: 0 14px 36px rgb(67 113 180 / 11%);
-}
-.assistant-web-welcome-card:focus-visible {
-  outline: 2px solid var(--welcome-tone);
-  outline-offset: 4px;
-}
-@container assistant-web-welcome (max-width: 740px) {
-  .assistant-web-welcome-grid {
-    gap: 12px;
-  }
-  .assistant-web-welcome-card {
-    padding: 9px 8px;
-    gap: 10px;
-  }
-  .assistant-web-welcome-card-title {
-    font-size: 12px;
-  }
-}
-@container assistant-web-welcome (max-width: 560px) {
-  .assistant-web-welcome-art {
-    height: 85px;
-  }
-  .assistant-web-welcome-title {
-    font-size: 16px;
-  }
-  .assistant-web-welcome-description {
-    font-size: 14px;
-  }
-  .assistant-web-welcome-grid {
-    grid-template-columns: 1fr;
-  }
-  .assistant-web-welcome-card {
-    display: grid;
-    grid-template-columns: 26px 1fr 24px;
-    text-align: start;
-    column-gap: 14px;
-  }
-  .assistant-web-welcome-card-icon {
-    grid-row: 1;
-    width: 26px;
-    height: 26px;
-    border-radius: 14px;
-    font-size: 22px;
-  }
-  .assistant-web-welcome-card-arrow {
-    grid-column: 3;
-    grid-row: 1;
-    width: 30px;
-    height: 30px;
-    margin: 0;
-    font-size: 17px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .assistant-web-welcome-card {
-    transition: none;
-  }
-  .assistant-web-welcome-card:hover {
-    transform: none;
-  }
-}
-
-/* Compact recommendation cards keep their icon beside the label at every width. */
-.assistant-web-welcome-grid .assistant-web-welcome-card {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 24px;
-  align-items: center;
-  column-gap: 9px;
-  text-align: start;
-}
-.assistant-web-welcome-card .assistant-web-welcome-card-icon {
-  grid-column: 1;
-  grid-row: 1;
-}
-.assistant-web-welcome-card .assistant-web-welcome-card-title {
-  grid-column: 2;
-  grid-row: 1;
-}
-.assistant-web-welcome-card .assistant-web-welcome-card-arrow {
-  grid-column: 3;
-  grid-row: 1;
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1444,4 +1250,8 @@ body.assistant-evidence-drawer-active #root {
 }
 .assistant-evidence-drawer--bottom .ant-drawer-content {
   border-radius: 8px 8px 0 0;
+}
+
+.assistant-mobile-session-list {
+  display: none;
 }

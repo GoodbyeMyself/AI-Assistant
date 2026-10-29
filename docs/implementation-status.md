@@ -1023,3 +1023,49 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 来源核验成功状态改为紧凑单行：身份核验通过 + 来源数据与本次查询一致；完整解释保留悬停 title，缩小图标、字号、边距，窄屏说明省略（2026-10-29）。仅在 matched 状态显示，保持服务端核验逻辑。格式/差异检查通过；界面及 pnpm 门禁待用户验证，无契约变化。
 
 - 来源核验抽屉顶部圆角改为 8px、标题栏最小高度 44px、内边距 8px/16px、标题 14px；使用已安装 Ant Design Drawer 的 closable placement=end，将标题置左、关闭按钮置右（2026-10-29）。格式与差异检查通过；界面及 pnpm 门禁待用户验证，无契约变化。
+
+
+## 本地三组 Docker 部署（2026-10-29）
+
+- 用户在本次会话明确授权执行 pnpm。完成主平台、Product A 和 Product A MCP 本机独立部署；全部容器运行，具备探针的服务均健康。主仓 lint/typecheck/build/test/pack、MCP typecheck/test/pack、Product A 前端检查/构建、Java 九模块打包通过。
+- 修复高亮模块导入与严格可选类型、stdio 测试 Windows 路径假设、两仓发布包自身符号链接；添加旧 Compose 和 Apple Silicon 部署配置。平台页面、身份链路、MCP 发现与匿名拦截、业务三个入口只读路由验收通过。
+- 未提供模型 Key；历史 22 项工具批准与当前 Schema 摘要不同，未自动替换批准。模型配置、页面工具审批、真实模型及双端 Context/Evidence 交互待用户验收。无权限或业务契约变化，无新增 ADR。详见 [部署记录](acceptance/evolution/local-docker-deployment-2026-10-29.md)。
+
+
+## 独立 Web 极简欢迎页（2026-10-29）
+
+- 按用户提供的 Codex 客户端参考图，独立 Web 空会话改为白底、居中灰色线条 SVG 图标和常规字重主标题；移除独立欢迎页插画、弧面/蓝色渐变、副文案及推荐卡片，删除对应闲置样式。窄屏标题自适应换行，图标为无交互装饰。
+- 修改 AssistantIndependentWelcome.tsx、共享 styles.css 与 Web app.css。仅独立 variant 使用新排版；panel 欢迎和输入/业务对象/Context/Evidence 逻辑未改动，无权限或契约变化，无新增 ADR。
+- pnpm typecheck（包含 build）、pnpm lint、pnpm pack:local 通过；本地仅更新 assistant-web 镜像。临时预览已清理；浏览器访问未获授权，未完成实际截图与窄屏视觉验证，待用户刷新页面验收。
+
+- 独立欢迎页尺寸与品牌调整（2026-10-29）：按用户反馈将标题上限从 42px 缩至 28px（窄屏最低 22px），图标从最大 72px 缩至 48px，图文间距固定 24px；中间直接复用左上角 AssistantBrandIcon，不再绘制另一套终端标记。保持居中与独立 Web 范围，无权限/Context/Evidence 或契约变化，无新增 ADR。pnpm typecheck（含 build）、Lint、发布打包通过，独立 Web Docker 已更新，HTTP 200；页面视觉待用户刷新验收。
+
+- 独立欢迎页位置与文案调整（2026-10-29）：欢迎图文整体上移，按视口高度在 24–56px 范围自适应；文案改为“今天，有什么可以帮你？”，独立分支与默认独立欢迎保持一致。沿用 48px 品牌图标和 28px 标题上限，不改变输入区、panel 或鉴权/Context/Evidence 契约，无新增 ADR。pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，独立 Web 容器已更新，HTTP 200；视觉待用户刷新验收。
+
+- 嵌入式助手欢迎页同步（2026-10-29）：按用户要求与独立 Web 共用同一极简欢迎结构、48px AssistantBrandIcon、“今天，有什么可以帮你？”标题及自适应向上偏移；panel 移除插画卡片、副文案、对象说明和推荐列表展示。对象选择、Prompt 提交、Context/Evidence 与权限逻辑不变，无新增 ADR。pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Embed 容器已更新，HTTP 200；真实面板视觉待用户刷新验收。
+
+- 欢迎文案定稿（2026-10-29）：按用户确认，独立 Web 与嵌入助手统一使用“携手 Copilot AI，从深度洞察走向高效行动。”；同步 ChatWorkspace 和 MessageList 的默认文案。保持既有字号、换行与定位，无业务契约、权限、Context/Evidence 变化，无新增 ADR；pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 容器已更新，两端 HTTP 200；视觉待用户刷新验收。
+
+
+## 会话列表创建时间倒序（2026-10-29）
+
+- PostgreSQL 原按 created_at,id 正序，内存 Store 原按插入顺序返回。两者统一按创建时间倒序、ID 倒序稳定排序；会话管理页直接使用 API 顺序，聊天会话列表沿用已有创建时间倒序和新建前置。不以最后发言时间重排，不迁移历史数据。主体/租户过滤、软删除及授权不变。
+- pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过；新增 tests/session-order/session-order.test.mjs 两项测试分别验证内存和真实专用 PostgreSQL _test 数据库的新建倒序、用户/租户隔离、删除后顺序，2/2 通过。Agent Server Docker 已更新；真实当前管理员会话 API 倒序及平台健康脚本通过，界面刷新待用户验收。
+- 返回顺序约定补充见 ADR-048；无新增字段、数据库迁移、业务 MCP 或权限变化。
+
+
+## 独立 Web 桌面式布局（2026-10-29）
+
+- 根据用户提供的 Codex 客户端截图，将独立 Web 的 ProLayout 顶栏/展开菜单壳改为轻量 React 桌面式 Shell：左侧 52px 导航轨、浅灰会话栏与圆角白色主画布，当前用户移至导航底部点击查看。保留七个现有页面路由、真实身份验证、模拟身份选择与服务端管理鉴权，不添加无实际功能的搜索或通知。
+- Shared Chat Core 仅增加可选 sidebarHeader 展示插槽；独立 Web 注入 Copilot AI 品牌并显示“新聊天”和最近会话，按钮沿用原 createSession 与运行禁用状态。移动端隐藏侧栏后显示现有会话 Popover；新样式限定独立 Web，嵌入式助手布局不变。
+- 对话区取消通栏灰色输入背景，输入框采用轻边框/圆角/轻阴影，空会话隐藏无实际内容的会话标题，保留审批、模型、附件、来源和消息功能。继续使用已有 React/Ant Design X/Ant Design，不增加依赖或第二套聊天运行时，无 HTTP/业务契约、权限、Context/Evidence 变化，无新增 ADR。
+- pnpm typecheck（含 build）与 pnpm lint 已通过；chat-core 专项 22/22 通过，pnpm pack:local 通过，独立 Web 容器已更新，平台健康脚本通过，已确认容器包含新布局样式。浏览器在前序任务中未获访问授权，本次未绕过该限制，宽窄屏视觉、会话切换和管理页面交互仍待用户刷新验收。
+
+- 独立 Web 导航收敛（2026-10-29）：按用户反馈移除会话管理、MCP、模型等页面的展开导航区及对应闲置样式，管理内容使用窄图标栏右侧全部空间；首页继续保留原会话列表。路由、账号入口、服务端权限和 Shared Chat Core 不变，无契约变化或新增 ADR；pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，独立 Web 容器已更新，平台健康脚本通过；视觉待用户刷新验收。
+
+- 独立 Web 发送区域修正（2026-10-29）：清除 composer-shell 遗留灰底与多余外边距，显式覆盖共享 composer 顶部 padding；按实际已安装 Sender 的 content/footer 结构统一卡片内留白，说明文字置于白底区域。纯 Web 样式限定 codex-workspace，保留输入框圆角与聚焦反馈。
+- 同步修正共享输入提示：未配置模型、切换模型、等待表单/审批及会话操作分别显示对应提示，不再把全部 disabled 状态描述为未选择业务对象；发送禁用条件与服务端授权不变，无契约或 ADR 变化。pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed Docker 已更新，平台健康脚本通过；视觉待用户刷新确认。
+
+- 助手会话列表浮层边界（2026-10-29）：为会话 Popover 的容器显式设置白底、浅灰细边框、12px 圆角和双层轻阴影，提高与白色聊天背景的区分；限制列表宽度以适应窄屏。使用 assistant-session-popover 专属选择器，兼容现有 Popover 容器类；保持列表滚动、选择/重命名/删除及身份隔离不变。无权限、Context/Evidence 或契约变化，无新增 ADR；pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 容器已更新，平台健康脚本通过；视觉待用户刷新验收。
+
+- 会话浮层间距收紧（2026-10-29）：依据已安装 Conversations 样式确认列表自身存在 padding，与 Popover padding 叠加；专属浮层内取消列表 padding/margin，统一外框内边距 6px、列表项间隔 4px、条目圆角 8px。其余列表、滚动与操作不变，无权限/契约/Context/Evidence 或 ADR 变化。pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 容器已更新，平台健康脚本通过；视觉待用户刷新验收。

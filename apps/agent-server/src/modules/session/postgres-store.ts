@@ -146,7 +146,7 @@ export class PostgresAgentStore implements AgentStore {
   listSessions(principal: VerifiedPrincipal): Promise<SessionRecord[]> {
     return records(
       this.pool,
-      "SELECT record FROM assistant.sessions WHERE owner_id=$1 AND tenant_id=$2 AND record->>'status'<>'deleted' ORDER BY created_at,id",
+      "SELECT record FROM assistant.sessions WHERE owner_id=$1 AND tenant_id=$2 AND record->>'status'<>'deleted' ORDER BY created_at DESC,id DESC",
       [principal.id, principal.tenantId],
     );
   }

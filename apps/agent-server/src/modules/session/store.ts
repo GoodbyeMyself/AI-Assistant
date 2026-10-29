@@ -138,6 +138,7 @@ export class InMemoryAgentStore {
           item.tenantId === principal.tenantId &&
           item.status !== "deleted",
       )
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id))
       .map((item) => structuredClone(item));
   }
 

@@ -1,9 +1,9 @@
 import { AssistantApiTransport } from "@assistant/assistant-transport";
 import { AssistantBrandIcon } from "@assistant/assistant-ui";
-import { ProLayout } from "@ant-design/pro-components";
-import { Alert } from "antd";
+import { UserOutlined } from "@ant-design/icons";
+import { Alert, Button, Popover, Tooltip } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { assistantAppName } from "../config/brand.js";
 import { externalIdentity, profileConfig, type Profile } from "../config/identity.js";
@@ -15,7 +15,6 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
   const authenticatedExternally = externalIdentity || getAccessCredential !== undefined;
   const location = useLocation();
   const [profile, setProfile] = useState<Profile>("user-a");
-  const [collapsed, setCollapsed] = useState(true);
   const [identity, setIdentity] = useState<{ displayName: string; isAdmin: boolean }>();
   const [identityError, setIdentityError] = useState(false);
   useEffect(() => {
@@ -77,54 +76,53 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
     );
 
   return (
-    <ProLayout
-      className={
-        isChatPage ? "assistant-web-layout assistant-web-layout--chat" : "assistant-web-layout"
-      }
-      title={assistantAppName}
-      logo={
-        <div className="assistant-web-logo" aria-hidden>
+    <div className="assistant-desktop-shell">
+      <nav className="assistant-desktop-rail" aria-label="主导航">
+        <Link className="assistant-desktop-brand" to="/assistant" aria-label={assistantAppName}>
           <AssistantBrandIcon />
+        </Link>
+        <div className="assistant-desktop-rail-links">
+          {shellRoute.routes.map((item) => (
+            <Tooltip title={item.name} placement="right" key={item.path}>
+              <NavLink
+                to={item.path}
+                className={({ isActive }) =>
+                  `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
+                }
+                aria-label={item.name}
+              >
+                {item.icon}
+              </NavLink>
+            </Tooltip>
+          ))}
         </div>
-      }
-      layout="mix"
-      fixSiderbar
-      defaultCollapsed
-      collapsed={collapsed}
-      onCollapse={setCollapsed}
-      breakpoint={false}
-      location={{ pathname }}
-      route={shellRoute}
-      menuItemRender={(item, dom) => {
-        const target = typeof item.path === "string" ? item.path : "/assistant";
-        return <Link to={target}>{dom}</Link>;
-      }}
-      siderWidth={220}
-      contentStyle={
-        isChatPage
-          ? { padding: 0, height: "calc(100dvh - 56px)", overflow: "hidden" }
-          : {
-              height: "calc(100dvh - 56px)",
-              minHeight: 0,
-              margin: 0,
-              padding: 0,
-              boxSizing: "border-box",
-              overflow: "hidden",
-            }
-      }
-      actionsRender={() => [
-        <HeaderIdentity
-          key="identity"
-          externalIdentity={authenticatedExternally}
-          identityDisplayName={identity?.displayName}
-          profile={profile}
-          onProfileChange={setProfile}
-        />,
-      ]}
-    >
-      <div className={isChatPage ? undefined : "assistant-web-admin-scroll"}>
-        <Outlet context={outletContext} />
+        <Popover
+          trigger="click"
+          placement="rightBottom"
+          content={
+            <HeaderIdentity
+              externalIdentity={authenticatedExternally}
+              identityDisplayName={identity?.displayName}
+              profile={profile}
+              onProfileChange={setProfile}
+            />
+          }
+        >
+          <Button
+            className="assistant-desktop-account"
+            type="text"
+            aria-label="当前用户"
+            icon={<UserOutlined />}
+          />
+        </Popover>
+      </nav>
+      <div
+        className={`assistant-desktop-frame${isChatPage ? " assistant-desktop-frame--chat" : ""}`}
+      >
+        <div className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}>
+          <Outlet context={outletContext} />
+        </div>
       </div>
-    </ProLayout>
+    </div>
   );
 }

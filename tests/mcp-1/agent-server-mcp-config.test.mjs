@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resolve } from "node:path";
 
 import { readDevelopmentMcpDeploymentConfig } from "../../apps/agent-server/dist/composition/mcp-bootstrap.js";
 
 const digest = "a".repeat(64);
 const productA = {
   serverId: "product-a-mcp",
-  serverEntry: "E:\\mcp\\product-a\\stdio.js",
+  serverEntry: resolve("/mcp/product-a/stdio.js"),
   approvals: [{ toolName: "get_quality_trend", schemaDigest: digest, riskLevel: "read" }],
 };
 const productB = {
   serverId: "product-b-mcp",
-  serverEntry: "E:\\mcp\\product-b\\stdio.js",
+  serverEntry: resolve("/mcp/product-b/stdio.js"),
   approvals: [{ toolName: "list_open_work_orders", schemaDigest: digest, riskLevel: "read" }],
 };
 
@@ -21,7 +22,7 @@ test("agent-server accepts multiple explicitly approved MCP Servers", () => {
       MCP_DEVELOPMENT_STDIO: "true",
       MCP_SERVERS: JSON.stringify([productA, productB]),
     },
-    "C:\\Program Files\\nodejs\\node.exe",
+    process.execPath,
   );
 
   assert.deepEqual(
@@ -36,7 +37,7 @@ test("agent-server rejects partial MCP configuration", () => {
     () =>
       readDevelopmentMcpDeploymentConfig(
         { MCP_DEVELOPMENT_STDIO: "true" },
-        "C:\\Program Files\\nodejs\\node.exe",
+        process.execPath,
       ),
     /MCP_SERVERS is required/,
   );
@@ -50,7 +51,7 @@ test("agent-server rejects duplicate MCP Server ids", () => {
           MCP_DEVELOPMENT_STDIO: "true",
           MCP_SERVERS: JSON.stringify([productA, productA]),
         },
-        "C:\\Program Files\\nodejs\\node.exe",
+        process.execPath,
       ),
     /Duplicate MCP Server/,
   );
@@ -65,7 +66,7 @@ test("agent-server rejects stdio MCP in production", () => {
           MCP_DEVELOPMENT_STDIO: "true",
           MCP_SERVERS: JSON.stringify([productA]),
         },
-        "C:\\Program Files\\nodejs\\node.exe",
+        process.execPath,
       ),
     /forbidden when NODE_ENV=production/,
   );
@@ -84,7 +85,7 @@ test("agent-server rejects unpinned or malformed approval fields", () => {
             },
           ]),
         },
-        "C:\\Program Files\\nodejs\\node.exe",
+        process.execPath,
       ),
     /contains an unknown field/,
   );

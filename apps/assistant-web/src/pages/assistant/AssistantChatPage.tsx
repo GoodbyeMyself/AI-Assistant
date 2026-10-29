@@ -20,6 +20,7 @@ export function AssistantChatPage({
         transport={chatTransport}
         workspaceClassName="codex-workspace"
         headingTitle={assistantAppName}
+        sidebarHeader={<span title={assistantAppName}>Copilot AI</span>}
         mode="standalone"
       />
     </div>

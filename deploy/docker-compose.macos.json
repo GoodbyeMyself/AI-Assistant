@@ -1,0 +1,134 @@
+{
+  "name": "assistant-agents",
+  "services": {
+    "postgres": {
+      "image": "postgres:17-bookworm",
+      "environment": {
+        "POSTGRES_DB": "assistant",
+        "POSTGRES_USER": "assistant",
+        "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:?Run deploy/initialize-local.ps1 first}"
+      },
+      "ports": [
+        "127.0.0.1:${POSTGRES_LOCAL_PORT:-55432}:5432"
+      ],
+      "volumes": [
+        "postgres-data:/var/lib/postgresql/data",
+        "./docker/postgres/init-test-database.sql:/docker-entrypoint-initdb.d/init-test-database.sql:ro"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U assistant -d assistant"
+        ],
+        "interval": "5s",
+        "timeout": "3s",
+        "retries": 20
+      },
+      "restart": "unless-stopped",
+      "stop_grace_period": "30s",
+      "networks": [
+        "default"
+      ]
+    },
+    "agent-server": {
+      "build": {
+        "context": ".",
+        "dockerfile": "docker/server.Dockerfile"
+      },
+      "image": "assistant-agent-server:${IMAGE_TAG:-local}",
+      "environment": {
+        "ATTACHMENTS_CONFIG_FILE": "/opt/assistant/attachments.json",
+        "DEPLOYMENT_ID": "${DEPLOYMENT_ID:-local}",
+        "MODEL_ENCRYPTION_KEY": "${MODEL_ENCRYPTION_KEY:?Configure a persistent model encryption master key}",
+        "MODEL_NAME": "${MODEL_NAME:-deepseek-chat}",
+        "DEEPSEEK_BASE_URL": "${DEEPSEEK_BASE_URL:-https://api.deepseek.com}",
+        "DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY:-}",
+        "OPENAI_API_KEY": "${OPENAI_API_KEY:-}",
+        "DATABASE_URL": "postgresql://assistant:${POSTGRES_PASSWORD:?Initialize the local environment first}@postgres:5432/assistant",
+        "ASSISTANT_LOCAL_DEMO": "true",
+        "MCP_DELEGATION_SECRET": "${MCP_DELEGATION_SECRET:-}",
+        "MCP_AUDIT_SERVER_ID": "${MCP_AUDIT_SERVER_ID:-}",
+        "MCP_AUDIT_SHARED_SECRET": "${MCP_AUDIT_SHARED_SECRET:-}",
+        "MCP_HTTP_CONFIG_FILE": "/opt/assistant/mcp/servers.json",
+        "MCP_AUTH_PROFILES": "${MCP_AUTH_PROFILES:-[]}",
+        "IDENTITY_HTTP_CONFIG_FILE": "/opt/assistant/identity-http.json",
+        "PLATFORM_EXTENSIONS": "${PLATFORM_EXTENSIONS:?Initialize the approved platform extensions first}"
+      },
+      "volumes": [
+        "attachment-data:/var/lib/assistant/attachments",
+        "./attachments.example.json:/opt/assistant/attachments.json:ro",
+        "./mcp:/opt/assistant/mcp:ro",
+        "./identity-http.local.json:/opt/assistant/identity-http.json:ro"
+      ],
+      "init": true,
+      "restart": "unless-stopped",
+      "depends_on": {
+        "postgres": {
+          "condition": "service_healthy"
+        }
+      },
+      "networks": [
+        "default",
+        "integration"
+      ],
+      "stop_grace_period": "40s",
+      "ports": [
+        "127.0.0.1:3411:3000"
+      ]
+    },
+    "assistant-web": {
+      "build": {
+        "context": ".",
+        "dockerfile": "docker/web.Dockerfile"
+      },
+      "image": "assistant-web:${IMAGE_TAG:-local}",
+      "ports": [
+        "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+      ],
+      "depends_on": {
+        "agent-server": {
+          "condition": "service_healthy"
+        }
+      },
+      "init": true,
+      "restart": "unless-stopped",
+      "networks": [
+        "default"
+      ]
+    },
+    "assistant-embed": {
+      "build": {
+        "context": ".",
+        "dockerfile": "docker/embed.Dockerfile"
+      },
+      "image": "assistant-embed:${IMAGE_TAG:-local}",
+      "environment": {
+        "FRAME_ANCESTORS": "http://127.0.0.1:19001",
+        "ASSISTANT_HOST_ORIGIN": "http://127.0.0.1:19001"
+      },
+      "ports": [
+        "127.0.0.1:5511:8080"
+      ],
+      "depends_on": {
+        "agent-server": {
+          "condition": "service_healthy"
+        }
+      },
+      "init": true,
+      "restart": "unless-stopped",
+      "networks": [
+        "default"
+      ]
+    }
+  },
+  "volumes": {
+    "postgres-data": null,
+    "attachment-data": null
+  },
+  "networks": {
+    "integration": {
+      "external": true,
+      "name": "assistant-integration"
+    }
+  }
+}

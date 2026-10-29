@@ -95,6 +95,7 @@ export function ChatWorkspace({
   headingTitle,
   workspaceClassName,
   sidebarFooter,
+  sidebarHeader,
   layout = "default",
   onHostAction,
 }: {
@@ -105,6 +106,7 @@ export function ChatWorkspace({
   headingTitle?: string;
   workspaceClassName?: string;
   sidebarFooter?: ReactNode;
+  sidebarHeader?: ReactNode;
   layout?: "default" | "panel";
   onHostAction?: (action: HostNavigationAction) => void;
 }) {
@@ -487,8 +489,22 @@ export function ChatWorkspace({
     >
       {panelLayout ? null : (
         <aside className="assistant-conversations" aria-label="会话列表">
+          {sidebarHeader !== undefined && (
+            <>
+              <div className="assistant-sidebar-brand">{sidebarHeader}</div>
+              <Button
+                className="assistant-new-chat"
+                type="text"
+                icon={<PlusOutlined />}
+                disabled={sessionBusy || sessionAction !== undefined}
+                onClick={() => void createSession()}
+              >
+                新聊天
+              </Button>
+            </>
+          )}
           <div className="assistant-sidebar-heading">
-            <span>分析会话</span>
+            <span>{sidebarHeader === undefined ? "分析会话" : "最近会话"}</span>
             <Button
               type="text"
               icon={<PlusOutlined />}
@@ -530,6 +546,9 @@ export function ChatWorkspace({
                 </span>
               </div>
               <div className="assistant-session-actions">
+                {sidebarHeader !== undefined && (
+                  <span className="assistant-mobile-session-list">{sessionListButton}</span>
+                )}
                 <Dropdown
                   trigger={["click"]}
                   placement="bottomRight"
@@ -611,7 +630,7 @@ export function ChatWorkspace({
                     prompts,
                     onPrompt: (value) => void submit(value),
                     welcomeVariant: panelLayout ? "panel" : "independent",
-                    welcomeTitle: "有什么我能帮你的吗？",
+                    welcomeTitle: "携手 Copilot AI，从深度洞察走向高效行动。",
                     ...(panelLayout
                       ? { welcomeDescription: "结合当前页面上下文，快速开始可信分析。" }
                       : useSessionHeader
@@ -639,6 +658,17 @@ export function ChatWorkspace({
                 modelBusy ||
                 (transport.listModels !== undefined && modelsLoaded && models.length === 0) ||
                 sessionAction !== undefined
+              }
+              placeholder={
+                hasPendingApproval
+                  ? "请先完成当前表单或审批"
+                  : modelBusy
+                    ? "正在切换模型，请稍候…"
+                    : transport.listModels !== undefined && modelsLoaded && models.length === 0
+                      ? "请先配置并启用模型"
+                      : sessionAction !== undefined
+                        ? "请先完成当前会话操作"
+                        : "提问或输入 / 使用技能"
               }
               modelSlot={
                 transport.listModels ? (

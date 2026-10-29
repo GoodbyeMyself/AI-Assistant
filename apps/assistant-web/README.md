@@ -5,7 +5,7 @@
 ## 主要内容
 
 - `src/app/App.tsx`：路由表与页面入口组件。
-- `src/layout/`：`ProLayout` 壳层、身份展示与 `Outlet` 上下文。
+- `src/layout/`：桌面式导航轨/内容画布壳层、身份 Popover 与 `Outlet` 上下文；管理页继续复用 Pro Components。
 - `src/pages/`：按功能划分的管理页与智能对话页。
 - `src/config/`：品牌名、导航菜单、本地/外部身份配置。
 - `src/styles/app.css`：Codex 风格 Shell 与浮动输入框样式。

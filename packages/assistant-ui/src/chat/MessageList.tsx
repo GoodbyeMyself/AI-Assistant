@@ -218,7 +218,7 @@ export function MessageList({
     return (
       <AssistantIndependentWelcome
         variant="independent"
-        title={welcomeTitle ?? "有什么我能帮你的吗？"}
+        title={welcomeTitle ?? "携手 Copilot AI，从深度洞察走向高效行动。"}
         description={
           welcomeDescription ?? "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。"
         }
@@ -236,7 +236,7 @@ export function MessageList({
     return (
       <AssistantIndependentWelcome
         variant="panel"
-        title={welcomeTitle ?? "有什么我能帮你的吗？"}
+        title={welcomeTitle ?? "携手 Copilot AI，从深度洞察走向高效行动。"}
         description={welcomeDescription ?? "结合当前页面上下文，快速开始可信分析。"}
         {...(objectName === undefined ? {} : { objectName })}
         prompts={prompts}
@@ -246,7 +246,7 @@ export function MessageList({
   if (messages.length === 0)
     return (
       <AssistantIndependentWelcome
-        title={welcomeTitle ?? "有什么我能帮你的吗？"}
+        title={welcomeTitle ?? "携手 Copilot AI，从深度洞察走向高效行动。"}
         description={
           welcomeDescription ?? "选择业务对象或带上页面上下文后，询问数据质量、趋势或异常。"
         }
