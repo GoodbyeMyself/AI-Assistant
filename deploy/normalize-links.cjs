@@ -22,7 +22,9 @@ visit(root);
 for (const filename of links) {
   const original = fs.readlinkSync(filename).replaceAll("\\", "/");
   let target;
-  if (/^[a-z]:\//i.test(original)) {
+  if (filename === selfLink) {
+    target = root;
+  } else if (/^[a-z]:\//i.test(original)) {
     const marker = "/node_modules/.pnpm/";
     const index = original.indexOf(marker);
     if (index < 0) {
