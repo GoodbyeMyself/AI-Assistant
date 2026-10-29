@@ -2,7 +2,7 @@ import "antd/dist/reset.css";
 import "@assistant/assistant-ui/styles.css";
 import "./styles.css";
 
-import { rawHostContextSchema, type RawHostContext } from "@assistant/context";
+import { defaultDevContext, parseDevContext } from "./dev-context.js";
 import { mountIframeAssistant, type IframeAssistantHost } from "@assistant/iframe-bridge";
 import { ConfigProvider } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,9 +14,7 @@ import { loadToken, saveToken, removeToken, tokenStorageKey } from "./token-stor
 const savedTokenKey = tokenStorageKey(String(import.meta.env["VITE_DEV_HOST_BACKEND"]));
 
 type Connection = { token: string; name: string; isAdmin: boolean; revision: number };
-const initialContext: RawHostContext = {
-  page: { route: "/debug/workspace", title: "本地调试工作区" },
-};
+const initialContext = defaultDevContext;
 
 function DevHost() {
   const [connection, setConnection] = useState<Connection>();
@@ -189,14 +187,20 @@ function DevHost() {
 
   function applyContext() {
     try {
-      const parsed = rawHostContextSchema.parse(JSON.parse(contextText) as unknown);
+      const parsed = parseDevContext(JSON.parse(contextText) as unknown);
       setContext(parsed);
       setContextText(JSON.stringify(parsed, null, 2));
       setError("");
       log("页面 Context 已更新，仅影响后续请求，不改变授权");
-    } catch {
+    } catch (cause) {
       setError(
-        "Context 格式无效，请使用平台支持的 page / object / business / hostActions / metadata 字段。",
+        cause instanceof SyntaxError
+          ? "Context 不是有效 JSON。"
+          : cause instanceof Error && cause.message.startsWith("页面 Context")
+            ? cause.message
+            : cause instanceof Error && cause.message.startsWith("对象 Context")
+              ? cause.message
+              : "Context 格式无效，请使用平台支持的 page / object / business / hostActions / metadata 字段。",
       );
     }
   }

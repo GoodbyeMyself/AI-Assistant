@@ -52,3 +52,9 @@ test("terminal error detail remains available even with no tool activity", () =>
   assert.equal(view.runDetail, "请求失败");
   assert.equal(view.defaultOpen, true);
 });
+
+test("a run without tool events is explicit and never invents tool steps", () => {
+  const view = executionPresentation([run], "success", true);
+  assert.equal(view.label, "分析完成 · 无工具调用记录");
+  assert.deepEqual(view.activity, []);
+});

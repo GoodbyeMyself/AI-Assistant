@@ -895,3 +895,23 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 用户明确要求刷新不再重复粘贴 Token，dev-host 改为 identity 验证成功后保存到当前站点 localStorage，按真实后端完整地址隔离。页面刷新和新标签页读取后重新验证，401/403 删除保存值，未验证前不挂载助手；存储不可用时提示并允许手动连接。
 - 清除会删除本地保存值并卸载当前视图；storage 事件通知同站点其他调试标签页同步清除/重新验证。Token 不进入 URL、Cookie、源码或日志，正式 Web/Embed 身份默认行为不变。此条取代本轮早先“dev-host Token 仅内存”的要求，范围仅为开发调试壳；ADR-010 开发补充同步更新。
 - Node 直接运行专项共 6/6 通过，其中持久化恢复、后端隔离及异常值清除使用内存 Storage 替身，不代表真实浏览器或真实身份验证。pnpm lint/typecheck/build、真实刷新/新标签页/跨页清除待用户执行，未部署。
+## 思考状态动画、对齐与浅灰色调整（2026-10-29）
+
+- 保留 assistant-ui 的 ReasoningTrigger 与官方 tw-shimmer：去掉箭头上边距，统一文字 20px 行高、图标 16px 尺寸与 flex 居中；显式恢复浅灰色 #858b95，避免按钮继承样式覆盖。短中文标签使用窄灰白扫光，运行中图标轻微呼吸，完成后静止，减少动态效果偏好仍禁用动画。
+- 通过已运行的本地 dev-host 加载临时组件状态样例，浏览器实测同一行三项中心坐标相同、颜色 rgb(133,139,149)、运行标签伪元素为 tw-shimmer-translate 且周期 1.28s，完成标签无动画。截图保存在 .data/ui-previews/reasoning-alignment-2026-10-29.png；临时预览源码已清理。该验证不连接模型，不代表真实 Run 验收。
+- 样式监听已生成更新产物，Codex 未执行 pnpm；格式与差异检查已执行，本次 lint/typecheck/build 待用户验证。无权限、协议、Context/Evidence 或 ADR 变化，未部署。
+## 工具调用按官方 Tool 组合调整（2026-10-29，待用户门禁）
+
+- 用户安装 shadcn CodeBlock（首轮配色请求超时、重试成功）后，ExecutionTimeline 的步骤改用官方 Trace + CodeBlock 组合；移除成功勾选和重复状态尾缀，工具标题显示原生工具标识与调用状态，协作任务使用独立图标。运行中只显示状态行，结束后按需折叠元数据，错误默认展开且显示红色。
+- 新增 ToolExecutionStep 与 tool-presentation，仅消费已有公开 executionSteps；CodeBlock 明确标注工具/任务标识，不把元数据冒充工具执行输出，不暴露原始 ToolResult、参数或私有推理。新生成源码适配 NodeNext Button 导入和 Base UI className 类型，无服务端/Context/Evidence 契约变化。
+- 直接 Node 执行工具展示与执行摘要共 10/10 逻辑测试通过。通过本地 dev-host 临时组件样例实测可展开、灰底 rgb(244,244,245)、错误行红色、CodeBlock 自动换行；未连接模型。截图 .data/ui-previews/tool-trace-2026-10-29.png；临时源码已删除。pnpm lint/typecheck/build 和完整 chat-core 专项、真实 Run 验收待用户，未部署。
+## 工具区空状态排查（2026-10-29）
+
+- 用户反馈新提问只显示分析完成。只读统计真实 PostgreSQL assistant.events 的最近 6 次运行：最近 3 次 completed 仅有 run.started / message.delta / run.completed；较早 2 次各有 2 组工具开始/完成和 2 组协作开始/完成。没有读取用户正文、工具参数或凭证。现有 Run 完成 reducer 保留已接收步骤，未发现完成时清空工具列表的逻辑。
+- 无工具活动时摘要明确显示“分析完成 · 无工具调用记录”，展开显示缺少公开调用记录的说明；不再显示只有隐私说明的空列表，不伪造工具调用。不据此断言模型为何未调用工具，真实业务原因需继续结合具体 Run 排查。
+- Node 直接执行摘要与工具展示共 11 项逻辑测试通过；pnpm 门禁未执行，真实会话更新效果待验证。无服务端协议、权限或 ADR 变化，未部署。
+## 本地与部署入口 Context 差异修复（2026-10-29）
+
+- 用户确认悬浮模式异常且部署正常后继续只读比对：近期两边身份指纹、模型配置与 MCP 配置指纹一致；部署样本携带 /workplace 页面，本地样本归一化后仅剩 user/permissions。未读取用户正文、工具参数或凭证。此前事件计数只能证明没有记录到调用，不能排除前端上下文差异。
+- 已定位 dev-host 默认 page 缺少 type；现有 ContextAuthorizer 仅在 raw.page.type 存在时保留 page，而正式宿主包含 business-page。修复 dev-host 默认 Context 为完整 debug-page，并在 Context 编辑时拒绝缺 page.type 或不完整 object.type/rawId 的输入，避免提示应用成功却被服务端丢弃。不修改服务端或伪造业务对象，也不保证调试页面与正式业务页面下模型决策相同。
+- Node 直接运行 dev-host 9/9 测试通过，其中以构建好的既有服务端 ContextAuthorizer 验证默认页面归一化后保留路由；属于本地逻辑/Mock 主体验证，不是模型/MCP 集成成功。需刷新 dev-host 加载新的默认上下文，再以匹配的真实 Context 和新会话复验；pnpm 门禁待用户，未部署。平台 Context/Evidence/权限契约不变。

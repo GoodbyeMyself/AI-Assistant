@@ -93,14 +93,44 @@
   margin-bottom: 0;
 }
 .assistant-ai-elements [data-slot="reasoning-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   max-width: 100%;
+  min-height: 28px;
+  line-height: 20px;
+  color: var(--muted-foreground);
 }
 .assistant-ai-elements [data-slot="reasoning-trigger-label"] {
-  line-height: 1.5;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
+.assistant-ai-elements [data-slot="reasoning-trigger-icon"],
+.assistant-ai-elements [data-slot="reasoning-trigger-chevron"] {
+  display: block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+/* Preserve the official shimmer with a narrow sweep for short Chinese labels. */
+.assistant-ai-elements
+  [data-slot="reasoning-trigger"][data-active="true"]
+  [data-slot="reasoning-trigger-label"] {
+  --shimmer-track-width: 3em;
+  --shimmer-track-height: 20px;
+  --shimmer-spread: 24px;
+  --shimmer-angle: 0deg;
+  --shimmer-duration: 1100;
+  --shimmer-repeat-delay: 180;
+  --shimmer-color: #d4d4d8;
+}
 .assistant-ai-elements [data-slot="trace-collapsible-trigger"] {
-  min-height: 32px;
+  min-height: 28px;
+  color: var(--muted-foreground);
+}
+.assistant-execution [data-slot="code-block-content"] {
+  margin: 0;
 }
 .assistant-ai-elements button:focus-visible {
   outline: 2px solid var(--ring);

@@ -421,6 +421,7 @@
   font-size: 11px;
 }
 .assistant-execution {
+  --muted-foreground: #858b95;
   width: 100%;
   min-width: 0;
 }

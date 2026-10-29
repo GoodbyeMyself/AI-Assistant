@@ -1,19 +1,10 @@
-import { CheckIcon, CircleAlertIcon, LoaderCircleIcon, PauseIcon, WrenchIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { PublicExecutionStep } from "../chat/types.js";
 import { ReasoningContent, ReasoningRoot, ReasoningTrigger } from "../components/reasoning.js";
 import { ThinkingIndicator } from "../components/thinking-indicator.js";
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceDescription,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "../components/ui/trace.js";
+import { Trace } from "../components/ui/trace.js";
+import { ToolExecutionStep } from "./ToolExecutionStep.js";
 import { executionPresentation } from "./presentation.js";
 
 export function ExecutionTimeline({
@@ -47,59 +38,17 @@ export function ExecutionTimeline({
               />
             ) : null}
             <Trace>
-              {view.activity.map((step) => {
-                const active = view.running && step.status === "loading";
-                const traceStatus =
-                  step.status === "error"
-                    ? ("error" as const)
-                    : step.status === "pending" || (!view.running && step.status === "loading")
-                      ? ("pending" as const)
-                      : active
-                        ? ("running" as const)
-                        : undefined;
-                const stateLabel =
-                  step.status === "success"
-                    ? "已完成"
-                    : step.status === "error"
-                      ? "失败"
-                      : step.status === "pending"
-                        ? "待处理"
-                        : active
-                          ? "进行中"
-                          : "状态未确认";
-                const line = (
-                  <TraceLine {...(traceStatus === undefined ? {} : { status: traceStatus })}>
-                    <TraceIcon>
-                      {active ? (
-                        <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" />
-                      ) : step.status === "success" ? (
-                        <CheckIcon />
-                      ) : step.status === "error" ? (
-                        <CircleAlertIcon />
-                      ) : step.status === "pending" ? (
-                        <PauseIcon />
-                      ) : (
-                        <WrenchIcon />
-                      )}
-                    </TraceIcon>
-                    <TraceTitle>{step.title}</TraceTitle>
-                    <TraceDescription>{stateLabel}</TraceDescription>
-                  </TraceLine>
-                );
-                return step.detail ? (
-                  <TraceCollapsible key={step.key}>
-                    <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-                    <TraceCollapsibleContent keepMounted>
-                      <p className="assistant-execution-detail">{step.detail}</p>
-                    </TraceCollapsibleContent>
-                  </TraceCollapsible>
-                ) : (
-                  <div key={step.key}>{line}</div>
-                );
-              })}
+              {view.activity.map((step) => (
+                <ToolExecutionStep key={step.key} step={step} running={view.running} />
+              ))}
             </Trace>
+            {view.activity.length === 0 && !view.running ? (
+              <p className="assistant-execution-detail">本次运行未收到公开的工具或协作调用记录。</p>
+            ) : null}
             {view.runDetail ? <p className="assistant-execution-detail">{view.runDetail}</p> : null}
-            <span className="assistant-private-note">仅展示公开的工具与协作状态</span>
+            {view.activity.length > 0 ? (
+              <span className="assistant-private-note">仅展示公开的工具与协作状态</span>
+            ) : null}
           </div>
         </ReasoningContent>
       </ReasoningRoot>

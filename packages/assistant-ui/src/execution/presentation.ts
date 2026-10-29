@@ -26,7 +26,7 @@ export function executionPresentation(
               ? "执行已结束，部分步骤状态未确认"
               : activity.length > 0
                 ? `已完成 ${complete} 个步骤`
-                : "分析完成";
+                : "分析完成 · 无工具调用记录";
   return {
     running,
     activity,
