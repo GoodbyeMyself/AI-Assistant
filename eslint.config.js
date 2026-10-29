@@ -14,7 +14,7 @@ export default tseslint.config(
       "源码 Deep agents/**",
       "deploy/out/**",
       "deploy/.pack-tmp/**",
-      ".data/deployment-backups/**",
+      ".data/**",
       "templates/plugin-bundle-v2/**",
     ],
   },

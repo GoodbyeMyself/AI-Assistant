@@ -6,6 +6,7 @@ import { Avatar, Space } from "antd";
 
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
 import { MessageAttachments } from "./MessageAttachments.js";
+import { useAnswerPresentation } from "./useAnswerPresentation.js";
 import { useState } from "react";
 
 import { EvidencePanel } from "../evidence/EvidencePanel.js";
@@ -92,13 +93,14 @@ function AssistantMessageBody({
   onHostAction?: (action: HostNavigationAction) => void;
   compactEvidenceOverlay?: boolean;
 }) {
-  const answerText = message.content.trim();
+  const presentation = useAnswerPresentation(message.content, message.status);
+  const answerText = presentation.text.trim();
   const isStreaming = message.status === "loading";
-  const showStructuredResults = !isStreaming;
+  const showStructuredResults = !isStreaming && !presentation.presenting;
 
   return (
     <Space orientation="vertical" size={12} className="assistant-message-content">
-      {isStreaming ? (
+      {isStreaming && answerText.length === 0 ? (
         <Think
           className="assistant-think"
           title="思考中"
@@ -113,8 +115,8 @@ function AssistantMessageBody({
       ) : null}
       <ExecutionTimeline steps={message.executionSteps} status={message.status} />
       <EvidencePanel
-        answer={message.content}
-        streaming={isStreaming}
+        answer={presentation.text}
+        streaming={isStreaming || presentation.presenting}
         referenceIds={message.evidenceIds}
         transport={transport}
         {...(compactEvidenceOverlay ? { compactOverlay: true } : {})}
