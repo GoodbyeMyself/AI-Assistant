@@ -128,7 +128,7 @@ test("unapproved or inconsistent remote tools are never exposed", async () => {
   );
 });
 
-test("approved MCP Tools become LangChain Tools and return only structured content", async () => {
+test("approved MCP read Tools provide a platform citation alongside the original structured content", async () => {
   const client = fakeClient();
   const candidates = await discoverMcpTools(client, { serverId: "demo-a" });
   const candidate = candidates[0];
@@ -143,7 +143,9 @@ test("approved MCP Tools become LangChain Tools and return only structured conte
   ]);
   const tools = createMcpLangChainTools({ client, approvedTools: snapshot.approved });
   assert.equal(tools[0]?.name, "mcp_demo-a_quality_trend");
-  assert.deepEqual(await tools[0]?.invoke({ tableId: "orders" }), { status: "success" });
+  const output = await tools[0]?.invoke({ tableId: "orders" });
+  assert.match(output, /\[\[evidence:mcp_[a-f0-9-]+\]\]/);
+  assert.deepEqual(JSON.parse(output.split("\n").at(-1)), { status: "success" });
   assert.equal(client.calls.length, 1);
   assert.equal(client.calls[0]?.params.name, "quality_trend");
   assert.deepEqual(client.calls[0]?.params.arguments, { tableId: "orders" });

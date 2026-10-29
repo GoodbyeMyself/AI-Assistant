@@ -136,7 +136,9 @@ test("public and bearer MCP connections isolate transport credentials and revali
           runId: randomUUID(),
           sessionId: randomUUID(),
         };
-        assert.deepEqual(await runtime.tools[0].invoke({}, { context }), { ok: true });
+        const output = await runtime.tools[0].invoke({}, { context });
+        assert.match(output, /\[\[evidence:mcp_[a-f0-9-]+\]\]/);
+        assert.deepEqual(JSON.parse(output.split("\n").at(-1)), { ok: true });
         assert.ok(received.some((item) => item.method === "tools/call"));
         assert.ok(
           received.every(
@@ -257,12 +259,13 @@ test("HTTP MCP uses signed per-principal requests, rechecks Schema and never fol
         runId: randomUUID(),
         sessionId: randomUUID(),
       };
-      assert.equal((await runtime.tools[0].invoke({}, { context })).status, "success");
-      assert.equal(
-        (await runtime.tools[0].invoke({}, { context: { ...context, principalId: "user-two" } }))
-          .status,
-        "success",
+      const first = await runtime.tools[0].invoke({}, { context });
+      assert.equal(JSON.parse(first.split("\n").at(-1)).status, "success");
+      const second = await runtime.tools[0].invoke(
+        {},
+        { context: { ...context, principalId: "user-two" } },
       );
+      assert.equal(JSON.parse(second.split("\n").at(-1)).status, "success");
       assert.deepEqual(
         calls.map((call) => call.claims.sub),
         ["user-one", "user-two"],

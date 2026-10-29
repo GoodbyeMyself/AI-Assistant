@@ -41,7 +41,8 @@ export function MessageAttachments({
               setSections([]);
               setError("");
               setBusy(true);
-              void transport.attachmentText!(sessionId, file.id)
+              void transport
+                .attachmentText(sessionId, file.id)
                 .then((result) => setSections(result.sections))
                 .catch(() => setError("附件不可用、已过期或无权访问。"))
                 .finally(() => setBusy(false));

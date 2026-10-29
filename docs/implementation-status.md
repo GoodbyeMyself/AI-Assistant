@@ -699,7 +699,6 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 实际命令：宿主node --test测试7/7，Govern typecheck/build，平台pnpm typecheck（含build）与lint，以及Embed独立typecheck/build均通过。更新Embed与业务Web两个镜像；HTTP确认入口脚本MIME、HTML配置、Loader导出和部署健康检查通过。本轮未重跑平台全量test，服务端与MCP未改。
 - 浏览器：真实退出和验证码重新登录后助手恢复且仅一个入口；SPA切页保持同一iframe，按钮跳转成功。新会话Run `ab225a4c-5166-4674-8b92-c933204a89fa`完成真实元数据任务查询并生成导航视图，实际跳转`/data-governance/metadata-collection`；事件包含两个tool.completed、view.created、run.completed。详细接入和更新方法见Demo仓product-a/deploy/README.md。
 
-
 ## 动态模型管理与会话切换（2026-10-25，ADR-046）
 
 用户确认实施数据库模型管理、DeepSeek/通义千问支持、Web/Embed 会话选择。新增模型注册表、AES-GCM 密钥加密、管理员 CRUD（以停用替代删除）、真实工具调用连接测试；模型配置进入数据库，环境仅保留稳定加密主密钥。既有 DeepSeek 配置仅首次导入。复用官方 Deep Agents，每 Run 固定模型配置版本、共享既有检查点；活动/待确认会话禁止切换，所引用模型禁止编辑，普通用户不获密钥或管理权限。
@@ -708,7 +707,6 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 
 动态模型管理最终验证：构建、类型检查、Lint、105 项自动测试通过；平台 4 服务健康，模型页面保存与刷新持久化、DeepSeek 真实工具调用、MCP 数据源查询、Evidence 当前身份核验和双端选择器通过。首次真实调用的外部连接失败如实记录于验收，不计为成功。千问真实调用待有效 Key。生产注册表只传主密钥、不传模型环境变量仍可加载 default@2。详见 docs/acceptance/evolution/dynamic-model-management-2026-10-25.md。
 
-
 ## Token 用量多维统计（2026-10-25，ADR-047）
 
 用户确认实施并明确授权本次检查、构建、打包和部署。范围为平台真实用量采集、PostgreSQL 幂等调用记录、按当前租户/本人隔离的统计接口与 Token 用量页。通过官方继承回调覆盖主会话、工具前后、子任务和上下文摘要；连接测试也计入并标记来源。按日/周/月、模型、用户筛选，含分页调用明细。忽略估算，缺失用量单列未知，不补造历史或计算费用。
@@ -716,12 +714,14 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 已完成 10 项专项验证，包含真实官方 Deep Agents + Mock 模型的工具、子任务和摘要路径；4 项真实 PostgreSQL 测试通过，新增统计 SQL 与内存口径一致、分页/隔离/参数化/遗留 running 恢复验证。已备份当前生产数据库；全量门禁、部署和浏览器真实模型验收进行中，结果以本次验收文件为准。
 
 2026-10-26 Token 统计发布验收完成：116 项自动测试、Lint、构建、类型检查及平台四服务健康检查通过。浏览器真实 DeepSeek 连接测试与 MCP 查询产生 4 条记录，3 次已知共 15,756 Token，1 次连接失败未知如实保留；数据库和页面汇总、模型/用户/来源筛选与日周月口径一致，重复刷新无重复计数。新入口 /token-usage 已发布，普通用户/租户隔离由 HTTP 和真实 PostgreSQL 测试验证。千问真实调用仍待有效 Key。详见 docs/acceptance/evolution/token-usage-2026-10-26.md。
+
 ## 新会话默认标题与上下文修复（2026-10-26，ADR-048）
 
 - Shared Chat Core 新建会话标题由硬编码“数据质量分析”改为“新会话”；创建请求仍只传标题和模式，不携带 Context，不复用旧 Thread 或消息。按会话 ID 重建 Composer，清空草稿与分析模板选择。
 - 独立 Web 使用 standalone 模式，不再注入演示身份关联的默认业务对象或虚拟页面。无显式上下文时允许提问，发送消息创建空 Raw Context 的服务端快照；共享组件不再补入 data-governance/quality 业务默认值。
 - 嵌入助手仍在发送消息时获取宿主明确提供的最新 Context，以保留页面感知和导航动作；新建会话本身不创建 ContextSnapshot 或 Run。权限、MCP 批准和 Evidence 当前主体重新鉴权保持原服务端规则。
 - 已检查源码调用链和 git diff --check；未执行 pnpm、自动测试、Lint、类型检查或构建，未部署，真实浏览器验证待用户执行。旧会话标题不批量修改。
+
 ## A2UI 受控表单（2026-10-26，ADR-049）
 
 - 实现 A2UI v0.9 + 固定自有 Catalog 的原生 Ant Design 表单 Renderer，两种 Shell 共用；支持扁平字符串、数字、整数、布尔、字符串枚举及长度/范围校验，不支持任意脚本或完整 Basic Catalog。
@@ -730,11 +730,13 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - Product A MCP 独立为 create_data_source 声明表单与中文标签；需重新构建、发现并批准变化的 Schema。没有更新生产批准、发布产物或部署。
 - 新增 `test:a2ui`、PostgreSQL 持久化用例及 MCP tools/list 声明测试。三个相关测试脚本的 `node --check` 和两个仓库 `git diff --check` 已通过；这些只是静态语法/差异检查。全部运行测试、Lint、类型检查、构建、真实模型与双端浏览器验收尚未执行，不能记作通过。新 workspace 依赖及 lockfile 待用户 `pnpm install`。
 - 实施范围、限制、验证命令见 [A2UI 受控表单](architecture-v2.0/24-A2UI受控表单.md)。
+
 ## A2UI 嵌入表单提交修复（2026-10-26，ADR-049 补充）
 
 - 用户真实浏览器报告 sandbox 未授权 allow-forms，原生 submit 被阻止。共享 A2uiFormCard 改为 Ant Design Form 的 div 容器和普通按钮，通过 form.submit() 执行字段校验、onFinish 和现有受控 resume API；普通输入框回车沿用同一路径，输入法组字、下拉选择和多行文本不触发提交。
 - iframe 继续仅允许 allow-scripts/allow-same-origin，不扩大 sandbox 权限，不改变服务端字段校验、审批或 MCP 写证明。独立 Web 与 Embed 共用修复。
 - 新增 SSR 回归用例，验证保留可访问表单语义、字段及按钮，同时不存在原生 form/submit。静态检查结果见本次报告；运行回归、Lint、typecheck/build 及更新部署后的真实点击仍待用户验证，未执行 pnpm。
+
 ## A2UI 写入完成后回答阶段修复（2026-10-26，ADR-049 补充）
 
 - 用户真实操作的最终 Run `e984ab9f-9e85-441f-a651-1834235b3a18` 已完成 create_data_source 工具调用；Checkpoint 有包含业务结果的 ToolMessage，但最后模型仍回答“表单已经打开，请填写”。该记录是已完成后的回答错误，不能通过再次写入修正文案。
@@ -831,3 +833,29 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 ## 后续待完善：OCR 与扫描文档支持（2026-10-27）
 
 用户明确要求记录 OCR 缺失并在后续完善。当前无 OCR，图片文字、扫描 PDF 不能识别；后续需覆盖中文/英文图片、扫描及混合 PDF，保留来源定位，沿用鉴权、私有存储与敏感检查，并对识别质量、资源预算和失败状态进行验收。详细待办已加入 docs/architecture-v2.0/25-会话附件上传与文档问答.md。本轮仅更新文档，未实施 OCR、未扩展上传白名单、未部署。
+
+## MCP 正文来源引用（2026-10-28，运行门禁待用户验证）
+
+- 成功的已批准 read 工具先生成现有 Evidence，再在模型可见结果中附上 [[evidence:mcp_UUID]] 引用标记；artifact 使用同一记录并继续绑定 Run。保留原始脱敏业务 JSON，不修改业务 MCP Schema、工具批准或输出摘要计算。
+- 模型规则要求在事实后原样引用；服务端发布前剔除不属于当前 Run 来源集合的标记，不能靠正文创建 Evidence。不保证模型一定逐句引用或语义推理正确；缺少正文标记时保留原来源列表。
+- Shared Chat Core 通过已安装 XMarkdown 2.9.0 的 Marked inline extension 与 components 渲染键盘可操作的小编号，同一消息同一来源编号一致，表格内可用；代码、链接和普通 [1] 不转换，流式半截标记暂不显示。点击复用现有 resolveEvidence、当前身份重查、批准/Schema/摘要核验及 Web/Embed 抽屉；复制回答将有效标记显示为 [n]。
+- 消息、REST、SSE 和数据库结构不变；旧消息不补造引用，不修改原数据或历史记录。附件仍沿用文件名/页码/段落标注，不能冒充 MCP 已核验来源。参考 ADR-043 补充。
+- 新增 Markdown 边界用例，扩充官方 ToolNode + Mock MCP 的标记/artifact/持久消息一致性，以及服务端跨 Run/伪造引用用例；纳入现有 test:ag-ui-chat-core、test:mcp-1、test:runtime-policy。未运行任何 pnpm 命令，测试、lint、typecheck/build、真实模型及双端浏览器均待用户验证；未构建或部署。
+
+- 本轮静态检查：7 个变更/新增 TypeScript 文件仅语法解析 0 错误；7 个变更/新增测试脚本 node --check 通过；已运行 Prettier 和 git diff --check。上述不包含类型、依赖执行、测试用例或真实模型/浏览器验证。
+
+- 用户执行 pnpm typecheck 在 assistant-ui 构建失败：TS4111 索引签名访问和 XMarkdown 内部 marked 与主仓 marked 类型不兼容。已将引用扩展返回类型改为 NonNullable<XMarkdownProps["config"]>、token 使用下标访问；测试解析器从 XMarkdown 自身依赖解析，避免测试与实际运行版本不一致。Prettier、脚本语法及差异检查通过；修复后 typecheck（含 build）、lint 和测试待用户重跑，Codex 未执行 pnpm。
+
+- 用户执行 pnpm lint 报告 17 项错误：16 项来自 .data/deployment-backups 下的归档校验脚本，1 项为 MessageAttachments 已经守卫收窄后的多余非空断言。ESLint 仅增加部署备份目录忽略，不放宽源码规则；移除 attachmentText! 的非空断言，保留原存在性检查。修复后 lint、typecheck（含 build）和测试待用户重跑，未执行 pnpm。
+
+- 用户确认本轮修复后 pnpm typecheck、pnpm lint 均通过；typecheck 脚本包含 pnpm build，因此该轮构建同时通过。结果来自用户实际执行反馈，Codex 未独立复跑。MCP 正文引用的 test:mcp-1、test:mcp-http、test:runtime-policy、test:ag-ui-chat-core，以及真实模型和 Web/Embed 点击/历史恢复验收仍待完成；未部署本轮引用变更。
+
+- 用户执行 test:ag-ui-chat-core：10 项中 9 通过，链接标签内引用边界用例失败。核对已安装 marked 源码，双中括号引用嵌入链接标签可能超出其嵌套括号语法，回退为普通文本，单靠 lexer.state.inLink 无法识别。引用 tokenizer 增加已解析文本的未闭合方括号检查，保守避免标签内转换；扩充强调标签、链接/数组闭合后后续引用不受影响用例。保留原失败断言；格式、测试脚本语法与差异检查通过，修复后 typecheck/lint/test:ag-ui-chat-core 待用户重跑，未执行 pnpm。
+
+- 用户确认链接边界修复后本轮 pnpm typecheck（含 build）、pnpm lint、pnpm test:ag-ui-chat-core 全部通过。结果来自用户实际执行反馈，Codex 未独立复跑；未推测修复后的测试数量。此前建议的 test:mcp-1、test:mcp-http、test:runtime-policy 尚未收到通过反馈，继续待验证；真实模型、Web/Embed 点击与历史恢复验收及本轮部署仍待完成。
+
+- 用户进一步确认 pnpm test:mcp-1、pnpm test:mcp-http、pnpm test:runtime-policy 全部通过；结合此前 typecheck（含 build）、lint、test:ag-ui-chat-core 的通过反馈，本阶段要求的自动化命令门禁全部通过。结果来自用户实际执行反馈，Codex 未独立复跑，不推测测试数量，也不将 Mock MCP 用例视为真实业务/模型验收。真实模型引用覆盖、独立 Web 与嵌入助手编号点击/键盘/历史恢复验收，以及本轮引用变更部署仍待完成；本阶段不自动推进部署。
+
+- 正文来源引用已于 2026-10-28 部署：用户明确授权 Codex 本次直接执行 pnpm，pnpm pack:local 和平台 Compose 更新成功。数据库、附件卷、配置和旧镜像均已备份；部署健康、双端实际资源摘要一致、引用实现存在、来源/会话未认证 401、历史 Run 数量保留检查通过。真实模型和双端交互验收由用户后续执行，未代办或宣称通过；业务系统与 MCP 未更新。详见 docs/acceptance/evolution/inline-citations-deployment-2026-10-28.md。
+
+- 正文来源编号对齐调整（2026-10-29）：根据用户真实截图，将共享 .assistant-inline-citation 的 vertical-align 从 super 改为 middle，使编号与所在行正文垂直居中，保留原大小、颜色及点击核验。仅 CSS 展示变更，无权限/契约/ADR 变更；差异检查通过，未运行 pnpm，未重新构建或部署，双端显示待验证。

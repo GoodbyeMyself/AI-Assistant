@@ -39,10 +39,16 @@ export function validateAnswer(
 ): ValidatedAnswer {
   const text = input.text.trim();
   if (text.length === 0) throw new AnswerValidationError("ANSWER_EMPTY");
-  if (text.length > policy.maxAnswerCharacters)
-    throw new AnswerValidationError("ANSWER_TOO_LARGE");
+  if (text.length > policy.maxAnswerCharacters) throw new AnswerValidationError("ANSWER_TOO_LARGE");
 
   const evidenceRefs = [...new Set(input.evidenceRefs)];
+  // A model-written marker never creates provenance or grants access. Historical
+  // and fabricated references are removed from the released answer.
+  const citedText = text.replace(
+    /\[\[evidence:([^\]\r\n]*)\]\]/g,
+    (marker: string, referenceId: string) => (evidenceRefs.includes(referenceId) ? marker : ""),
+  );
+  if (citedText.trim().length === 0) throw new AnswerValidationError("ANSWER_EMPTY");
   try {
     for (const referenceId of evidenceRefs) validateEvidenceRef(referenceId);
   } catch {
@@ -52,16 +58,12 @@ export function validateAnswer(
   const hasBusinessResult = input.capabilityStatuses.some(
     (status) => status === "success" || status === "partial",
   );
-  if (
-    policy.requireEvidenceForBusinessResults &&
-    hasBusinessResult &&
-    evidenceRefs.length === 0
-  )
+  if (policy.requireEvidenceForBusinessResults && hasBusinessResult && evidenceRefs.length === 0)
     throw new AnswerValidationError("EVIDENCE_REQUIRED");
 
   const partial = input.capabilityStatuses.includes("partial");
   const releasedText =
-    partial && policy.appendPartialDisclosure ? `${text}\n\n${PARTIAL_DISCLOSURE}` : text;
+    partial && policy.appendPartialDisclosure ? `${citedText}\n\n${PARTIAL_DISCLOSURE}` : citedText;
   if (releasedText.length > policy.maxAnswerCharacters)
     throw new AnswerValidationError("ANSWER_TOO_LARGE");
 

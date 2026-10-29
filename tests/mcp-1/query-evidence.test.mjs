@@ -66,6 +66,9 @@ async function fixture(result = { items: [{ id: 1, name: "Visible record" }], to
         tool_calls: [{ name: tools[0].name, args: {}, id: "query-1", type: "tool_call" }],
       });
       const output = await new ToolNode(tools).invoke({ messages: [call] }, config);
+      const reference =
+        output.messages[0].artifact[MCP_QUERY_EVIDENCE_ARTIFACT].evidence.referenceId;
+      assert.ok(output.messages[0].content.includes(`[[evidence:${reference}]]`));
       return (async function* () {
         yield [[], [call]];
         const original = output.messages[0];
@@ -86,7 +89,7 @@ async function fixture(result = { items: [{ id: 1, name: "Visible record" }], to
           ],
         ];
         yield [[], [output.messages[0]]];
-        yield [[], [new AIMessage("查询返回 1 条记录。")]];
+        yield [[], [new AIMessage(`查询返回 1 条记录。[[evidence:${reference}]]`)]];
       })();
     },
   };
@@ -145,6 +148,7 @@ test("actual ToolNode artifact produces run-bound provenance and reauthorizes re
   const answer = f.store.listMessages(f.session.id, principal).at(-1);
   assert.equal(answer.evidenceRefs.length, 1);
   const reference = answer.evidenceRefs[0];
+  assert.ok(answer.content.includes(`[[evidence:${reference}]]`));
   const evidence = await f.service.resolveEvidence(reference, principal);
   assert.equal(evidence.execution.serverId, "system-a");
   assert.equal(evidence.verification, "matched");

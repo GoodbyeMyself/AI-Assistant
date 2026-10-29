@@ -46,8 +46,9 @@ test("one agent-server composition mounts and calls multiple approved MCP Server
       const tool = runtime.tools.find((candidate) => candidate.name === expectedName);
       assert.ok(tool, `Expected mounted Tool '${expectedName}'.`);
       const result = await tool.invoke(server.toolArguments);
-      assert.equal(typeof result, "object");
-      assert.notEqual(result, null);
+      const payload = typeof result === "string" ? JSON.parse(result.split("\n").at(-1)) : result;
+      assert.equal(typeof payload, "object");
+      assert.notEqual(payload, null);
     }
   } finally {
     await runtime.close();

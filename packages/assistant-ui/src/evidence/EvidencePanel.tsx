@@ -18,6 +18,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
+import { SafeContent } from "../view/SafeContent.js";
 
 const EVIDENCE_DRAWER_BODY_CLASS = "assistant-evidence-drawer-active";
 
@@ -25,11 +26,15 @@ export function EvidencePanel({
   referenceIds,
   transport,
   compactOverlay = false,
+  answer,
+  streaming = false,
 }: {
   referenceIds: readonly string[];
   transport: ChatAgentPort<AgUiEvent>;
   /** 嵌入浮层：更高遮罩、略增高底部抽屉，避免与宿主顶栏桥接按钮抢右上角 */
   compactOverlay?: boolean;
+  answer?: string;
+  streaming?: boolean;
 }) {
   const [selected, setSelected] = useState<string>();
   const [evidence, setEvidence] = useState<EvidenceDto>();
@@ -44,8 +49,8 @@ export function EvidencePanel({
     };
   }, [drawerOpen]);
 
-  if (referenceIds.length === 0) return null;
   const open = (referenceId: string) => {
+    if (!referenceIds.includes(referenceId)) return;
     const sequence = ++request.current;
     setSelected(referenceId);
     setEvidence(undefined);
@@ -70,18 +75,28 @@ export function EvidencePanel({
 
   return (
     <>
-      <Card size="small" title={`数据来源 · ${referenceIds.length} 条查询依据`}>
-        <Space orientation="vertical" style={{ width: "100%" }}>
-          <Typography.Text type="secondary">
-            来源由服务端查询记录生成；模型分析请结合数据核对。
-          </Typography.Text>
-          {referenceIds.map((referenceId, index) => (
-            <Button key={referenceId} block onClick={() => open(referenceId)}>
-              来源 {index + 1} · 查看查询依据
-            </Button>
-          ))}
-        </Space>
-      </Card>
+      {answer && (
+        <SafeContent
+          content={answer}
+          streaming={streaming}
+          referenceIds={referenceIds}
+          onOpenEvidence={open}
+        />
+      )}
+      {referenceIds.length > 0 && !streaming && (
+        <Card size="small" title={`数据来源 · ${referenceIds.length} 条查询依据`}>
+          <Space orientation="vertical" style={{ width: "100%" }}>
+            <Typography.Text type="secondary">
+              来源由服务端查询记录生成；模型分析请结合数据核对。
+            </Typography.Text>
+            {referenceIds.map((referenceId, index) => (
+              <Button key={referenceId} block onClick={() => open(referenceId)}>
+                来源 {index + 1} · 查看查询依据
+              </Button>
+            ))}
+          </Space>
+        </Card>
+      )}
       <Drawer
         title="数据来源核验"
         open={drawerOpen}

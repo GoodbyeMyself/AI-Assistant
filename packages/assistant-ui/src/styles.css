@@ -959,3 +959,30 @@ body.assistant-evidence-drawer-active #root {
   outline: none !important;
   box-shadow: none !important;
 }
+.assistant-inline-citation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-inline: 3px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: #e6f4ff;
+  color: #0958d9;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.assistant-inline-citation:hover {
+  background: #bae0ff;
+}
+
+.assistant-inline-citation:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}

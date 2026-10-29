@@ -7,17 +7,19 @@ import {
   defaultAgentRuntimePolicy,
   resolveAgentRuntimePolicy,
 } from "../../packages/agent-runtime/dist/index.js";
-import {
-  AnswerValidationError,
-  validateAnswer,
-} from "../../apps/agent-server/dist/index.js";
+import { AnswerValidationError, validateAnswer } from "../../apps/agent-server/dist/index.js";
 
 test("builds one summarizer and independent tool/model call guards", () => {
   const middleware = createRuntimePolicyMiddleware({}, defaultAgentRuntimePolicy);
 
   assert.deepEqual(
     middleware.map((entry) => entry.name),
-    ["SensitiveDataGuard", "SummarizationMiddleware", "ToolCallLimitMiddleware", "ModelCallLimitMiddleware"],
+    [
+      "SensitiveDataGuard",
+      "SummarizationMiddleware",
+      "ToolCallLimitMiddleware",
+      "ModelCallLimitMiddleware",
+    ],
   );
 });
 
@@ -26,14 +28,23 @@ test("model guard rejects sensitive history before invocation and generated tool
   const phone = ["138", "0000", "0000"].join("");
   assert.throws(() => guard.beforeModel({ messages: [new HumanMessage(phone)] }));
   let invoked = false;
-  await assert.rejects(guard.wrapModelCall({ messages: [new HumanMessage(phone)] }, async () => {
-    invoked = true;
-    return new AIMessage("ok");
-  }));
+  await assert.rejects(
+    guard.wrapModelCall({ messages: [new HumanMessage(phone)] }, async () => {
+      invoked = true;
+      return new AIMessage("ok");
+    }),
+  );
   assert.equal(invoked, false);
-  await assert.rejects(guard.wrapModelCall({ messages: [new HumanMessage("query")] }, async () =>
-    new AIMessage({ content: "", tool_calls: [{ id: "call", name: "query", args: { phone }, type: "tool_call" }] }),
-  ));
+  await assert.rejects(
+    guard.wrapModelCall(
+      { messages: [new HumanMessage("query")] },
+      async () =>
+        new AIMessage({
+          content: "",
+          tool_calls: [{ id: "call", name: "query", args: { phone }, type: "tool_call" }],
+        }),
+    ),
+  );
 });
 
 test("resolves one immutable runtime policy with governed defaults", () => {
@@ -120,4 +131,18 @@ test("adds a server-controlled disclosure to partial results", () => {
 
   assert.equal(answer.partial, true);
   assert.match(answer.text, /Data limitation \/ 数据限制/);
+});
+
+test("answer citations cannot create evidence or reference another run", () => {
+  const answer = validateAnswer(
+    {
+      text: "事实[[evidence:mcp_current]]；旧记录[[evidence:mcp_previous]]；伪造[[evidence:made-up]]。",
+      evidenceRefs: ["mcp_current"],
+      capabilityStatuses: ["success"],
+    },
+    defaultAgentRuntimePolicy.answerValidation,
+    () => undefined,
+  );
+  assert.equal(answer.text, "事实[[evidence:mcp_current]]；旧记录；伪造。");
+  assert.deepEqual(answer.evidenceRefs, ["mcp_current"]);
 });

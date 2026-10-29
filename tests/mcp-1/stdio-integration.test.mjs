@@ -59,8 +59,9 @@ test("agent-server composition discovers, approves, mounts and calls the externa
     const tool = runtime.tools.find((candidate) => candidate.name === modelToolName);
     assert.ok(tool, `Expected mounted Tool '${modelToolName}'.`);
     const result = await tool.invoke(toolArguments);
-    assert.equal(typeof result, "object");
-    assert.notEqual(result, null);
+    const payload = typeof result === "string" ? JSON.parse(result.split("\n").at(-1)) : result;
+    assert.equal(typeof payload, "object");
+    assert.notEqual(payload, null);
   } finally {
     await runtime.close();
   }

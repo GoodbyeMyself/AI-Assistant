@@ -1,11 +1,56 @@
-import { XMarkdown } from "@ant-design/x-markdown";
+import { XMarkdown, type ComponentProps } from "@ant-design/x-markdown";
+import { useMemo } from "react";
+import { citationMarkdown } from "../evidence/citation-markdown.js";
 
-export function SafeContent({ content, streaming = false }: { content: string; streaming?: boolean }) {
+const NO_REFERENCES: readonly string[] = [];
+
+export function SafeContent({
+  content,
+  streaming = false,
+  referenceIds = NO_REFERENCES,
+  onOpenEvidence,
+}: {
+  content: string;
+  streaming?: boolean;
+  referenceIds?: readonly string[];
+  onOpenEvidence?: (referenceId: string) => void;
+}) {
+  const config = useMemo(
+    () => citationMarkdown(referenceIds, streaming),
+    [referenceIds, streaming],
+  );
+  const components = useMemo(
+    () => ({
+      "assistant-evidence": (props: ComponentProps) => {
+        const rawIndex: unknown = (props as ComponentProps<{ "data-index"?: string }>)[
+          "data-index"
+        ];
+        const index =
+          typeof rawIndex === "string" && /^\d+$/.test(rawIndex) ? Number(rawIndex) : -1;
+        const referenceId = referenceIds[index];
+        if (referenceId === undefined || onOpenEvidence === undefined) return null;
+        return (
+          <button
+            type="button"
+            className="assistant-inline-citation"
+            aria-label={`查看来源 ${index + 1}`}
+            title={`查看来源 ${index + 1} · 按当前权限核验`}
+            onClick={() => onOpenEvidence(referenceId)}
+          >
+            {index + 1}
+          </button>
+        );
+      },
+    }),
+    [referenceIds, onOpenEvidence],
+  );
   return (
     <XMarkdown
       className="assistant-safe-content"
       content={content}
       escapeRawHtml
+      config={config}
+      components={components}
       streaming={{ hasNextChunk: streaming, enableAnimation: false }}
     />
   );

@@ -11,7 +11,6 @@ import { useState } from "react";
 import { EvidencePanel } from "../evidence/EvidencePanel.js";
 import { ExecutionTimeline } from "../execution/ExecutionTimeline.js";
 import { AssistantViewRenderer } from "../view/AssistantViewRenderer.js";
-import { SafeContent } from "../view/SafeContent.js";
 import { ApprovalCard } from "./ApprovalCard.js";
 import { A2uiFormCard } from "./A2uiFormCard.js";
 import type { ApprovalRequest, ChatMessage } from "./types.js";
@@ -47,9 +46,20 @@ const bubbleRoles = {
   },
 };
 
-function AssistantMessageActions({ content }: { content: string }) {
+function AssistantMessageActions({
+  content,
+  referenceIds,
+}: {
+  content: string;
+  referenceIds: readonly string[];
+}) {
   const [feedback, setFeedback] = useState<"default" | "dislike" | "like">("default");
-  const text = content.trim();
+  const text = content
+    .trim()
+    .replace(/\[\[evidence:([^\]\r\n]*)\]\]/g, (_marker: string, referenceId: string) => {
+      const index = referenceIds.indexOf(referenceId);
+      return index >= 0 ? `[${index + 1}]` : "";
+    });
   if (text.length === 0) return null;
   return (
     <Actions
@@ -102,9 +112,13 @@ function AssistantMessageBody({
         </Think>
       ) : null}
       <ExecutionTimeline steps={message.executionSteps} status={message.status} />
-      {answerText.length > 0 ? (
-        <SafeContent streaming={isStreaming} content={message.content} />
-      ) : null}
+      <EvidencePanel
+        answer={message.content}
+        streaming={isStreaming}
+        referenceIds={message.evidenceIds}
+        transport={transport}
+        {...(compactEvidenceOverlay ? { compactOverlay: true } : {})}
+      />
       {showStructuredResults
         ? message.views.map((view) => (
             <AssistantViewRenderer
@@ -121,13 +135,6 @@ function AssistantMessageBody({
           <A2uiFormCard key={approval.id} approval={approval} onDecision={onApproval} />
         ),
       )}
-      {showStructuredResults ? (
-        <EvidencePanel
-          referenceIds={message.evidenceIds}
-          transport={transport}
-          {...(compactEvidenceOverlay ? { compactOverlay: true } : {})}
-        />
-      ) : null}
     </Space>
   );
 }
@@ -221,7 +228,16 @@ export function MessageList({
           role: isAssistant ? "ai" : "user",
           status: message.status,
           streaming: message.status === "loading",
-          ...(showActions ? { footer: <AssistantMessageActions content={message.content} /> } : {}),
+          ...(showActions
+            ? {
+                footer: (
+                  <AssistantMessageActions
+                    content={message.content}
+                    referenceIds={message.evidenceIds}
+                  />
+                ),
+              }
+            : {}),
           content: isAssistant ? (
             <AssistantMessageBody
               message={message}
