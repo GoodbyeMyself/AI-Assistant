@@ -62,12 +62,17 @@ body,
 
 .assistant-embed-page .assistant-chat-scroll {
   min-height: 0;
-  padding: 8px 20px 12px;
+  /* 16px header inset + 28px logo / 2 = 14px inset + 32px avatar / 2. */
+  padding: 8px 0 12px 14px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: #e4e4e4 transparent;
   scrollbar-width: thin;
+}
+
+.assistant-embed-page .assistant-message-list .ant-bubble-list-scroll-content {
+  padding-inline-start: 0;
 }
 
 .assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-title {
@@ -137,11 +142,4 @@ body,
 
 .assistant-embed-page .assistant-composer > p {
   color: #b0b0b0;
-}
-
-@media (max-width: 620px) {
-  .assistant-embed-page .assistant-chat-scroll {
-    padding-inline: 16px;
-  }
-
 }
