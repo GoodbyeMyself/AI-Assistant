@@ -56,7 +56,7 @@ export function SafeContent({
   );
   return (
     <XMarkdown
-      className="assistant-safe-content"
+      className="assistant-safe-content x-md-disable-table"
       content={content}
       escapeRawHtml
       config={config}

@@ -1285,3 +1285,48 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 `n- 来源核验详情标签单行（2026-10-30）：EvidencePanel 的 Descriptions 增加专属类，标签列禁止换行并按最长标签自然分配宽度，避免结果摘要 SHA-256 断行；内容列允许长 ID/摘要换行。仅展示变化，无鉴权、契约、Context/Evidence 语义或 ADR 变化。Prettier 和差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证，未部署或进行浏览器验收。
 
 - 正文来源数字标识上移 1px（2026-10-30）：assistant-inline-citation 增加 translateY(-1px)，尺寸、间距与点击行为不变。仅样式变化，无权限、契约、Context/Evidence 或 ADR 变化。Prettier 与差异检查见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，未部署。
+
+
+## 平台本地更新部署（2026-10-30）
+
+- 以干净工作区的 b82db7b 为源执行部署，复用原 deploy/.env.local、模型主密钥、身份配置及数据库；Product A 和 product-a-mcp 未更新或重启。平台 Agent Server/Web/Embed 镜像已替换且健康，增加现有 Compose 声明的私有追踪归档卷与 Skills 只读挂载，已批准 local-platform-skills 正常加载，没有重生成批准或启用额外扩展。
+- 实际执行 pnpm install --frozen-lockfile、pnpm typecheck（包含 build）、pnpm lint、pnpm test、pnpm pack:local 均最终通过。macOS 默认临时目录祖先含符号链接导致首轮 Skill 测试失败，设置 TMPDIR=/private/tmp 后全量通过，未放宽目录校验。
+- PostgreSQL persistence 初轮清理漏删测试消息，触发 runs 外键约束并留下测试连接；仅在测试 finally 中补齐同会话消息删除后重新执行，专用 _test 数据库 5/5 通过。run-traces 三组在专用 PostgreSQL 上 41/41 通过，未使用生产库运行这些测试；未执行真实模型或业务写入。
+- 更新前保留旧镜像标签，暂停 Agent Server 写入后完成数据库 SQL、附件卷及部署配置一致性备份，目录 /Users/mayunlong/Documents/Git/Deep-Agents-AI-Assistant/.data/deployment-backups/20261030-195144（私有忽略目录，含秘密配置，不提交）。备份成功后更新应用，保留全部旧数据卷；会话/消息/模型/MCP 配置数量前后逐项一致。
+- 平台健康脚本通过，附件与追踪归档卷可写；使用当前运行网关签名配置生成仅内存短期凭证验证 identity/sessions/models/MCP connections/platform extensions/run-traces 均 HTTP 200，匿名追踪与扩展接口 401。发现业务仓磁盘环境文件的签名密钥与当前运行网关不同，未改业务环境或重启业务；初次使用磁盘配置的身份检查为 401，改用真实运行配置后通过。
+- 当前未配置 RUN_TRACE_ENCRYPTION_KEY/KEYRING，按已有设计关闭正文采集，元数据功能可用；未授予 trace-content/export 等额外权限，不自动批准工具或扩展。真实模型、登录后双端 UI 及新增审计页面操作待用户验收。本次仅修复测试清理，不改变平台契约或安全边界，沿用既有 ADR。
+
+
+## 根目录模型配置应用到本地部署（2026-10-30）
+
+- 用户明确要求应用主仓 .env 模型配置。检查确认根目录有 DeepSeek 官方地址、deepseek-flash 与非空 API Key，而此前 Compose 仅显式加载 deploy/.env.local，容器无该模型凭证；模型数据库已存在 revision 0 空列表，按设计不会因后补环境变量再次导入。
+- 使用当前真实业务管理员短期凭证，通过既有模型配置 API 从空列表新增 default/DeepSeek（deepseek-flash），启用并设置默认；API Key 仅在内存读取与本地管理员请求中传输，按原 MODEL_ENCRYPTION_KEY 加密落库，不打印、不写入新增文件，也不删除注册表或绕过权限。没有变更容器环境、主密钥、业务/MCP 配置或模型源代码。
+- 真实模型 connection_check 工具调用探针成功（不执行业务工具），聊天模型列表确认 default 已启用且 keyConfigured=true。配置即时生效，无需重启；Web/Embed 刷新后可见。后续数据库仍为模型配置唯一来源，不自动将 .env 变更覆盖页面管理配置。
+- 本次仅部署配置操作，未重复运行 pnpm 构建/测试；真实双端聊天待用户页面验收，无契约/权限边界变化，无新增 ADR。
+
+
+## 旧会话恢复后的工具可用性误判（2026-10-30）
+
+- 用户反馈 Product A MCP 已连接，模型却称没有业务查询工具。诊断确认连接启用、22 项批准摘要匹配且 ready；同配置的新诊断会话真实调用 list_data_sources 并返回当前用户可访问 1 个数据源。原会话最初无工具，连接恢复后仍重复历史否认，未实际调用工具；不是“查到数据为空”。
+- 仅在官方 LangChain wrapModelCall 中添加 CurrentToolInventory 中间件，从本次 request.tools 提取名称，临时追加系统消息，要求依据当前调用清单重新检查而非复述历史工具缺失结论；不新增 Tool、批准、Schema、身份授权或执行循环，不持久修改历史消息，不提供业务字段/参数/结果。
+- 初次只在 Agent 初始化系统提示中加入清单，原会话真实复测仍重复否认，该方案未作为最终实现。最终采用每次模型调用前的临时清单，新测试通过官方 Deep Agents + 模型替身验证包含历史否认时真实模型输入中的当前工具名随启用变化，并确认该提示不写回图状态；不将替身视为业务成功。
+- pnpm typecheck（含 build）、pnpm lint、runtime-policy 10/10、MCP-1 42/42、发布打包通过，Agent Server 已更新。原会话真实 Run 8ce6cfd6-0817-4ba1-bffd-73c38d8c9fbc 完成，产生 list_data_sources 的 tool.started/tool.completed、当前可见数据源数量 1 与服务器 Evidence 引用。TMPDIR=/private/tmp pnpm test 全量回归与平台健康脚本最终通过；模型遵从仍需结合实际调用判断，不承诺自然语言提示完全避免误判。
+- 无业务契约、权限或数据库迁移变化；模型输出的旧错误回答保留，未自动批准工具或重放写入。沿用 ADR-044 动态工具快照边界。
+
+- Markdown 少列表格右侧空白修复（2026-10-30）：核对已安装 XMarkdown 的默认 CSS，table 使用 display:block/width:max-content，覆盖宽度后内部列仍按块内表格布局收缩。专属表格选择器显式恢复 display:table，使列宽分配铺满 width:100% 的表格；沿用 min-width:520px 与外层 overflow-x:auto，窄屏/多列继续横向滚动。仅共享样式变化，无数据、权限、Context/Evidence、契约或 ADR 变化。pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 容器已更新，平台健康脚本通过；视觉待用户刷新验收。
+
+- Markdown 表格默认样式覆盖补修（2026-10-30）：用户截图确认右侧空白仍存在。已安装 XMarkdown 的 .x-markdown:not(.x-md-disable-all):not(.x-md-disable-table) table:not(pre) 与自有规则同为三类选择器，但元素权重更高，仍以 display:block/width:max-content 覆盖前次修正。SafeContent 在渲染根启用该库 CSS 已提供的 x-md-disable-table 标记，使默认表格规则不再匹配，完整使用自有 display:table/width:100% 与外层横向滚动。此前只添加 display:table 不足，不能视为视觉修复成功。
+- 不修改消息、历史 Markdown、引用、权限或业务契约；无新增 ADR。pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 已更新且平台健康脚本通过；实际视觉待用户刷新验收。
+
+- 补充验证限制：尝试在 Node 中以 React SSR 验证历史表格，首先被 XMarkdown 的 CSS 导入阻止；测试 harness 忽略 CSS 导入后，该组件仍未在 SSR 输出表格，结构断言未通过，因此没有把 SSR 结果作为渲染或布局通过证据。构建/部署健康已通过，客户端实际视觉仍待用户刷新确认。
+
+
+## 两项平台 Skill 激活与运行修复（2026-10-30）
+
+- 检查发现本地只启用 host-navigation 与 local-platform-skills，包式 platform-easter-egg 未部署启用，因而 creator-introduction 和 creator_profile 都不可用。按用户要求启用仓库 README 既有 1.1.0 固定批准，先核对实现 Manifest 摘要相等，保留原扩展及所有密钥；未自动重新生成 Skill 或扩展批准。原环境文件已备份至私有忽略目录 .data/skills-activation。
+- 快照由 /skills/<extension>__<skill> 改为 /skills/<extension>/<skill>，末级目录与已审核 frontmatter name 相同，消除官方 SDK 命名警告；源 Skill 正文和内容摘要不变。每个新 message Run 使用已锁定 SDK 支持的 skillsMetadata:null 重新发现当前启动快照，避免旧会话沿用初次缓存清单；resume 不额外刷新，官方循环与图状态机制未改写。
+- 创建者 Tool 返回 success 曾被旧的通用结果识别当作业务结果，错误要求业务 Evidence。Runner 对受批准工厂保留的 platform_ 命名空间不再累计业务 capabilityStatuses；MCP 的 mcp_ 名称、原业务鉴权、Evidence 引用和发布门禁保持不变，平台品牌档案不伪装成业务数据来源。
+- 官方 SDK 加载回归验证目录名、Skill metadata 和缓存显式刷新；完整 Mock 图回归验证 creator_profile 后能够发布说明且不生成业务 Evidence。最初新增回归错误使用不支持顺序工具响应的 FakeStreamingChatModel 导致空响应，改为按真实 ToolMessage 驱动的受控模型替身后通过，未将替身当真实模型验收；临时错误诊断代码已移除。
+- pnpm typecheck（含 build）、pnpm lint、扩展专项 20/20 通过；TMPDIR=/private/tmp pnpm test 全量通过，修复已部署。真实平台指引 Run 0af85b21-a514-491c-bf3a-54a7cf3638cc 在原会话读取并输出 PLATFORM_SKILL_GUIDE_V1；创造者最终 Run cb85d238-e3a0-424d-87fc-ad99c35e5239 完成，成功调用 creator_profile 并回答“小马哥”。两条链路均未调用业务 MCP。无业务契约或权限扩大，ADR-061/062 补充快照与发布语义。
+
+- 最终双 Skill 真实验收：已保留“Skill 加载验证”会话。创造者 Run e1ad045b-898c-4204-9286-3753be2ece17 完成，回答“小马哥”；平台指引 Run d5d0057d-04bf-4a2f-b1c9-40e38f09a163 完成，包含 PLATFORM_SKILL_GUIDE_V1。结合实际文件读取与平台工具事件验证，不依据回答标记单独认定加载。最后补充通用身份边界提示：应用身份依据当前批准资料，底层模型厂商不能从历史助手自述或 Harness 推断；不硬编码模型品牌。最后类型检查、Lint、运行策略专项 10/10、打包部署和平台健康通过。未新增权限或伪造业务 Evidence，历史错误回答不改写。

@@ -56,6 +56,7 @@ test("PostgreSQL restores A2UI forms, rolls back invalid responses and consumes 
     const db = storage.store.pool;
     if (sessionId) {
       await db.query("DELETE FROM assistant.events WHERE run_id IN (SELECT id FROM assistant.runs WHERE tenant_id=$1)", [principal.tenantId]);
+      await db.query("DELETE FROM assistant.messages WHERE session_id=$1", [sessionId]);
       await db.query("DELETE FROM assistant.interrupts WHERE session_id=$1", [sessionId]);
       await db.query("DELETE FROM assistant.runs WHERE tenant_id=$1", [principal.tenantId]);
       await db.query("DELETE FROM assistant.sessions WHERE id=$1", [sessionId]);

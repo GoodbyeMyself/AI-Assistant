@@ -32,9 +32,9 @@ test("directory Skills join the approved runtime without registering Tools", asy
   const runtime = await loadApprovedPlatformExtensions([], undefined, root);
   try {
     assert.equal(runtime.tools.length, 0);
-    assert.deepEqual(runtime.skills, ["/skills/local-platform-skills__guide"]);
+    assert.deepEqual(runtime.skills, ["/skills/local-platform-skills/guide"]);
     assert.equal(runtime.statuses[0].skillCount, 1);
-    const snapshot = join(runtime.workspaceRoot, "skills/local-platform-skills__guide/SKILL.md");
+    const snapshot = join(runtime.workspaceRoot, "skills/local-platform-skills/guide/SKILL.md");
     await writeFile(join(root, "guide/SKILL.md"), "modified after startup");
     assert.match(await readFile(snapshot, "utf8"), /Only use approved tools/);
     await assert.rejects(

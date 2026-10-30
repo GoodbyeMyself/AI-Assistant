@@ -98,7 +98,7 @@ async function validateSkillDocument(files: readonly SkillFile[], skillId: strin
 }
 
 function skillSnapshotName(extensionId: string, skillId: string): string {
-  return `${extensionId}__${skillId}`.replaceAll(/[^a-zA-Z0-9._-]/g, "_");
+  return `${extensionId}/${skillId}`;
 }
 
 export async function inspectPlatformSkillDirectory(

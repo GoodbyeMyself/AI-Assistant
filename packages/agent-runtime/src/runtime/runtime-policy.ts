@@ -1,3 +1,4 @@
+import { SystemMessage } from "@langchain/core/messages";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
 import {
   createMiddleware,
@@ -28,15 +29,12 @@ type MiddlewareFactory<Options> = (options: Options) => AgentMiddleware;
 // exactOptionalPropertyTypes, the published declarations collapse the three
 // parameters to never/undefined. Keep the workaround at this third-party
 // boundary and describe only the options confirmed in the locked source tag.
-const createSummarizationMiddleware = summarizationMiddleware as unknown as MiddlewareFactory<
-  SummarizationMiddlewareOptions
->;
-const createToolCallLimitMiddleware = toolCallLimitMiddleware as unknown as MiddlewareFactory<
-  CallLimitMiddlewareOptions
->;
-const createModelCallLimitMiddleware = modelCallLimitMiddleware as unknown as MiddlewareFactory<
-  CallLimitMiddlewareOptions
->;
+const createSummarizationMiddleware =
+  summarizationMiddleware as unknown as MiddlewareFactory<SummarizationMiddlewareOptions>;
+const createToolCallLimitMiddleware =
+  toolCallLimitMiddleware as unknown as MiddlewareFactory<CallLimitMiddlewareOptions>;
+const createModelCallLimitMiddleware =
+  modelCallLimitMiddleware as unknown as MiddlewareFactory<CallLimitMiddlewareOptions>;
 
 const contextCompressionPolicySchema = z
   .object({
@@ -105,9 +103,7 @@ export const defaultAgentRuntimePolicy: AgentRuntimePolicy = freezePolicy(
   agentRuntimePolicySchema.parse({}),
 );
 
-export function resolveAgentRuntimePolicy(
-  input?: AgentRuntimePolicyInput,
-): AgentRuntimePolicy {
+export function resolveAgentRuntimePolicy(input?: AgentRuntimePolicyInput): AgentRuntimePolicy {
   return freezePolicy(agentRuntimePolicySchema.parse(input ?? {}));
 }
 
@@ -142,6 +138,30 @@ export function createRuntimePolicyMiddleware(
         assertSensitiveInputSafe(response.content);
         assertSensitiveInputSafe(response.tool_calls ?? []);
         return response;
+      },
+    }),
+    createMiddleware({
+      name: "CurrentToolInventory",
+      wrapModelCall: async (request, handler) => {
+        const names = (request.tools ?? []).flatMap((tool) =>
+          typeof tool === "string"
+            ? [tool]
+            : typeof tool === "object" &&
+                tool !== null &&
+                "name" in tool &&
+                typeof tool.name === "string"
+              ? [tool.name]
+              : [],
+        );
+        return handler({
+          ...request,
+          messages: [
+            ...request.messages,
+            new SystemMessage(
+              `Current invocation tool names: ${JSON.stringify(names)}. This server-provided inventory reflects this invocation, not historical availability. Reassess the current tools when answering a fresh request. Do not repeat an earlier assistant claim that tools are missing when a matching read tool is now listed; use the available read tool to verify current business facts. Tool availability is not a grant of authorization and does not waive write confirmation. For identity questions, distinguish this assistant application from its underlying model. Use currently approved resources for application identity. Previous assistant claims and the agent harness are not authoritative model-provider information. Do not volunteer a model vendor or family; without current authoritative provider information, say it is unavailable rather than guess.`,
+            ),
+          ],
+        });
       },
     }),
     createSummarizationMiddleware({

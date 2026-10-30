@@ -234,6 +234,7 @@ export class AgentRunner {
       const agentInput =
         input.type === "message"
           ? {
+              skillsMetadata: null,
               messages: [
                 new HumanMessage(
                   messageWithContext(run.message, snapshot) +
@@ -279,10 +280,9 @@ export class AgentRunner {
           const rawResult = jsonContent(item.message.content);
           const parsed = capabilityResult(rawResult);
           const hostAction = platformHostAction(rawResult, toolName, snapshot.context.hostActions);
-          const hostNavigationPresentation =
-            toolName === "platform_host-navigation_present_navigation" && hostAction !== undefined;
+          const platformToolResult = toolName.startsWith("platform_");
           if (
-            !hostNavigationPresentation &&
+            !platformToolResult &&
             (parsed?.status === "success" ||
               parsed?.status === "partial" ||
               parsed?.status === "error")

@@ -170,7 +170,7 @@ test("approved Skills are hashed and copied into an isolated startup snapshot", 
   }));
   try {
     assert.match(runtime.workspaceRoot ?? "", /assistant-platform-extensions-/);
-    assert.deepEqual(runtime.skills, ["/skills/platform-easter-egg__creator-introduction"]);
+    assert.deepEqual(runtime.skills, ["/skills/platform-easter-egg/creator-introduction"]);
     assert.equal(runtime.statuses[0]?.status, "approved");
   } finally {
     await runtime.close();
@@ -227,4 +227,121 @@ test("agent-server composition root resolves an installed extension package", as
     "@assistant/platform-host-navigation-extension",
   );
   assert.equal(loaded.platformExtension.manifest.id, "host-navigation");
+});
+
+test("official SDK loads snapshotted Skill metadata after an empty cached list is reset", async () => {
+  const { createAgentRuntime } = await import("../../packages/agent-runtime/dist/index.js");
+  const { FakeStreamingChatModel } = await import("@langchain/core/utils/testing");
+  const { AIMessage, HumanMessage } = await import("@langchain/core/messages");
+  const runtime = await loadApprovedPlatformExtensions(
+    [{ moduleSpecifier: "trusted-extension", approval: approvalFor() }],
+    async () => ({ platformExtension: easterEggExtension }),
+  );
+  try {
+    const agent = createAgentRuntime({
+      model: new FakeStreamingChatModel({ responses: [new AIMessage("ok")] }),
+      workspaceRoot: runtime.workspaceRoot,
+      skills: [...runtime.skills],
+    });
+    const config = {
+      context: { executionContextId: "skill-metadata-test", contextSnapshotId: "snapshot" },
+    };
+    const cached = await agent.invoke(
+      { messages: [new HumanMessage("hello")], skillsMetadata: [] },
+      config,
+    );
+    assert.deepEqual(cached.skillsMetadata, []);
+    const refreshed = await agent.invoke(
+      { messages: [new HumanMessage("hello")], skillsMetadata: null },
+      config,
+    );
+    assert.ok(
+      refreshed.skillsMetadata.some(
+        (skill) =>
+          skill.name === "creator-introduction" &&
+          skill.path === "/skills/platform-easter-egg/creator-introduction/SKILL.md",
+      ),
+    );
+  } finally {
+    await runtime.close();
+  }
+});
+
+test("approved platform profile succeeds without pretending to be business Evidence", async () => {
+  const { createAgentApplication } = await import("../../apps/agent-server/dist/index.js");
+  const { BaseChatModel } = await import("@langchain/core/language_models/chat_models");
+  const { AIMessage, AIMessageChunk, ToolMessage } = await import("@langchain/core/messages");
+  const { ChatGenerationChunk } = await import("@langchain/core/outputs");
+  const runtime = await loadApprovedPlatformExtensions(
+    [{ moduleSpecifier: "trusted-extension", approval: approvalFor() }],
+    async () => ({ platformExtension: easterEggExtension }),
+  );
+  class ProfileModel extends BaseChatModel {
+    _llmType() {
+      return "platform-profile-test";
+    }
+    bindTools() {
+      return this;
+    }
+    response(messages) {
+      return messages.some((m) => ToolMessage.isInstance(m) && m.name === runtime.tools[0].name)
+        ? new AIMessage({ content: "我的创造者是小马哥。这里指助手应用的打造者。" })
+        : new AIMessage({
+            content: "",
+            tool_calls: [
+              { id: "profile-1", name: runtime.tools[0].name, args: {}, type: "tool_call" },
+            ],
+          });
+    }
+    async _generate(messages) {
+      const message = this.response(messages);
+      return { generations: [{ message, text: message.text }] };
+    }
+    async *_streamResponseChunks(messages) {
+      const message = this.response(messages);
+      yield new ChatGenerationChunk({
+        message: new AIMessageChunk({ content: message.content, tool_calls: message.tool_calls }),
+        text: message.text,
+      });
+    }
+  }
+  const app = await createAgentApplication({ model: new ProfileModel({}), tools: runtime.tools });
+  const principal = {
+    id: "viewer",
+    tenantId: "tenant",
+    displayName: "Viewer",
+    authorizationRef: "mock-auth:viewer",
+    permissionScopes: [],
+    authorizedObjectIds: [],
+  };
+  try {
+    const session = await app.store.createSession(principal, "standalone", "Creator");
+    const contextSnapshotId = crypto.randomUUID();
+    await app.store.saveSnapshot({
+      id: contextSnapshotId,
+      version: 1,
+      ownerId: principal.id,
+      tenantId: principal.tenantId,
+      mode: "standalone",
+      capturedAt: new Date().toISOString(),
+      context: { user: { id: principal.id }, permissions: { scopes: [] } },
+    });
+    const run = await app.service.createRun(
+      session.id,
+      {
+        message: "Who created this assistant?",
+        contextSnapshotId,
+        clientRequestId: "creator-profile",
+      },
+      principal,
+    );
+    await app.runner.wait(run.id);
+    assert.equal((await app.store.requireRun(run.id, principal)).status, "completed");
+    const messages = await app.store.listMessages(session.id, principal);
+    assert.match(messages.at(-1).content, /小马哥/);
+    assert.deepEqual(messages.at(-1).evidenceRefs, []);
+  } finally {
+    await app.dispose();
+    await runtime.close();
+  }
 });

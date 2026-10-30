@@ -54,7 +54,7 @@ pnpm dev:server
 1. 启动新版后端，在管理员“平台扩展”页刷新，检查 `local-platform-skills`，工具数量 0、Skill 数量 1。
 2. 新建会话，提问：**请使用 platform-extension-guide，读取该 Skill，解释平台扩展与业务 MCP 的区别，并完成 Skill 加载验证。**
 3. 回答应正确区分平台 Tool/Skill 与业务 MCP；验证标记是 `PLATFORM_SKILL_GUIDE_V1`。
-4. 在“运行追踪”中找到本次提问对应的 Run，检查是否记录了文件读取调用（例如 `read_file`），以及调用参数是否包含 `/skills/local-platform-skills__platform-extension-guide/SKILL.md`。如果存在该记录，可作为本轮读取 Skill 的证据；如果没有显示，需进一步确认内建文件工具是否被追踪采集，不能直接断定未加载。正文参数查看仍需既有审计权限，不为此自动提权。仅出现回答标记不能独立证明实际读取；聊天执行过程也不保证展示内建文件工具详情。
+4. 在“运行追踪”中找到本次提问对应的 Run，检查是否记录了文件读取调用（例如 `read_file`），以及调用参数是否包含 `/skills/local-platform-skills/platform-extension-guide/SKILL.md`。如果存在该记录，可作为本轮读取 Skill 的证据；如果没有显示，需进一步确认内建文件工具是否被追踪采集，不能直接断定未加载。正文参数查看仍需既有审计权限，不为此自动提权。仅出现回答标记不能独立证明实际读取；聊天执行过程也不保证展示内建文件工具详情。
 5. 再问“平台扩展可以贡献什么”，应解释架构边界，不查询设备、数据源或引用历史统计；模型是否选择读取 Skill 属于真实模型验收。
 
 包式 platform-easter-egg 的示例仍独立存在，当前 1.1.0 Skill 演示“创造者是小马哥”的品牌身份回答，需要匹配的新批准摘要，见该扩展 README；启用本目录不自动启用该扩展。本目录的 platform-extension-guide 继续解释平台与业务 MCP 边界。
@@ -71,15 +71,16 @@ E:\Deep-Agents-AI-Assistant\skills\platform-extension-guide\SKILL.md
 服务端临时启动快照（复制后再次核对摘要）
 <系统临时目录>/assistant-platform-extensions-<随机值>/
 └── skills/
-    └── local-platform-skills__platform-extension-guide/
-        └── SKILL.md
+    └── local-platform-skills/
+        └── platform-extension-guide/
+            └── SKILL.md
                  │ FilesystemBackend 将快照根映射为虚拟根目录
                  ▼
 Agent 看到并读取的虚拟路径
-/skills/local-platform-skills__platform-extension-guide/SKILL.md
+/skills/local-platform-skills/platform-extension-guide/SKILL.md
 ```
 
-- `local-platform-skills` 是本地 Skill 目录在运行时的固定标识；`platform-extension-guide` 是 Skill ID，中间用 `__` 连接形成快照子目录名。
+- `local-platform-skills` 是本地 Skill 目录在运行时的固定标识；`platform-extension-guide` 是 Skill ID，使用“扩展 ID/Skill ID”两层目录；末级目录保持与 SKILL.md 的 name 一致。
 - 虚拟路径不是 Windows 盘符路径，也不是让你在主仓创建一个同名目录。Agent 只读获批快照，不直接读取你正在编辑的源目录。
 - 启动快照的实际临时位置由运行服务的系统决定；Docker 中位于容器内部，不能按 Windows 源码位置查找。
 - 编辑源文件不会即时修改已加载的快照。需要重新审核、执行 `pnpm skills:approve` 并重启后端，才能加载新内容。

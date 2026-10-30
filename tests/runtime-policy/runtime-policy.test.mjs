@@ -16,6 +16,7 @@ test("builds one summarizer and independent tool/model call guards", () => {
     middleware.map((entry) => entry.name),
     [
       "SensitiveDataGuard",
+      "CurrentToolInventory",
       "SummarizationMiddleware",
       "ToolCallLimitMiddleware",
       "ModelCallLimitMiddleware",
@@ -145,4 +146,55 @@ test("answer citations cannot create evidence or reference another run", () => {
   );
   assert.equal(answer.text, "事实[[evidence:mcp_current]]；旧记录；伪造。");
   assert.deepEqual(answer.evidenceRefs, ["mcp_current"]);
+});
+
+test("current tool inventory reaches the model despite historical unavailable-tool answers", async () => {
+  const { createAgentRuntime } = await import("../../packages/agent-runtime/dist/index.js");
+  const { FakeStreamingChatModel } = await import("@langchain/core/utils/testing");
+  const { tool } = await import("@langchain/core/tools");
+  const read = tool(async () => "read-result", {
+    name: "approved_read",
+    description: "Approved read",
+    schema: { type: "object", properties: {}, additionalProperties: false },
+  });
+  for (const tools of [[], [read]]) {
+    let received;
+    const agent = createAgentRuntime({
+      model: new FakeStreamingChatModel({ responses: [new AIMessage("done")] }),
+      tools,
+    });
+    const result = await agent.invoke(
+      {
+        messages: [
+          new HumanMessage("Old query"),
+          new AIMessage("No MCP tools were available."),
+          new HumanMessage("Query again"),
+        ],
+      },
+      {
+        context: { executionContextId: "inventory-test", contextSnapshotId: "snapshot-test" },
+        callbacks: [
+          {
+            handleChatModelStart(_model, messages) {
+              received = messages[0];
+            },
+          },
+        ],
+      },
+    );
+    assert.ok(
+      !result.messages.some(
+        (m) => m.getType() === "system" && m.text.includes("Current invocation tool names:"),
+      ),
+    );
+    const system = received
+      .filter((m) => m.getType() === "system")
+      .map((m) => m.text)
+      .join("\n");
+    assert.ok(system.includes("Current invocation tool names:"));
+    assert.equal(system.includes("approved_read"), tools.length > 0);
+    assert.ok(
+      received.some((m) => m.getType() === "ai" && m.content === "No MCP tools were available."),
+    );
+  }
 });
