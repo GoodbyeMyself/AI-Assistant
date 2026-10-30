@@ -1,3 +1,6 @@
+import type { VerifiedPrincipal } from "@assistant/context";
+import { createRunSkillSnapshot, runSkillPermissions } from "./mcp-skill-snapshot.js";
+import type { VerifiedMcpSkill } from "@assistant/mcp-client-runtime";
 import { TraceOperationsRepository } from "../modules/traces/operations/repository.js";
 import { TraceOperationsService } from "../modules/traces/operations/service.js";
 import { TraceArchiveStore } from "../modules/traces/archive/archive-store.js";
@@ -79,7 +82,7 @@ export async function createAgentApplication(options: {
     credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
   };
   dynamicMcp?: ConfiguredMcpRuntime & {
-    snapshot(): Promise<{ tools: readonly StructuredToolInterface[]; version: string }>;
+    snapshot(): Promise<{ tools: readonly StructuredToolInterface[]; version: string; loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]> }>;
   };
 }) {
   const modelConfig = options.modelConfig ?? {
@@ -199,7 +202,7 @@ export async function createAgentApplication(options: {
         ? undefined
         : async (run, principal) => {
             const model = models?.modelForVersion(run.modelConfigVersion) ?? bootstrapModel;
-            const snapshot = dynamicMcp
+            const snapshot: { tools: readonly StructuredToolInterface[]; version: string; loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]> } = dynamicMcp
               ? await dynamicMcp.snapshot()
               : { tools: [], version: "none" };
             if (run.resumedFromRunId) {
@@ -215,8 +218,30 @@ export async function createAgentApplication(options: {
             const tools = [...(options.tools ?? []), ...snapshot.tools];
             if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
               throw new Error("Configured Tool names conflict.");
-            return createAgentPlatformRuntime({ ...options, model, tools, checkpointer })
-              .agent as unknown as StreamingAgent;
+            const mcpSkills = await snapshot.loadSkills?.(principal) ?? [];
+            const skillSnapshot = mcpSkills.length ? await createRunSkillSnapshot({
+              mcpSkills,
+              ...(options.workspaceRoot ? { workspaceRoot: options.workspaceRoot } : {}),
+              ...(options.skills ? { skills: options.skills } : {}),
+            }) : undefined;
+            try {
+              const agent = createAgentPlatformRuntime({
+                ...options, model, tools, checkpointer,
+                ...(skillSnapshot ? {
+                  workspaceRoot: skillSnapshot.workspaceRoot,
+                  skills: skillSnapshot.skills,
+                  permissions: runSkillPermissions,
+                } : {}),
+              }).agent as unknown as StreamingAgent;
+              return {
+                stream: (input, config) => agent.stream(input, config),
+                ...(agent.getState ? { getState: (config: unknown) => agent.getState!(config) } : {}),
+                dispose: async () => { await skillSnapshot?.close(); },
+              };
+            } catch (error) {
+              await skillSnapshot?.close();
+              throw error;
+            }
           },
       (run, principal) => {
         const model = models?.describeVersion(run.modelConfigVersion);

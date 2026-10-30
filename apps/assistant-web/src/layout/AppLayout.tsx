@@ -2,7 +2,7 @@ import { TraceAlertBanner } from "../pages/run-traces/TraceAlertBanner.js";
 import { AssistantApiTransport } from "@assistant/assistant-transport";
 import { AssistantBrandIcon } from "@assistant/assistant-ui";
 import { UserOutlined } from "@ant-design/icons";
-import { Alert, Button, Popover, Tooltip } from "antd";
+import { Button, Popover, Tooltip } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
@@ -11,6 +11,7 @@ import { externalIdentity, profileConfig, type Profile } from "../config/identit
 import { normalizePathname, shellRoute } from "../config/navigation.js";
 import type { AppOutletContext } from "./outlet-context.js";
 import { HeaderIdentity } from "./HeaderIdentity.js";
+import { IdentityGate } from "./IdentityGate.js";
 
 export function AppLayout({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
   const authenticatedExternally = externalIdentity || getAccessCredential !== undefined;
@@ -64,17 +65,7 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
   );
 
   if (authenticatedExternally && !identity)
-    return (
-      <Alert
-        type={identityError ? "warning" : "info"}
-        title={identityError ? "请先登录业务系统，再刷新此页面。" : "正在验证登录身份…"}
-        action={
-          identityError ? (
-            <a href={String(import.meta.env["VITE_IDENTITY_LOGIN_URL"] ?? "/")}>前往登录</a>
-          ) : undefined
-        }
-      />
-    );
+    return <IdentityGate failed={identityError} />;
 
   return (
     <div className="assistant-desktop-shell">

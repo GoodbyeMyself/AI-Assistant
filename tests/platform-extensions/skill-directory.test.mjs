@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -11,7 +11,8 @@ import {
 import { platformExtension as navigation } from "../../extensions/host-navigation/dist/index.js";
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "platform-skills-test-"));
+  // macOS tmpdir() may contain /var -> /private/var; normal fixtures need a link-free ancestor path.
+  const root = await mkdtemp(join(await realpath(tmpdir()), "platform-skills-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "guide"));
   await writeFile(
@@ -88,6 +89,7 @@ test("linked Skill directories and linked ancestors are rejected", async (t) => 
   t.after(() => rm(alias, { force: true, recursive: true }));
   await symlink(root, alias, process.platform === "win32" ? "junction" : "dir");
   await assert.rejects(preparePlatformSkillDirectoryApproval(alias), /ordinary directories/);
+  await assert.rejects(preparePlatformSkillDirectoryApproval(join(alias, "guide")), /ordinary directories/);
   await symlink(
     join(root, "guide"),
     join(root, "linked"),

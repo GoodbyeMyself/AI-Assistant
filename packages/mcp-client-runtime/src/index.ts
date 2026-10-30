@@ -31,3 +31,10 @@ export {
   type McpToolExecutionDecision,
 } from "./tool-execution-policy.js";
 export { MCP_QUERY_EVIDENCE_ARTIFACT, digestMcpResult } from "./query-evidence.js";
+export {
+  MCP_SKILL_CATALOG_URI,
+  parseMcpSkillApprovals,
+  readApprovedMcpSkills,
+  type McpSkillApproval,
+  type VerifiedMcpSkill,
+} from "./skills.js";

@@ -25,6 +25,7 @@ import { McpToolConfirmationCancelled } from "../../mcp/tool-confirmation.js";
 import { McpToolInvocationError, MCP_QUERY_EVIDENCE_ARTIFACT } from "@assistant/mcp-client-runtime";
 
 export interface StreamingAgent {
+  dispose?(): Promise<void>;
   stream(input: unknown, config: unknown): Promise<AsyncIterable<unknown>>;
   getState?(config: unknown): Promise<{
     readonly tasks?: readonly {
@@ -201,10 +202,12 @@ export class AgentRunner {
 
     let usage: UsageCollector | undefined;
     let trace: TraceCollector | undefined;
+    let runAgent: StreamingAgent | undefined;
     try {
       trace = await this.traceForRun?.(run);
       const agent =
         this.agentForRun === undefined ? this.agent : await this.agentForRun(run, principal);
+      runAgent = agent;
       const executionSignal = AbortSignal.any([signal, timeoutSignal]);
       executionSignal.throwIfAborted();
       usage = this.usageForRun?.(run, principal);
@@ -424,7 +427,7 @@ export class AgentRunner {
         failure.code,
       );
     } finally {
-      await Promise.all([usage?.finalize(), trace?.finalize()]);
+      await Promise.all([usage?.finalize(), trace?.finalize(), runAgent === this.agent ? undefined : runAgent?.dispose?.()]);
     }
   }
 

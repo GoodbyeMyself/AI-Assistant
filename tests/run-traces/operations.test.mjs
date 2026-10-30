@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { mkdtemp, rm, readFile, writeFile, mkdir, symlink } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile, mkdir, symlink, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname, basename } from "node:path";
 import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/security/payload.js";
@@ -32,7 +32,8 @@ async function fixture(backend = "memory") {
   const store = storage?.store ?? new InMemoryAgentStore(),
     traces = new TraceRepository(storage?.store.pool);
   await traces.initialize();
-  const root = await mkdtemp(join(tmpdir(), "trace-ops-"));
+  // Normal fixtures must not inherit the macOS /var -> /private/var system alias.
+  const root = await mkdtemp(join(await realpath(tmpdir()), "trace-ops-"));
   const files = new TraceArchiveStore(root);
   await files.initialize();
   const old = randomBytes(32).toString("hex"),
@@ -150,7 +151,7 @@ async function fixture(backend = "memory") {
     close: async () => {
       await operations.close();
       await storage?.close();
-      assert.equal(dirname(resolve(root)), resolve(tmpdir()));
+      assert.equal(dirname(resolve(root)), await realpath(tmpdir()));
       assert.ok(basename(root).startsWith("trace-ops-"));
       await rm(root, { recursive: true, force: true });
     },
@@ -158,7 +159,7 @@ async function fixture(backend = "memory") {
 }
 
 test("archive directories accept temporary paths but reject links at the root and in ancestors", async () => {
-  const root = await mkdtemp(join(tmpdir(), "trace-ops-path-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "trace-ops-path-"));
   try {
     const target = join(root, "target"),
       link = join(root, "linked");
@@ -169,7 +170,7 @@ test("archive directories accept temporary paths but reject links at the root an
     await assert.rejects(new TraceArchiveStore(link).initialize(), /symbolic link/);
     await assert.rejects(new TraceArchiveStore(join(link, "nested")).initialize(), /symbolic link/);
   } finally {
-    assert.equal(dirname(resolve(root)), resolve(tmpdir()));
+    assert.equal(dirname(resolve(root)), await realpath(tmpdir()));
     assert.ok(basename(root).startsWith("trace-ops-path-"));
     await rm(root, { recursive: true, force: true });
   }

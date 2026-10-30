@@ -11,6 +11,7 @@ services:
       MCP_AUDIT_SHARED_SECRET: ${MCP_AUDIT_SHARED_SECRET:-}
       MCP_HTTP_CONFIG_FILE: /opt/assistant/mcp/servers.json
       MCP_AUTH_PROFILES: ${MCP_AUTH_PROFILES:-[]}
+      MCP_SKILL_APPROVALS: ${MCP_SKILL_APPROVALS:-[]}
       IDENTITY_HTTP_CONFIG_FILE: /opt/assistant/identity-http.json
       PLATFORM_EXTENSIONS: ${PLATFORM_EXTENSIONS:?Initialize the approved platform extensions first}
       PLATFORM_SKILLS_DIR: /opt/assistant/skills

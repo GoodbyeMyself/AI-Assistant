@@ -8,6 +8,9 @@ import {
   discoverMcpTools,
   validateHttpMcpEndpoint,
   type McpToolApproval,
+  parseMcpSkillApprovals,
+  readApprovedMcpSkills,
+  type VerifiedMcpSkill,
 } from "@assistant/mcp-client-runtime";
 import { signMcpWriteApproval } from "./mcp-write-approval.js";
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
@@ -149,6 +152,8 @@ export async function connectApprovedHttpMcps(
   const tools: ConfiguredMcpRuntime["tools"][number][] = [];
   const serverStatuses: Record<string, unknown>[] = [];
   const toolStatuses: Record<string, unknown>[] = [];
+  const skillReaders: ((principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0]) => Promise<readonly VerifiedMcpSkill[]>)[] = [];
+  const skillApprovals = parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"]);
   const evidenceReaders = new Map<string, NonNullable<ConfiguredMcpRuntime["resolveEvidence"]>>();
   for (const server of config.servers) {
     if (!server.enabled) continue;
@@ -209,6 +214,25 @@ export async function connectApprovedHttpMcps(
     );
     try {
       const snapshot = await validate(discovery.client);
+      const skillApproval = skillApprovals.find(approval => approval.serverId === server.serverId);
+      if (skillApproval) {
+        if (skillApproval.endpoint !== server.endpoint || server.authentication !== "current-user")
+          throw new Error("MCP Skills require the approved endpoint and current-user authentication.");
+        skillReaders.push(async principal => {
+          hooks.assertCurrent?.();
+          const connection = await connectApprovedHttpMcp(server, credential({
+            principalId: principal.id, tenantId: principal.tenantId,
+            authorizationRef: principal.authorizationRef,
+          }));
+          try {
+            const current = await validate(connection.client);
+            return await readApprovedMcpSkills({
+              client: connection.client, approval: skillApproval, approvedTools: current.approved,
+              ...(hooks.assertCurrent ? { assertCurrent: hooks.assertCurrent } : {}),
+            });
+          } finally { await connection.close(); }
+        });
+      }
       evidenceReaders.set(server.serverId, async (query, principal) => {
         hooks.assertCurrent?.();
         const approved = snapshot.approved.find(
@@ -350,6 +374,7 @@ export async function connectApprovedHttpMcps(
     serverStatuses,
     toolStatuses,
     close: () => Promise.resolve(),
+    loadSkills: async principal => (await Promise.all(skillReaders.map(read => read(principal)))).flat(),
     resolveEvidence: async (query, principal) => {
       const read = evidenceReaders.get(query.serverId);
       if (!read) throw new Error("Evidence server is no longer approved.");

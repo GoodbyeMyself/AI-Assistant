@@ -1,3 +1,4 @@
+import { parseMcpSkillApprovals } from "@assistant/mcp-client-runtime";
 import { createHash } from "node:crypto";
 import { connectApprovedHttpMcps, type readHttpMcpDeploymentConfig } from "./http-mcp-bootstrap.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
@@ -57,7 +58,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
       throw new Error("MCP configuration is invalid.");
     }
     this.#invalid = false;
-    const revision = digest(config ?? []);
+    const revision = digest({ config: config ?? [], skills: parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"]) });
     if (revision !== this.#revision) {
       for (const entry of this.#entries.values()) this.retire(entry.runtime);
       this.#entries.clear();
@@ -177,7 +178,18 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     const tools = this.tools;
     if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
       throw new Error("MCP tool names conflict.");
-    return { tools, version: digest({ revision, tools: this.toolStatuses }) };
+    const runtimes = [...this.#entries.values()].filter(entry => entry.enabled && entry.runtime).map(entry => entry.runtime!);
+    return {
+      tools, version: digest({ revision, tools: this.toolStatuses }),
+      loadSkills: async (principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0]) => {
+        this.sync();
+        if (revision !== this.#revision) throw new Error("MCP Skill configuration changed.");
+        const skills = (await Promise.all(runtimes.map(async runtime => (await runtime.loadSkills?.(principal)) ?? []))).flat();
+        this.sync();
+        if (revision !== this.#revision) throw new Error("MCP Skill configuration changed.");
+        return skills;
+      },
+    };
   }
 
   resolveEvidence: NonNullable<ConfiguredMcpRuntime["resolveEvidence"]> = async (

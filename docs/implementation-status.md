@@ -1330,3 +1330,74 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - pnpm typecheck（含 build）、pnpm lint、扩展专项 20/20 通过；TMPDIR=/private/tmp pnpm test 全量通过，修复已部署。真实平台指引 Run 0af85b21-a514-491c-bf3a-54a7cf3638cc 在原会话读取并输出 PLATFORM_SKILL_GUIDE_V1；创造者最终 Run cb85d238-e3a0-424d-87fc-ad99c35e5239 完成，成功调用 creator_profile 并回答“小马哥”。两条链路均未调用业务 MCP。无业务契约或权限扩大，ADR-061/062 补充快照与发布语义。
 
 - 最终双 Skill 真实验收：已保留“Skill 加载验证”会话。创造者 Run e1ad045b-898c-4204-9286-3753be2ece17 完成，回答“小马哥”；平台指引 Run d5d0057d-04bf-4a2f-b1c9-40e38f09a163 完成，包含 PLATFORM_SKILL_GUIDE_V1。结合实际文件读取与平台工具事件验证，不依据回答标记单独认定加载。最后补充通用身份边界提示：应用身份依据当前批准资料，底层模型厂商不能从历史助手自述或 Harness 推断；不硬编码模型品牌。最后类型检查、Lint、运行策略专项 10/10、打包部署和平台健康通过。未新增权限或伪造业务 Evidence，历史错误回答不改写。
+
+## 移除 Product B Mock MCP（2026-10-31）
+
+按用户要求，MCP 仓删除 product-b-mcp 及其脚本、锁文件 importer 和当前文档入口，仅保留 Product A。未调整 Product A 业务契约、鉴权、Context/Evidence 或平台治理机制；未撤销部署中的连接配置。pnpm 构建、类型检查和测试未执行，待用户验证。参见 ADR-027 移除补充。
+
+## MCP 业务 Skills 首期与 Product A 目录整理（2026-10-31，待用户验证）
+
+- MCP 仓将脱敏/写治理移入 security，审计存储移入 audit，协议桥接与治理常量移入 mcp，删除无调用的旧只读 Tool 元数据辅助文件；配置执行与原业务网关分层保持。服务工厂不再在模块导入时读取环境和文件，HTTP/stdio 装配固定启动快照。用户下一次构建先清理 dist，避免旧目录产物混入发行包。
+- Product A 新增 skills 文档目录、校验和标准 Resources 发布，以及一份只读任务排查 Skill。打包包含文档与 skills-review.json；该输出仅供审核，不授予平台批准。详细命令和配置见 MCP 仓 product-a-mcp/docs/skills.md。
+- 主仓新增通用 assistant-mcp-skills-v1 文档读取、部署批准校验、同 Server 已批准只读工具绑定；受管理 HTTP 路径使用当前用户身份、原网络治理和独立 Run 工作区，交给官方 Deep Agents 加载。Skill 不进入纯平台扩展目录，不替代原业务授权或 Evidence。参见 ADR-063。
+- 首期部署批准使用 MCP_SKILL_APPROVALS，需人工审核 Server/endpoint/catalogDigest；无新在线 UI、数据库迁移或权限授予。平台配置变更影响旧审批恢复，文件内容漂移拒绝加载；工作区在执行结束、失败、取消和暂停后回收。
+- 已添加专项测试代码与 pnpm test:mcp-skills，并接入主仓全量测试脚本；MCP 仓新增协议/文件安全测试。测试为协议/凭证替身及官方 SDK 模拟模型，尚未执行，不作为真实集成证据。
+- 实际完成静态相对导入解析、JavaScript 语法核对和 git diff --check；未执行 pnpm lint/typecheck/build/test 或运行验证，未部署、重启或修改实际批准。需用户执行两仓门禁后再真实验收 Skill 正文读取和业务只读工具调用。
+
+### MCP 平台能力介绍 Skill（2026-10-31，待用户验证）
+
+按用户要求在 Product A MCP 新增 platform-capabilities，响应“现在平台有什么能力”等问题，按当前同 Server 已批准工具清单介绍数据源、元数据任务、设备、设备采集任务、工作台与遥测概览。已实现范围和本轮开放范围分开，不为介绍能力调用业务接口，不生成业务事实或 Evidence。说明型 Skill 允许空工具依赖，两仓校验同步放开空数组，其余非空依赖仍限已批准只读工具；没有新 Tool 或权限。增加能力清单与 YAML 一致性、MCP Resource 读取和空依赖加载测试代码，未运行 pnpm 或运行测试。Skill 清单摘要变化须人工复核后更新部署批准，未部署。
+
+### Product A tools 与 skills 同级（2026-10-31，待用户验证）
+
+按用户要求将 MCP 仓 product-a-mcp/config/tools 迁移为 product-a-mcp/tools，保持微服务分组和 22 个 YAML 的原始内容及审核摘要。同步测试、审核、打包、包文件清单、Compose 路径和 MCP 仓文档；PRODUCT_A_MCP_TOOLS_DIR 环境变量名称不变，自定义部署值须改到新路径。无工具契约、权限、Context/Evidence 或平台加载行为变更。静态内容摘要及路径核对完成，pnpm 门禁与发行包验证待用户执行，未部署。
+
+### MCP 首轮用户验证：Node 版本阻断（2026-10-31）
+
+用户提供 MCP 仓 pnpm typecheck 与 pnpm test 输出：Node v18.14.1 下类型检查和测试前置构建退出成功，但测试 7 个文件中仅 1 个通过、6 个失败；5 个文件因 node:sqlite 不存在而未执行用例，业务身份测试在读取 undefined.extra 时失败。源码使用 AbortSignal.any，Node 18.14.1 不支持该 API，认证函数异常后按原规则返回 undefined。先切换支持的 Node 22 最新补丁版，再核验是否仍有代码问题。MCP engines 最低版本更正为 22.13.0，增加 .nvmrc 和环境说明；Codex 未运行 pnpm、测试或部署，门禁仍待用户重跑。
+
+### 主仓 lint 首轮反馈与修正（2026-10-31，待用户重验）
+
+用户提供 pnpm lint 的 39 项错误输出。静态核对发现本地 mcp-client-runtime/dist/index.d.ts 尚无新增 Skill 导出，而包 exports.types 指向 dist，造成多处类型无法解析的连带 unsafe 报错；需用户先执行 pnpm typecheck（现有脚本包含依赖顺序构建）刷新声明后再 lint，不修改生成文件或跨包导入 src 绕过边界。另修正 DynamicMcpRuntime 中 Promise.all 的空数组分支：映射回调统一为 Promise，空依赖结果仍为空数组。未运行 pnpm，39 项错误不宣称已全部解决，后续依据用户新输出处理。无权限、契约或运行行为扩展。
+
+### 主仓平台 Skill 目录测试的 macOS 临时路径修正（2026-10-31，待重验）
+
+用户提供平台扩展专项输出：20 项中 12 通过、8 失败，均被祖先目录检查提前阻断。测试夹具直接使用 tmpdir()，macOS 临时目录路径可含 /var 到 /private/var 的系统链接；正常夹具改在 realpath(tmpdir()) 下创建，再执行原测试。保留显式链接根目录和子目录的拒绝断言，并补充路径中祖先链接的拒绝断言；不对受测部署目录先 realpath，不修改生产安全校验或跳过断言。JavaScript 语法和 git diff --check 静态检查通过；Codex 未运行 pnpm 或测试，待用户重跑平台扩展专项及全量测试。
+
+### 归档运维测试的 macOS 临时路径修正（2026-10-31，待重验）
+
+用户反馈运行追踪专项 41 项中 22 通过、12 失败、7 个 PostgreSQL 分支跳过；12 项均在 TraceArchiveStore.initialize 的祖先符号链接检查处退出，尚未完成相应功能断言。operations.test.mjs 两处正常夹具改用 realpath(tmpdir()) 创建临时目录，清理时父路径断言同步比较真实临时目录；保留显式根链接和祖先链接拒绝测试，不修改生产归档路径检查或鉴权/保留/加密规则。JavaScript 语法与 git diff --check 通过，Codex 未执行 pnpm 或运行测试。需用户重跑 pnpm test:run-traces，再继续全量；未配置专用数据库不能将跳过分支算作数据库验收通过。
+
+### 归档运维专项重验反馈（2026-10-31）
+
+用户在归档测试临时路径修正后反馈“测试通过了”。按最近建议的 pnpm test:run-traces 专项通过记录，依据用户反馈，Codex 未独立复跑；未提供完整输出，不能确认 PostgreSQL 跳过分支已执行，也不据此认定主仓 pnpm test、lint、typecheck 或构建全部通过。未打包、部署、重启或修改实际 Skill 批准。
+
+### Skills review and packaging feedback (2026-10-31)
+
+User confirmed the main repository full pnpm test passed after the targeted tests. User supplied successful MCP pnpm skills:review and pnpm pack:product-a output; no independent rerun. The inspected bundle includes tools, skills, approvals.json and skills-review.json. Catalog digest 324c12b380d981b14cdf6715510cfac0c4245887b37e212bd710098900f239e4 matches the review output and contains metadata-task-diagnosis and platform-capabilities. SQLite experimental and legacy deploy warnings did not fail these commands.
+
+Local/macOS platform Compose now forwards MCP_SKILL_APPROVALS, defaulting to an empty array. Actual Server/endpoint/digest approval remains a deployment-maintainer action. No private environment files, persisted approvals, running services or images were changed. No pnpm commands, image builds or real model verification were executed by Codex. Activation requires updated platform and MCP images plus recreated services; restarting an old container does not update its image or environment.
+
+### Skills deployment in progress (2026-10-31, platform package pending)
+
+User authorized configuration and deployment. Bound MCP_SKILL_APPROVALS in the private local environment to the persisted enabled current-user connection product-a-mcp at http://product-a-mcp:3101/mcp and catalog digest 324c12b380d981b14cdf6715510cfac0c4245887b37e212bd710098900f239e4. Saved private configuration/database backups under deploy/backups/skills-20261030T234213Z and tagged prior platform/MCP images for rollback. No secret values were printed.
+
+Built and recreated only the MCP service from the user-produced bundle. Verified container health endpoint 200, anonymous MCP Resource request 401, actual catalog digest equal to approval, and tools directory /opt/mcp/tools. Platform Compose config validation passed. Platform out/release.json is still the October 30 package without the new Skills runtime; platform deployment awaits user pnpm pack:local under AGENTS.md. Platform service has not been recreated and real user/model loading has not been verified.
+
+### Skills platform deployment completed (2026-10-31; real user acceptance pending)
+
+User confirmed pnpm pack:local completed; verified release packedAt 2026-10-30T23:42:38.553Z and Skills runtime exports in the bundle. Built assistant-agent-server:local and recreated only agent-server, leaving Web/Embed and business services unchanged. MCP was updated from the reviewed package. Detected platform/MCP delegation secret mismatch during authenticated discovery; backed up the original MCP environment privately and aligned MCP to the existing platform delegation secret, then recreated MCP. This changes no business JWT or audit secret. Prior write receipts remain untouched and are not replayed.
+
+Verified platform and MCP container health healthy, deployment read-only checks passed, and anonymous platform requests remain denied. Authenticated discovery from the platform container found 22 Tools and successfully read/verified metadata-task-diagnosis and platform-capabilities against catalog digest 324c12b380d981b14cdf6715510cfac0c4245887b37e212bd710098900f239e4. Persisted registry contains 22 approved Tools including both read dependencies. Discovery verification used a short-lived discovery credential only; it did not invoke business Tools or represent a real user/model Run.
+
+Private configuration/database backups and pre-update image tags are retained. Codex ran Docker builds/recreation and read-only verification, no pnpm commands. User login, current-user Skill snapshot loading, actual model Skill body reading and real business Tool execution remain acceptance items; no claim of completed real user acceptance.
+
+### Standalone Web identity gate visual update (2026-10-31, pending user validation)
+
+Replaced the full-width authentication alert with a responsive IdentityGate page: application branding, centered login card, existing configured business login link, explicit page-reload verification action, authentication loading state, and access-scope reminder. Identity fetch, credentials, server authorization and authenticated application routing are unchanged. Added scoped identity-gate.css; no business claims, Tools, Context/Evidence or permission changes. Also ignore the entire private deploy/backups directory to prevent nested configuration/database backup files from appearing as untracked artifacts.
+
+Static diff checks passed. No pnpm, runtime tests, UI build, browser visual acceptance or deployment performed for this UI change. User lint/typecheck/build and desktop/mobile verification remain pending; current deployed Web still uses its previous package.
+
+### Standalone Web identity gate deployed (2026-10-31)
+
+User confirmed updated packaging completed. Verified the Web bundle contains IdentityGate and its scoped CSS; release packedAt 2026-10-30T23:49:53.497Z. Built assistant-web:local, preserved the prior image as assistant-web:before-identity-gate, and recreated only assistant-web using the existing macOS Compose configuration. GET http://127.0.0.1:8080/assistant returned 200; published JavaScript and CSS SHA-256 match the local release files. No pnpm commands were executed by Codex. Browser desktop/mobile layout and interactive login/retry remain user visual acceptance items; authentication behavior and backend services were not changed in this deployment.

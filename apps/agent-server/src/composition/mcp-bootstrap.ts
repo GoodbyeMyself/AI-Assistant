@@ -11,6 +11,7 @@ import {
   discoverMcpTools,
   type McpClientConnection,
   type McpToolApproval,
+  type VerifiedMcpSkill,
 } from "@assistant/mcp-client-runtime";
 import type { StructuredToolInterface } from "@langchain/core/tools";
 
@@ -32,6 +33,7 @@ export interface ConfiguredMcpRuntime {
   readonly tools: readonly StructuredToolInterface[];
   readonly serverStatuses: readonly Readonly<Record<string, unknown>>[];
   readonly toolStatuses: readonly Readonly<Record<string, unknown>>[];
+  loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]>;
   resolveEvidence?: (
     query: McpEvidenceQuery,
     principal: VerifiedPrincipal,

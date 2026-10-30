@@ -42,3 +42,6 @@ auto-imports.d.ts
 /deploy/trace-keys/*.json
 /deploy/backups/*.sql
 /deploy/backups/*.partial
+
+# Private deployment snapshots may contain database dumps and configuration.
+/deploy/backups/
