@@ -5,6 +5,30 @@
 
 ## 当前应用
 
+```text
+apps/
+├── agent-server/  # 服务端装配与应用服务层
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── assistant-embed/  # 嵌入壳
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── assistant-web/  # 独立 Web 壳
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── copilotkit-shell-spike/  # 兼容性实验壳
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── dev-host/  # 本地调试壳
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+└── README.md  # 模块使用与职责说明
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 应用入口层：服务端统一装配平台能力，Web/Embed 提供不同交互壳；dev-host 和 Spike 服务于开发验证。
+
 | 目录 | 职责 |
 | --- | --- |
 | `agent-server/` | 唯一服务端 Composition Root；装配身份、Session、Run、ContextSnapshot、MCP Tools、Agent Runtime、REST/SSE 和 Evidence |

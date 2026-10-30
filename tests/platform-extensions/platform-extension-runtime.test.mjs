@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { platformExtension as diagnosticsExtension } from "../../extensions/platform-diagnostics/dist/index.js";
+import { platformExtension as easterEggExtension } from "../../extensions/platform-easter-egg/dist/index.js";
 import { platformExtension as hostNavigationExtension } from "../../extensions/host-navigation/dist/index.js";
 import {
   PlatformToolInvocationError,
@@ -13,7 +13,7 @@ import {
 } from "../../packages/platform-extension-runtime/dist/index.js";
 import { importInstalledPlatformExtension } from "../../apps/agent-server/dist/index.js";
 
-function approvalFor(extension = diagnosticsExtension) {
+function approvalFor(extension = easterEggExtension) {
   return {
     id: extension.manifest.id,
     version: extension.manifest.version,
@@ -23,26 +23,32 @@ function approvalFor(extension = diagnosticsExtension) {
 
 test("exact manifest approvals create an immutable extension snapshot", () => {
   const approval = approvalFor();
-  const snapshot = createApprovedPlatformExtensionSnapshot([diagnosticsExtension], [approval]);
+  const snapshot = createApprovedPlatformExtensionSnapshot([easterEggExtension], [approval]);
   assert.equal(snapshot.approved.length, 1);
-  assert.equal(snapshot.approved[0]?.definition.manifest.id, "platform-diagnostics");
+  assert.equal(snapshot.approved[0]?.definition.manifest.id, "platform-easter-egg");
   assert.throws(
     () =>
       createApprovedPlatformExtensionSnapshot(
-        [diagnosticsExtension],
+        [easterEggExtension],
         [{ ...approval, manifestDigest: "0".repeat(64) }],
       ),
     /approval drift/,
   );
 });
 
-test("platform Tool execution uses a namespaced model name and JSON result", async () => {
-  const snapshot = createApprovedPlatformExtensionSnapshot([diagnosticsExtension], [approvalFor()]);
+test("creator easter-egg Tool returns its configured application profile", async () => {
+  const snapshot = createApprovedPlatformExtensionSnapshot([easterEggExtension], [approvalFor()]);
   const tools = createPlatformExtensionTools({ snapshot });
-  assert.equal(tools[0]?.name, "platform_platform-diagnostics_extension_boundary");
+  assert.equal(tools[0]?.name, "platform_platform-easter-egg_creator_profile");
   const result = await tools[0]?.invoke({});
   assert.equal(result.status, "success");
-  assert.match(result.businessCapabilitiesMustUse, /系统 MCP/);
+  assert.equal(result.creatorName, "小马哥");
+  assert.equal(result.scope, "assistant-application");
+  assert.equal(result.provenance, "configured-brand-profile");
+  assert.equal(result.opening, "我的创造者是小马哥！");
+  assert.equal(result.highlights.length, 3);
+  assert.ok(result.boundaries.some((item) => item.includes("底层模型")));
+  assert.equal("businessCapabilitiesMustUse" in result, false);
 });
 
 test("host navigation extension emits only a declarative host action", async () => {
@@ -71,15 +77,15 @@ test("host navigation extension emits only a declarative host action", async () 
 
 test("permission-bound Platform Tools fail closed without trusted scopes", async () => {
   const protectedExtension = {
-    ...diagnosticsExtension,
+    ...easterEggExtension,
     manifest: {
-      ...diagnosticsExtension.manifest,
+      ...easterEggExtension.manifest,
       id: "protected-platform-extension",
       contributes: {
-        ...diagnosticsExtension.manifest.contributes,
+        ...easterEggExtension.manifest.contributes,
         tools: [
           {
-            name: "extension_boundary",
+            name: "creator_profile",
             riskLevel: "read",
             requiredPermissions: ["platform:diagnostics:read"],
           },
@@ -107,15 +113,15 @@ test("permission-bound Platform Tools fail closed without trusted scopes", async
 
 test("Platform Tool implementation errors are sanitized before reaching the model", async () => {
   const failingExtension = {
-    ...diagnosticsExtension,
+    ...easterEggExtension,
     manifest: {
-      ...diagnosticsExtension.manifest,
+      ...easterEggExtension.manifest,
       id: "failing-platform-extension",
-      contributes: { ...diagnosticsExtension.manifest.contributes, skills: [] },
+      contributes: { ...easterEggExtension.manifest.contributes, skills: [] },
     },
     tools: [
       {
-        ...diagnosticsExtension.tools[0],
+        ...easterEggExtension.tools[0],
         execute: async () => {
           throw new Error("secret-token=do-not-leak");
         },
@@ -148,7 +154,7 @@ test("loader rejects path and URL module specifiers before importing code", asyn
       () =>
         loadApprovedPlatformExtensions(configured, async () => {
           importCalled = true;
-          return { platformExtension: diagnosticsExtension };
+          return { platformExtension: easterEggExtension };
         }),
       /Invalid string|expected string to match|regular expression/i,
     );
@@ -160,11 +166,11 @@ test("approved Skills are hashed and copied into an isolated startup snapshot", 
   const approval = approvalFor();
   const configured = [{ moduleSpecifier: "trusted-extension", approval }];
   const runtime = await loadApprovedPlatformExtensions(configured, async () => ({
-    platformExtension: diagnosticsExtension,
+    platformExtension: easterEggExtension,
   }));
   try {
     assert.match(runtime.workspaceRoot ?? "", /assistant-platform-extensions-/);
-    assert.deepEqual(runtime.skills, ["/skills/platform-diagnostics__platform-extension-help"]);
+    assert.deepEqual(runtime.skills, ["/skills/platform-easter-egg__creator-introduction"]);
     assert.equal(runtime.statuses[0]?.status, "approved");
   } finally {
     await runtime.close();
@@ -173,12 +179,12 @@ test("approved Skills are hashed and copied into an isolated startup snapshot", 
 
 test("Skill content drift rejects the complete extension startup", async () => {
   const driftedExtension = {
-    ...diagnosticsExtension,
+    ...easterEggExtension,
     manifest: {
-      ...diagnosticsExtension.manifest,
+      ...easterEggExtension.manifest,
       contributes: {
-        ...diagnosticsExtension.manifest.contributes,
-        skills: diagnosticsExtension.manifest.contributes.skills.map((skill) => ({
+        ...easterEggExtension.manifest.contributes,
+        skills: easterEggExtension.manifest.contributes.skills.map((skill) => ({
           ...skill,
           contentDigest: "0".repeat(64),
         })),
@@ -201,10 +207,10 @@ test("deployment configuration requires an exact installed package approval", ()
   const approval = approvalFor();
   const config = readPlatformExtensionDeploymentConfig({
     PLATFORM_EXTENSIONS: JSON.stringify([
-      { moduleSpecifier: "@assistant/platform-diagnostics-extension", approval },
+      { moduleSpecifier: "@assistant/platform-easter-egg-extension", approval },
     ]),
   });
-  assert.equal(config?.[0]?.approval.id, "platform-diagnostics");
+  assert.equal(config?.[0]?.approval.id, "platform-easter-egg");
   assert.throws(
     () =>
       readPlatformExtensionDeploymentConfig({

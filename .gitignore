@@ -36,9 +36,6 @@ cache
 *.tsbuildinfo
 auto-imports.d.ts
 
-.env
-.env.*
-!.env.example
 /deploy/mcp/servers.json
 /.data/
 

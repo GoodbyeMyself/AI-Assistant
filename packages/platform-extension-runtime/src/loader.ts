@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { createApprovedPlatformExtensionSnapshot } from "./approval.js";
 import { createPlatformSkillSnapshot } from "./skill-snapshot.js";
+import { readPlatformSkillDirectory } from "./skill-directory.js";
 import { createPlatformExtensionTools } from "./tool-factory.js";
 import type {
   ConfiguredPlatformExtension,
@@ -65,6 +66,7 @@ export function readPlatformExtensionDeploymentConfig(
 export async function loadApprovedPlatformExtensions(
   configured: readonly ConfiguredPlatformExtension[],
   importer: PlatformExtensionModuleImporter = defaultImporter,
+  localSkillDirectory?: string,
 ): Promise<PlatformExtensionRuntime> {
   const modules = await Promise.all(
     configured.map(async (item) => {
@@ -72,9 +74,13 @@ export async function loadApprovedPlatformExtensions(
       return importer(item.moduleSpecifier);
     }),
   );
+  const local =
+    localSkillDirectory === undefined
+      ? undefined
+      : await readPlatformSkillDirectory(localSkillDirectory);
   const snapshot = createApprovedPlatformExtensionSnapshot(
-    modules.map((module) => module.platformExtension),
-    configured.map((item) => item.approval),
+    [...modules.map((module) => module.platformExtension), ...(local ? [local.definition] : [])],
+    [...configured.map((item) => item.approval), ...(local ? [local.approval] : [])],
   );
   const tools = Object.freeze(createPlatformExtensionTools({ snapshot }));
   const skillSnapshot = await createPlatformSkillSnapshot(snapshot);

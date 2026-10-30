@@ -48,19 +48,39 @@ const profileSchema = z
   .strict();
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const invalid = (message: string) => new ServiceError("MCP_CONFIGURATION_INVALID", message, 400);
-const auditQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  before: z.string().max(256).optional(), tool: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).optional(),
-  status: z.enum(["processed", "blocked"]).optional(), from: z.string().datetime().optional(), to: z.string().datetime().optional(),
-}).strict();
-const auditRecordSchema = z.object({
-  event: z.literal("data_protection"), tool: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
-  policyDigest: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["processed", "blocked"]),
-  removed: z.number().int().min(0).max(50000), masked: z.number().int().min(0).max(50000),
-  id: z.string().uuid(), timestamp: z.string().datetime(),
-  tenantRef: z.string().regex(/^[a-f0-9]{64}$/), actorRef: z.string().regex(/^[a-f0-9]{64}$/),
-}).strict();
-const auditResponseSchema = z.object({ items: z.array(auditRecordSchema).max(100), nextCursor: z.string().max(256).optional() }).strict();
+const auditQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+    before: z.string().max(256).optional(),
+    tool: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,63}$/)
+      .optional(),
+    status: z.enum(["processed", "blocked"]).optional(),
+    from: z.string().datetime().optional(),
+    to: z.string().datetime().optional(),
+  })
+  .strict();
+const auditRecordSchema = z
+  .object({
+    event: z.literal("data_protection"),
+    tool: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+    policyDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    status: z.enum(["processed", "blocked"]),
+    removed: z.number().int().min(0).max(50000),
+    masked: z.number().int().min(0).max(50000),
+    id: z.string().uuid(),
+    timestamp: z.string().datetime(),
+    tenantRef: z.string().regex(/^[a-f0-9]{64}$/),
+    actorRef: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+const auditResponseSchema = z
+  .object({
+    items: z.array(auditRecordSchema).max(100),
+    nextCursor: z.string().max(256).optional(),
+  })
+  .strict();
 
 /** Administrator control plane. Configuration is persisted before publishing a new runtime snapshot. */
 export class McpConnectionService {
@@ -151,29 +171,54 @@ export class McpConnectionService {
   async protectionAudit(input: Record<string, unknown>, principal: VerifiedPrincipal) {
     this.admin(principal);
     const parsed = auditQuerySchema.safeParse(input);
-    if (!parsed.success || (parsed.data.from && parsed.data.to && parsed.data.from > parsed.data.to))
+    if (
+      !parsed.success ||
+      (parsed.data.from && parsed.data.to && parsed.data.from > parsed.data.to)
+    )
       throw new ServiceError("INVALID_INPUT", "审计查询条件不合法。", 400);
     const serverId = this.environment["MCP_AUDIT_SERVER_ID"] ?? "";
     const secret = this.environment["MCP_AUDIT_SHARED_SECRET"] ?? "";
-    if (!serverId || secret.length < 64 || secret === this.environment["MCP_DELEGATION_SECRET"] ||
-        (this.environment["NODE_ENV"] === "production" && this.repository.persistence !== "postgres"))
+    if (
+      !serverId ||
+      secret.length < 64 ||
+      secret === this.environment["MCP_DELEGATION_SECRET"] ||
+      (this.environment["NODE_ENV"] === "production" && this.repository.persistence !== "postgres")
+    )
       throw new ServiceError("AUDIT_UNAVAILABLE", "审计查询尚未配置。", 503);
-    const server = this.runtimeConfiguration().servers.find((entry) => entry.serverId === serverId && entry.enabled);
+    const server = this.runtimeConfiguration().servers.find(
+      (entry) => entry.serverId === serverId && entry.enabled,
+    );
     if (!server) throw new ServiceError("AUDIT_UNAVAILABLE", "审计来源未启用。", 503);
     await this.repository.auditProtectionRead(principal, serverId);
     const body = JSON.stringify(parsed.data);
     const now = Math.floor(Date.now() / 1000);
-    const payload = Buffer.from(JSON.stringify({ iss: "assistant-audit", aud: serverId, sub: principal.id,
-      tenant: principal.tenantId, iat: now, exp: now + 30, jti: randomUUID(),
-      digest: createHash("sha256").update(body).digest("hex") })).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({
+        iss: "assistant-audit",
+        aud: serverId,
+        sub: principal.id,
+        tenant: principal.tenantId,
+        iat: now,
+        exp: now + 30,
+        jti: randomUUID(),
+        digest: createHash("sha256").update(body).digest("hex"),
+      }),
+    ).toString("base64url");
     const token = `${payload}.${createHmac("sha256", secret).update(payload).digest("base64url")}`;
     try {
       const endpoint = new URL("/admin/protection-audit/query", server.endpoint).toString();
       const restrictedFetch = createRestrictedMcpFetch({ ...server, endpoint });
-      const response = await restrictedFetch(endpoint, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body, signal: AbortSignal.timeout(5000) });
+      const response = await restrictedFetch(endpoint, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(5000),
+      });
       if (!response.ok) throw new Error("Audit source unavailable.");
       return auditResponseSchema.parse(await response.json());
-    } catch { throw new ServiceError("AUDIT_UNAVAILABLE", "审计来源不可用，请联系管理员检查配置。", 503); }
+    } catch {
+      throw new ServiceError("AUDIT_UNAVAILABLE", "审计来源不可用，请联系管理员检查配置。", 503);
+    }
   }
   private parse<T>(schema: z.ZodType<T>, input: unknown): T {
     const parsed = schema.safeParse(input);

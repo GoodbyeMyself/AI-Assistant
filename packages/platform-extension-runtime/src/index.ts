@@ -6,6 +6,10 @@ export {
 export { loadApprovedPlatformExtensions, readPlatformExtensionDeploymentConfig } from "./loader.js";
 export { createPlatformSkillSnapshot } from "./skill-snapshot.js";
 export {
+  readPlatformSkillDirectory,
+  preparePlatformSkillDirectoryApproval,
+} from "./skill-directory.js";
+export {
   createPermissionScopeAuthorizer,
   createPlatformExtensionTools,
   PlatformToolInvocationError,

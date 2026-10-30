@@ -2,6 +2,22 @@
 
 定义 Evidence 元数据、内部查询记录与对外解析结果的 Zod Schema 和类型。本包不负责数据库存储、网络查询或业务授权。
 
+## 目录结构
+
+```text
+evidence/
+├── src/  # 源码实现
+│   └── index.ts  # 公共导出入口
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 来源契约：定义来源记录、内部重查信息与对外安全投影；网络重查、持久化和当前身份鉴权由上层执行。
+
 ## 主要能力
 
 - 校验带 owner、tenant、run 和业务对象关联的 Evidence Record。

@@ -1,5 +1,104 @@
 # 实施状态
 
+## 本地平台彩蛋启用配置（2026-10-30，待部署生效）
+
+- 按用户明确要求，在 deploy/.env.local 的 PLATFORM_EXTENSIONS 中加入 @assistant/platform-easter-egg-extension / platform-easter-egg / 1.1.0 及按当前 Manifest 核对的批准摘要，保留 host-navigation。只修改该配置项，不改变密钥、用户权限或其他环境变量。
+- Skill 内容摘要、Manifest 摘要及 README 批准示例静态核对一致；未运行 pnpm、未重新打包或重启容器，当前运行服务仍需更新部署后才加载彩蛋。
+
+## 平台彩蛋 creator_profile Tool（ADR-062，2026-10-30，待验证）
+
+- 按用户要求保留 Tool，将 extension_boundary 改为 creator_profile。空对象输入，只读返回配置的“小马哥”应用创造者档案、开场白、夸赞素材与边界标记，不访问业务、网络或敏感资料。
+- creator-introduction Skill 改为读取后调用 platform_platform-easter-egg_creator_profile，成功后根据本轮结果回答，失败不伪造；明确应用打造者与底层模型研发机构不同，品牌文案不等于个人履历或业务 Evidence。
+- 扩展包与 Manifest 升为 1.1.0，同步 Skill/Manifest 批准摘要、测试断言和当前 README，历史记录保留。未修改实际启用配置、权限或部署；需使用新批准配置并重启。
+- 静态检查与摘要核对执行；pnpm、Mock 运行测试及真实模型读取/Tool 调用验收均待用户执行，本次未部署。
+
+## 平台彩蛋扩展重命名（2026-10-30，待验证）
+
+- 按用户要求，将平台诊断扩展整体改为平台彩蛋：目录及 Manifest ID 为 platform-easter-egg，包名为 @assistant/platform-easter-egg-extension，版本 1.0.4。creator-introduction 保持“小马哥”问答，原只读平台边界参考 Tool 保留，模型工具名随扩展命名空间更新。
+- 同步 agent-server workspace 依赖、lockfile 本地链接、测试、当前 README 与架构导航；历史状态/ADR/验收记录保留旧名称。根平台边界 Skill 移除对旧诊断工具的可选引用并重新核对内容批准。
+- 需用户执行 pnpm install 更新本地 workspace 链接，再执行门禁；若旧扩展曾启用，须按新 README 更新包名、ID、版本及批准摘要后重启。未修改实际启用配置、未运行 pnpm、未部署。
+
+## 创造者 Skill 命名修正（2026-10-30，待验证）
+
+- 按用户要求，将 platform-diagnostics 的 Skill 目录、frontmatter name 和 Manifest ID 从 platform-extension-help 改为 creator-introduction，符合创造者介绍用途；同步测试快照路径与当前 README，历史记录保留旧名称。
+- 扩展 Manifest 升为 1.0.3，重新计算 Skill 与 Manifest 批准摘要；实际部署批准仍须更新并重启，未自行修改运行环境或执行 pnpm。回答内容及权限边界不变。
+
+## platform-diagnostics Skill 品牌身份样例（2026-10-30，待验证）
+
+- 按用户要求，将 platform-extension-help 改为创造者问答：回答“小马哥”并作简短轻松夸赞；明确指助手应用打造者，不编造真实履历，也不混淆底层模型研发机构。保留 Skill 不授予权限和凭证的边界。
+- 扩展 Manifest 升为 1.0.2，同步 Skill 内容摘要和 README 批准摘要；根目录 platform-extension-guide 不变。现有平台边界 Tool 继续保留，无接口或权限调整；未修改实际启用配置或重启服务。
+- 内容摘要与批准配置静态生成，pnpm、真实模型触发与回答验收待用户执行；pnpm skills:approve 只处理根目录数据式 Skill，不替代本包扩展批准配置更新。
+
+## 本地纯平台 Skills 目录挂载（ADR-061，2026-10-30，待用户验证，未部署）
+
+- 新增根目录 skills/platform-extension-guide，完整说明平台扩展/Skill 与业务 MCP 边界、资料不足时的回答规则和专用加载验证标记；完善包式 platform-extension-help，更新 Skill 摘要及扩展 Manifest 版本为 1.0.1，纠正诊断 Tool 将后续 Provider 误报为当前能力的说明，README 批准摘要同步。
+- PLATFORM_SKILLS_DIR 显式启用数据式目录：manifest.json 声明直接子目录、内容摘要且不允许工具贡献，approval.json 绑定清单摘要；最多 32 个 Skill，沿用文件/frontmatter/大小校验和只读临时快照，增加复制后摘要核对。源目录祖先与元数据拒绝符号链接，元数据有读取预算；不设置变量时不扫描。
+- 新增维护者命令 pnpm skills:approve，人工审核后显式更新清单与批准，启动不自动批准漂移内容。包式扩展与本地目录合入同一快照与工具冲突检查，本地目录以 local-platform-skills 出现在已有管理员列表，不开放上传/热加载/脚本执行或业务 Skill。
+- 配置本地 Compose/macOS 的只读目录挂载；源码启动方法及模型验证步骤见 skills/README.md。不修改现有运行容器、实际权限、密钥或部署配置文件，未部署；旧诊断扩展的实际批准配置若已启用，升级须同步到新版本摘要。
+- 补充 8 项目录加载/快照隔离/漂移/链接/非法声明/预算、与包式工具共存及同名冲突回归，接入 test:platform-extensions；未运行 pnpm、Mock 运行测试、真实模型或浏览器验收。此前门禁不覆盖本期。
+- 静态验证：9 个变更源码/配置语法、21 个本地导入、根 Skill 清单/批准与两个样例内容摘要一致性、脚本语法及差异检查通过；文件格式化遇到一次临时写入错误，重试后文件完整。未执行类型检查、构建或运行用例，当前服务尚未加载本期改动。
+
+## dev-host 源码分层（2026-10-30，待统一验证）
+
+- src 根目录保留 main/web/embed 三个 HTML 对应的入口；提取 app/DevHost 与 app/WebPreview 页面组件，Token 规则/保存归 auth，跨窗口消息校验归 bridge，调试上下文归 context，样式归 styles。
+- 保留页面组件函数体、挂载主题、DEV 限制、真实身份验证、localStorage 隔离、跨窗口来源/通道检查与 Context 行为；HTML/Vite 入口不变，同步两份 dev-host 专项的源码引用和 README 功能目录树。
+- 本次不新增依赖、权限、协议或 ADR，未部署。静态检查与实现核对不代替运行测试；pnpm lint/typecheck/build/test:dev-host 和真实刷新/新标签页/双端调试由用户统一验证，未自行运行 pnpm。
+- 静态核对通过：12 个源码/测试文件解析及相对引用，两个页面组件函数体及原挂载语句保持，5 个搬迁文件内容与原版本一致，3 个 HTML 入口目标存在，差异空白检查通过。
+
+## 主仓 README 目录说明同步（2026-10-30）
+
+- 功能说明补充：按用户反馈，在 28 份 README 的目录树内加入模块/关键文件功能注释，并各补一段职责总结，说明各目录如何协作；不再仅展示文件清单。本次增加 330 处功能注释，目录节点与差异检查通过，仍只修改文档。
+
+- 核对并更新 28 份 README，以实际源码目录生成分层树；根目录和聚合目录展示模块，各应用/包展示内部文件，补全服务端 session/traces 与 Shared Chat Core 的当前分层。
+- 移除 Transport README 中过时的阶段性英文目录说明，改为现行结构与门面职责；补全 iframe 宿主文件、contracts 追踪协议文件和 Web 追踪/运维页面入口。架构及验收 README 仅补充文件导航，不改写历史报告与验收证据。
+- 本次仅修改文档，无代码、依赖、契约、权限或 ADR 变更；执行目录树与本地链接静态核对。未运行 pnpm，本次文档更新不替代此前服务端/UI 整理待执行的运行门禁。
+- 静态核对通过：28 棵目录树、588 个实际文件/目录节点、85 个本地链接及差异空白检查；未展开实际密钥、本地凭证配置或运行数据。
+
+## Shared Chat Core 目录整理第四阶段（2026-10-30，待用户统一验证，未部署）
+
+- 按用户要求继续整理，将 assistant-ui/chat 的 reducer、类型和历史恢复归入 state，输入和模型选择归入 composer，消息/附件/欢迎页/渐进展示归入 messages，审批和 A2UI 归入 approvals，会话操作归入 sessions；ChatWorkspace 留作组合入口。
+- 移动 13 个 TS/TSX 文件及模型图标许可证，同步 34 处导入/导出路径和 Tailwind 显式扫描路径；保留公共导出、组件 JSX、Hooks、状态逻辑、样式规则与已有双端交互。静态核对非 import/export 语句与移动前工作区完全一致，未引入新依赖或组件包。
+- 收拢当前工程结构说明，明确已完成的 Transport 分层、待统一验证的服务端及 UI 整理；contracts 类型归属和隐私规则保持原位，不进行跨包迁移。无协议或权限变更，无新增 ADR。
+- 本阶段 pnpm、运行测试与双端浏览器验证未执行，留待用户最后统一验证；此前 Transport 门禁通过不覆盖第三、四阶段，未部署。
+- 最终静态检查：254 个源码/测试文件语法解析、553 个相对模块引用目标检查通过，服务端及 UI 包根导出名称/类型标记保持，Tailwind 全部显式扫描目标存在，差异空白检查通过。这些检查不属于运行测试或类型检查。
+
+## 服务端目录整理第三阶段（2026-10-30，待用户验证，未部署）
+
+- session 内部分为 execution（Runner/发布校验）、history（恢复/标题）、persistence（接口、内存/数据库 Store 与 SQL）；主服务留在模块入口层。
+- traces 内部分为 collection、security、persistence、governance、archive、analytics、operations；主服务留在模块入口层。共移动 17 个实现文件，同步装配、HTTP、关联模块及测试的导入路径，保留包根公共导出。
+- 以移动前工作区为基准，逐文件核对非 import/export 语句完全一致，保留此前未提交的分页等修改；不改变模型调用、授权、Context/Evidence、SQL、迁移版本、密钥、保留/归档和审计顺序。无契约或权限变更，无新增 ADR。
+- 执行静态语法及相对引用目标检查；未运行 pnpm、运行测试或部署。最新 lint/typecheck/build/test 及可选专用 PostgreSQL 验证待用户执行，上一阶段通过结果不覆盖本次。
+
+## Transport 目录整理第二阶段（2026-10-30，命令门禁通过，未部署）
+
+- 最终验证：用户确认 pnpm lint、pnpm typecheck、pnpm build 与 pnpm test 均通过，全量测试包含新增 test:transport。依据用户实际反馈记录，未独立复跑。本阶段命令退出门禁通过，未部署；真实模型、业务 MCP 和双端浏览器验收不由这些结果替代。后续服务端 session/traces 目录整理尚未实施。
+
+- 验证补充：用户执行完整附件 TAP 测试，10 项通过、0 失败、0 跳过，包含真实 PDF/DOCX 解析、权限隔离及真实本地 HTTP Transport 上传/下载；此前单独 PDF 用例也通过。依据用户真实输出记录，未独立复跑。此前文件级失败未复现，原因未确定，未据此修改解析逻辑；不代表真实模型或业务 MCP 集成验收。此前全量测试因附件失败退出，末尾 test:transport 尚无通过证据；最新 lint/typecheck/build 和全量 test 仍待确认。
+
+- 按用户要求继续实施，将客户端拆为共享 HTTP、聊天资源、管理资源、宿主票据、SSE 解码与事件续传模块；原 AssistantApiTransport 作为公共门面，保留根导出和 55 个公共方法签名。
+- 共享同一凭证获取与 HTTP 实例；保留 JSON 请求一次认证重试、附件上传禁止重试、下载和票据交换原语义。续传状态查询仍调用公共 getRun，兼容现有覆盖行为。Context/Evidence、权限和服务端逻辑不变。
+- 静态核对 58 个原方法体：仅接收对象替换和格式归一化；公共签名、转发参数核对通过。补充 4 个 Mock 回归用例，尚未运行；新增 test:transport 并接入全量测试。pnpm lint/typecheck/build/test 全部待用户执行，不宣称门禁通过，未部署。
+
+## Transport directory refactor stage 1 (2026-10-30, pending user verification)
+
+- Split resource types, chat port, AG-UI adapter, options, errors and API client into internal files. Preserve package-root exports and executable implementation blocks.
+- No changes to protocol shapes, permissions, Context/Evidence, server modules or deployment artifacts. Current layout: [directory boundaries](current-directory-layout.md).
+- Static source preservation checks only; pnpm lint/typecheck/build and client regression checks await user execution. Not deployed.
+
+
+## 管理页面分页统一（2026-10-30，待用户验证，未部署）
+
+- 补齐交互统一：数字/游标列表均复用 ListPagination，底部统一“第 N 页 · 每页 10 条”及“首页/上一页/下一页”，加载时禁用导航，边界页禁用相应按钮，窄屏换行。运行追踪、归档补充游标历史栈支持返回上一页；筛选与归档创建后回首页。普通表格由 PaginatedTable 复用相同导航，保留 Ant Design 全量排序后分页行为，不伪造游标列表总页数。仅前端调整，无权限/接口变更，pnpm 与浏览器验证待用户执行。
+
+- 独立 Web 表格统一每页 10 条，关闭条数切换，包含会话、模型、MCP 连接/工具、平台扩展、性能、告警、密钥和 Token 汇总/明细。分页配置集中到 apps/assistant-web/src/config/pagination.ts。
+- 脱敏审计请求 limit=10；Token 明细请求固定 10，服务端默认页长同步为 10。运行追踪 Run 列表、归档列表改为服务端每页 10，内存/SQL 读取 11 条判断下一页，游标边界同步，避免丢记录或只截断显示。
+- 不更改告警评估/聚合预算、导出限制、清理/轮换批量或调用树加载批次；权限、Context/Evidence 不变，无迁移。更新追踪及归档游标用例与 ADR-060；运行测试和 pnpm 门禁待用户执行，未部署。
+
+## 可观测与审计操作文档（2026-10-30）
+
+- 新增 docs/可观测与审计设计及操作手册.md，整合采集设计、数据保护、页面入口、完整权限矩阵、可信上游单角色交集映射和配置示例，以及排障、导出、保留清理、归档、告警、性能、密钥轮换、备份与回退步骤。
+- 明确专用角色当前默认空、管理员权限扩展影响、历史独立授权、归档独立保留、无版本旧密文不兼容及真实验收边界；仅编写文档，未修改实际权限/密钥、业务代码或部署。文档链接与差异检查执行，无需新增运行测试，未运行 pnpm。
+
 ## 首条消息自动命名会话（2026-10-30，待用户验证，未部署）
 
 - 默认名称会话在第一条消息成功创建 Run 时，用消息去除首尾空白、合并换行/连续空白后的前 20 个 Unicode 码点命名，超长追加“…”；避免截断 UTF-16 代理对。已自定义名称保留，重复请求及后续消息不覆盖，不回填历史会话。

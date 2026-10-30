@@ -2,6 +2,22 @@
 
 定义宿主页面原始上下文、服务端归一化上下文、不可变 ContextSnapshot 和可信执行上下文。
 
+## 目录结构
+
+```text
+context/
+├── src/  # 源码实现
+│   └── index.ts  # 公共导出入口
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 上下文契约：定义宿主上报形状、服务端归一化结果、固定 ContextSnapshot 和可信主体/执行上下文；身份与授权仍由服务端建立。
+
 ## 核心对象
 
 - `RawHostContext`：宿主可上报的页面、对象和业务语义。

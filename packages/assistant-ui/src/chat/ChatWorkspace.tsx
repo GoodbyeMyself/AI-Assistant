@@ -22,13 +22,13 @@ import { Conversations } from "@ant-design/x";
 import { Alert, Button, Divider, Dropdown, Popover, Spin } from "antd";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
-import { ChatComposer } from "./ChatComposer.js";
-import { ChatModelSelect } from "./ChatModelSelect.js";
-import { MessageList } from "./MessageList.js";
-import { restoreHistoryMessage } from "./history.js";
-import { chatReducer, initialChatState } from "./store.js";
-import type { ApprovalRequest, ChatMessage } from "./types.js";
-import { SessionActionDialog, type SessionAction } from "./SessionActionDialog.js";
+import { ChatComposer } from "./composer/ChatComposer.js";
+import { ChatModelSelect } from "./composer/ChatModelSelect.js";
+import { MessageList } from "./messages/MessageList.js";
+import { restoreHistoryMessage } from "./state/history.js";
+import { chatReducer, initialChatState } from "./state/store.js";
+import type { ApprovalRequest, ChatMessage } from "./state/types.js";
+import { SessionActionDialog, type SessionAction } from "./sessions/SessionActionDialog.js";
 import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
 
 export interface SelectedBusinessObject {

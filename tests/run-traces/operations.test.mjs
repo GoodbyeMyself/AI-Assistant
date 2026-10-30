@@ -4,19 +4,19 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { mkdtemp, rm, readFile, writeFile, mkdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname, basename } from "node:path";
-import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/payload.js";
-import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/repository.js";
+import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/security/payload.js";
+import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/persistence/repository.js";
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
-import { TraceOperationsRepository } from "../../apps/agent-server/dist/modules/traces/operations-repository.js";
-import { TraceOperationsService } from "../../apps/agent-server/dist/modules/traces/operations-service.js";
-import { TraceArchiveStore } from "../../apps/agent-server/dist/modules/traces/archive-store.js";
+import { TraceOperationsRepository } from "../../apps/agent-server/dist/modules/traces/operations/repository.js";
+import { TraceOperationsService } from "../../apps/agent-server/dist/modules/traces/operations/service.js";
+import { TraceArchiveStore } from "../../apps/agent-server/dist/modules/traces/archive/archive-store.js";
 import {
   operationsConfigSchema,
   readTraceKeyring,
-} from "../../apps/agent-server/dist/modules/traces/operations-config.js";
-import { aggregateMetrics } from "../../apps/agent-server/dist/modules/traces/metrics.js";
-import { spanFingerprint } from "../../apps/agent-server/dist/modules/traces/retention.js";
-import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/store.js";
+} from "../../apps/agent-server/dist/modules/traces/operations/config.js";
+import { aggregateMetrics } from "../../apps/agent-server/dist/modules/traces/analytics/metrics.js";
+import { spanFingerprint } from "../../apps/agent-server/dist/modules/traces/governance/retention.js";
+import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/composition/postgres-storage.js";
 import { createApiHandler } from "../../apps/agent-server/dist/http/api.js";
 import { ServiceError } from "../../apps/agent-server/dist/shared/errors.js";
@@ -367,6 +367,31 @@ for (const backend of ["memory", "postgres"]) {
     },
   );
 }
+
+test("archive cursor pages contain ten records without duplicates or omissions", async () => {
+  const f = await fixture();
+  try {
+    await f.insert();
+    for (let index = 0; index < 12; index++) {
+      await f.operations.createArchive(
+        { runId: f.run.id, requestId: randomUUID(), includeContent: false },
+        f.actor,
+      );
+    }
+    const first = await f.operations.archives(new URLSearchParams(), f.actor);
+    assert.equal(first.items.length, 10);
+    assert.ok(first.nextCursor);
+    const next = await f.operations.archives(
+      new URLSearchParams({ cursor: first.nextCursor }),
+      f.actor,
+    );
+    assert.equal(next.items.length, 2);
+    assert.equal(next.nextCursor, undefined);
+    assert.equal(new Set([...first.items, ...next.items].map((row) => row.id)).size, 12);
+  } finally {
+    await f.close();
+  }
+});
 
 test("archive verification preserves full Run metadata and rejects a mismatched payload checksum", async () => {
   const f = await fixture();

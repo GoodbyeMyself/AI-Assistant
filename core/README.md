@@ -5,6 +5,21 @@
 
 ## 当前模块
 
+```text
+core/
+├── context/  # 上下文契约
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── evidence/  # 来源契约
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+└── README.md  # 模块使用与职责说明
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 平台基础层：Context 固定运行场景，Evidence 定义来源记录与安全投影；不承载产品业务模型。
+
 | 目录 | 职责 |
 | --- | --- |
 | `context/` | Host Context 白名单、Normalized Context 与 ContextSnapshot |

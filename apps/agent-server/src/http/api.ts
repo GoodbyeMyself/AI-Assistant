@@ -1,5 +1,5 @@
 import { handleTraceOperations } from "./trace-operations.js";
-import type { TraceOperationsService } from "../modules/traces/operations-service.js";
+import type { TraceOperationsService } from "../modules/traces/operations/service.js";
 import type { TraceService } from "../modules/traces/service.js";
 import {
   apiErrorSchema,

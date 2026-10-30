@@ -19,6 +19,27 @@ CopilotChat → HttpAgent（AG-UI 客户端）→ POST /api/v1/ag-ui → agent-r
 
 ## 目录说明
 
+```text
+copilotkit-shell-spike/
+├── src/  # 源码实现
+│   ├── app.css
+│   ├── App.tsx
+│   └── main.tsx
+├── tests/  # 协议、安全与集成回归
+│   ├── browser-fixture-server.mjs
+│   └── http-agent.test.mjs
+├── index.html
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+├── tsconfig.json  # 类型检查配置
+└── vite.config.ts  # 开发代理与构建配置
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 兼容性实验壳：App 验证 CopilotKit 与受治理 AG-UI 端点的组合，tests 提供协议及浏览器 Fixture；不替换默认聊天核心。
+
 | 路径 | 说明 |
 | --- | --- |
 | `src/App.tsx` | Mock 身份切换、Session/Snapshot 初始化、`CopilotKit` + `CopilotChat` |

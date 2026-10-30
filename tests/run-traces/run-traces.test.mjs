@@ -10,10 +10,10 @@ import {
   discoverMcpTools,
   PLATFORM_GOVERNANCE_META_KEY,
 } from "../../packages/mcp-client-runtime/dist/index.js";
-import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/payload.js";
-import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/repository.js";
+import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/security/payload.js";
+import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/persistence/repository.js";
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
-import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/store.js";
+import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/composition/postgres-storage.js";
 import { HttpProfileIdentityProvider } from "../../apps/agent-server/dist/modules/identity/http-profile-identity.js";
@@ -237,15 +237,15 @@ test("run cursor pages are stable and scoped to the current tenant", async () =>
   const store = new InMemoryAgentStore(),
     repo = new TraceRepository();
   const service = new TraceService(repo, new TracePayloadCodec(), store);
-  for (let index = 0; index < 32; index++) {
+  for (let index = 0; index < 12; index++) {
     const { run } = await makeRun(store);
     await service.begin(run);
   }
   const first = await service.list(new URLSearchParams(), admin);
-  assert.equal(first.items.length, 30);
+  assert.equal(first.items.length, 10);
   const next = await service.list(new URLSearchParams({ cursor: first.nextCursor }), admin);
   assert.equal(next.items.length, 2);
-  assert.equal(new Set([...first.items, ...next.items].map((run) => run.id)).size, 32);
+  assert.equal(new Set([...first.items, ...next.items].map((run) => run.id)).size, 12);
   assert.equal(
     (await service.list(new URLSearchParams(), { ...admin, tenantId: "other" })).items.length,
     0,

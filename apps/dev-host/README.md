@@ -2,6 +2,41 @@
 
 一个通用开发宿主，手动粘贴真实后端认可的 Bearer Token，调试现有悬浮助手和完整独立 Web 页面。无需启动 Product A 或登录业务前端。
 
+## 目录结构
+
+```text
+dev-host/
+├── src/  # 源码实现
+│   ├── app/  # 调试页面组件与视图协调
+│   │   ├── DevHost.tsx  # 身份验证、模式切换与 Context 编辑
+│   │   └── WebPreview.tsx  # 独立 Web 预览与凭证握手
+│   ├── auth/  # Token 格式规则与本地保存
+│   │   ├── token-storage.ts  # 按后端地址隔离保存与读取
+│   │   └── token.ts  # Token 规范化与格式拒绝规则
+│   ├── bridge/  # 调试窗口间消息边界
+│   │   └── frame-message.ts  # 来源、窗口、通道和类型校验
+│   ├── context/  # 调试页面上下文
+│   │   └── dev-context.ts  # 默认值与输入校验
+│   ├── styles/  # 调试壳样式
+│   │   └── app.css
+│   ├── embed.ts
+│   ├── main.tsx  # 调试宿主挂载入口
+│   ├── vite-env.d.ts
+│   └── web.tsx  # 独立 Web 预览挂载入口
+├── dev.mjs
+├── embed.html
+├── index.html
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.json  # 类型检查配置
+├── vite.config.ts  # 开发代理与构建配置
+└── web.html
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 本地调试壳：根目录保留三个 HTML 对应的入口，app 负责页面组件与视图协调，auth 处理 Token 格式和保存，bridge 校验跨窗口凭证消息，context 维护调试上下文，styles 定义壳样式；不进入正式发行链。
+
 ## 启动
 
 在主仓根目录执行（所有 pnpm 命令由开发者本人运行）：

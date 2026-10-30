@@ -33,3 +33,26 @@ const agent = createAgentRuntime({
 pnpm --filter @assistant/agent-runtime build
 pnpm --filter @assistant/agent-runtime typecheck
 ```
+
+## 目录结构
+
+```text
+agent-runtime/
+├── src/  # 源码实现
+│   ├── context/  # 上下文规范化与快照
+│   │   └── run-context.ts
+│   ├── diagnostics/  # 诊断去敏
+│   │   └── sanitize-diagnostic.ts
+│   ├── runtime/  # 官方 Agent 封装与策略
+│   │   ├── agent-runtime.ts
+│   │   └── runtime-policy.ts
+│   └── index.ts  # 公共导出入口
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** Agent 薄封装：context 建立可信运行上下文，runtime 配置官方 Deep Agents 与平台预算策略，diagnostics 处理诊断去敏。

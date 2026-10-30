@@ -23,13 +23,13 @@ import {
   TRACE_CLEANUP_BATCH,
   TRACE_EXPORT_MAX_BYTES,
   TRACE_EXPORT_MAX_SPANS,
-} from "./retention.js";
-import type { AgentStore } from "../session/agent-store.js";
-import type { RunRecord } from "../session/store.js";
+} from "./governance/retention.js";
+import type { AgentStore } from "../session/persistence/agent-store.js";
+import type { RunRecord } from "../session/persistence/store.js";
 import { ServiceError, notFound } from "../../shared/errors.js";
-import { TraceCollector } from "./collector.js";
-import { payloadInfo, type TracePayloadCodec } from "./payload.js";
-import type { TraceRepository, TraceRoot } from "./repository.js";
+import { TraceCollector } from "./collection/collector.js";
+import { payloadInfo, type TracePayloadCodec } from "./security/payload.js";
+import type { TraceRepository, TraceRoot } from "./persistence/repository.js";
 
 function summary(run: RunRecord): RunTraceSummary {
   return {
@@ -108,17 +108,17 @@ export class TraceService {
       params.get("sessionId") ?? undefined,
     );
     const items: RunTraceSummary[] = [];
-    for (const row of rows.slice(0, 30)) {
+    for (const row of rows.slice(0, 10)) {
       try {
         items.push(summary(await this.current(row.run.id, principal)));
       } catch (error) {
         if (!(error instanceof ServiceError) || error.status !== 404) throw error;
       }
     }
-    const last = rows[29]?.run;
+    const last = rows[9]?.run;
     return {
       items,
-      ...(rows.length > 30 && last
+      ...(rows.length > 10 && last
         ? {
             nextCursor: Buffer.from(JSON.stringify([last.createdAt, last.id])).toString(
               "base64url",

@@ -21,3 +21,34 @@ Message actions use official @assistant-ui/elements-message-actions and @assista
 Model selection now uses assistant-ui Standalone Model Selector (https://www.assistant-ui.com/elements/model-selector), installed by the user from `@assistant-ui/elements-model-selector`. `model-selector.tsx` and `model-selection.ts` compose the local Base UI Popover and cmdk Command. Adaptations: NodeNext paths, local cn, Base UI string className types / anchor-width variable, shared overlay layer, and explicit cmdk data-selected=true matching. ChatModelSelect supplies real models, Chinese search/empty labels and provider groups; selection remains controlled by the existing session update. No reasoning-effort UI or second chat runtime is introduced.
 
 The current ChatModelSelect composition follows the official Outline example: no visible search or provider headings, with brand icon / name / real model identifier / selected check. Brand SVGs in chat/model-brand-icons.tsx come from Lobe Icons; see model-brand-icons.LICENSE. No remote icon requests are made at runtime.
+
+## 目录结构
+
+```text
+components/
+├── ui/  # 基础展示控件
+│   ├── button.tsx
+│   ├── code-block.tsx
+│   ├── collapsible.tsx
+│   ├── command.tsx
+│   ├── dialog.tsx
+│   ├── dropdown-menu.tsx
+│   ├── input-group.tsx
+│   ├── input.tsx
+│   ├── popover.tsx
+│   ├── textarea.tsx
+│   └── trace.tsx
+├── collapsible-root.tsx
+├── message-actions.tsx
+├── model-selection.ts
+├── model-selector.tsx
+├── README.md  # 模块使用与职责说明
+├── reasoning.tsx
+├── surfaces.tsx
+├── thinking-indicator.tsx
+└── useIsomorphicLayoutEffect.ts
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 展示组件层：ui 保存基础控件，其余组件组织推理状态、模型选择和消息操作；不建立第二套聊天状态或运行时。

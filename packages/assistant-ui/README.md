@@ -13,35 +13,93 @@
 @assistant/assistant-sdk        →  壳层与 createAssistant，内部挂载本包组件
 ```
 
-## 目录结构（`src/`）
+## 目录结构
 
 ```text
-src/
-├── index.ts              # 对外 barrel 导出
-├── styles.css            # 聊天区与 View 卡片样式（子路径 @assistant/assistant-ui/styles.css）
-├── chat/                 # 会话工作区、消息列表、输入与聊天状态
-│   ├── ChatWorkspace.tsx
-│   ├── MessageList.tsx
-│   ├── ChatComposer.tsx
-│   ├── ApprovalCard.tsx   # AG-UI interrupt 二次确认卡
-│   ├── A2uiFormCard.tsx   # 受控字段收集，提交后仍须写审批
-│   ├── ChatModelSelect.tsx # 当前会话真实模型选择
-│   ├── MessageAttachments.tsx # 已发送附件与下载
-│   ├── useAnswerPresentation.ts # 已发布回答的客户端渐进展示
-│   ├── store.ts          # chatReducer，消费 AG-UI 1.0 事件流
-│   └── types.ts
-├── execution/            # Tool / Subagent 执行过程展示
-│   └── ExecutionTimeline.tsx
-├── components/           # 经本地适配的 registry 源码组件，见目录 README
-├── ai-elements.css       # Tailwind 输入，构建为 dist/ai-elements.css
-├── evidence/             # 引用资料解析（服务端再次授权）
-│   └── EvidencePanel.tsx
-├── view/                 # 白名单结构化 View 与安全 Markdown
-│   ├── AssistantViewRenderer.tsx
-│   └── SafeContent.tsx
-└── theme/                # 品牌主色解析
-    └── theme.ts
+assistant-ui/
+├── src/  # 源码实现
+│   ├── assets/  # 静态设计素材
+│   │   ├── README.md  # 模块使用与职责说明
+│   │   └── welcome-robot.png  # 保留的欢迎页设计素材
+│   ├── chat/  # 共享聊天资源与交互
+│   │   ├── approvals/  # 表单收集与写审批展示
+│   │   │   ├── A2uiFormCard.tsx  # 受控字段收集
+│   │   │   └── ApprovalCard.tsx  # 独立写审批交互
+│   │   ├── composer/  # 消息输入与模型选择
+│   │   │   ├── ChatComposer.tsx  # 输入与附件选择
+│   │   │   ├── ChatModelSelect.tsx  # 会话模型选择
+│   │   │   ├── model-brand-icons.LICENSE  # 模型图标授权说明
+│   │   │   └── model-brand-icons.tsx
+│   │   ├── messages/  # 消息、附件及回答展示
+│   │   │   ├── AssistantIndependentWelcome.tsx
+│   │   │   ├── MessageAttachments.tsx  # 已发送附件查看与下载
+│   │   │   ├── MessageList.tsx  # 消息与执行结果组合展示
+│   │   │   └── useAnswerPresentation.ts  # 已发布回答渐进展示
+│   │   ├── sessions/  # 会话操作
+│   │   │   └── SessionActionDialog.tsx  # 会话重命名与删除
+│   │   ├── state/  # 聊天状态、事件归并与恢复
+│   │   │   ├── history.ts  # 历史聊天状态恢复
+│   │   │   ├── store.ts  # AG-UI 事件归并与聊天 reducer
+│   │   │   └── types.ts  # 消息、审批与聊天状态类型
+│   │   └── ChatWorkspace.tsx  # 聊天工作区组合入口
+│   ├── components/  # 展示组件层
+│   │   ├── ui/  # 基础展示控件
+│   │   │   ├── button.tsx
+│   │   │   ├── code-block.tsx
+│   │   │   ├── collapsible.tsx
+│   │   │   ├── command.tsx
+│   │   │   ├── dialog.tsx
+│   │   │   ├── dropdown-menu.tsx
+│   │   │   ├── input-group.tsx
+│   │   │   ├── input.tsx
+│   │   │   ├── popover.tsx
+│   │   │   ├── textarea.tsx
+│   │   │   └── trace.tsx
+│   │   ├── collapsible-root.tsx
+│   │   ├── message-actions.tsx
+│   │   ├── model-selection.ts
+│   │   ├── model-selector.tsx
+│   │   ├── README.md  # 模块使用与职责说明
+│   │   ├── reasoning.tsx
+│   │   ├── surfaces.tsx
+│   │   ├── thinking-indicator.tsx
+│   │   └── useIsomorphicLayoutEffect.ts
+│   ├── evidence/  # 来源引用与解析展示
+│   │   ├── citation-markdown.ts
+│   │   └── EvidencePanel.tsx
+│   ├── execution/  # 公开执行过程展示
+│   │   ├── ExecutionTimeline.tsx
+│   │   ├── presentation.ts
+│   │   ├── tool-presentation.ts
+│   │   └── ToolExecutionStep.tsx
+│   ├── hooks/  # 展示交互 Hooks
+│   │   ├── use-copy-to-clipboard.ts
+│   │   └── use-highlighted-code.ts
+│   ├── lib/  # 展示辅助工具
+│   │   └── highlighter.tsx
+│   ├── theme/  # 品牌主题与上下文
+│   │   ├── AssistantXProvider.tsx
+│   │   └── theme.ts
+│   ├── view/  # 受控视图与安全渲染
+│   │   ├── AssistantViewRenderer.tsx
+│   │   ├── LineChartView.tsx
+│   │   └── SafeContent.tsx
+│   ├── ai-elements.css  # 组件主题及 Tailwind 扫描入口
+│   ├── AssistantBrandIcon.tsx
+│   ├── index.ts  # 公共导出入口
+│   └── styles.css  # 包内展示样式
+├── components.json
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
 ```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 共享聊天核心：ChatWorkspace 组合 state、composer、messages、approvals 与 sessions；execution/evidence/view 展示执行、来源和受控内容，components 提供展示基础。
+
+`components/ui/` 保持基础 UI 原语，`components/` 中的其余文件保持经适配的 registry 展示组件；不因目录整理新建组件包或第二个聊天状态系统。`ai-elements.css` 的显式扫描路径随模型选择器移动同步更新。包根公共导出不变，内部文件路径不作为跨包 API。
 
 ## 主要导出
 

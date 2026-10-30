@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/store.js";
+import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/index.js";
 
 for (const backend of ["memory", "postgres"]) {

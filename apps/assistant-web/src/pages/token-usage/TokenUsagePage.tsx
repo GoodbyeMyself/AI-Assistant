@@ -1,3 +1,5 @@
+import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
+import { TABLE_PAGINATION, PAGE_SIZE } from "../../config/pagination.js";
 import { useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
@@ -12,7 +14,6 @@ import {
   Skeleton,
   Space,
   Statistic,
-  Table,
   Tabs,
   Tag,
   Typography,
@@ -135,7 +136,7 @@ function GroupTable({ rows, dimension }: { rows: TokenUsageGroup[]; dimension: s
       rowKey="key"
       size="small"
       dataSource={rows}
-      pagination={{ pageSize: 10, showSizeChanger: false }}
+      pagination={TABLE_PAGINATION}
       scroll={{ x: 820 }}
       locale={{ emptyText: "当前筛选条件暂无记录" }}
       columns={[
@@ -175,7 +176,7 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
       to: today,
       interval: "day",
       page: 1,
-      pageSize: 20,
+      pageSize: PAGE_SIZE,
     };
   });
   const [request, setRequest] = useState(0);
@@ -218,7 +219,7 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
       ...(isAdmin && filters.userId ? { userId: filters.userId } : {}),
       ...(filters.source ? { source: filters.source } : {}),
       page: 1,
-      pageSize: query.pageSize ?? 20,
+      pageSize: PAGE_SIZE,
     });
   const totals = report?.totals;
   const cards = [
@@ -426,13 +427,13 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
                             locale={{ emptyText: "当前筛选条件暂无调用" }}
                             pagination={{
                               current: report.page,
-                              pageSize: report.pageSize,
+                              pageSize: PAGE_SIZE,
                               total: report.detailCount,
-                              showSizeChanger: true,
-                              pageSizeOptions: [20, 50, 100],
+                              showSizeChanger: false,
+
                               showTotal: (total) => `共 ${total} 次模型调用`,
-                              onChange: (page, pageSize) =>
-                                setQuery((q) => ({ ...q, page, pageSize })),
+                              onChange: (page) =>
+                                setQuery((q) => ({ ...q, page, pageSize: PAGE_SIZE })),
                             }}
                             columns={[
                               {

@@ -26,46 +26,44 @@
 对外**仅**通过 `package.json` 的 `"."` → `dist/index.js` 引用；子目录是内部分层，不提供 subpath export。
 
 ```text
-packages/contracts/src/
-│
-├── index.ts                          # 聚合 re-export；不在此定义 schema
-│
-├── http/                             # REST 入参 + API 面索引
-│   ├── errors.ts                     # apiErrorSchema（code / message / traceId）
-│   ├── sessions-runs.ts              # Session 创建/更新、Run 创建（含幂等 clientRequestId）
-│   ├── mcp-management.ts             # MCP 连接/发现/审批 DTO（仅类型）
-│   ├── model-management.ts           # 模型配置 DTO（仅类型）
-│   ├── token-usage.ts                # Token 用量报表 DTO（仅类型）
-│   ├── attachments.ts                # 附件策略、状态、快照及解析位置类型
-│   └── openapi.ts                    # openApiDocument：路径清单，详述由 agent-server 同步
-│
-├── sse/                              # 平台原生事件流（持久化事实来源）
-│   └── assistant-events.ts           # assistantEventTypeSchema、assistantEventSchema
-│                                     # data 按 type 解析；eventId + sequence 用于去重/重连
-│
-├── ui/                               # 客户端可安全渲染的结构化 UI
-│   ├── host-actions.ts               # host.navigate：不透明 action key + 参数上限
-│   ├── views.ts                      # text / metric / table / chart.line / references /
-│                                     # action.navigate（discriminatedUnion viewType）
-│   ├── a2ui.ts                       # A2UI v0.9 表单 catalog、Surface 快照、submit/cancel 动作
-│   └── a2ui-form-catalog.json        # 组件目录元数据（与 A2UI_FORM_CATALOG 对齐）
-│
-├── privacy/                          # 平台通用敏感数据保护（纯函数、有界遍历）
-│   └── sensitive-data.ts             # protectSensitiveOutput / assertSensitiveInputSafe；
-│                                     # 与 Evidence 策略版本 SENSITIVE_POLICY_VERSION 绑定
-│
-├── governance/                       # 人机协同与 Run 恢复（非业务 Tool 契约）
-│   └── interrupts.ts                 # resumeRunRequestSchema；approval / a2ui_form 写入与公开面；
-│                                     # assistantInterruptSchema（SSE 可见字段，脱敏）
-│
-└── ag-ui/                            # @ag-ui/core 1.x 与企业扩展
-    ├── index.ts                      # 再导出 schemas / cursor / projection
-    ├── schemas.ts                    # 官方 Event/RunAgentInput 校验包装；
-    │                                 # CUSTOM 事件名、metadata 信封、投影状态类型
-    ├── cursor.ts                     # 一条 AssistantEvent → 多条 AG-UI 事件时的游标
-    └── projection.ts                 # projectAssistantEventToAgUi（纯函数、可重放；
-                                      # interrupt.metadata.a2uiForm 来自 governance + a2ui）
+contracts/
+├── src/  # 源码实现
+│   ├── ag-ui/  # AG-UI 校验、游标与事件投影
+│   │   ├── cursor.ts
+│   │   ├── index.ts  # 公共导出入口
+│   │   ├── projection.ts
+│   │   └── schemas.ts
+│   ├── governance/  # 保留或人机协同治理规则
+│   │   └── interrupts.ts
+│   ├── http/  # HTTP 请求与资源协议
+│   │   ├── attachments.ts
+│   │   ├── errors.ts
+│   │   ├── mcp-management.ts
+│   │   ├── model-management.ts
+│   │   ├── openapi.ts
+│   │   ├── run-traces.ts
+│   │   ├── sessions-runs.ts
+│   │   ├── token-usage.ts
+│   │   └── trace-operations.ts
+│   ├── privacy/  # 通用敏感数据保护
+│   │   └── sensitive-data.ts
+│   ├── sse/  # 平台运行事件协议
+│   │   └── assistant-events.ts
+│   ├── ui/  # 受控视图、导航与表单协议
+│   │   ├── a2ui-form-catalog.json
+│   │   ├── a2ui.ts
+│   │   ├── host-actions.ts
+│   │   └── views.ts
+│   └── index.ts  # 公共导出入口
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
 ```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 跨端协议层：http 描述请求与管理数据，sse/ag-ui 描述运行事件，ui/governance 描述受控展示与人机协同，privacy 保留通用敏感保护规则。
 
 ### 模块依赖（仅包内）
 

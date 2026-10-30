@@ -5,8 +5,8 @@ import {
   initialAgUiProjectionState,
   projectAssistantEventToAgUi,
 } from "../../packages/contracts/dist/index.js";
-import { chatReducer, initialChatState } from "../../packages/assistant-ui/dist/chat/store.js";
-import { restoreHistoryMessage } from "../../packages/assistant-ui/dist/chat/history.js";
+import { chatReducer, initialChatState } from "../../packages/assistant-ui/dist/chat/state/store.js";
+import { restoreHistoryMessage } from "../../packages/assistant-ui/dist/chat/state/history.js";
 
 const sessionId = "11111111-1111-4111-8111-111111111111";
 const runId = "22222222-2222-4222-8222-222222222222";

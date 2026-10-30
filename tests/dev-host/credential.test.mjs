@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeToken } from "../../apps/dev-host/src/token.ts";
-import { readFrameMessage } from "../../apps/dev-host/src/frame-message.ts";
+import { normalizeToken } from "../../apps/dev-host/src/auth/token.ts";
+import { readFrameMessage } from "../../apps/dev-host/src/bridge/frame-message.ts";
 import {
   tokenStorageKey,
   saveToken,
   loadToken,
   removeToken,
-} from "../../apps/dev-host/src/token-storage.ts";
+} from "../../apps/dev-host/src/auth/token-storage.ts";
 
 test("accepts a raw token or copied Bearer value without persisting it", () => {
   assert.equal(normalizeToken(" example.test.value "), "example.test.value");

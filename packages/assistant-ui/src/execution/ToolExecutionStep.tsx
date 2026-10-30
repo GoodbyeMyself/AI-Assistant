@@ -1,6 +1,6 @@
 import { LoaderCircleIcon, WorkflowIcon, WrenchIcon } from "lucide-react";
 
-import type { PublicExecutionStep } from "../chat/types.js";
+import type { PublicExecutionStep } from "../chat/state/types.js";
 import { CodeBlock, CodeBlockContent } from "../components/ui/code-block.js";
 import {
   TraceCollapsible,

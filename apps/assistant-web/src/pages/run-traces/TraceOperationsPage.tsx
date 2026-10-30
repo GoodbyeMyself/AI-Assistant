@@ -1,3 +1,6 @@
+import { ListPagination } from "../../components/ListPagination.js";
+import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
+import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
   Alert,
@@ -8,7 +11,6 @@ import {
   Modal,
   Popconfirm,
   Space,
-  Table,
   Tabs,
   Tag,
   Typography,
@@ -61,8 +63,9 @@ export function TraceOperationsPage({
     [alerts, setAlerts] = useState<TraceAlert[]>([]),
     [archives, setArchives] = useState<TraceArchive[]>([]),
     [inventory, setInventory] = useState<TraceKeyInventory>();
-  const [archiveCursor, setArchiveCursor] = useState<string>(),
+  const [archiveCursors, setArchiveCursors] = useState<(string | undefined)[]>([undefined]),
     [nextCursor, setNextCursor] = useState<string>();
+  const archiveCursor = archiveCursors.at(-1);
   const [error, setError] = useState<string>(),
     [notice, setNotice] = useState<string>(),
     [loading, setLoading] = useState(false),
@@ -173,7 +176,7 @@ export function TraceOperationsPage({
       );
       requestId.current = undefined;
       setNotice(`归档已保存：${row.id}`);
-      setArchiveCursor(undefined);
+      setArchiveCursors([undefined]);
     });
   const download = (id: string) =>
     action(async () => {
@@ -254,7 +257,7 @@ export function TraceOperationsPage({
                     <Table
                       rowKey="key"
                       dataSource={metrics?.groups ?? []}
-                      pagination={{ pageSize: 10 }}
+                      pagination={TABLE_PAGINATION}
                       scroll={{ x: 1100 }}
                       columns={[
                         { title: "模型版本 / 工具", dataIndex: "name" },
@@ -300,6 +303,7 @@ export function TraceOperationsPage({
                     <Table
                       rowKey="id"
                       dataSource={alerts}
+                      pagination={TABLE_PAGINATION}
                       columns={[
                         {
                           title: "问题",
@@ -448,14 +452,16 @@ export function TraceOperationsPage({
                         },
                       ]}
                     />
-                    <Space>
-                      <Button disabled={!archiveCursor} onClick={() => setArchiveCursor(undefined)}>
-                        首页
-                      </Button>
-                      <Button disabled={!nextCursor} onClick={() => setArchiveCursor(nextCursor)}>
-                        下一页
-                      </Button>
-                    </Space>
+                    <ListPagination
+                      page={archiveCursors.length}
+                      hasNext={!!nextCursor}
+                      loading={loading || busy}
+                      onChange={(next) =>
+                        setArchiveCursors((value) =>
+                          next <= value.length ? value.slice(0, next) : [...value, nextCursor],
+                        )
+                      }
+                    />
                   </>
                 ),
               },
@@ -489,6 +495,7 @@ export function TraceOperationsPage({
                     <Table
                       rowKey="id"
                       dataSource={inventory?.keys ?? []}
+                      pagination={TABLE_PAGINATION}
                       columns={[
                         { title: "版本", dataIndex: "id" },
                         {

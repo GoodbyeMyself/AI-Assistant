@@ -11,3 +11,19 @@ PLATFORM_EXTENSIONS=[{"moduleSpecifier":"@assistant/platform-host-navigation-ext
 ```
 
 嵌入宿主必须监听 `enterprise-assistant:host-action`，并将 `target` 映射到本地白名单；未知 target 必须忽略。
+
+## 目录结构
+
+```text
+host-navigation/
+├── src/  # 源码实现
+│   └── index.ts  # 公共导出入口
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 受控导航扩展：生成不透明 target 的导航展示数据，宿主在用户点击后按本地白名单映射；不自动跳转或授予权限。

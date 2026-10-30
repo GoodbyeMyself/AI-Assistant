@@ -2,6 +2,19 @@
 
 本目录保存已完成阶段的历史验收证据，包括实际执行命令、测试结果、Mock 边界、安全校验和退出门禁。当前实施状态以 [implementation-status.md](../implementation-status.md) 为准；验收报告用于追溯“当时如何验证”，不代表生产环境已上线。
 
+## 目录结构
+
+```text
+acceptance/
+├── evolution/  # 后续演进及部署证据
+├── milestones/  # M0～M5 历史验收
+└── README.md  # 模块使用与职责说明
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 验收证据导航：milestones 保存 M0～M5 阶段记录，evolution 保存后续演进与部署证据；当前状态以实施状态文档为准。
+
 ## M0～M5：架构基线实施
 
 - [M0：工程初始化与框架验证](milestones/m0-acceptance-report.md)

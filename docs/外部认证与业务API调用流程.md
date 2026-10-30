@@ -246,7 +246,7 @@ Runtime 注入真实 `getSecret`，而且静态 Secret 接口不能替代按用�
 | `apps/agent-server/src/http/api.ts` | 调用 Identity Provider | 保持统一认证入口 |
 | `apps/agent-server/src/modules/identity/identity.ts` | Mock Token → Principal | 增加企业 IdP 实现，Mock 仅用于测试 |
 | `apps/agent-server/src/composition/create-application.ts` | 硬编码 Mock Identity | 改为从 Composition Root 注入接口实现 |
-| `apps/agent-server/src/modules/session/runner.ts` | Principal → Runtime Context | 保持只传可信字段和 `authorizationRef` |
+| `apps/agent-server/src/modules/session/execution/runner.ts` | Principal → Runtime Context | 保持只传可信字段和 `authorizationRef` |
 | `packages/agent-runtime/src/tools/capability-tool-factory.ts` | Runtime → Capability Context | 禁止把身份字段暴露为 Tool 参数 |
 | `core/capability/src/executor/executor.ts` | 权限、Schema 与 Audit | 保持每次 Tool Call 强制执行 |
 | `packages/plugin-runtime/src/runtime/host-services.ts` | 静态 Secret 抽象 | 注入真实 Secret Provider；另建用户委托 Broker |

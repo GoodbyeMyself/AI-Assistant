@@ -87,9 +87,9 @@ importers:
       '@assistant/mcp-client-runtime':
         specifier: workspace:*
         version: link:../../packages/mcp-client-runtime
-      '@assistant/platform-diagnostics-extension':
+      '@assistant/platform-easter-egg-extension':
         specifier: workspace:*
-        version: link:../../extensions/platform-diagnostics
+        version: link:../../extensions/platform-easter-egg
       '@assistant/platform-extension-runtime':
         specifier: workspace:*
         version: link:../../packages/platform-extension-runtime
@@ -330,7 +330,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/platform-extension-runtime
 
-  extensions/platform-diagnostics:
+  extensions/platform-easter-egg:
     dependencies:
       '@assistant/platform-extension-runtime':
         specifier: workspace:*

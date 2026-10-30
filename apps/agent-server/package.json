@@ -17,7 +17,7 @@
     "@assistant/contracts": "workspace:*",
     "@assistant/evidence": "workspace:*",
     "@assistant/mcp-client-runtime": "workspace:*",
-    "@assistant/platform-diagnostics-extension": "workspace:*",
+    "@assistant/platform-easter-egg-extension": "workspace:*",
     "@assistant/platform-extension-runtime": "workspace:*",
     "@assistant/platform-host-navigation-extension": "workspace:*",
     "@langchain/core": "catalog:",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultDevContext, parseDevContext } from "../../apps/dev-host/src/dev-context.ts";
+import { defaultDevContext, parseDevContext } from "../../apps/dev-host/src/context/dev-context.ts";
 import { MockContextAuthorizer } from "../../apps/agent-server/dist/modules/context/context-service.js";
 
 const principal = {

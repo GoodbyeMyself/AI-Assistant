@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/payload.js";
-import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/repository.js";
+import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/security/payload.js";
+import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/persistence/repository.js";
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
-import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/store.js";
+import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/composition/postgres-storage.js";
 import { createApiHandler } from "../../apps/agent-server/dist/http/api.js";
 import { ServiceError } from "../../apps/agent-server/dist/shared/errors.js";
 import { HttpProfileIdentityProvider } from "../../apps/agent-server/dist/modules/identity/http-profile-identity.js";
-import { readTraceRetentionDays } from "../../apps/agent-server/dist/modules/traces/retention.js";
+import { readTraceRetentionDays } from "../../apps/agent-server/dist/modules/traces/governance/retention.js";
 
 const initialNow = Date.parse("2026-10-30T12:00:00.000Z");
 const oldTime = new Date(initialNow - 40 * 86400000).toISOString();

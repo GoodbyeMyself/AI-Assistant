@@ -12,7 +12,7 @@ import {
   type AttachmentSummary,
 } from "@assistant/contracts";
 import type { VerifiedPrincipal } from "@assistant/context";
-import type { AgentStore } from "../session/agent-store.js";
+import type { AgentStore } from "../session/persistence/agent-store.js";
 import { ServiceError, notFound } from "../../shared/errors.js";
 import type { AttachmentConfiguration } from "./config.js";
 import type { AttachmentRepository, AttachmentRecord } from "./repository.js";

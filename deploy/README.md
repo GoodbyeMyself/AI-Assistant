@@ -5,7 +5,51 @@
 适用环境：Windows PowerShell、Docker Desktop Linux containers、Node 22+、项目声明的 pnpm。
 按仓库执行约束，pnpm 命令由用户执行，每步成功后再继续。
 
+## 目录结构
+
+```text
+deploy/
+├── docker/  # 容器与代理配置
+│   ├── nginx/  # Web/Embed 代理模板
+│   │   ├── embed.conf.template
+│   │   └── web.conf.template
+│   ├── postgres/  # 测试数据库初始化
+│   │   └── init-test-database.sql
+│   ├── embed.Dockerfile
+│   ├── normalize-deploy-links.cjs
+│   ├── server.Dockerfile
+│   └── web.Dockerfile
+├── env/  # 部署配置样例
+│   ├── process-product-a.example
+│   ├── process-product-b.example
+│   ├── product-a.example
+│   └── product-b.example
+├── trace-keys/  # 私有密钥挂载目录
+│   └── README.md  # 模块使用与职责说明
+├── attachments.example.json
+├── backup-local.mjs
+├── build-info.d.mts
+├── build-info.mjs
+├── docker-compose.local.yml
+├── docker-compose.macos.json
+├── docker-compose.postgres.yml
+├── docker-compose.yml
+├── initialize-local.ps1
+├── local-compose.ps1
+├── mcp-servers.example.json
+├── pack-local.mjs
+├── pack.mjs
+├── README.md  # 模块使用与职责说明
+└── verify-local.mjs
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 发行与运维层：pack 组装产物，docker 提供镜像和代理模板，初始化/Compose/备份/检查脚本管理本地部署，env 提供配置样例。
+
 ## 1. 初始化配置
+
+本地 Compose 与 macOS 配置会将主仓 `skills/` 只读挂载到 `/opt/assistant/skills`，并设置 PLATFORM_SKILLS_DIR。新增或修改 Skill 后须先审核并由用户执行 `pnpm skills:approve`，然后重新创建后端加载快照；挂载目录不是热更新。新功能首次部署需先完成门禁、打包和镜像更新。详见 [Skills 编写与验收](../skills/README.md)。其他部署默认不启用，须自行配置可信目录与只读挂载。
 
 ```powershell
 cd E:\Deep-Agents-AI-Assistant
@@ -169,7 +213,6 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 [LangChain MCP 接入](https://docs.langchain.com/oss/javascript/langchain/mcp)。
 沿用锁定的官方 SDK 和 Deep Agents，不因文档新版本示例升级依赖或重写 Agent Loop。
 
-
 ## 模型配置与后续更新
 
 平台启动后，管理员访问 http://127.0.0.1:8080/models，在“新增模型”填写显示名称、供应商、模型名称、API Key 和调用参数。千问使用百炼按量服务，地域必须与 Key 匹配；首版不支持 Coding Plan 专用 Key。模型名称填写账号实际有权调用且支持工具调用的模型。
@@ -179,7 +222,6 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 部署必须提供 MODEL_ENCRYPTION_KEY：32 个随机字节编码成 64 位十六进制。initialize-local.ps1 会在 deploy/.env.local 中首次生成并保留，禁止每次发布重新生成。该值仅用于加密，模型 API Key 在页面配置并加密存入 PostgreSQL。数据库和主密钥应分开安全备份；恢复时必须使用与数据库匹配的主密钥，否则服务拒绝解密启动。
 
 升级会增建 assistant.model_configuration 表，不删除旧表和业务数据。首次初始化可导入已有 DEEPSEEK_API_KEY、MODEL_NAME 与官方 DEEPSEEK_BASE_URL；注册表建立后不再使用这些环境变量更新模型。确认导入成功后可移除部署环境中旧模型 Key，常规更新只需页面操作。没有模型配置时平台仍能启动，用户发送请求前需配置模型。不要提交密钥或数据库备份文件。
-
 
 ## Token 用量统计
 
@@ -198,7 +240,6 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
 
 首期支持 TXT/MD/CSV/文本型 PDF/DOCX；扫描件、图片理解、XLSX/PPTX 暂不支持。无病毒扫描引擎，若部署方强制杀毒，须先接入扫描能力。详细边界及验收见 [会话附件上传与文档问答](../docs/architecture-v2.0/25-会话附件上传与文档问答.md)。
-
 
 ## macOS / 旧 Docker Compose
 

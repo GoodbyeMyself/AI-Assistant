@@ -1,6 +1,8 @@
+import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
+import { TABLE_PAGINATION } from "../../config/pagination.js";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 import { PageContainer } from "@ant-design/pro-components";
-import { Table, Tag } from "antd";
+import { Tag } from "antd";
 
 import { ResourcePanel, resourceStatus, resourceValue } from "../runtime/ResourcePanel.js";
 
@@ -30,7 +32,7 @@ export function PlatformExtensionsPage({
             <Table
               dataSource={rows}
               rowKey={(row) => resourceValue(row["id"])}
-              pagination={false}
+              pagination={TABLE_PAGINATION}
               scroll={{ x: "max-content" }}
               columns={[
                 { title: "扩展名称", dataIndex: "id", render: resourceValue },

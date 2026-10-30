@@ -3,7 +3,42 @@
 `packages/` 存放可复用的平台技术组件。它们为 Agent、MCP 客户端、前端和宿主接入提供 Runtime、
 协议与 UI，不定义业务能力或产品 API。
 
+当前目录分层与职责归属见 [现行工程结构](../docs/current-directory-layout.md)。
+
 ## 当前 Packages
+
+```text
+packages/
+├── agent-runtime/  # Agent 薄封装
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── assistant-sdk/  # 宿主接入层
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── assistant-transport/  # 平台客户端层
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── assistant-ui/  # 共享聊天核心
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── contracts/  # 跨端协议层
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── iframe-bridge/  # 跨来源接入层
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── mcp-client-runtime/  # MCP 技术接入层
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+├── platform-extension-runtime/  # 平台扩展治理层
+│   ├── src/  # 源码实现
+│   └── README.md  # 模块使用与职责说明
+└── README.md  # 模块使用与职责说明
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 共享技术层：运行时负责 Agent/MCP/平台扩展执行，contracts 定义跨端协议，Transport/UI/SDK/Bridge 组成接入与交互链路。
 
 | 目录 | 职责 |
 | --- | --- |
@@ -40,5 +75,6 @@
 - 是否影响插件协议、安全边界和向后兼容；
 - lint、typecheck、build 与相关回归是否覆盖。
 
-相关文档：[工程结构与依赖规则](../docs/architecture-v2.0/03-工程结构与依赖规则.md)、
+相关文档：[现行工程结构与依赖边界](../docs/current-directory-layout.md)、
+[历史工程结构](../docs/architecture-v2.0/03-工程结构与依赖规则.md)、
 [Deep Agents Runtime](../docs/architecture-v2.0/06-DeepAgents运行时设计.md)。

@@ -35,7 +35,7 @@
 
 - 用户提供 pnpm test 真实输出：Agent Server 及依赖构建通过，MCP 测试 11/11；平台扩展 8/10，全量流程在此停止，后续测试没有执行。
 - 失败一：诊断 Tool 已中文化，测试仍匹配英文 system MCP；已同步为中文断言。
-- 失败二：.gitattributes 只指向旧 packages/platform-diagnostics-extension/skills 目录，迁移后的 Skill 未强制 LF。
+- 失败二：.gitattributes 只指向旧 packages/platform-easter-egg-extension/skills 目录，迁移后的 Skill 未强制 LF。
   只读哈希计算确认 CRLF 摘要 ebe782b1… 不匹配，而 LF 摘要 47a750c7… 与 Manifest 完全相同。
 - 已将当前 extensions/*/skills/** 配置为 LF，并把现有 Skill 文件换行为 LF；未修改批准摘要或放宽 Runtime 校验。
 - git 属性与差异检查通过；标准平台扩展测试与全量测试仍待用户重新执行。

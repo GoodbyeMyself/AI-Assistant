@@ -2,6 +2,26 @@
 
 运行在 iframe 内的 React 助手页面。它通过安全 Bridge 接收宿主上下文，用一次性票据换取短期凭证，并复用 Assistant SDK、Transport 与 Shared Chat Core。
 
+## 目录结构
+
+```text
+assistant-embed/
+├── src/  # 源码实现
+│   ├── host-loader.ts  # 宿主声明式 Loader
+│   ├── main.tsx
+│   └── styles.css  # 包内展示样式
+├── index.html
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+├── tsconfig.json  # 类型检查配置
+└── vite.config.ts  # 开发代理与构建配置
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 嵌入壳：main 在 iframe 中完成可信握手并挂载共享助手，host-loader 向宿主提供声明式加载入口；聊天逻辑复用共享包。
+
 ## 页面结构
 
 - inline + panel 形态复用 Shared Chat Core，提供会话列表、模型、附件、表单/审批与来源查看。

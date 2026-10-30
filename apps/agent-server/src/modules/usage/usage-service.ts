@@ -21,7 +21,7 @@ const schema = z
     userId: z.string().min(1).max(200).optional(),
     source: z.enum(["conversation", "connection-test"]).optional(),
     page: z.coerce.number().int().min(1).max(1000000).default(1),
-    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    pageSize: z.coerce.number().int().min(1).max(100).default(10),
   })
   .strict();
 export class UsageService {

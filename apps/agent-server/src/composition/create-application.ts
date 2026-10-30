@@ -1,13 +1,13 @@
-import { TraceOperationsRepository } from "../modules/traces/operations-repository.js";
-import { TraceOperationsService } from "../modules/traces/operations-service.js";
-import { TraceArchiveStore } from "../modules/traces/archive-store.js";
+import { TraceOperationsRepository } from "../modules/traces/operations/repository.js";
+import { TraceOperationsService } from "../modules/traces/operations/service.js";
+import { TraceArchiveStore } from "../modules/traces/archive/archive-store.js";
 import {
   readOperationsConfig,
   type TraceOperationsConfig,
-} from "../modules/traces/operations-config.js";
-import type { TraceKeyring } from "../modules/traces/payload.js";
-import { TraceRepository } from "../modules/traces/repository.js";
-import { TracePayloadCodec } from "../modules/traces/payload.js";
+} from "../modules/traces/operations/config.js";
+import type { TraceKeyring } from "../modules/traces/security/payload.js";
+import { TraceRepository } from "../modules/traces/persistence/repository.js";
+import { TracePayloadCodec } from "../modules/traces/security/payload.js";
 import { TraceService } from "../modules/traces/service.js";
 import { UsageService } from "../modules/usage/usage-service.js";
 import { AttachmentService } from "../modules/attachments/service.js";
@@ -33,12 +33,12 @@ import { createApiHandler } from "../http/api.js";
 import { ContextService, MockContextAuthorizer } from "../modules/context/context-service.js";
 import { EmbedTicketService } from "../modules/embed/embed-ticket.js";
 import { MockIdentityProvider, type EmbedIdentityProvider } from "../modules/identity/identity.js";
-import { AgentRunner, type StreamingAgent } from "../modules/session/runner.js";
+import { AgentRunner, type StreamingAgent } from "../modules/session/execution/runner.js";
 import { AgentService } from "../modules/session/service.js";
-import { InMemoryAgentStore } from "../modules/session/store.js";
+import { InMemoryAgentStore } from "../modules/session/persistence/store.js";
 import { createAgentPlatformRuntime } from "./runtime-bootstrap.js";
 import { createPostgresStorage } from "./postgres-storage.js";
-import type { AgentStore } from "../modules/session/agent-store.js";
+import type { AgentStore } from "../modules/session/persistence/agent-store.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
 import { ServiceError } from "../shared/errors.js";
 import { DynamicMcpRuntime } from "./dynamic-mcp-runtime.js";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { PublicExecutionStep } from "../chat/types.js";
+import type { PublicExecutionStep } from "../chat/state/types.js";
 import { ReasoningContent, ReasoningRoot, ReasoningTrigger } from "../components/reasoning.js";
 import { ThinkingIndicator } from "../components/thinking-indicator.js";
 import { Trace } from "../components/ui/trace.js";

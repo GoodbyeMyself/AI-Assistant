@@ -10,8 +10,8 @@ import { createMcpLangChainTools } from "../../packages/mcp-client-runtime/dist/
 import { collectMcpToolForm } from "../../apps/agent-server/dist/modules/mcp/tool-form.js";
 import { requireMcpToolConfirmation } from "../../apps/agent-server/dist/modules/mcp/tool-confirmation.js";
 import { AgentRunner, AgentService, InMemoryAgentStore, ServiceError, createApiHandler } from "../../apps/agent-server/dist/index.js";
-import { chatReducer, initialChatState } from "../../packages/assistant-ui/dist/chat/store.js";
-import { A2uiFormCard } from "../../packages/assistant-ui/dist/chat/A2uiFormCard.js";
+import { chatReducer, initialChatState } from "../../packages/assistant-ui/dist/chat/state/store.js";
+import { A2uiFormCard } from "../../packages/assistant-ui/dist/chat/approvals/A2uiFormCard.js";
 
 const require = createRequire(new URL("../../apps/agent-server/package.json", import.meta.url));
 const uiRequire = createRequire(new URL("../../packages/assistant-ui/package.json", import.meta.url));

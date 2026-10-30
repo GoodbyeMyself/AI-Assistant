@@ -4,26 +4,38 @@
 
 包名：`@assistant/iframe-bridge`。
 
-## 目录结构（`src/`）
+## 目录结构
 
 ```text
-src/
-├── index.ts                    # 对外 barrel 导出
-├── protocol/                   # 协议常量、Schema、信封与消息校验
-│   ├── constants.ts
-│   ├── envelope.ts
-│   ├── schema.ts
-│   └── parse.ts
-├── bridge/                     # Host / iframe 两侧 postMessage 桥接
-│   ├── host-bridge.ts
-│   └── assistant-bridge.ts
-└── host/                       # 业务宿主 Shadow DOM 一键挂载
-    ├── constants.ts
-    ├── types.ts
-    ├── embed-ticket.ts
-    ├── loader-styles.ts
-    └── mount-iframe-assistant.ts
+iframe-bridge/
+├── src/  # 源码实现
+│   ├── bridge/  # 宿主与 iframe 双向桥
+│   │   ├── assistant-bridge.ts
+│   │   └── host-bridge.ts
+│   ├── host/  # 宿主接入与挂载
+│   │   ├── brand-icon.ts
+│   │   ├── constants.ts
+│   │   ├── embed-ticket.ts
+│   │   ├── launcher.ts
+│   │   ├── loader-styles.ts
+│   │   ├── mount-iframe-assistant.ts
+│   │   ├── panel-resize.ts
+│   │   └── types.ts
+│   ├── protocol/  # 消息常量、信封与校验
+│   │   ├── constants.ts
+│   │   ├── envelope.ts
+│   │   ├── parse.ts
+│   │   └── schema.ts
+│   └── index.ts  # 公共导出入口
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
 ```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 跨来源接入层：protocol 校验消息信封，bridge 协调宿主和 iframe 通信，host 管理票据、悬浮入口、面板与挂载生命周期。
 
 ## 协议能力
 

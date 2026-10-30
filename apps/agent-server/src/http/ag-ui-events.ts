@@ -9,7 +9,7 @@ import {
 } from "@assistant/contracts";
 
 import { ServiceError } from "../shared/errors.js";
-import type { AgentStore } from "../modules/session/agent-store.js";
+import type { AgentStore } from "../modules/session/persistence/agent-store.js";
 
 interface PreparedProjection {
   readonly events: readonly AgUiEvent[];

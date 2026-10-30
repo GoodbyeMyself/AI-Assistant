@@ -1,19 +1,19 @@
 export { AssistantViewRenderer } from "./view/AssistantViewRenderer.js";
 export { AssistantBrandIcon } from "./AssistantBrandIcon.js";
-export { ChatComposer } from "./chat/ChatComposer.js";
+export { ChatComposer } from "./chat/composer/ChatComposer.js";
 export { ChatWorkspace, type SelectedBusinessObject } from "./chat/ChatWorkspace.js";
-export { SessionActionDialog, type SessionAction } from "./chat/SessionActionDialog.js";
+export { SessionActionDialog, type SessionAction } from "./chat/sessions/SessionActionDialog.js";
 export { EvidencePanel } from "./evidence/EvidencePanel.js";
 export { ExecutionTimeline } from "./execution/ExecutionTimeline.js";
-export { MessageList } from "./chat/MessageList.js";
+export { MessageList } from "./chat/messages/MessageList.js";
 export { SafeContent } from "./view/SafeContent.js";
-export { chatReducer, initialChatState } from "./chat/store.js";
+export { chatReducer, initialChatState } from "./chat/state/store.js";
 export type {
   ApprovalRequest,
   ChatMessage,
   ChatState,
   PublicExecutionStep,
-} from "./chat/types.js";
+} from "./chat/state/types.js";
 export {
   ASSISTANT_OVERLAY_Z_INDEX,
   DEFAULT_ASSISTANT_COLOR_PRIMARY,

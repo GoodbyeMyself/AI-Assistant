@@ -9,7 +9,7 @@ import { AttachmentService } from "../../apps/agent-server/dist/modules/attachme
 import { AttachmentRepository } from "../../apps/agent-server/dist/modules/attachments/repository.js";
 import { readAttachmentConfiguration } from "../../apps/agent-server/dist/modules/attachments/config.js";
 import { attachmentConfigurationSchema } from "../../apps/agent-server/dist/modules/attachments/config.js";
-import { MessageAttachments } from "../../packages/assistant-ui/dist/chat/MessageAttachments.js";
+import { MessageAttachments } from "../../packages/assistant-ui/dist/chat/messages/MessageAttachments.js";
 import {
   InMemoryAgentStore,
   AgentRunner,

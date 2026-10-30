@@ -1,3 +1,5 @@
+import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
+import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
@@ -11,7 +13,6 @@ import {
   Popconfirm,
   Select,
   Space,
-  Table,
   Tag,
   Typography,
 } from "antd";
@@ -258,7 +259,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
           rowKey="serverId"
           loading={!configuration && !error}
           dataSource={configuration?.connections ?? []}
-          pagination={false}
+          pagination={TABLE_PAGINATION}
           scroll={{ x: 1100 }}
           locale={{ emptyText: <Empty description="尚未配置 MCP，新增连接以接入业务能力" /> }}
           columns={[
@@ -371,7 +372,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         <Table
           dataSource={tools}
           rowKey={(row) => `${row.serverId}:${row.toolName}`}
-          pagination={{ pageSize: 10, showSizeChanger: false }}
+          pagination={TABLE_PAGINATION}
           scroll={{ x: 700 }}
           columns={[
             { title: "工具名称", dataIndex: "toolName" },
@@ -498,7 +499,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             <Table<McpDiscoveryDto["tools"][number]>
               rowKey="toolName"
               dataSource={review.result.tools}
-              pagination={{ pageSize: 10, showSizeChanger: false }}
+              pagination={TABLE_PAGINATION}
               rowSelection={{
                 selectedRowKeys: selected,
                 onChange: (keys) => setSelected(keys.map(String)),

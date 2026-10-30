@@ -17,7 +17,10 @@ interface SkillFile {
 async function collectSkillFiles(root: string): Promise<readonly SkillFile[]> {
   const files: SkillFile[] = [];
   let totalBytes = 0;
-  async function visit(current: string): Promise<void> {
+  let directories = 0;
+  async function visit(current: string, depth = 0): Promise<void> {
+    if (++directories > 512 || depth > 32)
+      throw new Error("Platform Skill directory budget exceeded.");
     const entries = await readdir(current, { withFileTypes: true });
     entries.sort((left, right) => (left.name === right.name ? 0 : left.name < right.name ? -1 : 1));
     for (const entry of entries) {
@@ -26,7 +29,7 @@ async function collectSkillFiles(root: string): Promise<readonly SkillFile[]> {
       if (stats.isSymbolicLink())
         throw new Error("Platform Skill directories cannot contain symbolic links.");
       if (stats.isDirectory()) {
-        await visit(sourcePath);
+        await visit(sourcePath, depth + 1);
         continue;
       }
       if (!stats.isFile())
@@ -83,13 +86,31 @@ async function validateSkillDocument(files: readonly SkillFile[], skillId: strin
     }
     fields.set(key, value);
   }
-  if (fields.get("name") !== skillId || (fields.get("description")?.length ?? 0) > 500) {
+  const description = fields.get("description");
+  if (
+    fields.size !== 2 ||
+    fields.get("name") !== skillId ||
+    !description ||
+    description.length > 500
+  ) {
     throw new Error(`Platform Skill '${skillId}' frontmatter does not match its Manifest.`);
   }
 }
 
 function skillSnapshotName(extensionId: string, skillId: string): string {
   return `${extensionId}__${skillId}`.replaceAll(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+export async function inspectPlatformSkillDirectory(
+  directory: string,
+  skillId: string,
+): Promise<string> {
+  const stats = await lstat(directory);
+  if (stats.isSymbolicLink() || !stats.isDirectory())
+    throw new Error("Platform Skill must be an ordinary directory.");
+  const files = await collectSkillFiles(directory);
+  await validateSkillDocument(files, skillId);
+  return skillDigest(files);
 }
 
 export async function createPlatformSkillSnapshot(snapshot: PlatformExtensionSnapshot): Promise<{
@@ -100,6 +121,11 @@ export async function createPlatformSkillSnapshot(snapshot: PlatformExtensionSna
   const contributions = snapshot.approved.flatMap(({ definition }) =>
     definition.manifest.contributes.skills.map((skill) => ({ definition, skill })),
   );
+  const skillNames = new Set<string>();
+  for (const { skill } of contributions) {
+    if (skillNames.has(skill.id)) throw new Error(`Duplicate Platform Skill name '${skill.id}'.`);
+    skillNames.add(skill.id);
+  }
   if (contributions.length === 0) {
     return Object.freeze({ skills: Object.freeze([]), close: () => Promise.resolve() });
   }
@@ -142,6 +168,9 @@ export async function createPlatformSkillSnapshot(snapshot: PlatformExtensionSna
         await mkdir(path.dirname(target), { recursive: true });
         await copyFile(file.sourcePath, target);
       }
+      // Detect changes during copying; the Agent only reads this verified snapshot.
+      if ((await inspectPlatformSkillDirectory(destination, skill.id)) !== skill.contentDigest)
+        throw new Error("Platform Skill snapshot content drift during copying.");
       skillPaths.push(`/skills/${snapshotName}`);
     }
     return Object.freeze({

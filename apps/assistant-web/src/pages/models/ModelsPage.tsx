@@ -1,17 +1,7 @@
+import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
+import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import {
-  Alert,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Switch,
-  Table,
-  Tag,
-} from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { ModelConfigurationDto, ModelDto, ModelInput } from "@assistant/contracts";
@@ -174,7 +164,7 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
               loading={!configuration && !error}
               dataSource={configuration?.items ?? []}
               rowKey="id"
-              pagination={false}
+              pagination={TABLE_PAGINATION}
               scroll={{ x: "max-content" }}
               locale={{ emptyText: "尚未配置模型，请新增模型并设置默认模型。" }}
               columns={[

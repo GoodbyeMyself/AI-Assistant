@@ -17,15 +17,24 @@ Deep-Agents-AI-Assistant-Demo/sdk-host → React 内联接入联调示例
 
 设计约束见 `docs/architecture-v2.0/07-前端与SDK设计.md`：Transport 只面向平台 HTTP 契约，不暴露 LangGraph / Deep Agents 类型；宿主传入的 Context 经 Schema 校验后上传，**不构成授权依据**（鉴权在服务端与原业务系统）。
 
-## 目录结构（`src/`）
+## 目录结构
 
 ```text
-src/
-├── index.tsx       # createAssistant、再导出 React 与主题工具
-├── react.tsx       # AssistantProvider / AssistantSurface / useAssistant / AssistantReact
-├── controller.ts   # AssistantController、AssistantSdkOptions、状态订阅
-└── styles.css      # floating / drawer / inline 壳层样式（子路径导出）
+assistant-sdk/
+├── src/  # 源码实现
+│   ├── controller.ts  # SDK 状态与实例生命周期
+│   ├── index.tsx  # 组件或命令式入口
+│   ├── react.tsx  # React Provider 与助手 Surface
+│   └── styles.css  # 包内展示样式
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
 ```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 宿主接入层：controller 管理实例状态与生命周期，react 提供 Provider/Surface，index 提供命令式创建入口，styles 定义嵌入壳样式。
 
 ## 主要导出
 

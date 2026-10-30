@@ -16,16 +16,61 @@
 
 ## 目录
 
+```text
+Deep-Agents-AI-Assistant/
+├── apps/  # 应用入口层
+│   ├── agent-server/  # 服务端装配与应用服务层
+│   ├── assistant-embed/  # 嵌入壳
+│   ├── assistant-web/  # 独立 Web 壳
+│   ├── copilotkit-shell-spike/  # 兼容性实验壳
+│   └── dev-host/  # 本地调试壳
+├── core/  # 平台基础层
+│   ├── context/  # 上下文契约
+│   └── evidence/  # 来源契约
+├── deploy/  # 发行与运维层
+├── docs/  # 架构、操作说明与验收记录
+│   ├── acceptance/  # 验收证据导航
+│   ├── architecture-v2.0/  # 架构导航
+│   ├── current-directory-layout.md  # 现行目录与依赖边界
+│   └── implementation-status.md  # 实施与验收状态
+├── extensions/  # 具体平台扩展层
+│   ├── host-navigation/  # 受控导航扩展
+│   └── platform-easter-egg/  # 平台彩蛋扩展
+├── packages/  # 共享技术层
+│   ├── agent-runtime/  # Agent 薄封装
+│   ├── assistant-sdk/  # 宿主接入层
+│   ├── assistant-transport/  # 平台客户端层
+│   ├── assistant-ui/  # 共享聊天核心
+│   ├── contracts/  # 跨端协议层
+│   ├── iframe-bridge/  # 跨来源接入层
+│   ├── mcp-client-runtime/  # MCP 技术接入层
+│   └── platform-extension-runtime/  # 平台扩展治理层
+├── tests/  # 协议、安全与集成回归
+├── skills/  # 经审核的平台方法说明与批准清单
+├── scripts/  # 维护者显式执行的 Skill 批准工具
+├── AGENTS.md  # 仓库实施约束
+├── eslint.config.js
+├── package.json  # 包依赖与脚本
+├── pnpm-workspace.yaml  # 工作区与共享版本配置
+├── README.md  # 模块使用与职责说明
+└── tsconfig.base.json
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** 平台总入口：应用装配、共享技术组件、平台基础契约与部署运维分层；业务能力由外部独立 MCP 提供。
+
 | 目录 | 当前职责 |
 | --- | --- |
 | [apps](apps/README.md) | Agent Server、独立 Web、Embed、dev-host 调试壳及 CopilotKit 实验壳 |
 | [packages](packages/README.md) | Agent/MCP/Extension Runtime、跨端协议、Transport、Shared Chat Core、SDK、iframe 桥 |
 | [core](core/README.md) | Context 与 Evidence 的平台类型和纯规则 |
-| [extensions](extensions/README.md) | 经部署批准的宿主导航、平台诊断扩展 |
+| [extensions](extensions/README.md) | 经部署批准的宿主导航、平台彩蛋扩展 |
 | [deploy](deploy/README.md) | 平台打包、Docker 配置、初始化、启停、健康检查和备份 |
 | [docs/architecture-v2.0](docs/architecture-v2.0/00-README.md) | 架构、安全规范及 ADR；旧阶段文档按历史背景阅读 |
 | [docs/acceptance](docs/acceptance/README.md) | 分阶段验收及部署证据 |
 | `tests/` | 平台协议、安全、MCP、模型、附件等专项测试 |
+| [skills](skills/README.md) | 根目录 Skill 编写、显式批准、启动挂载与真实模型验收 |
 
 ## 本地开发
 

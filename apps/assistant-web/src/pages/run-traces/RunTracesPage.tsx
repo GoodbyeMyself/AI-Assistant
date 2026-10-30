@@ -1,3 +1,4 @@
+import { ListPagination } from "../../components/ListPagination.js";
 import { Link } from "react-router-dom";
 import { TraceGovernancePanel } from "./TraceGovernancePanel.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
@@ -80,7 +81,8 @@ export function RunTracesPage({
   const [params] = useSearchParams();
   const [sessionId, setSessionId] = useState(params.get("sessionId") ?? "");
   const [filter, setFilter] = useState(params.get("sessionId") ?? "");
-  const [cursor, setCursor] = useState<string>();
+  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+  const cursor = cursors.at(-1);
   const [page, setPage] = useState<RunTracePage>({ items: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
@@ -201,15 +203,12 @@ export function RunTracesPage({
               allowClear
               onChange={(e) => setSessionId(e.target.value)}
               onSearch={() => {
-                setCursor(undefined);
+                setCursors([undefined]);
                 setFilter(sessionId.trim());
               }}
             />
             <Button onClick={() => setRefresh((n) => n + 1)} loading={loading}>
               刷新
-            </Button>
-            <Button disabled={!cursor} onClick={() => setCursor(undefined)}>
-              返回首页
             </Button>
           </Space>
           {error ? <Alert type="error" showIcon title={error} /> : null}
@@ -251,13 +250,16 @@ export function RunTracesPage({
               },
             ]}
           />
-          <Button
-            className="run-traces-next"
-            disabled={!page.nextCursor || loading}
-            onClick={() => setCursor(page.nextCursor)}
-          >
-            下一页
-          </Button>
+          <ListPagination
+            page={cursors.length}
+            hasNext={!!page.nextCursor}
+            loading={loading}
+            onChange={(next) =>
+              setCursors((value) =>
+                next <= value.length ? value.slice(0, next) : [...value, page.nextCursor],
+              )
+            }
+          />
         </ProCard>
         <Drawer
           title="运行详情"

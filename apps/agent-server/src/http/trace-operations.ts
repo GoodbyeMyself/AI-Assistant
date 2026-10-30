@@ -1,5 +1,5 @@
 import type { VerifiedPrincipal } from "@assistant/context";
-import type { TraceOperationsService } from "../modules/traces/operations-service.js";
+import type { TraceOperationsService } from "../modules/traces/operations/service.js";
 import { ServiceError } from "../shared/errors.js";
 export async function handleTraceOperations(
   request: Request,

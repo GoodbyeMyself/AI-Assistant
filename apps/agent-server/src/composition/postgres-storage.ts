@@ -1,6 +1,6 @@
 import pg from "pg";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
-import { PostgresAgentStore } from "../modules/session/postgres-store.js";
+import { PostgresAgentStore } from "../modules/session/persistence/postgres-store.js";
 
 /** Owns a single runner lease, platform migrations, and the official Checkpointer pool. */
 export async function createPostgresStorage(databaseUrl: string, modelConfigVersion: string) {

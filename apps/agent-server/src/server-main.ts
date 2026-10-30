@@ -1,5 +1,5 @@
-import { readOperationsConfig, readTraceKeyring } from "./modules/traces/operations-config.js";
-import { readTraceRetentionDays } from "./modules/traces/retention.js";
+import { readOperationsConfig, readTraceKeyring } from "./modules/traces/operations/config.js";
+import { readTraceRetentionDays } from "./modules/traces/governance/retention.js";
 import { existsSync, readFileSync } from "node:fs";
 import {
   loadApprovedPlatformExtensions,
@@ -53,15 +53,18 @@ const mcpRuntime =
     ? undefined
     : await connectApprovedDevelopmentMcps(developmentMcpConfig);
 const extensionConfig = readPlatformExtensionDeploymentConfig(process.env);
+const localSkillDirectory = envValue("PLATFORM_SKILLS_DIR");
 const extensionRuntime =
-  extensionConfig === undefined
+  extensionConfig === undefined && localSkillDirectory === undefined
     ? undefined
-    : await loadApprovedPlatformExtensions(extensionConfig, importInstalledPlatformExtension).catch(
-        async (error: unknown) => {
-          await mcpRuntime?.close();
-          throw error;
-        },
-      );
+    : await loadApprovedPlatformExtensions(
+        extensionConfig ?? [],
+        importInstalledPlatformExtension,
+        localSkillDirectory,
+      ).catch(async (error: unknown) => {
+        await mcpRuntime?.close();
+        throw error;
+      });
 const tools = [...(mcpRuntime?.tools ?? []), ...(extensionRuntime?.tools ?? [])];
 const toolNames = new Set<string>();
 for (const tool of tools) {
@@ -145,9 +148,9 @@ server.listen(port, host, () =>
         : mcpRuntime === undefined
           ? " without MCP Servers"
           : " with configuration-managed MCP connections") +
-      (extensionConfig === undefined
+      (extensionRuntime === undefined
         ? " without Platform Extensions"
-        : ` with Platform Extensions '${extensionConfig.map((item) => item.approval.id).join(", ")}'`),
+        : ` with Platform Extensions '${extensionRuntime.statuses.map((item) => String(item["id"])).join(", ")}'`),
   ),
 );
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

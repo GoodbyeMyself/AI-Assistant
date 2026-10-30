@@ -2,6 +2,30 @@
 
 `@assistant/mcp-client-runtime` 提供业务无关的 MCP 客户端、Tool 发现与批准快照、LangChain Tool 转换及查询来源摘要。产品 Tool、输入输出 Schema、权限名称与业务 API 映射属于各系统独立 MCP。
 
+## 目录结构
+
+```text
+mcp-client-runtime/
+├── src/  # 源码实现
+│   ├── transports/  # 受限 HTTP 与开发 stdio 传输
+│   │   ├── http.ts
+│   │   └── stdio.ts
+│   ├── index.ts  # 公共导出入口
+│   ├── query-evidence.ts
+│   ├── tool-discovery.ts
+│   ├── tool-execution-policy.ts
+│   ├── tool-factory.ts
+│   └── types.ts
+├── package.json  # 包依赖与脚本
+├── README.md  # 模块使用与职责说明
+├── tsconfig.build.json  # 构建配置
+└── tsconfig.json  # 类型检查配置
+```
+
+目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+
+**功能总结：** MCP 技术接入层：transports 建立受限连接，discovery 固定批准快照，factory 生成受控工具，policy 执行通用风险规则，query-evidence 关联查询来源。
+
 ## 模块与导出
 
 | 源码 | 主要职责 / 导出 |

@@ -1,8 +1,10 @@
+import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
+import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { Link } from "react-router-dom";
 import { type AssistantApiTransport, type SessionDto } from "@assistant/assistant-transport";
 import { SessionActionDialog, type SessionAction } from "@assistant/assistant-ui";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Space, Table } from "antd";
+import { Alert, Button, Space } from "antd";
 import { useEffect, useState } from "react";
 
 export function SessionsPage({ transport }: { transport: AssistantApiTransport }) {
@@ -29,6 +31,7 @@ export function SessionsPage({ transport }: { transport: AssistantApiTransport }
           <Table
             rowKey="id"
             dataSource={sessions}
+            pagination={TABLE_PAGINATION}
             columns={[
               { title: "名称", dataIndex: "title" },
               { title: "状态", dataIndex: "status" },

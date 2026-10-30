@@ -13,9 +13,9 @@ import {
 import type { ModelService } from "../model/model-service.js";
 import type { ContextService } from "../context/context-service.js";
 import { ServiceError } from "../../shared/errors.js";
-import type { AgentRunner } from "./runner.js";
+import type { AgentRunner } from "./execution/runner.js";
 import type { AttachmentService } from "../attachments/service.js";
-import type { AgentStore } from "./agent-store.js";
+import type { AgentStore } from "./persistence/agent-store.js";
 import type { McpEvidenceQuery } from "@assistant/evidence";
 import { digestMcpResult } from "@assistant/mcp-client-runtime";
 

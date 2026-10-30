@@ -1,4 +1,4 @@
-import type { PublicExecutionStep } from "../chat/types.js";
+import type { PublicExecutionStep } from "../chat/state/types.js";
 
 export function executionPresentation(
   steps: readonly PublicExecutionStep[],

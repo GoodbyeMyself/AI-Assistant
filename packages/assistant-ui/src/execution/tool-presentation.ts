@@ -1,4 +1,4 @@
-import type { PublicExecutionStep } from "../chat/types.js";
+import type { PublicExecutionStep } from "../chat/state/types.js";
 
 /** Present existing public metadata, never imply that an identifier is tool output. */
 export function toolPresentation(step: PublicExecutionStep, running: boolean) {
