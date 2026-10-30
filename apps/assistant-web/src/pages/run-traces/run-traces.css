@@ -1,0 +1,53 @@
+.run-traces-page {
+  padding-bottom: 24px;
+}
+.run-traces-governance {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.run-traces-toolbar {
+  margin-bottom: 20px;
+}
+.run-traces-toolbar .ant-input-search {
+  width: 360px;
+  max-width: 100%;
+}
+.run-traces-next {
+  margin-top: 16px;
+}
+.run-traces-summary {
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.run-traces-spans {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+}
+.run-traces-spans > li {
+  border-left: 2px solid #dce6ef;
+  padding: 4px 0 20px 16px;
+  display: grid;
+  gap: 10px;
+}
+.run-traces-span-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.run-traces-identifiers {
+  color: #697586;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.run-traces-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.7;
+  background: #f5f7fa;
+  padding: 16px;
+  border-radius: 8px;
+}

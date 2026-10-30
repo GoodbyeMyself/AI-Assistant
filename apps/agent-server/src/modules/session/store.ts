@@ -1,7 +1,6 @@
 import type { Evidence } from "@assistant/evidence";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
-  assistantViewSchema,
   validateInterruptResponse,
   type AssistantEvent,
   type AssistantEventType,
@@ -12,6 +11,9 @@ import {
 } from "@assistant/contracts";
 import { resolveEvidence, type EvidenceRecord } from "@assistant/evidence";
 import { randomUUID } from "node:crypto";
+
+import { restoreMessageHistory } from "./history.js";
+import { firstMessageTitle, isDefaultSessionTitle } from "./title.js";
 
 import { ServiceError, notFound } from "../../shared/errors.js";
 
@@ -64,20 +66,9 @@ export interface MessageRecord {
   readonly createdAt: string;
   /** Populated when listing messages; replayed from the run's `view.created` events. */
   readonly views?: readonly AssistantView[];
-}
-
-function viewsForRun(
-  runId: string,
-  eventsByRun: ReadonlyMap<string, readonly AssistantEvent[]>,
-): AssistantView[] {
-  const events = eventsByRun.get(runId) ?? [];
-  const views: AssistantView[] = [];
-  for (const event of events) {
-    if (event.type !== "view.created") continue;
-    const parsed = assistantViewSchema.safeParse(event.data);
-    if (parsed.success) views.push(parsed.data);
-  }
-  return views;
+  readonly executionEvents?: readonly AssistantEvent[];
+  readonly executionRecorded?: boolean;
+  readonly runStatus?: RunRecord["status"];
 }
 
 export class InMemoryAgentStore {
@@ -231,6 +222,12 @@ export class InMemoryAgentStore {
       status: "queued",
       createdAt: new Date().toISOString(),
     };
+    if (
+      isDefaultSessionTitle(session.title) &&
+      !this.#messages.some((message) => message.sessionId === session.id && message.role === "user")
+    ) {
+      session.title = firstMessageTitle(input.message) ?? session.title;
+    }
     this.#runs.set(run.id, run);
     this.#idempotency.set(key, run.id);
     this.#activeRuns.set(session.id, run.id);
@@ -245,6 +242,29 @@ export class InMemoryAgentStore {
       createdAt: new Date().toISOString(),
     });
     return { run: structuredClone(run), created: true };
+  }
+
+  /** Internal retention metadata lookup; includes deleted sessions, never returns content. */
+  getRunRetentionStatus(id: string, principal: VerifiedPrincipal): RunRecord["status"] | undefined {
+    if (
+      !principal.permissionScopes.includes("platform:admin") ||
+      !principal.permissionScopes.includes("platform:trace-retention")
+    )
+      throw new ServiceError("FORBIDDEN", "Retention permission required.", 403);
+    const run = this.#runs.get(id);
+    return run?.tenantId === principal.tenantId ? run.status : undefined;
+  }
+  getRunKeyRotationStatus(
+    id: string,
+    principal: VerifiedPrincipal,
+  ): RunRecord["status"] | undefined {
+    if (
+      !principal.permissionScopes.includes("platform:admin") ||
+      !principal.permissionScopes.includes("platform:trace-keys")
+    )
+      throw new ServiceError("FORBIDDEN", "Key management permission required.", 403);
+    const run = this.#runs.get(id);
+    return run?.tenantId === principal.tenantId ? run.status : undefined;
   }
 
   requireRun(id: string, principal: VerifiedPrincipal): RunRecord {
@@ -416,16 +436,12 @@ export class InMemoryAgentStore {
 
   listMessages(sessionId: string, principal: VerifiedPrincipal): MessageRecord[] {
     this.requireSession(sessionId, principal);
-    return this.#messages
-      .filter((item) => item.sessionId === sessionId)
-      .map((item) => {
-        const message = structuredClone(item);
-        if (message.role !== "assistant") return message;
-        return {
-          ...message,
-          views: viewsForRun(message.runId, this.#events),
-        };
-      });
+    const runs = [...this.#runs.values()].filter((run) => run.sessionId === sessionId);
+    return restoreMessageHistory(
+      structuredClone(this.#messages.filter((item) => item.sessionId === sessionId)),
+      runs,
+      runs.flatMap((run) => this.#events.get(run.id) ?? []),
+    );
   }
 
   listPendingInterrupts(sessionId: string, principal: VerifiedPrincipal): PendingInterruptRecord[] {

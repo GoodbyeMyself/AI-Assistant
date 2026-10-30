@@ -3,6 +3,7 @@ import type { AgUiEvent, AssistantView, A2uiForm, AttachmentSummary } from "@ass
 export interface ChatMessage {
   attachments?: readonly AttachmentSummary[];
   sessionId?: string;
+  runId?: string;
   id: string;
   role: "user" | "assistant";
   content: string;

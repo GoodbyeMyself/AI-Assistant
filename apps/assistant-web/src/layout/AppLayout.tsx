@@ -1,3 +1,4 @@
+import { TraceAlertBanner } from "../pages/run-traces/TraceAlertBanner.js";
 import { AssistantApiTransport } from "@assistant/assistant-transport";
 import { AssistantBrandIcon } from "@assistant/assistant-ui";
 import { UserOutlined } from "@ant-design/icons";
@@ -120,6 +121,7 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
         className={`assistant-desktop-frame${isChatPage ? " assistant-desktop-frame--chat" : ""}`}
       >
         <div className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}>
+          {outletContext.isAdmin ? <TraceAlertBanner key={profile} transport={transport} /> : null}
           <Outlet context={outletContext} />
         </div>
       </div>

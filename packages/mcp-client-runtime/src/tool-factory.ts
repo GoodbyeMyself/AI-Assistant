@@ -123,6 +123,12 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
             throw new Error("Invalid platform confirmation receipt.");
         }
         config?.signal?.throwIfAborted();
+        await _runManager?.handleCustomEvent("platform.mcp.invoking", {
+          serverId: approved.serverId,
+          toolName: approved.name,
+          schemaDigest: approved.schemaDigest,
+          arguments: input,
+        });
         const result = await invoke(
           {
             name: approved.name,
@@ -173,6 +179,7 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
           );
         }
         const safeResult = protectSensitiveOutput(result.structuredContent);
+        await _runManager?.handleCustomEvent("platform.mcp.returned", { result: safeResult });
         const discloseProtection =
           Object.hasOwn(approved.outputSchema, "x-assistant-data-policy") ||
           JSON.stringify(safeResult) !== JSON.stringify(result.structuredContent);

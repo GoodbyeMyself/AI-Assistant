@@ -29,7 +29,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
     "test:identity-http": "pnpm --filter @assistant/agent-server... build && node --test tests/identity/http-profile-identity.test.mjs",
-    "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui && pnpm test:attachments",
+    "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:session-history && pnpm test:run-traces && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui && pnpm test:attachments",
     "test:a2ui": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/a2ui/forms.test.mjs",
     "test:postgres": "pnpm --filter @assistant/agent-server... build && node --env-file=deploy/.env.local --test tests/postgres/persistence.test.mjs",
     "test:privacy": "pnpm --filter @assistant/agent-server... build && node --test tests/privacy/sensitive-data.test.mjs",
@@ -45,11 +45,14 @@
     "test:ag-ui-hitl": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/ag-ui-hitl/hitl.test.mjs",
     "test:ag-ui-host-action": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... --filter @assistant/iframe-bridge... build && node --test tests/ag-ui-host-action/host-action.test.mjs",
     "serve:ag-ui-hitl-fixture": "pnpm --filter @assistant/agent-server... build && node tests/ag-ui-hitl/browser-fixture-server.mjs",
+    "test:run-traces": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/run-traces/run-traces.test.mjs tests/run-traces/governance.test.mjs tests/run-traces/operations.test.mjs",
+    "test:session-history": "pnpm --filter @assistant/agent-server... build && node --test tests/session-order/session-order.test.mjs",
     "test:ag-ui-chat-core": "pnpm --filter @assistant/assistant-ui... build && node --experimental-strip-types --test tests/ag-ui-chat-core/chat-store.test.mjs tests/ag-ui-chat-core/citations.test.mjs tests/ag-ui-chat-core/execution-presentation.test.mjs tests/ag-ui-chat-core/tool-presentation.test.mjs",
     "test:copilotkit-spike": "pnpm --filter @assistant/agent-server... --filter @assistant/copilotkit-shell-spike build && node --test apps/copilotkit-shell-spike/tests/http-agent.test.mjs",
     "typecheck": "pnpm build && pnpm -r --if-present typecheck",
     "test:models": "pnpm --filter @assistant/agent-server... build && node --test tests/models/model-management.test.mjs",
-    "test:usage": "pnpm --filter @assistant/agent-server... build && node --test tests/usage/token-usage.test.mjs"
+    "test:usage": "pnpm --filter @assistant/agent-server... build && node --test tests/usage/token-usage.test.mjs",
+    "test:trace-operations": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/run-traces/operations.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.2",

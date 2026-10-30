@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { type AssistantApiTransport, type SessionDto } from "@assistant/assistant-transport";
 import { SessionActionDialog, type SessionAction } from "@assistant/assistant-ui";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
@@ -40,6 +41,7 @@ export function SessionsPage({ transport }: { transport: AssistantApiTransport }
                 title: "操作",
                 render: (_, row) => (
                   <Space>
+                    <Link to={`/run-traces?sessionId=${encodeURIComponent(row.id)}`}>运行记录</Link>
                     <Button onClick={() => setSessionAction({ type: "rename", session: row })}>
                       重命名
                     </Button>

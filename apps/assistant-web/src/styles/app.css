@@ -517,3 +517,5 @@ select {
     padding: 12px;
   }
 }
+
+.assistant-ops-alert-banner { position: fixed; top: 12px; right: 20px; z-index: 40; max-width: min(520px, calc(100vw - 90px)); }

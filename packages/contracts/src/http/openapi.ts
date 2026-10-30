@@ -8,6 +8,36 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: { title: "Enterprise AI Assistant API", version: "1.0.0-m3" },
   paths: {
+    "/api/v1/trace-operations/policy": { get: {} },
+    "/api/v1/trace-operations/metrics": { get: {} },
+    "/api/v1/trace-operations/alerts": { get: {} },
+    "/api/v1/trace-operations/alerts/{id}/ack": { post: {} },
+    "/api/v1/trace-operations/evaluate": { post: {} },
+    "/api/v1/trace-operations/archives": { get: {}, post: {} },
+    "/api/v1/trace-operations/archives/{id}/document": { get: {} },
+    "/api/v1/trace-operations/archives/{id}/purge": { post: {} },
+    "/api/v1/trace-operations/archives/{id}/rotate": { post: {} },
+    "/api/v1/trace-operations/keys": { get: {} },
+    "/api/v1/trace-operations/keys/preview": { post: {} },
+    "/api/v1/trace-operations/keys/{id}/execute": { post: {} },
+    "/api/v1/run-traces/policy": {
+      get: { summary: "Deployment retention policy and current governance permissions" },
+    },
+    "/api/v1/run-traces/retention/preview": {
+      post: { summary: "Prepare an actor-bound bounded cleanup plan" },
+    },
+    "/api/v1/run-traces/retention/{id}/execute": {
+      post: { summary: "Confirm the exact cleanup plan and expire bodies transactionally" },
+    },
+    "/api/v1/run-traces/{id}/export": { post: { summary: "Audited bounded JSON trace export" } },
+    "/api/v1/run-traces": { get: { summary: "Tenant administrator run trace summaries" } },
+    "/api/v1/run-traces/{id}": { get: { summary: "Paginated execution steps without bodies" } },
+    "/api/v1/run-traces/{id}/spans/{spanId}/input": {
+      get: { summary: "Audited privileged access to encrypted input snapshot" },
+    },
+    "/api/v1/run-traces/{id}/spans/{spanId}/output": {
+      get: { summary: "Audited privileged access to encrypted output snapshot" },
+    },
     "/api/v1/attachments/policy": {
       get: { summary: "Server enforced attachment selection policy" },
     },

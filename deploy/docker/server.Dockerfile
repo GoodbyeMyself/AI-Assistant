@@ -10,7 +10,7 @@ ENV NODE_ENV=production \
     SERVER_HOST=0.0.0.0 \
     SERVER_PORT=3000
 
-RUN mkdir -p /var/lib/assistant/attachments && chown node:node /var/lib/assistant/attachments
+RUN mkdir -p /var/lib/assistant/attachments /var/lib/assistant/trace-archives && chown node:node /var/lib/assistant/attachments /var/lib/assistant/trace-archives
 
 USER node
 

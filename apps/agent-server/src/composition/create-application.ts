@@ -1,3 +1,14 @@
+import { TraceOperationsRepository } from "../modules/traces/operations-repository.js";
+import { TraceOperationsService } from "../modules/traces/operations-service.js";
+import { TraceArchiveStore } from "../modules/traces/archive-store.js";
+import {
+  readOperationsConfig,
+  type TraceOperationsConfig,
+} from "../modules/traces/operations-config.js";
+import type { TraceKeyring } from "../modules/traces/payload.js";
+import { TraceRepository } from "../modules/traces/repository.js";
+import { TracePayloadCodec } from "../modules/traces/payload.js";
+import { TraceService } from "../modules/traces/service.js";
 import { UsageService } from "../modules/usage/usage-service.js";
 import { AttachmentService } from "../modules/attachments/service.js";
 import { AttachmentRepository } from "../modules/attachments/repository.js";
@@ -39,6 +50,9 @@ import {
 } from "../modules/mcp/connection-repository.js";
 
 export async function createAgentApplication(options: {
+  traceEncryptionKey?: string | TraceKeyring;
+  traceOperations?: TraceOperationsConfig;
+  traceRetentionDays?: number;
   attachments?: AttachmentConfiguration;
   model?: BaseLanguageModel;
   managedModels?: { environment: NodeJS.ProcessEnv };
@@ -85,6 +99,7 @@ export async function createAgentApplication(options: {
     storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
   const checkpointer = storage?.checkpointer ?? new MemorySaver();
   let managedRuntime: DynamicMcpRuntime | undefined;
+  let traceOperations: TraceOperationsService | undefined;
   const attachments = options.attachments
     ? new AttachmentService(
         options.attachments,
@@ -94,6 +109,29 @@ export async function createAgentApplication(options: {
     : undefined;
   try {
     await attachments?.initialize();
+    const traceRepository = new TraceRepository(storage?.store.pool);
+    await traceRepository.initialize();
+    const traceCodec = new TracePayloadCodec(options.traceEncryptionKey);
+    const traces = new TraceService(traceRepository, traceCodec, store, options.traceRetentionDays);
+    const operationsConfig = options.traceOperations ?? readOperationsConfig({});
+    const operationsRepository = new TraceOperationsRepository(
+      traceRepository,
+      storage?.store.pool,
+    );
+    await operationsRepository.initialize();
+    const archiveStore = new TraceArchiveStore(operationsConfig.archiveRoot);
+    await archiveStore.initialize();
+    const operations = new TraceOperationsService(
+      operationsRepository,
+      traceRepository,
+      traces,
+      archiveStore,
+      traceCodec,
+      operationsConfig,
+      store,
+    );
+    traceOperations = operations;
+    traceRepository.failureObserver = (tenant) => operations.persistenceFailure(tenant);
     const usage = new UsageService(
       storage ? new PostgresUsageRepository(storage.store.pool) : new MemoryUsageRepository(),
     );
@@ -197,6 +235,14 @@ export async function createAgentApplication(options: {
         });
       },
     );
+    runner.traceForRun = async (run) => {
+      try {
+        return await traces.begin(run);
+      } catch (error) {
+        await operations.persistenceFailure(run.tenantId);
+        throw error;
+      }
+    };
     runner.attachmentContextProvider = attachments
       ? (run, principal) => attachments.context(run.sessionId, run.attachments ?? [], principal)
       : undefined;
@@ -225,13 +271,17 @@ export async function createAgentApplication(options: {
       service,
       embedTickets,
       usage,
+      traces,
+      traceOperations: operations,
       ...(mcpManagement ? { mcpManagement } : {}),
     });
+    operations.start();
     return Promise.resolve({
       ...boot,
       checkpointer,
       dispose: async () => {
         await runner.close();
+        await operations.close();
         await attachments?.close();
         await managedRuntime?.close();
         await storage?.close();
@@ -240,6 +290,8 @@ export async function createAgentApplication(options: {
       handler,
       identity,
       runner,
+      traces,
+      traceOperations: operations,
       mcpManagement,
       usage,
       models,
@@ -247,6 +299,7 @@ export async function createAgentApplication(options: {
       store,
     });
   } catch (error) {
+    await traceOperations?.close();
     await attachments?.close();
     await managedRuntime?.close();
     await storage?.close();

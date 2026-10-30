@@ -37,6 +37,70 @@ for (const backend of ["memory", "postgres"]) {
         );
         assert.deepEqual(await store.listSessions({ ...principal, id: randomUUID() }), []);
         assert.deepEqual(await store.listSessions({ ...principal, tenantId: randomUUID() }), []);
+        const snapshotId = randomUUID();
+        await store.saveSnapshot({
+          id: snapshotId,
+          version: 1,
+          ownerId: principal.id,
+          tenantId: principal.tenantId,
+          mode: "standalone",
+          capturedAt: new Date().toISOString(),
+          context: {
+            user: { id: principal.id, displayName: principal.displayName },
+            permissions: { scopes: [] },
+          },
+        });
+        const { run } = await store.createRun({
+          principal,
+          sessionId: first.id,
+          message: "history",
+          contextSnapshotId: snapshotId,
+          clientRequestId: randomUUID(),
+        });
+        assert.equal((await store.requireSession(first.id, principal)).title, "Oldest");
+        const automatic = await store.createSession(principal, "standalone", "新会话");
+        const firstRequest = {
+          principal,
+          sessionId: automatic.id,
+          contextSnapshotId: snapshotId,
+          message: "  查询\n" + "数".repeat(21),
+          clientRequestId: randomUUID(),
+        };
+        const accepted = await store.createRun(firstRequest);
+        const expectedTitle = "查询 " + "数".repeat(17) + "…";
+        assert.equal((await store.requireSession(automatic.id, principal)).title, expectedTitle);
+        assert.equal((await store.createRun(firstRequest)).created, false);
+        await store.finishRun(accepted.run.id, "completed", {});
+        const later = await store.createRun({
+          ...firstRequest,
+          message: "第二条消息",
+          clientRequestId: randomUUID(),
+        });
+        assert.equal((await store.requireSession(automatic.id, principal)).title, expectedTitle);
+        await store.finishRun(later.run.id, "completed", {});
+        await store.deleteSession(automatic.id, principal);
+        await store.appendEvent(run.id, "tool.started", {
+          toolCallId: "call",
+          toolName: "approved_tool",
+          arguments: "private-payload",
+        });
+        await store.finishRun(
+          run.id,
+          "failed",
+          { code: "TEST_ERROR", message: "private-payload" },
+          "TEST_ERROR",
+        );
+        const history = await store.listMessages(first.id, principal);
+        assert.equal(history[0].role, "user");
+        assert.equal(history[1].runStatus, "failed");
+        assert.deepEqual(history[1].executionEvents[0].data, {
+          toolCallId: "call",
+          toolName: "approved_tool",
+        });
+        assert.equal(JSON.stringify(history).includes("private-payload"), false);
+        await assert.rejects(async () =>
+          store.listMessages(first.id, { ...principal, tenantId: randomUUID() }),
+        );
         await store.deleteSession(third.id, principal);
         assert.deepEqual(
           (await store.listSessions(principal)).map((s) => s.id),

@@ -13,6 +13,8 @@ export const PAGE_PATHS = [
   "/mcp",
   "/platform-extensions",
   "/models",
+  "/run-traces",
+  "/trace-operations",
   "/protection-audit",
   "/token-usage",
 ] as const;
@@ -32,6 +34,8 @@ export const shellRoute = {
     { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
     { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
     { path: "/models", name: "模型配置", icon: <SettingOutlined /> },
+    { path: "/trace-operations", name: "审计运维", icon: <SecurityScanOutlined /> },
+    { path: "/run-traces", name: "运行追踪", icon: <ApiOutlined /> },
     { path: "/protection-audit", name: "脱敏审计", icon: <SecurityScanOutlined /> },
     { path: "/token-usage", name: "Token 用量", icon: <AppstoreOutlined /> },
   ],

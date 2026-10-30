@@ -31,8 +31,8 @@ cd E:\Deep-Agents-AI-Assistant
 首次安装先执行 `pnpm install`，依赖未变时更新可省略。
 
 ```powershell
-pnpm lint
 pnpm typecheck
+pnpm lint
 pnpm build
 pnpm test:identity-http
 pnpm test
@@ -43,6 +43,7 @@ node deploy/verify-local.mjs
 ```
 
 `pack:local` 只生成平台的 `deploy/out/server`、`web`、`embed` 和发布信息，不生成或刷新 MCP 批准。
+新增或修改跨包导出后，先执行 typecheck（该命令先构建并刷新 dist 类型声明），再执行带类型信息的 lint；否则 ESLint 可能读取旧声明并产生大量类型无法解析的连带错误。
 启动器只管理平台四个服务，保留 `-Group agents` 兼容旧命令，其他 Group 不再提供。
 平台自行创建本地集成网络，不需要先启动业务或 MCP 容器来创建网络。
 
@@ -202,3 +203,26 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 ## macOS / 旧 Docker Compose
 
 本机已初始化配置时，可在主仓根目录使用 `docker compose --env-file deploy/.env.local -f deploy/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/acceptance/evolution/local-docker-deployment-2026-10-29.md)。
+### 运行追踪正文配置
+
+运行追踪元数据默认采集；正文需配置独立 `RUN_TRACE_ENCRYPTION_KEY`（32 字节随机值的 64 位十六进制表示），基础 Compose 已传入。本地初始化脚本只在该键不存在时生成，不输出或替换已有值。数据库与所需密钥版本必须一起备份，不能直接覆盖旧密钥；版本化轮换见下文。
+
+运行追踪页面仅管理员可见元数据；正文额外需要可信 `platform:trace-content`。HTTP Profile 身份配置的 `traceContentRoles` 必须由部署方显式设置为批准的上游角色，并同时属于 `adminRoles`。默认空数组，不因管理员身份自动开放历史业务正文。此配置是独立历史审计授权，不能从 Prompt 或客户端角色传入，也不替代 Evidence 当前业务鉴权。详见 [运行追踪与审计](../docs/architecture-v2.0/26-运行追踪与审计.md)。本轮不修改本地实际凭证和角色配置，不执行部署。
+
+`RUN_TRACE_PAYLOAD_RETENTION_DAYS` 控制已结束运行的追踪正文保留天数（默认 30，范围 1～3650）；基础 Compose 已传入，非法值拒绝启动。正文到期即停止读取和导出；管理员可在运行追踪页面预览并确认清理，每批最多 100 步骤，保留元数据、消息及审计。暂停和执行中的 Run 不清理，不在后台自动删除。
+
+导出和清理分别需要 `platform:trace-export`、`platform:trace-retention`，身份配置通过 `traceExportRoles`、`traceRetentionRoles` 与 `adminRoles` 的交集显式授予，默认均为空。含正文导出还需 `traceContentRoles`。清理确认绑定原操作人和预览，超时、策略或记录变化时重新预览；网络中断可重试同一确认，不能扩大范围。JSON 下载的 SHA-256 仅用于核对内容，服务器不持久保存明文导出文件。
+
+追踪专项命令为 `pnpm test:run-traces`，由用户执行；可选 PostgreSQL 用例只允许专用 `*_test` 数据库，三个测试文件按顺序运行。清理不会清除 PostgreSQL 旧页面、WAL、备份或已下载副本，部署方须另行维护这些存储的保留与归档制度。
+
+### 审计运维第四阶段（待验证，未部署）
+
+管理入口为 `/trace-operations`，包含性能、告警、归档和密钥。新权限由身份配置 `traceArchiveRoles`、`traceAlertRoles`、`traceKeyRoles` 显式映射，默认空且必须同时是管理员；归档创建/下载还需导出权限，含正文另需正文权限。
+
+Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂载。`RUN_TRACE_OPERATIONS` 配置归档根目录、保留和告警阈值，默认归档 365 天。归档独立于源会话软删除及在线正文过期；到期停止读取，管理员明确确认移除。备份脚本只备份数据库，完整恢复点须暂停写入，同时保存数据库、附件卷、新归档卷和所有所需密钥版本；回滚保留新表与卷。
+
+新记录带密钥版本。使用多版本时在私有目录配置 keyring JSON，并在部署环境设置 `RUN_TRACE_KEYRING_FILE=/opt/assistant/trace-keys/keyring.json`，结构见 [私有密钥说明](trace-keys/README.md)。文件优先于单密钥环境变量；加入新密钥时保留旧版本，切换活动版本后重启，再通过页面预览/确认在线密文轮换、逐归档轮换。API 不收发密钥材料，也不自动删除密钥；退役提示不覆盖备份或 WAL，不能据此销毁恢复所需密钥。
+
+按本次开发要求不兼容旧数据：没有 keyId 的旧密文不猜测解密或回填，会拒绝读取/轮换并阻止安全退役。上线前须接受这个数据边界；本阶段未动实际密钥、旧数据、角色或容器。告警仅平台内通知，本地归档不提供云容灾或 WORM。
+
+先由用户执行 `pnpm typecheck`、`pnpm lint`、`pnpm test:run-traces`、`pnpm test:identity-http` 和 `pnpm test`。专项内 PostgreSQL 分支需专用测试库；未配置时跳过，不视为数据库通过。本次不能使用旧发行包部署新功能，门禁后需重新打包。详细参数、接口与边界见 [审计运维设计](../docs/architecture-v2.0/27-审计运维归档告警与密钥轮换.md)。

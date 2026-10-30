@@ -52,13 +52,19 @@
         "MCP_HTTP_CONFIG_FILE": "/opt/assistant/mcp/servers.json",
         "MCP_AUTH_PROFILES": "${MCP_AUTH_PROFILES:-[]}",
         "IDENTITY_HTTP_CONFIG_FILE": "/opt/assistant/identity-http.json",
-        "PLATFORM_EXTENSIONS": "${PLATFORM_EXTENSIONS:?Initialize the approved platform extensions first}"
+        "PLATFORM_EXTENSIONS": "${PLATFORM_EXTENSIONS:?Initialize the approved platform extensions first}",
+        "RUN_TRACE_OPERATIONS": "{\"archiveRoot\":\"/var/lib/assistant/trace-archives\"}",
+        "RUN_TRACE_KEYRING_FILE": "${RUN_TRACE_KEYRING_FILE:-}",
+        "RUN_TRACE_ENCRYPTION_KEY": "${RUN_TRACE_ENCRYPTION_KEY:-}",
+        "RUN_TRACE_PAYLOAD_RETENTION_DAYS": "${RUN_TRACE_PAYLOAD_RETENTION_DAYS:-30}"
       },
       "volumes": [
         "attachment-data:/var/lib/assistant/attachments",
         "./attachments.example.json:/opt/assistant/attachments.json:ro",
         "./mcp:/opt/assistant/mcp:ro",
-        "./identity-http.local.json:/opt/assistant/identity-http.json:ro"
+        "./identity-http.local.json:/opt/assistant/identity-http.json:ro",
+        "trace-archive-data:/var/lib/assistant/trace-archives",
+        "./trace-keys:/opt/assistant/trace-keys:ro"
       ],
       "init": true,
       "restart": "unless-stopped",
@@ -123,7 +129,8 @@
   },
   "volumes": {
     "postgres-data": null,
-    "attachment-data": null
+    "attachment-data": null,
+    "trace-archive-data": {}
   },
   "networks": {
     "integration": {

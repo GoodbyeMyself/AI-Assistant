@@ -18,6 +18,9 @@ if (Test-Path -LiteralPath $environmentPath) {
         "POSTGRES_PASSWORD=$databasePassword",
         "TEST_DATABASE_URL=postgresql://assistant:${databasePassword}@127.0.0.1:55432/assistant_test"))
 }
+if (-not ($lines | Where-Object { $_ -match '^RUN_TRACE_ENCRYPTION_KEY=' })) {
+    $lines.Add('RUN_TRACE_ENCRYPTION_KEY=' + (New-LocalSecret))
+}
 if (-not ($lines | Where-Object { $_ -match '^MODEL_ENCRYPTION_KEY=' })) {
     $lines.Add('MODEL_ENCRYPTION_KEY=' + (New-LocalSecret))
 }

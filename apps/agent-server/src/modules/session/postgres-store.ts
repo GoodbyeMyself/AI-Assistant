@@ -3,7 +3,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Pool, PoolClient } from "pg";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
-  assistantViewSchema,
   validateInterruptResponse,
   type AssistantEvent,
   type AssistantEventType,
@@ -14,6 +13,8 @@ import { resolveEvidence, type Evidence, type EvidenceRecord } from "@assistant/
 import { ServiceError, notFound } from "../../shared/errors.js";
 import type { AgentStore } from "./agent-store.js";
 import type { MessageRecord, PendingInterruptRecord, RunRecord, SessionRecord } from "./store.js";
+import { restoreMessageHistory } from "./history.js";
+import { firstMessageTitle, isDefaultSessionTitle } from "./title.js";
 import { POSTGRES_SCHEMA_V1 } from "./postgres-schema.js";
 
 type Db = Pool | PoolClient;
@@ -281,6 +282,20 @@ export class PostgresAgentStore implements AgentStore {
           409,
         );
       await this.assertAvailable(db, session);
+      if (isDefaultSessionTitle(session.title)) {
+        const previous = await db.query(
+          "SELECT 1 FROM assistant.messages WHERE session_id=$1 AND record->>'role'='user' LIMIT 1",
+          [session.id],
+        );
+        const title = firstMessageTitle(input.message);
+        if (!previous.rowCount && title !== undefined) {
+          session.title = title;
+          await db.query("UPDATE assistant.sessions SET record=$2,updated_at=now() WHERE id=$1", [
+            session.id,
+            JSON.stringify(session),
+          ]);
+        }
+      }
       const run: RunRecord = {
         id: randomUUID(),
         sessionId: session.id,
@@ -312,6 +327,38 @@ export class PostgresAgentStore implements AgentStore {
     });
   }
 
+  /** Internal retention metadata lookup; includes deleted sessions, never returns content. */
+  async getRunRetentionStatus(
+    id: string,
+    principal: VerifiedPrincipal,
+  ): Promise<RunRecord["status"] | undefined> {
+    if (
+      !principal.permissionScopes.includes("platform:admin") ||
+      !principal.permissionScopes.includes("platform:trace-retention")
+    )
+      throw new ServiceError("FORBIDDEN", "Retention permission required.", 403);
+    const result = await this.pool.query<{ status: RunRecord["status"] }>(
+      "SELECT status FROM assistant.runs WHERE id=$1 AND tenant_id=$2",
+      [id, principal.tenantId],
+    );
+    return result.rows[0]?.status;
+  }
+
+  async getRunKeyRotationStatus(
+    id: string,
+    principal: VerifiedPrincipal,
+  ): Promise<RunRecord["status"] | undefined> {
+    if (
+      !principal.permissionScopes.includes("platform:admin") ||
+      !principal.permissionScopes.includes("platform:trace-keys")
+    )
+      throw new ServiceError("FORBIDDEN", "Key management permission required.", 403);
+    const result = await this.pool.query<{ status: RunRecord["status"] }>(
+      "SELECT status FROM assistant.runs WHERE id=$1 AND tenant_id=$2",
+      [id, principal.tenantId],
+    );
+    return result.rows[0]?.status;
+  }
   async requireRun(id: string, principal: VerifiedPrincipal): Promise<RunRecord> {
     return this.run(this.pool, id, principal);
   }
@@ -533,22 +580,17 @@ export class PostgresAgentStore implements AgentStore {
     );
     const events = await records<AssistantEvent>(
       this.pool,
-      "SELECT e.record FROM assistant.events e JOIN assistant.runs r ON r.id=e.run_id WHERE r.session_id=$1 AND e.record->>'type'='view.created' ORDER BY e.created_at,e.sequence",
+      "SELECT e.record FROM assistant.events e JOIN assistant.runs r ON r.id=e.run_id WHERE r.session_id=$1 AND e.record->>'type' IN ('view.created','tool.started','tool.completed','tool.failed','subagent.started','subagent.completed','run.started','run.completed','run.failed','run.cancelled','run.interrupted') ORDER BY e.created_at,e.sequence",
       [sessionId],
     );
-    return messages.map((message) =>
-      message.role !== "assistant"
-        ? message
-        : {
-            ...message,
-            views: events
-              .filter((event) => event.runId === message.runId)
-              .flatMap((event) => {
-                const parsed = assistantViewSchema.safeParse(event.data);
-                return parsed.success ? [parsed.data] : [];
-              }),
-          },
+    const runs = await records<RunRecord>(
+      this.pool,
+      "SELECT record FROM assistant.runs WHERE session_id=$1 ORDER BY created_at,id",
+      [sessionId],
     );
+    // The session may have been deleted while its history was being read.
+    await this.requireSession(sessionId, principal);
+    return restoreMessageHistory(messages, runs, events);
   }
 
   async listPendingInterrupts(

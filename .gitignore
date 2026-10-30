@@ -41,3 +41,7 @@ auto-imports.d.ts
 !.env.example
 /deploy/mcp/servers.json
 /.data/
+
+/deploy/trace-keys/*.json
+/deploy/backups/*.sql
+/deploy/backups/*.partial

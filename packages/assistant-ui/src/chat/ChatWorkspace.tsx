@@ -1,9 +1,4 @@
-import type {
-  ChatAgentPort,
-  MessageListDto,
-  MessageDto,
-  SessionDto,
-} from "@assistant/assistant-transport";
+import type { ChatAgentPort, MessageListDto, SessionDto } from "@assistant/assistant-transport";
 import { AssistantApiError } from "@assistant/assistant-transport";
 import type {
   AttachmentPolicy,
@@ -30,6 +25,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } 
 import { ChatComposer } from "./ChatComposer.js";
 import { ChatModelSelect } from "./ChatModelSelect.js";
 import { MessageList } from "./MessageList.js";
+import { restoreHistoryMessage } from "./history.js";
 import { chatReducer, initialChatState } from "./store.js";
 import type { ApprovalRequest, ChatMessage } from "./types.js";
 import { SessionActionDialog, type SessionAction } from "./SessionActionDialog.js";
@@ -41,21 +37,8 @@ export interface SelectedBusinessObject {
   name: string;
 }
 
-const toMessage = (message: MessageDto): ChatMessage => ({
-  id: message.id,
-  role: message.role,
-  content: message.content,
-  status: "success",
-  executionSteps: [],
-  evidenceIds: [...message.evidenceRefs],
-  views: [...(message.views ?? [])],
-  approvals: [],
-  attachments: [...(message.attachments ?? [])],
-  sessionId: message.sessionId,
-});
-
 function toMessages(result: MessageListDto): ChatMessage[] {
-  const messages = result.items.map(toMessage);
+  const messages = result.items.map(restoreHistoryMessage);
   const pending = result.pendingInterrupts ?? [];
   if (pending.length === 0) return messages;
   const approvals: ApprovalRequest[] = pending.map((interrupt) => ({
@@ -67,7 +50,10 @@ function toMessages(result: MessageListDto): ChatMessage[] {
     ...(interrupt.form === undefined ? {} : { form: interrupt.form }),
     status: "pending",
   }));
-  const lastAssistantIndex = messages.findLastIndex((message) => message.role === "assistant");
+  const lastAssistantIndex = messages.findLastIndex(
+    (message) =>
+      message.role === "assistant" && pending.some((item) => item.runId === message.runId),
+  );
   if (lastAssistantIndex >= 0)
     return messages.map((message, index) =>
       index === lastAssistantIndex ? { ...message, approvals } : message,
@@ -274,6 +260,9 @@ export function ChatWorkspace({
       const runId = run.runId ?? run.id;
       if (runId === undefined) throw new Error("Missing run ID");
       dispatch({ type: "run-bound", runId });
+      // The server derives the title when accepting the first message.
+      // Refreshing the list must not turn an accepted Run into a failed send.
+      void refreshSessions().catch(() => undefined);
       void (async () => {
         try {
           for await (const event of transport.watchRun(runId)) {

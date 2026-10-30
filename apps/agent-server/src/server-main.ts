@@ -1,3 +1,5 @@
+import { readOperationsConfig, readTraceKeyring } from "./modules/traces/operations-config.js";
+import { readTraceRetentionDays } from "./modules/traces/retention.js";
 import { existsSync, readFileSync } from "node:fs";
 import {
   loadApprovedPlatformExtensions,
@@ -74,8 +76,12 @@ const skillPermissions: readonly FilesystemPermission[] = [
   { operations: ["read"], paths: ["/**"], mode: "deny" },
   { operations: ["write"], paths: ["/**"], mode: "deny" },
 ];
+const traceKeyring = readTraceKeyring(process.env);
 const application = await createAgentApplication({
   attachments: readAttachmentConfiguration(process.env),
+  traceOperations: readOperationsConfig(process.env),
+  traceRetentionDays: readTraceRetentionDays(process.env),
+  ...(traceKeyring ? { traceEncryptionKey: traceKeyring } : {}),
   ...(developmentMcpConfig === undefined
     ? {
         managedMcp: {

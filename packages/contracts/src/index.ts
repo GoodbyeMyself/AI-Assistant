@@ -46,3 +46,25 @@ export type {
 export * from "./ui/a2ui.js";
 export * from "./privacy/sensitive-data.js";
 export * from "./http/attachments.js";
+
+export type {
+  TracePayloadInfo,
+  RunTraceSpan,
+  RunTraceSummary,
+  RunTracePage,
+  RunTraceDetail,
+  TraceGovernancePolicy,
+  TraceCleanupPlan,
+  TraceCleanupResult,
+  TraceExportDocument,
+} from "./http/run-traces.js";
+
+export type {
+  TraceMetricGroup,
+  TraceMetrics,
+  TraceAlert,
+  TraceArchive,
+  TraceKeyInventory,
+  TraceOperationsPolicy,
+  TraceRotationPlan,
+} from "./http/trace-operations.js";

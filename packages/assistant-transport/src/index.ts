@@ -21,6 +21,18 @@ import {
   type AttachmentDto,
   type AttachmentSummary,
   type AttachmentSection,
+  type RunTracePage,
+  type RunTraceDetail,
+  type TraceGovernancePolicy,
+  type TraceCleanupPlan,
+  type TraceCleanupResult,
+  type TraceExportDocument,
+  type TraceOperationsPolicy,
+  type TraceMetrics,
+  type TraceAlert,
+  type TraceArchive,
+  type TraceKeyInventory,
+  type TraceRotationPlan,
 } from "@assistant/contracts";
 
 export interface SessionDto {
@@ -52,6 +64,10 @@ export interface ProtectionAuditQuery {
 }
 
 export interface MessageDto {
+  /** Public metadata only; no tool arguments, results or internal prompts. */
+  executionEvents?: readonly AssistantEvent[];
+  executionRecorded?: boolean;
+  runStatus?: RunDto["status"];
   attachments?: readonly AttachmentSummary[];
   id: string;
   sessionId: string;
@@ -257,6 +273,110 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 
   deleteSession(id: string): Promise<void> {
     return this.#request(`/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  traceOperationsPolicy(): Promise<TraceOperationsPolicy> {
+    return this.#request("/trace-operations/policy");
+  }
+  traceMetrics(from?: string, to?: string): Promise<TraceMetrics> {
+    const q = new URLSearchParams();
+    if (from) q.set("from", from);
+    if (to) q.set("to", to);
+    return this.#request(`/trace-operations/metrics?${q}`);
+  }
+  traceAlerts(): Promise<{ items: TraceAlert[]; truncated: boolean }> {
+    return this.#request("/trace-operations/alerts");
+  }
+  acknowledgeTraceAlert(id: string): Promise<{ status: string }> {
+    return this.#request(`/trace-operations/alerts/${encodeURIComponent(id)}/ack`, {
+      method: "POST",
+    });
+  }
+  evaluateTraceAlerts(): Promise<{ healthy: boolean }> {
+    return this.#request("/trace-operations/evaluate", { method: "POST" });
+  }
+  traceArchives(cursor?: string): Promise<{ items: TraceArchive[]; nextCursor?: string }> {
+    return this.#request(
+      `/trace-operations/archives${cursor ? "?cursor=" + encodeURIComponent(cursor) : ""}`,
+    );
+  }
+  createTraceArchive(
+    runId: string,
+    includeContent: boolean,
+    requestId: string,
+  ): Promise<TraceArchive> {
+    return this.#request("/trace-operations/archives", {
+      method: "POST",
+      body: JSON.stringify({ runId, includeContent, requestId }),
+    });
+  }
+  downloadTraceArchive(id: string): Promise<unknown> {
+    return this.#request(`/trace-operations/archives/${encodeURIComponent(id)}/document`);
+  }
+  purgeTraceArchive(id: string): Promise<{ status: string }> {
+    return this.#request(`/trace-operations/archives/${encodeURIComponent(id)}/purge`, {
+      method: "POST",
+      body: JSON.stringify({ confirm: id }),
+    });
+  }
+  rotateTraceArchive(id: string): Promise<TraceArchive> {
+    return this.#request(`/trace-operations/archives/${encodeURIComponent(id)}/rotate`, {
+      method: "POST",
+    });
+  }
+  traceKeyInventory(): Promise<TraceKeyInventory> {
+    return this.#request("/trace-operations/keys");
+  }
+  prepareTraceRotation(): Promise<TraceRotationPlan> {
+    return this.#request("/trace-operations/keys/preview", { method: "POST" });
+  }
+  executeTraceRotation(id: string, confirmationDigest: string): Promise<{ rotatedSpans: number }> {
+    return this.#request(`/trace-operations/keys/${encodeURIComponent(id)}/execute`, {
+      method: "POST",
+      body: JSON.stringify({ confirmationDigest }),
+    });
+  }
+
+  traceGovernancePolicy(): Promise<TraceGovernancePolicy> {
+    return this.#request("/run-traces/policy");
+  }
+  previewTraceCleanup(): Promise<TraceCleanupPlan> {
+    return this.#request("/run-traces/retention/preview", { method: "POST" });
+  }
+  executeTraceCleanup(id: string, confirmationDigest: string): Promise<TraceCleanupResult> {
+    return this.#request(`/run-traces/retention/${encodeURIComponent(id)}/execute`, {
+      method: "POST",
+      body: JSON.stringify({ confirmationDigest }),
+    });
+  }
+  exportRunTrace(id: string, includeContent: boolean): Promise<TraceExportDocument> {
+    return this.#request(`/run-traces/${encodeURIComponent(id)}/export`, {
+      method: "POST",
+      body: JSON.stringify({ includeContent }),
+    });
+  }
+
+  listRunTraces(query: { cursor?: string; sessionId?: string } = {}): Promise<RunTracePage> {
+    const params = new URLSearchParams();
+    if (query.cursor) params.set("cursor", query.cursor);
+    if (query.sessionId) params.set("sessionId", query.sessionId);
+    return this.#request(`/run-traces?${params}`);
+  }
+
+  getRunTrace(id: string, cursor?: string): Promise<RunTraceDetail> {
+    return this.#request(
+      `/run-traces/${encodeURIComponent(id)}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    );
+  }
+
+  getRunTraceContent(
+    runId: string,
+    spanId: string,
+    side: "input" | "output",
+  ): Promise<{ value: unknown; policyVersion: string; digest?: string }> {
+    return this.#request(
+      `/run-traces/${encodeURIComponent(runId)}/spans/${encodeURIComponent(spanId)}/${side}`,
+    );
   }
 
   listMessages(sessionId: string): Promise<MessageListDto> {

@@ -6,9 +6,60 @@ import {
   projectAssistantEventToAgUi,
 } from "../../packages/contracts/dist/index.js";
 import { chatReducer, initialChatState } from "../../packages/assistant-ui/dist/chat/store.js";
+import { restoreHistoryMessage } from "../../packages/assistant-ui/dist/chat/history.js";
 
 const sessionId = "11111111-1111-4111-8111-111111111111";
 const runId = "22222222-2222-4222-8222-222222222222";
+
+test("history restores tool statuses without changing text or replaying actions", () => {
+  const message = restoreHistoryMessage({
+    id: "history",
+    sessionId,
+    runId,
+    role: "assistant",
+    content: "原回答",
+    evidenceRefs: [],
+    createdAt: "2026-10-21T00:00:00Z",
+    runStatus: "failed",
+    executionRecorded: true,
+    executionEvents: [
+      assistantEvent(1, "tool.started", { toolCallId: "one", toolName: "approved_tool" }),
+      assistantEvent(2, "tool.completed", { toolCallId: "one", toolName: "approved_tool" }),
+      assistantEvent(3, "tool.started", { toolCallId: "two", toolName: "second_tool" }),
+      assistantEvent(4, "message.delta", { delta: "must-not-duplicate" }),
+    ],
+  });
+  assert.equal(message.content, "原回答");
+  assert.equal(message.status, "error");
+  assert.equal(message.executionSteps.find((s) => s.key === "tool:one").status, "success");
+  assert.equal(message.executionSteps.find((s) => s.key === "tool:two").status, "loading");
+  assert.deepEqual(message.approvals, []);
+});
+
+test("legacy and cancelled history do not invent successful tool calls", () => {
+  const base = {
+    id: "legacy",
+    sessionId,
+    runId,
+    role: "assistant",
+    content: "",
+    evidenceRefs: [],
+    createdAt: "2026-10-21T00:00:00Z",
+  };
+  assert.match(restoreHistoryMessage(base).executionSteps[0].detail, /无法判断/);
+  const cancelled = restoreHistoryMessage({
+    ...base,
+    runStatus: "cancelled",
+    executionEvents: [],
+    executionRecorded: true,
+  });
+  assert.equal(cancelled.status, "abort");
+  assert.equal(cancelled.executionSteps.length, 1);
+  assert.equal(
+    restoreHistoryMessage({ ...base, runStatus: "interrupted" }).executionSteps[0].status,
+    "pending",
+  );
+});
 
 function assistantEvent(sequence, type, data = {}) {
   return {

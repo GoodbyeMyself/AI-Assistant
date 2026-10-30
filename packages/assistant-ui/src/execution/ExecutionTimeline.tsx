@@ -19,6 +19,7 @@ export function ExecutionTimeline({
   const view = executionPresentation(steps, status, answering);
   const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();
   const open = disclosure?.phase === view.phase ? disclosure.open : view.defaultOpen;
+  const historyNote = view.runDetail === "历史执行记录；工具完成表示调用返回，不代表业务最终成功。";
   if (steps.length === 0 && !view.running) return null;
 
   return (
@@ -45,9 +46,18 @@ export function ExecutionTimeline({
             {view.activity.length === 0 && !view.running ? (
               <p className="assistant-execution-detail">本次运行未收到公开的工具或协作调用记录。</p>
             ) : null}
-            {view.runDetail ? <p className="assistant-execution-detail">{view.runDetail}</p> : null}
+            {view.runDetail && !historyNote ? (
+              <p className="assistant-execution-detail">{view.runDetail}</p>
+            ) : null}
             {view.activity.length > 0 ? (
-              <span className="assistant-private-note">仅展示公开的工具与协作状态</span>
+              <div className="assistant-execution-note-card" role="note">
+                <span className="assistant-execution-note-label">
+                  {historyNote ? "历史记录" : "执行记录"}
+                </span>
+                <span className="assistant-execution-note-text">
+                  调用返回，业务结果以实际确认为准
+                </span>
+              </div>
             ) : null}
           </div>
         </ReasoningContent>

@@ -1,3 +1,6 @@
+import { handleTraceOperations } from "./trace-operations.js";
+import type { TraceOperationsService } from "../modules/traces/operations-service.js";
+import type { TraceService } from "../modules/traces/service.js";
 import {
   apiErrorSchema,
   getAgUiEventCursor,
@@ -114,6 +117,8 @@ export class FixedWindowRateLimiter {
 }
 
 export function createApiHandler(options: {
+  traces?: TraceService;
+  traceOperations?: TraceOperationsService;
   usage?: UsageService;
   mcpManagement?: McpConnectionService;
   identity: IdentityProvider;
@@ -150,6 +155,70 @@ export function createApiHandler(options: {
       );
       if (!limiter.check(principal.id))
         throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
+
+      if (url.pathname.startsWith("/api/v1/trace-operations/"))
+        return await handleTraceOperations(
+          request,
+          url,
+          principal,
+          options.traceOperations,
+          json,
+          body,
+        );
+      if (url.pathname === "/api/v1/run-traces/policy" && request.method === "GET") {
+        if (!options.traces)
+          throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
+        return json(await options.traces.governancePolicy(principal));
+      }
+      if (url.pathname === "/api/v1/run-traces/retention/preview" && request.method === "POST") {
+        if (!options.traces)
+          throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
+        return json(await options.traces.previewCleanup(principal));
+      }
+      const cleanupMatch = url.pathname.match(
+        /^\/api\/v1\/run-traces\/retention\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/execute$/i,
+      );
+      if (cleanupMatch?.[1] && request.method === "POST") {
+        if (!options.traces)
+          throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
+        return json(
+          await options.traces.executeCleanup(cleanupMatch[1], await body(request), principal),
+        );
+      }
+      const exportMatch = url.pathname.match(
+        /^\/api\/v1\/run-traces\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/export$/i,
+      );
+      if (exportMatch?.[1] && request.method === "POST") {
+        if (!options.traces)
+          throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
+        const document = await options.traces.exportRun(
+          exportMatch[1],
+          await body(request),
+          principal,
+        );
+        return json(document, 200, {
+          "content-disposition": `attachment; filename="run-trace-${exportMatch[1]}.json"`,
+        });
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/run-traces") {
+        if (!options.traces)
+          throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
+        return json(await options.traces.list(url.searchParams, principal));
+      }
+      const traceMatch = url.pathname.match(
+        /^\/api\/v1\/run-traces\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/spans\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(input|output))?$/i,
+      );
+      if (request.method === "GET" && traceMatch?.[1]) {
+        if (!options.traces)
+          throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
+        if (traceMatch[2] && (traceMatch[3] === "input" || traceMatch[3] === "output"))
+          return json(
+            await options.traces.content(traceMatch[1], traceMatch[2], traceMatch[3], principal),
+          );
+        return json(
+          await options.traces.detail(traceMatch[1], url.searchParams.get("cursor"), principal),
+        );
+      }
 
       const attachmentService = options.service.attachments;
       if (url.pathname === "/api/v1/attachments/policy" && request.method === "GET") {

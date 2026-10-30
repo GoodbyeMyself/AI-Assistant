@@ -16,6 +16,7 @@ import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 
 import type { UsageCollector } from "../usage/usage-collector.js";
+import type { TraceCollector } from "../traces/collector.js";
 import type { RunRecord } from "./store.js";
 import type { AgentStore } from "./agent-store.js";
 import { AnswerValidationError, validateAnswer } from "./answer-validator.js";
@@ -114,6 +115,7 @@ function messageWithContext(message: string, snapshot: ContextSnapshot): string 
 }
 
 export class AgentRunner {
+  traceForRun: ((run: RunRecord) => Promise<TraceCollector>) | undefined;
   attachmentContextProvider:
     | ((run: RunRecord, principal: VerifiedPrincipal) => Promise<string>)
     | undefined;
@@ -198,18 +200,20 @@ export class AgentRunner {
     const timeoutSignal = AbortSignal.timeout(this.runtimePolicy.limits.runTimeoutMs);
 
     let usage: UsageCollector | undefined;
+    let trace: TraceCollector | undefined;
     try {
+      trace = await this.traceForRun?.(run);
       const agent =
         this.agentForRun === undefined ? this.agent : await this.agentForRun(run, principal);
       const executionSignal = AbortSignal.any([signal, timeoutSignal]);
       executionSignal.throwIfAborted();
       usage = this.usageForRun?.(run, principal);
       const config = {
-        ...(usage ? { callbacks: [usage] } : {}),
+        callbacks: [...(usage ? [usage] : []), ...(trace ? [trace] : [])],
         context: {
           executionContextId,
           contextSnapshotId: snapshot.id,
-          traceId: randomUUID(),
+          traceId: run.id,
           principalId: principal.id,
           tenantId: principal.tenantId,
           sessionId: session.id,
@@ -420,7 +424,7 @@ export class AgentRunner {
         failure.code,
       );
     } finally {
-      await usage?.finalize();
+      await Promise.all([usage?.finalize(), trace?.finalize()]);
     }
   }
 

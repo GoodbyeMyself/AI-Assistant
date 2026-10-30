@@ -108,6 +108,48 @@ function fixture(agent = new InterruptingAgent()) {
   };
 }
 
+test("message history restores a textless failed run with public tool metadata and ownership checks", async () => {
+  const { store, handler, session, snapshotId } = fixture();
+  const { run } = store.createRun({
+    principal: principalA,
+    sessionId: session.id,
+    message: "排查执行",
+    contextSnapshotId: snapshotId,
+    clientRequestId: "history-failed",
+  });
+  store.appendEvent(run.id, "run.started", {});
+  store.appendEvent(run.id, "tool.started", {
+    toolCallId: "history-call",
+    toolName: "approved_tool",
+    arguments: { secret: "must-not-leak" },
+  });
+  store.appendEvent(run.id, "tool.failed", {
+    toolCallId: "history-call",
+    toolName: "approved_tool",
+    result: "must-not-leak",
+  });
+  store.finishRun(run.id, "failed", { code: "TOOL_ERROR", message: "must-not-leak" }, "TOOL_ERROR");
+  const request = (token) =>
+    new Request(`http://localhost/api/v1/sessions/${session.id}/messages`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  const response = await handler(request("token-a"));
+  assert.equal(response.status, 200);
+  const history = await response.json();
+  const assistant = history.items.find((m) => m.role === "assistant");
+  assert.equal(assistant.runId, run.id);
+  assert.equal(assistant.runStatus, "failed");
+  assert.equal(assistant.executionRecorded, true);
+  assert.deepEqual(
+    assistant.executionEvents.map((e) => e.type),
+    ["tool.started", "tool.failed"],
+  );
+  assert.equal(JSON.stringify(history).includes("must-not-leak"), false);
+  assert.equal((await handler(request("token-b"))).status, 404);
+  store.deleteSession(session.id, principalA);
+  assert.equal((await handler(request("token-a"))).status, 404);
+});
+
 test("runner releases a public MCP rejection through the actual AG-UI endpoint", async () => {
   const { handler, session, snapshotId } = fixture({
     async stream() {
