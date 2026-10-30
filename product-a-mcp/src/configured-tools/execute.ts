@@ -1,11 +1,11 @@
-import { beginWrite, requireWriteApproval } from "./write-governance.js";
+import { beginWrite, requireWriteApproval } from "../security/write-governance.js";
 import { classifyBusinessRejection } from "./business-error.js";
 import { resolveProductARequestContext } from "../api/auth-context.js";
 import type { ProductAAuthSource } from "../api/auth-source.js";
 import { gatewayFetch } from "../api/gateway-fetch.js";
 import { compileSchema, projectResult, type ConfiguredTool } from "./schema.js";
-import { protectConfiguredResult } from "./data-protection.js";
-import { persistProtectionAudit, prepareProtectionAudit } from "./protection-audit.js";
+import { protectConfiguredResult } from "../security/data-protection.js";
+import { persistProtectionAudit, prepareProtectionAudit } from "../audit/protection-audit.js";
 
 export async function executeConfiguredTool(tool: ConfiguredTool, raw: unknown, auth: ProductAAuthSource) {
   const input = compileSchema(tool.inputSchema).parse(raw) as Record<string, unknown>;

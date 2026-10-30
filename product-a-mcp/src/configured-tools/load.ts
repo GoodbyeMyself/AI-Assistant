@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import { compileSchema, toolDefinition, type ConfiguredTool } from "./schema.js";
-import { validateProtectionRules } from "./data-protection.js";
+import { validateProtectionRules } from "../security/data-protection.js";
 
 export function parseToolYaml(source: string): ConfiguredTool[] {
   if (Buffer.byteLength(source) > 262144) throw new Error("YAML exceeds 256 KiB.");

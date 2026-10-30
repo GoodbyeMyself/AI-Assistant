@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {fileURLToPath} from "node:url";
 import {Client,InMemoryTransport} from "@modelcontextprotocol/client";
-process.env.PRODUCT_A_MCP_TOOLS_DIR=fileURLToPath(new URL("../config/tools/",import.meta.url));
+process.env.PRODUCT_A_MCP_TOOLS_DIR=fileURLToPath(new URL("../tools/",import.meta.url));
 const {createProductAMcpServer}=await import("../dist/index.js");
 test("only reviewed microservice tools, no legacy mock tools",async()=>{
  const server=createProductAMcpServer();const client=new Client({name:"test",version:"1"});const [a,b]=InMemoryTransport.createLinkedPair();

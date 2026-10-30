@@ -28,7 +28,7 @@ export async function productAApprovals() {
   "iot-device/list_devices.yaml": "62536af8db3b7b808fa6c21f0e4e2b39fb56e620d475117721bf865757c5456e",
   "iot-device/update_device.yaml": "ebee7f6cdffe465d673cb17e65129e669761aee979f7780a52261c30526c9ef8"
 };
-  const directory = new URL("../product-a-mcp/config/tools/", import.meta.url);
+  const directory = new URL("../product-a-mcp/tools/", import.meta.url);
   const { parseToolYaml, listToolYamlFiles } = await import("../product-a-mcp/dist/configured-tools/load.js");
   const { fileURLToPath } = await import("node:url");
   const names = listToolYamlFiles(fileURLToPath(directory));

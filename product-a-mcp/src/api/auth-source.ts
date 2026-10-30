@@ -7,7 +7,7 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
  *   `request` 为原始 Web Request，用于提取可转发的自定义头。
  * - stdio：通常两者皆无，由 `auth-context` 回退到开发环境变量。
  *
- * 从 `tools/auth-from-context` 构造，再传入各 `services/*`。
+ * 从 `mcp/auth-context` 构造，再传入配置化工具执行器。
  */
 export interface ProductAAuthSource {
   /** MCP 请求取消信号，须向下传递到 `fetch` 与微服务 client。 */

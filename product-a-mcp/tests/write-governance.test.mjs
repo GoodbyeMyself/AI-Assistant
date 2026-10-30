@@ -7,9 +7,9 @@ import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadConfiguredTools, parseToolYaml } from '../dist/configured-tools/load.js';
 import { executeConfiguredTool } from '../dist/configured-tools/execute.js';
-import { canonical, digest } from '../dist/configured-tools/write-governance.js';
+import { canonical, digest } from '../dist/security/write-governance.js';
 import { registerConfiguredTools } from '../dist/configured-tools/register.js';
-const tools = loadConfiguredTools(fileURLToPath(new URL('../config/tools/', import.meta.url)));
+const tools = loadConfiguredTools(fileURLToPath(new URL('../tools/', import.meta.url)));
 const secret = 'test-only-approval-secret-'.repeat(4);
 
 test('known business conflict returns a fixed public error; replay and unknown errors stay private', async t => {

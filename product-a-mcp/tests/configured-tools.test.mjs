@@ -10,12 +10,12 @@ import { listToolYamlFiles, loadConfiguredTools, parseToolYaml } from "../dist/c
 import { executeConfiguredTool } from "../dist/configured-tools/execute.js";
 import { registerConfiguredTools } from "../dist/configured-tools/register.js";
 import { compileSchema, projectResult } from "../dist/configured-tools/schema.js";
-import { protectProductAResult, protectConfiguredResult, protectionDigest, validateProtectionRules } from "../dist/configured-tools/data-protection.js";
-import { persistProtectionAudit, queryProtectionAudit, queryLegacyProtectionAudit } from "../dist/configured-tools/protection-audit.js";
+import { protectProductAResult, protectConfiguredResult, protectionDigest, validateProtectionRules } from "../dist/security/data-protection.js";
+import { persistProtectionAudit, queryProtectionAudit, queryLegacyProtectionAudit } from "../dist/audit/protection-audit.js";
 
 const yaml = readFileSync(new URL("./fixtures/metadata.yaml", import.meta.url), "utf8");
 test("data source form is explicitly declared in discovered schema while business validation stays required", async () => {
-  const tools = loadConfiguredTools(fileURLToPath(new URL("../config/tools/", import.meta.url)));
+  const tools = loadConfiguredTools(fileURLToPath(new URL("../tools/", import.meta.url)));
   const create = tools.find((tool) => tool.name === "create_data_source");
   const validator = compileSchema(create.inputSchema);
   assert.throws(() => validator.parse({}));
@@ -37,15 +37,15 @@ test("data source form is explicitly declared in discovered schema while busines
   } finally { await client.close(); await server.close(); }
 });
 test("four service directories expose 22 one-tool files", () => {
-  const paths = listToolYamlFiles(fileURLToPath(new URL("../config/tools/", import.meta.url)));
+  const paths = listToolYamlFiles(fileURLToPath(new URL("../tools/", import.meta.url)));
   assert.equal(paths.length, 22);
   assert.ok(paths.every((path) => path.split("/").length === 2));
   for (const path of paths) {
-    const definitions = parseToolYaml(readFileSync(new URL(`../config/tools/${path}`, import.meta.url), "utf8"));
+    const definitions = parseToolYaml(readFileSync(new URL(`../tools/${path}`, import.meta.url), "utf8"));
     assert.equal(definitions.length, 1);
     assert.equal(path.split("/").at(-1), `${definitions[0].name}.yaml`);
   }
-  const tools = loadConfiguredTools(fileURLToPath(new URL("../config/tools/", import.meta.url)));
+  const tools = loadConfiguredTools(fileURLToPath(new URL("../tools/", import.meta.url)));
   assert.equal(tools.length, 22);
   assert.equal(tools.filter(tool => tool.risk === "read").length, 10);
   assert.equal(tools.filter(tool => tool.risk === "write").length, 8);

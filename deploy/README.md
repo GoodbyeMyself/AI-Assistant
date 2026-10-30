@@ -58,7 +58,7 @@ docker compose --env-file .env.local -f docker-compose.yml up -d --build --wait
 
 新增接口或修改 YAML：
 
-1. 修改 `product-a-mcp/config/tools/` 对应微服务目录下的接口文件，核对真实 API、参数和输出投影。
+1. 修改 `product-a-mcp/tools/` 对应微服务目录下的接口文件，核对真实 API、参数和输出投影。
 2. 审核后更新 `scripts/product-a-approvals.mjs` 的固定 YAML 摘要；增删工具同步名称清单。
 3. 执行本仓检查、测试、打包和 MCP 镜像更新。
 4. 平台管理员打开 MCP 管理页，测试对应连接，核对本仓发布的 `approvals.json`、工具风险和 Schema，再选择需要的工具并批准。

@@ -4,10 +4,10 @@
 
 | 配置 | 原业务接口 | 工具 |
 |---|---|---|
-| `config/tools/data-source/` | `/data-source/sources` | 数据源列表、详情、新增、修改、删除 |
-| `config/tools/data-metadata/` | `/data-metadata/tasks`、`/data-metadata/workbench/overview` | 元数据任务 CRUD、工作台统计 |
-| `config/tools/iot-device/` | `/iot-device/devices` | 设备 CRUD |
-| `config/tools/iot-collection/` | `/iot-collection/tasks`、`/iot-collection/telemetry/overview` | 采集任务 CRUD、真实遥测数量 |
+| `tools/data-source/` | `/data-source/sources` | 数据源列表、详情、新增、修改、删除 |
+| `tools/data-metadata/` | `/data-metadata/tasks`、`/data-metadata/workbench/overview` | 元数据任务 CRUD、工作台统计 |
+| `tools/iot-device/` | `/iot-device/devices` | 设备 CRUD |
+| `tools/iot-collection/` | `/iot-collection/tasks`、`/iot-collection/telemetry/overview` | 采集任务 CRUD、真实遥测数量 |
 
 当前共 22 个工具：10 个 read、8 个 write、4 个 destructive。认证中心和网关用于身份和转发，不创建没有业务工具的空 YAML。旧 `product-a.yaml` 已移除，工具名称不加微服务前缀，保留已有查询名称。
 

@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { productAAuthFromToolContext } from "../tools/auth-from-context.js";
-import { PLATFORM_GOVERNANCE_META_KEY } from "../schemas/constants.js";
+import { productAAuthFromToolContext } from "../mcp/auth-context.js";
+import { PLATFORM_GOVERNANCE_META_KEY } from "../mcp/governance.js";
 import { executeConfiguredTool } from "./execute.js";
 import { compileSchema, type ConfiguredTool } from "./schema.js";
 import { ProductABusinessRejection } from "./business-error.js";
-import { DATA_PROTECTION_POLICY, protectionDigest } from "./data-protection.js";
+import { DATA_PROTECTION_POLICY, protectionDigest } from "../security/data-protection.js";
 
 export function registerConfiguredTools(server: McpServer, tools: readonly ConfiguredTool[]): void {
   for (const tool of tools) {

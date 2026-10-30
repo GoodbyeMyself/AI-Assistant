@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { persistProtectionAudit } from "../dist/configured-tools/protection-audit.js";
+import { persistProtectionAudit } from "../dist/audit/protection-audit.js";
 import { handleProtectionAuditAdmin } from "../dist/http/protection-audit-admin.js";
 
 test("signed audit admin queries are tenant-scoped, body-bound and cannot be replayed", async (t) => {

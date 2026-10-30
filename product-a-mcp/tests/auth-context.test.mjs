@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { resolveProductARequestContext } from "../dist/api/auth-context.js";
 import { verifyLocalDelegation } from "../dist/http/verify-bearer.js";
-import { productAAuthFromToolContext } from "../dist/tools/auth-from-context.js";
+import { productAAuthFromToolContext } from "../dist/mcp/auth-context.js";
 import { createHmac } from "node:crypto";
 
 test("resolveProductARequestContext maps Bearer token to gateway access token", () => {

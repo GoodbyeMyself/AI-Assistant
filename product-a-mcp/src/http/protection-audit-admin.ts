@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { queryProtectionAudit, recordProtectionAuditAccess } from "../configured-tools/protection-audit.js";
+import { queryProtectionAudit, recordProtectionAuditAccess } from "../audit/protection-audit.js";
 
 const querySchema = z.object({
   limit: z.number().int().min(1).max(100).default(20),

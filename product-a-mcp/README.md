@@ -12,13 +12,13 @@
 | list_devices | GET /iot-device/devices | product-a.devices |
 | list_device_collection_tasks | GET /iot-collection/tasks | product-a.collection-tasks |
 
-新增接口在 config/tools/ 下对应微服务的 YAML 声明，配置加载和受限Schema转换在 src/configured-tools。部署审核脚本 scripts/product-a-approvals.mjs 固定配置摘要和允许的工具清单；修改后需审核、重新打包MCP及刷新平台批准快照。
+新增接口在 tools/ 下对应微服务的 YAML 声明，配置加载和受限Schema转换在 src/configured-tools。部署审核脚本 scripts/product-a-approvals.mjs 固定配置摘要和允许的工具清单；修改后需审核、重新打包MCP及刷新平台批准快照。
 
 运行路径：http.ts → 可信业务身份内省 → YAML Tool → 原业务网关。PRODUCT_A_AUTH_MODE=business 时校验 /api/auth-center/me，拒绝禁用账户；JWT仅通过传输层转发，发现凭证不能执行业务。输出字段白名单移除连接配置、用户名和任务配置。
 
 页面动作键只是产品语义；MCP不能生成可信导航视图。host-navigation扩展仅对宿主声明的动作生成按钮，由Product A自己的路由白名单执行跳转。
 
-协议与HTTP本地测试在 tests/，其中Mock fetch只用于自动化测试，不是部署数据来源。Product B是独立项目，不在这套Product A部署中加载。
+协议与HTTP本地测试在 tests/，其中Mock fetch只用于自动化测试，不是部署数据来源。
 
 构建和部署、环境变量及更新步骤见 [MCP部署说明](../deploy/README.md)。
 
@@ -62,3 +62,7 @@ node dist/protection-audit-query.js --limit 50 --storage legacy
 平台管理员页面查询新数据库时，需在 MCP 部署中提供 `PRODUCT_A_AUDIT_AUDIENCE`（与平台批准的 Server ID 一致）和独立的 `PRODUCT_A_AUDIT_SHARED_SECRET`。密钥至少 64 字符，并且必须与现有委派密钥不同；两个服务通过各自部署环境配置相同审计密钥，不写入代码或日志。未配置时管理查询失败关闭，普通业务工具不受影响。只接受短时、绑定请求内容的签名；MCP 验签并限制到本部署租户，同时持久记录授权查询尝试。旧 JSON 文件仍仅供容器管理员使用 `--storage legacy` 查询，不能通过页面查询。
 
 管理员查询会把数据库从 schema version 1 前向迁移至 version 2。回退到只支持 version 1 的旧程序时，该程序将拒绝 version 2 数据库并可能阻断业务调用；需要保留整个新卷和一致性备份，安排兼容版本或受控恢复，不自动降级数据库。
+
+## 目录与业务 Skills（2026-10-31，待用户验证）
+
+源码按 configured-tools（配置执行）、api（网关）、http（传输）、mcp（协议桥接）、security（脱敏/写治理）、audit（审计）划分。根 skills 维护业务方法，src/skills 负责加载与发布。当前增加只读元数据任务排查 Skill；发布、审核、环境配置、平台加载及验证步骤见 [业务 Skills](docs/skills.md)。未执行 pnpm、真实模型调用或部署。

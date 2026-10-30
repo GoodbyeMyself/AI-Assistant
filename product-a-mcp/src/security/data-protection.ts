@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ProtectionAuditEvent } from "./protection-audit.js";
+import type { ProtectionAuditEvent } from "../audit/protection-audit.js";
 
 const SECRET_FIELD = /^(?:password|passwd|pwd|secret|clientsecret|apikey|authorization|accesstoken|refreshtoken|idtoken|token|credential|credentials|privatekey|connectionstring)$/i;
 const SECRET_VALUE = /(?:-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=-]{12,}|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|\bsk-[A-Za-z0-9_-]{16,}|\b(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token)["']?\s*[:=]\s*["']?[^\s,;]{4,}|\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@)/i;

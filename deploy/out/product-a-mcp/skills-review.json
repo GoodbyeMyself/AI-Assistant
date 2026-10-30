@@ -1,0 +1,33 @@
+{
+  "catalogDigest": "324c12b380d981b14cdf6715510cfac0c4245887b37e212bd710098900f239e4",
+  "catalog": {
+    "protocol": "assistant-mcp-skills-v1",
+    "skills": [
+      {
+        "name": "metadata-task-diagnosis",
+        "description": "在用户查看或排查 Product A 元数据采集任务时使用，定位任务、核对当前状态，并说明接口能够支持的判断范围。",
+        "tools": [
+          "list_metadata_tasks",
+          "get_metadata_task"
+        ],
+        "files": [
+          {
+            "path": "SKILL.md",
+            "digest": "9abf1fd10da2a9d76f68485862a8c81f35fe33378bf2220f4f31949c1fb81528"
+          }
+        ]
+      },
+      {
+        "name": "platform-capabilities",
+        "description": "当用户问现在平台有什么能力、你能做什么、支持哪些功能、这个 MCP 能提供什么或如何开始使用时，介绍 Product A MCP 当前提供的业务能力及本轮可用范围。",
+        "tools": [],
+        "files": [
+          {
+            "path": "SKILL.md",
+            "digest": "e22153f6ce4bf51bd7c84836c0101ca9defcff6e097e270690a8da70bcdeb347"
+          }
+        ]
+      }
+    ]
+  }
+}

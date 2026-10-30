@@ -17,7 +17,10 @@ mkdirSync(resolve(root, "deploy/out"), { recursive: true });
 rmSync(out, { recursive: true, force: true });
 run(["--filter", "@business-mcp/product-a", "--prod", "--legacy", "deploy", out]);
 if (!existsSync(resolve(out, "dist/http.js"))) throw new Error("Product A HTTP build artifact is missing.");
-cpSync(resolve(root, "product-a-mcp/config"), resolve(out, "config"), { recursive: true });
+cpSync(resolve(root, "product-a-mcp/tools"), resolve(out, "tools"), { recursive: true });
+const { loadProductASkills } = await import("../product-a-mcp/dist/skills/load.js");
+const skillCatalog = loadProductASkills(resolve(out, "skills"));
+writeFileSync(resolve(out, "skills-review.json"), JSON.stringify({ catalogDigest: skillCatalog.digest, catalog: JSON.parse(skillCatalog.text) }, null, 2));
 writeFileSync(resolve(out, "approvals.json"), JSON.stringify(await productAApprovals(), null, 2));
 if (process.platform === "win32") {
   const normalizer = resolve(root, "deploy/normalize-links.cjs");

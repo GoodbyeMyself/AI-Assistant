@@ -1,4 +1,4 @@
-import { queryLegacyProtectionAudit, queryProtectionAudit } from "./configured-tools/protection-audit.js";
+import { queryLegacyProtectionAudit, queryProtectionAudit } from "./audit/protection-audit.js";
 
 try {
   const args = process.argv.slice(2);
