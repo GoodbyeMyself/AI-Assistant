@@ -38,7 +38,7 @@ CopilotChat → HttpAgent（AG-UI 客户端）→ POST /api/v1/ag-ui → agent-r
 
 ## 运行与验证
 
-前置：本机已启动 **agent-server**（默认 `http://127.0.0.1:3000`），并配置可用的模型环境（与主仓库演示方式一致，例如根目录 `pnpm demo` 或 `pnpm dev:server`）。
+前置：本机已通过 `pnpm dev:server` 启动 **agent-server**（默认 `http://127.0.0.1:3000`），使用开发用 Mock 身份，并已配置可用模型。源码服务需要根 `.env` 和模型加密主密钥，模型可在独立 Web 管理页配置；当前根目录没有 demo 脚本。本 Spike 的固定 Mock Token 不能用于真实 HTTP 身份部署。
 
 ```bash
 # 仓库根目录

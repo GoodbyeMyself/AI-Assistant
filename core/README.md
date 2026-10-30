@@ -8,7 +8,7 @@
 | 目录 | 职责 |
 | --- | --- |
 | `context/` | Host Context 白名单、Normalized Context 与 ContextSnapshot |
-| `evidence/` | Evidence 保存、解析、当前主体二次鉴权与安全返回 |
+| `evidence/` | Evidence/内部重查记录 Schema 与对外安全投影；存储和二次鉴权由服务端及 MCP Runtime 完成 |
 
 ## 依赖边界
 

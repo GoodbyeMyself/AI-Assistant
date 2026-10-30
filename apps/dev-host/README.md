@@ -14,7 +14,7 @@ $env:ASSISTANT_API_TARGET="http://127.0.0.1:3411"
 pnpm dev:host
 ```
 
-依赖和共享包构建产物已就绪时，日常只需最后两条命令。新 workspace 或 package.json 依赖变化后须重新 install。默认打开 <http://127.0.0.1:5314>。
+依赖和共享包构建产物已就绪时，日常只需最后两条命令。新 workspace 或 package.json 依赖变化后须重新 install。启动后访问 <http://127.0.0.1:5314>。
 
 dev:host 同时启动 Vite 和共享 UI 的 Tailwind 样式监听，不需要另外运行 dev:styles、dev:embed 或 dev:web。修改共享 UI、SDK、iframe bridge、Embed 与 Web 源码会通过本地源码别名参与热更新。环境变量或代理配置变化需重启。
 

@@ -1,55 +1,56 @@
 # Assistant Web
 
-企业助手的独立 Web Shell，面向不依附具体业务页面的对话、会话管理和当前部署状态查看。界面参考 **Codex 桌面端** 三栏布局（窄图标栏 + 列表区 + 主对话区），使用 React、Ant Design、Ant Design X，并复用 Shared Chat Core。
+独立 React Web Shell，使用 Ant Design、Ant Design X 与 Shared Chat Core。当前布局为窄导航轨、聊天页会话栏与主画布；管理页使用导航轨右侧内容空间。
 
-## 主要内容
+## 页面与源码
 
-- `src/app/App.tsx`：路由表与页面入口组件。
-- `src/layout/`：桌面式导航轨/内容画布壳层、身份 Popover 与 `Outlet` 上下文；管理页继续复用 Pro Components。
-- `src/pages/`：按功能划分的管理页与智能对话页。
-- `src/config/`：品牌名、导航菜单、本地/外部身份配置。
-- `src/styles/app.css`：Codex 风格 Shell 与浮动输入框样式。
-- `tests/`：会话、流式回答、Evidence 和管理视图的浏览器回归。
+| 路径 | 内容 |
+| --- | --- |
+| `/assistant` | 智能对话、会话列表、模型选择、附件、审批/表单与来源 |
+| `/sessions` | 会话管理 |
+| `/mcp` | 连接配置、发现、Schema/风险审批与启停 |
+| `/models` | 模型配置、默认模型、连接测试 |
+| `/platform-extensions` | 当前部署批准的平台扩展状态 |
+| `/token-usage` | 当前租户/用户范围内的 Token 用量 |
+| `/protection-audit` | 需要独立后端配置和管理员授权的 MCP 脱敏审计 |
 
-## 边界
+`/runtime` 兼容跳转到 `/mcp`。路由见 `src/app/App.tsx`；`src/layout/` 为身份和桌面式壳层，`src/pages/` 为功能页面，`src/config/` 为品牌、菜单与身份配置，`src/styles/app.css` 为独立 Web 样式。
 
-浏览器只消费版本化 REST/SSE 与受控 ViewModel，不直接处理 LangGraph 原始事件，也不执行插件返回的 HTML 或 JavaScript。所有管理接口仍需服务端鉴权。
+## 运行配置
 
-## 运行与验证
+Vite 读取仓库根 `.env`，进程环境变量优先；参考本目录 `.env.example`。
 
-```bash
-pnpm --filter @assistant/assistant-web dev
-pnpm --filter @assistant/assistant-web build
-pnpm --filter @assistant/assistant-web typecheck
-pnpm --filter @assistant/assistant-web e2e
-```
+| 配置 | 默认值 / 行为 |
+| --- | --- |
+| `ASSISTANT_WEB_PORT` | 5173，只监听 127.0.0.1 |
+| `ASSISTANT_API_TARGET` | http://127.0.0.1:3411，开发 `/api` 代理目标 |
+| `VITE_IDENTITY_MODE` | 目标含 :3411 时默认 external；其他目标默认 Mock 配置 |
+| `VITE_IDENTITY_LOGIN_URL` | http://127.0.0.1:19001/user/login，仅 external 模式使用 |
+| `VITE_ASSISTANT_APP_NAME` | Copilot AI · 业务智能助手 |
 
-### 连哪个 Agent Server？
+Docker 平台 API 为 3411、发布 Web 为 8080；Vite 为 5173。external 模式按实际业务身份流程登录，后端 HTTP 身份配置的 browserOrigins 需包含访问源。修改后端身份配置需重启服务，修改 Vite 环境需重启开发进程。
 
-独立 Web 只通过 Vite 把 `/api` 代理到 `ASSISTANT_API_TARGET`。配置从**仓库根目录** `.env` 读取（见 `apps/assistant-web/.env.example`）。
-
-| 启动方式 | 典型 API 地址 | 身份 |
-| --- | --- | --- |
-| `deploy/local-compose.ps1 start -Group agents` + `pnpm dev:web` | 默认 `http://127.0.0.1:3411` | 对接 Docker 时自动 `VITE_IDENTITY_MODE=external`；须先在 Govern `http://127.0.0.1:19001` 登录 |
-| `pnpm dev:server` + `dev:web` | `ASSISTANT_API_TARGET=http://127.0.0.1:3000` | 页面 Mock 身份 `mock-token-*` |
-| 根目录历史 `pnpm demo` | `3410` 等（由启动器注入） | 见 demo 文档 |
-
-Docker 平台 API 在 **3411**，容器内 Web 在 **8080**；本地 Vite 默认 **5173**。`deploy/identity-http.local.json` 的 `browserOrigins` 须包含你的 Vite 源（已含 `5173`）；改过后需重启 `agent-server` 容器。
-
-在 **运行状态** 页查看模型：`deepseek` / `deepseek-chat` 表示真实演示；`offline` / `fake-model` 表示离线 Mock。
-
-单独调试前端并对接 Docker 平台：
-
-```powershell
-# 可选：把 apps/assistant-web/.env.example 中的项写入仓库根 .env
-pnpm dev:web
-# 启动日志应显示：/api 代理 → http://127.0.0.1:3411
-```
-
-本机 `pnpm dev:server`（3000）时：
+源码服务默认 3000，需显式对齐：
 
 ```powershell
 $env:ASSISTANT_API_TARGET="http://127.0.0.1:3000"
-$env:VITE_IDENTITY_MODE=""
+$env:VITE_IDENTITY_MODE="mock"
 pnpm dev:web
 ```
+
+真实 Token 调试可使用 [dev-host](../dev-host/README.md)，它复用完整 App 并注入凭证；正式 Web 不读取 dev-host 保存的 Token。
+
+## 安全与验证
+
+浏览器只消费平台 REST/SSE/AG-UI 与受控 View，不访问业务数据库或模型 Key。菜单和页面提示不替代服务端授权。来源、附件、模型、MCP 和审计操作均由后端核验当前身份。
+
+以下命令由用户在主仓根目录执行：
+
+```powershell
+pnpm dev:web
+pnpm --filter @assistant/assistant-web build
+pnpm --filter @assistant/assistant-web typecheck
+pnpm test:ag-ui-chat-core
+```
+
+修改共享组件 Tailwind 类时另开 `pnpm --filter @assistant/assistant-ui dev:styles`。本应用没有 e2e 脚本或本地 tests 目录；根目录专项不等同真实浏览器验收，双端交互和真实身份仍需分别验证。

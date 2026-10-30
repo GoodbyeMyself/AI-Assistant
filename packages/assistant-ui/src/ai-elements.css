@@ -155,8 +155,22 @@
   color: var(--muted-foreground);
 }
 .assistant-model-trigger {
-  max-width: 240px;
-  color: var(--foreground);
+  max-width: 200px;
+  height: 28px;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.assistant-model-trigger:hover,
+.assistant-model-trigger[aria-expanded="true"] {
+  background: var(--muted);
+  color: var(--muted-foreground);
 }
 .assistant-model-menu {
   width: min(300px, calc(100vw - 24px));

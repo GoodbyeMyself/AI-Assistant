@@ -24,6 +24,30 @@
 
 - [Ant Design X Shared Chat Core 默认切换 AG-UI](evolution/ag-ui-shared-chat-core-acceptance-report.md)
 - [AG-UI Human-in-the-loop](evolution/ag-ui-hitl-acceptance-report.md)
+- [AG-UI 命令入口](evolution/ag-ui-command-acceptance-report.md)
+- [AG-UI 事件端点](evolution/ag-ui-endpoint-acceptance-report.md)
+- [取消与恢复边界](evolution/ag-ui-cancel-acceptance-report.md)
+- [宿主导航动作](evolution/ag-ui-host-action-acceptance-report.md)
+- [CopilotKit 可选 Shell](evolution/copilotkit-shell-spike-acceptance-report.md)
+- [CopilotKit 浏览器验收](evolution/copilotkit-shell-browser-acceptance-report.md)
+
+## V2.2 与当前平台演进
+
+M0～M5、E0～E5 中的 Adapter/Capability/Plugin 为当时架构证据，不是当前可用目录或部署入口。当前以一系统一 MCP 和平台扩展边界为准。
+
+- [V2.2 S1 结构纠偏](evolution/v2.2-s1-acceptance-report.md)
+- [MCP 首期接入](evolution/mcp-1-acceptance-report.md)
+- [平台扩展 PEX-1](evolution/platform-extension-pex-1-acceptance-report.md)
+- [运行策略](evolution/runtime-policy-acceptance-report.md)
+- [Product A 真实导航](evolution/product-a-real-navigation-2026-10-24.md)
+- [业务/MCP/平台独立部署](evolution/mcp-independent-deployment-2026-10-25.md)
+- [MCP 连接管理](evolution/mcp-connection-management-2026-10-25.md)
+- [动态模型管理](evolution/dynamic-model-management-2026-10-25.md)
+- [Token 用量](evolution/token-usage-2026-10-26.md)
+- [附件部署](evolution/attachments-deployment-2026-10-27.md)
+- [内联来源部署](evolution/inline-citations-deployment-2026-10-28.md)
+- [本地 Docker 初期验收](evolution/local-docker-acceptance-report.md)
+- [2026-10-29 本地 Docker 部署](evolution/local-docker-deployment-2026-10-29.md)
 
 ## 维护规则
 

@@ -1069,3 +1069,35 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 助手会话列表浮层边界（2026-10-29）：为会话 Popover 的容器显式设置白底、浅灰细边框、12px 圆角和双层轻阴影，提高与白色聊天背景的区分；限制列表宽度以适应窄屏。使用 assistant-session-popover 专属选择器，兼容现有 Popover 容器类；保持列表滚动、选择/重命名/删除及身份隔离不变。无权限、Context/Evidence 或契约变化，无新增 ADR；pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 容器已更新，平台健康脚本通过；视觉待用户刷新验收。
 
 - 会话浮层间距收紧（2026-10-29）：依据已安装 Conversations 样式确认列表自身存在 padding，与 Popover padding 叠加；专属浮层内取消列表 padding/margin，统一外框内边距 6px、列表项间隔 4px、条目圆角 8px。其余列表、滚动与操作不变，无权限/契约/Context/Evidence 或 ADR 变化。pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 容器已更新，平台健康脚本通过；视觉待用户刷新验收。
+
+## deploy 目录精简（2026-10-30）
+
+- 删除过时 full-stack-local.ps1：其硬编码跨仓路径、同步密钥及串联部署与当前平台独立部署方式不符。保留 initialize-local.ps1（初始化并保留密钥）与 local-compose.ps1（平台生命周期），现有命令入口不变。
+- 删除 deploy/.pack-tmp 下 32 个已跟踪的旧打包文件，将该暂存路径加入 .gitignore；未递归清理未知本地文件。更新 deploy/README.md 文件用途与保留原因。
+- 保留数据库备份、秘密配置、当前 out 产物和其他部署模式示例；不修改本次任务前已有的 UI 与 out 差异，不操作运行容器。
+- 无业务契约、权限、Context、Evidence 或架构目标变化，沿用 ADR-027，无新增 ADR。静态差异、脚本语法与入口引用检查见本次任务结果；pnpm lint/typecheck/build 未执行，待用户验证，无真实部署或模型验收。
+
+## 主仓 README 与现有实现核对（2026-10-30）
+
+- 审阅 26 个现有源目录 README（含架构 00-README），修正其中 22 个；新增 packages/mcp-client-runtime/README.md，当前源文档共 27 个。排除依赖、dist、deploy/out 和打包暂存等生成目录，不改写历史验收报告。
+- 根入口移除已不存在的一键多仓启动与 demo 用法，补齐 dev-host、真实 HTTP 身份、PostgreSQL、HTTP MCP 动态审批、模型/用量/审计、A2UI 与附件现状。按 Vite 和 package.json 校正端口、身份模式、样式监听与验证命令。
+- Core 说明区分 Schema/纯投影与服务端存储/鉴权；SDK 补齐导航/凭证刷新回调和导入示例；Shared Chat Core 说明当前 registry 组件、来源引用、附件与客户端回答展示，资产说明标明机器人 PNG 当前未引用。deploy 附件状态对齐已有部署证据，验收索引补入当前平台演进记录。
+- extensions/README.md、两项扩展 README 及 platform-extension-runtime/README.md 经源码核对未发现本次需修正的职责偏差，保留原文。没有调整扩展版本、批准摘要或安全配置。
+- 实际静态检查：27 个 README 的 Markdown 本地链接与所列主仓/包 pnpm 脚本名核验通过，git diff --check 通过。脚本名检查仅为读取 package.json，未执行任何 pnpm 命令；无 Mock/真实模型、数据库或浏览器运行验收。pnpm lint/typecheck/build 未执行，待用户验证。
+- 仅对齐文档，不变更能力契约、权限、Context/Evidence、安全规则或数据库；沿用现有 ADR，无新增 ADR。此前部署精简、UI 及 out 本地修改均保留。
+
+## 助手式欢迎页参考方案调整（2026-10-30）
+
+- 仅 panel 空会话改为居中蓝色机器人标记、欢迎标题与副文案，以及智能问答/任务助手两张浅色卡片；采用已有 lucide-react 图标，无新增依赖。独立 Web 保留原欢迎页。
+- 两张卡片通过既有 onPrompt 发起通用引导对话，不引入独立模式或新业务能力；原生按钮保留键盘焦点，窄面板收紧间距，减少动态效果时关闭过渡。
+- 修改 AssistantIndependentWelcome.tsx 与共享 styles.css，保留任务前已有样式差异。无权限、业务契约、Context、Evidence 或安全规则变化，无新增 ADR。
+- git diff --check 与静态格式核验见本次任务报告；pnpm lint/typecheck/build 未执行，待用户验证。未进行真实模型、Mock 或浏览器视觉验收，未打包部署。
+
+- 助手欢迎页精简（2026-10-30）：欢迎区域宽度上限 352px、Logo 44px，直接复用左上角 AssistantBrandIcon，移除另绘机器人及头像底框；标题上限 21px、副文案 12px，卡片最小高度 66px、图标 36px、标题 14px，缩小间距与圆角。仅 panel 样式与装饰图标变化，点击逻辑、权限、Context/Evidence 和契约不变，无新增 ADR。Prettier 与差异检查见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，未部署或进行浏览器视觉验收。
+
+- 助手欢迎入口卡片继续缩小（2026-10-30）：列表居中且最大宽度 272px，卡片最小高度 54px、内边距 8px/12px、间隔 8px；图标底缩至 30px、标题 13px 常规偏中字重、副文案 12px，窄屏同步收紧。欢迎标题与 Logo、点击逻辑不变，无权限、契约、Context/Evidence 或 ADR 变化。Prettier 与 git diff --check 见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，未部署或进行浏览器验收。
+
+- 输入区模型选择器精简（2026-10-30）：ChatModelSelect 使用已有 ghost 变体，触发器高度 28px、字号 12px、常规字重与次级文字色，去除边框和阴影、缩小内边距及间距；悬停/展开保留轻量底色和已有键盘焦点反馈。共享输入区双端生效，模型菜单、切换回调、禁用与审批逻辑不变，无权限、契约、Context/Evidence 或 ADR 变化。Prettier 与差异检查见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，样式需用户启动 dev:styles 或构建后确认，未部署或进行浏览器视觉验收。
+`n- 来源核验详情标签单行（2026-10-30）：EvidencePanel 的 Descriptions 增加专属类，标签列禁止换行并按最长标签自然分配宽度，避免结果摘要 SHA-256 断行；内容列允许长 ID/摘要换行。仅展示变化，无鉴权、契约、Context/Evidence 语义或 ADR 变化。Prettier 和差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证，未部署或进行浏览器验收。
+
+- 正文来源数字标识上移 1px（2026-10-30）：assistant-inline-citation 增加 translateY(-1px)，尺寸、间距与点击行为不变。仅样式变化，无权限、契约、Context/Evidence 或 ADR 变化。Prettier 与差异检查见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，未部署。

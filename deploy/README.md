@@ -8,7 +8,7 @@
 ## 1. 初始化配置
 
 ```powershell
-cd D:\Git\Deep-Agents-AI-Assistant
+cd E:\Deep-Agents-AI-Assistant
 ./deploy/initialize-local.ps1
 ```
 
@@ -33,6 +33,7 @@ cd D:\Git\Deep-Agents-AI-Assistant
 ```powershell
 pnpm lint
 pnpm typecheck
+pnpm build
 pnpm test:identity-http
 pnpm test
 pnpm pack:local
@@ -140,10 +141,25 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 ## 6. 本目录文件
 
-部署源包括三个 Compose、生命周期/初始化/打包/验证/备份脚本、身份配置、MCP 示例及 docker/ 下镜像、代理、数据库初始化配置。
-build-info.mjs 及声明供前端构建引用。`.env.local` 和 `mcp/servers.json` 是不提交的本地配置。
-`out/` 为产物；旧 local-mcp-approval.json 仅用于一次性迁移，不再是运行来源。
-`backups/` 有恢复价值；`env/` 有其他模式及历史说明引用，本次不清理。
+| 文件 / 目录 | 用途与保留原因 |
+| --- | --- |
+| `initialize-local.ps1` | 首次初始化及补齐配置，保留已有数据库密码和模型加密主密钥 |
+| `local-compose.ps1` | 平台 start / stop / status / logs；start 自动调用初始化脚本 |
+| `pack-local.mjs` / `pack.mjs` | 用户执行的本地打包入口与通用发行打包实现，分别由 pack:local / pack:deploy 引用 |
+| `verify-local.mjs` / `backup-local.mjs` | 平台健康检查 / 数据库备份 |
+| 三个 `docker-compose*.yml` | 基础应用、PostgreSQL、本地覆盖，启动器组合使用 |
+| `docker-compose.macos.json` | macOS / 旧 Compose 的完整兼容配置 |
+| `docker/` | 镜像、Nginx、依赖链接修复与测试数据库初始化配置 |
+| `build-info.mjs` / `build-info.d.mts` | 前端构建引用的版本信息及类型声明 |
+| 身份、附件与 MCP JSON | 身份接口配置、附件策略、MCP 配置示例 |
+| `env/` | 其他部署模式的环境变量示例，历史验收报告仍有引用 |
+| `.env.local` / `mcp/servers.json` | 不提交的本地秘密配置 / 首次 MCP 配置迁移输入 |
+| `out/` | 当前发行产物；旧 local-mcp-approval.json 仅用于一次性迁移 |
+| `backups/` | 数据库恢复文件，按备份保留策略单独管理，不作为无用文件删除 |
+
+已删除旧 `full-stack-local.ps1`：它写死其他仓库路径、同步跨仓密钥并串联业务/MCP/平台部署，
+不适用于当前独立部署方式。业务与 MCP 应在各自工程发布，平台按本说明操作。
+`.pack-tmp/` 是打包暂存目录，旧的已跟踪残留已清理，并加入 Git 忽略规则；不是部署输入。
 
 Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；Linux 保持暂存目录流程。
 不要在打包中并行构建镜像，不移动或逐项合并 node_modules；打包失败时保留运行中的旧镜像。
@@ -172,11 +188,11 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 
 只统计本功能上线后采集的实际用量，不补造旧记录。流式中断、供应商错误或网络失败可能导致用量未知，不能据此认为没有费用；供应商账单仍是费用依据。本页不估算费用。缓存与推理 Token 不重复加入总量。服务异常重启后，未完成的记录标记为结果未知，真实已返回用量正常保留。
 
-## 会话附件第一阶段（未部署，待验证）
+## 会话附件第一阶段
 
 附件配置统一在 attachments.example.json，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
 
-新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。依赖锁更新和真实模型/双端验收完成前不要宣称发布通过。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已调整，但需要重新构建更新后才生效。
+新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。2026-10-27 部署记录已确认本地附件卷、迁移和基础健康/匿名拒绝访问检查；真实模型与登录后双端附件验收仍需单独确认，见 [附件部署记录](../docs/acceptance/evolution/attachments-deployment-2026-10-27.md)。历史通过不替代本次变更验证。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已支持。
 
 上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
 

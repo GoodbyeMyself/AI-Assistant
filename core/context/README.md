@@ -8,6 +8,8 @@
 - `NormalizedContext`：结合已认证主体后得到的服务端上下文。
 - `ContextSnapshot`：Run 创建时固定的上下文快照。
 - `VerifiedPrincipal`：由服务端身份系统建立的用户与授权范围。
+- `TrustedExecutionContext`：身份、租户、Session/Run、追踪 ID 与 authorizationRef 的服务端执行关联。
+- `ContextAuthorizer`：由应用层实现的归一化接口；本包只提供 Schema、类型和接口。
 
 ## 安全边界
 
@@ -18,5 +20,7 @@
 ```bash
 pnpm --filter @assistant/context build
 pnpm --filter @assistant/context typecheck
-pnpm --filter @assistant/context test
+pnpm test:ag-ui-endpoint
 ```
+
+命令由用户在主仓根目录执行。本包没有独立 test 脚本；上下文与 Session/Run 绑定由服务端专项覆盖。

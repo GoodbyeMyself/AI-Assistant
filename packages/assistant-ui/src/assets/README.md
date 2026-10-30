@@ -1,6 +1,6 @@
 # Welcome illustration
 
-welcome-robot.png is a transparent PNG generated with the built-in image_gen tool on 2026-10-29 for the independent Web welcome page, following the user's attached visual reference. It is stored locally and loaded through import.meta.url so both source development and the compiled package can resolve it.
+welcome-robot.png is a transparent PNG generated with the built-in image_gen tool on 2026-10-29 for an earlier welcome-page design, following the user's attached visual reference. It is retained as a local design asset. The current independent and panel welcome components use AssistantBrandIcon and a title; they do not import this PNG. The prompt below records its provenance, not the current UI implementation.
 
 Prompt:
 

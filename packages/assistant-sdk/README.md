@@ -54,6 +54,8 @@ src/
 | `title` | 面板无障碍名称与 Chat 标题。 |
 | `layout` | 传给 `ChatWorkspace`：`default` \| `panel`。 |
 | `theme` | Ant Design `colorPrimary` 与 `--assistant-brand`。 |
+| `onHostAction` | 接收受控导航动作，宿主按白名单解析不透明 target；未提供时按钮禁用。 |
+| `onUnauthenticated` | 请求遇到 401 时的凭证刷新回调；Embed 用它重新申请票据。 |
 
 ## 展示形态
 
@@ -69,8 +71,9 @@ src/
 
 ```tsx
 import "antd/dist/reset.css";
-import "@assistant/assistant-ui/styles.css"; // 或开发时指向 workspace 源码样式
+import "@assistant/assistant-ui/styles.css";
 import "@assistant/assistant-sdk/styles.css";
+import { AssistantController, AssistantProvider, AssistantSurface } from "@assistant/assistant-sdk";
 
 const controller = new AssistantController({
   presentation: "inline",
@@ -87,12 +90,15 @@ const controller = new AssistantController({
 **命令式（无 React 根组件的宿主）**：
 
 ```ts
+import "antd/dist/reset.css";
+import "@assistant/assistant-ui/styles.css";
 import "@assistant/assistant-sdk/styles.css";
+import { createAssistant } from "@assistant/assistant-sdk";
 
 const assistant = createAssistant({
   presentation: "floating",
   getAccessCredential: () => fetchToken(),
-  getContext: () => ({ page: { route: location.pathname } }),
+  getContext: () => ({ page: { type: "host-page", route: location.pathname } }),
 });
 assistant.mount();
 assistant.open();
@@ -103,8 +109,10 @@ assistant.open();
 ## 边界（本包不做的事）
 
 - 不实现 embed Ticket、iframe Bridge 或 `postMessage` 协议（见 `iframe-bridge`、`assistant-embed`）。
-- 不包含独立 Web 管理壳（模型、插件后台等见 `assistant-web`）。
-- 不信任前端 Context 中的权限字段；凭证与 Capability 执行鉴权在 Agent Server 与业务 API。
+- 不包含独立 Web 管理壳（模型、MCP 管理等见 `assistant-web`）。
+- 不信任前端 Context 中的权限字段；凭证与工具执行鉴权在 Agent Server、MCP 与业务 API。
+
+外部工程通过独立发布的包/发行物消费，不用跨仓相对源码路径、workspace 或 file: 依赖接入。上方 credential、hostContext 和 fetchToken 为宿主提供的示意变量，需按真实身份和页面实现。
 
 ## 验证
 
@@ -113,5 +121,5 @@ pnpm --filter @assistant/assistant-sdk build
 pnpm --filter @assistant/assistant-sdk typecheck
 ```
 
-联调请进入 `E:\Deep-Agents-AI-Assistant-Demo` 执行 `pnpm dev:sdk-host`（需本地 Agent Server）。
+外部 SDK Host 联调入口在 `E:\Deep-Agents-AI-Assistant-Demo`，按该工程当前 README 与 package.json 操作（需本地 Agent Server）；主仓没有 dev:sdk-host 命令。主仓通用双端调试可使用 `pnpm dev:host`。
 本包 `package.json` 未配置独立 `test` script；相关单测若在仓库其他包中维护，以根目录 `pnpm test` 为准。

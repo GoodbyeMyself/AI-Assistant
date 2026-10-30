@@ -38,6 +38,7 @@ pnpm dev:host             # 手动粘贴真实 Token；自动启动样式监听
 pnpm dev:copilotkit-spike   # 需 agent-server（默认 :3000）；见 copilotkit-shell-spike README
 ```
 
-构建后的正式部署不直接运行源码目录，操作方式见 [deploy/README.md](../deploy/README.md)。身份、
-业务数据和持久化目前仍有 Mock/内存边界，详见
-[实施状态](../docs/implementation-status.md)。
+正式部署使用发行产物，操作方式见 [deploy/README.md](../deploy/README.md)。当前已实现 HTTP 身份接入、
+PostgreSQL/官方 Checkpoint、动态 MCP 与模型管理、附件及审计。未配置身份接口/数据库的源码开发模式
+分别使用 Mock 身份/内存存储；业务能力仍来自外部 MCP。实现、Mock 与真实环境验收的边界见
+[实施状态](../docs/implementation-status.md)。所有 pnpm 命令由用户执行。

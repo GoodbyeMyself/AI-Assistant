@@ -13,6 +13,7 @@ dist
 dist-ssr
 dist-types
 deploy/out
+/deploy/.pack-tmp/
 coverage
 test-results
 *.local

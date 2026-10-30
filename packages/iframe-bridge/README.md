@@ -31,6 +31,7 @@ src/
 - Host 使用一次性票据和初始 Context 完成 hello 握手。
 - 支持 Context 更新、打开、关闭、ready、错误事件和受控 Host Action 回传。
 - 使用 requestId 防止重复消息处理。
+- 凭证失效时支持重新 bootstrap 申请票据；Loader 的 iframe sandbox 允许用户主动下载附件，不开放原生表单导航。
 
 ## 主要导出
 
@@ -55,5 +56,7 @@ allowlist 映射 target；未知 target 忽略，动作本身不构成授权。
 ```bash
 pnpm --filter @assistant/iframe-bridge build
 pnpm --filter @assistant/iframe-bridge typecheck
-pnpm --filter @assistant/iframe-bridge test
+pnpm test:ag-ui-host-action
 ```
+
+命令由用户在主仓根目录执行。本包没有独立 test 脚本；宿主动作与桥接校验由根目录专项覆盖。

@@ -10,6 +10,7 @@
 |------|----------|------|
 | HTTP | `apiErrorSchema`、`createSessionRequestSchema`、`patchSessionRequestSchema`、`createRunRequestSchema` | 校验 REST 写请求与标准错误体 |
 | HTTP（管理面类型） | `McpConfigurationDto`、`ModelDto`、`TokenUsageReport` 等 | 管理 API 响应/查询的 TypeScript 形状（无运行时 schema，与 agent-server 实现同步） |
+| 附件 | `AttachmentDto`、`AttachmentPolicy`、`AttachmentSection` | 附件状态、策略、Run 引用及解析位置等跨端类型 |
 | SSE | `assistantEventSchema`、`AssistantEvent` | 持久化/重放的 Run 事件信封 |
 | UI | `assistantViewSchema`、`hostNavigationActionSchema` | 白名单渲染与宿主导航动作 |
 | A2UI 表单 | `a2uiFormInputSchema`、`a2uiFormSchema`、`createA2uiForm`、`validateFormValues` | MCP `inputSchema` 中 `x-a2ui-form` 的解析、Surface 快照与 resume 载荷 |
@@ -35,6 +36,7 @@ packages/contracts/src/
 │   ├── mcp-management.ts             # MCP 连接/发现/审批 DTO（仅类型）
 │   ├── model-management.ts           # 模型配置 DTO（仅类型）
 │   ├── token-usage.ts                # Token 用量报表 DTO（仅类型）
+│   ├── attachments.ts                # 附件策略、状态、快照及解析位置类型
 │   └── openapi.ts                    # openApiDocument：路径清单，详述由 agent-server 同步
 │
 ├── sse/                              # 平台原生事件流（持久化事实来源）
@@ -124,5 +126,8 @@ pnpm --filter @assistant/contracts typecheck
 仓库级契约测试（由用户在本机执行）：
 
 ```bash
-pnpm test -- tests/a2ui/forms.test.mjs tests/privacy/sensitive-data.test.mjs
+pnpm test:a2ui
+pnpm test:privacy
+pnpm test:ag-ui-poc
+pnpm test:attachments
 ```

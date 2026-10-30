@@ -1,14 +1,20 @@
 # AI Assistant 企业业务智能体集成架构基线 V2.0
 
 > **定位：企业业务智能体集成框架**（Enterprise AI Agent Integration Framework）  
-> **状态：V2.0 已完成历史实施；V2.2 正迁移为一系统一 MCP 架构**
+> **状态：V2.0 为历史实施；当前代码采用 V2.2 一系统一 MCP，主仓旧业务 Plugin/Capability Runtime 已清理**
 > **日期：2026-10-13**  
 > **核心价值：独立业务 MCP 接入、原业务权限继承、页面上下文感知、可信结果与数据可追溯**
-> **重要约束：自 2026-10-22 起，以 `22-V2.2-一系统一MCP架构.md` 和 ADR-027 为目标基线；V2.1 与旧 Plugin Bundle 仅作为迁移历史和回滚路径。**
+> **重要约束：自 2026-10-22 起，以 `22-V2.2-一系统一MCP架构.md` 和 ADR-027 为目标基线；V2.1 与旧 Plugin Bundle 仅作为迁移历史。历史回退需使用对应版本及匹配配置，不代表当前代码仍提供旧机制。**
 
 ## 1. 一句话目标
 
 以官方 **Deep Agents TypeScript SDK** 为 Harness，为企业系统提供一套**可独立部署、易嵌入、权限受控**的 AI 智能助手平台。每个业务系统通过自己完整、独立的 MCP Server 接入；平台不建设跨系统业务能力标准化层。**不以复刻 OpenClaw 为目标**。
+
+## 当前代码导航（2026-10-30 核对）
+
+已实现 HTTP MCP 动态配置/审批、HTTP 身份接入、PostgreSQL/官方 Checkpoint、模型管理、Token 用量、A2UI、附件与来源内联引用；具体真实验证边界以 [实施状态](../implementation-status.md) 和 [验收记录](../acceptance/README.md) 为准。本索引不是新的通过证明。
+
+日常开发见 [根 README](../../README.md) 与 [dev-host](../../apps/dev-host/README.md)，正式打包和独立部署见 [deploy](../../deploy/README.md)。下面保留的 M0～M5、旧 Capability/Plugin 文档用于理解历史，不直接作为当前目录结构或命令手册；与 22/23 及后续 ADR 冲突时以后者为准。
 
 ## 2. 谁先读什么
 

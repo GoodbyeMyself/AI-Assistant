@@ -70,7 +70,7 @@ export function ChatModelSelect({
         }}
       >
         <ModelSelectorTrigger
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={blocked}
           aria-label={`切换会话模型：${label}`}

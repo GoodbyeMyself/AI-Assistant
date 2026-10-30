@@ -1,155 +1,92 @@
 # Deep Agents AI Assistant
 
-企业业务智能体的**平台仓库**。主仓只负责身份、会话、上下文、模型与 Agent 运行、MCP 客户端治理、
-平台扩展、Evidence、HTTP/SSE/AG-UI、Web/Embed Shell；**所有业务能力由各系统独立 MCP Server 提供**。
+企业业务智能体平台。主仓负责身份、Session/Run、ContextSnapshot、官方 Deep Agents 运行、MCP 连接治理、模型管理、Evidence、附件、审计和 Web/Embed 交互。业务 Tool、Schema、权限及原系统 API 映射由各系统独立 MCP 提供。
 
-## 架构边界
+## 架构与仓库边界
 
-```text
-Product A ──> Product A MCP ──┐
-                              ├──> MCP Client Runtime ──> Deep Agents ──> Platform API/UI
-Product B ──> Product B MCP ──┘
-         Platform Extensions（如宿主导航）──^
-```
+- 一系统一 MCP；主仓不建设跨系统业务 Domain、Adapter 或统一业务能力契约。
+- 使用官方 Deep Agents TypeScript SDK，不重写 Agent Loop 或 LangGraph 状态机制。
+- 同一 Shared Chat Core 供独立 Web、React/JavaScript SDK 与 iframe 使用。
+- MCP 发现不等于批准；新 Run 使用当前批准快照，写操作还需独立确认。
+- Context、Prompt、表单与导航动作不能授予权限；MCP 和原业务系统执行最终授权及脱敏，来源查看再次鉴权。
 
-- **一系统一 MCP**：每个业务系统对应独立 MCP 项目与部署单元；MCP 拥有 Tool、Schema、业务 API 映射与权限校验。
-- 主仓**不**提供共享业务 Domain、跨产品 Adapter、业务 Skill 或业务模板。
-- Agent 只接收平台发现并批准的 **MCP Tools** 与经部署批准的 **Platform Extension Tools**。
-- UI Context、Prompt 和 Tool 参数**不是**授权依据；MCP Server 与原业务 API 负责最终权限与脱敏。
+业务 MCP 位于独立工程 `E:\Deep-Agents-AI-Assistant-MCP`，产品宿主演示位于 `E:\Deep-Agents-AI-Assistant-Demo`。各工程独立安装、构建和部署，不使用跨仓 workspace、相对路径或 `file:` 依赖。
 
-目标架构与边界见 [`docs/architecture-v2.0/22-V2.2-一系统一MCP架构.md`](docs/architecture-v2.0/22-V2.2-一系统一MCP架构.md)。实施进度见 [`docs/implementation-status.md`](docs/implementation-status.md)。
+当前基线见 [V2.2 一系统一 MCP](docs/architecture-v2.0/22-V2.2-一系统一MCP架构.md)，实际验证与未完成项见 [实施状态](docs/implementation-status.md)。
 
-## 仓库关系
+## 目录
 
-| 路径 | 说明 |
+| 目录 | 当前职责 |
 | --- | --- |
-| `E:\Deep-Agents-AI-Assistant` | 本仓库（平台） |
-| `E:\Deep-Agents-AI-Assistant-MCP` | 业务 MCP（如 `product-a-mcp`、`product-b-mcp`） |
-| `E:\Deep-Agents-AI-Assistant-Demo` | 产品宿主演示（React/Vue 页面 + iframe 接入） |
+| [apps](apps/README.md) | Agent Server、独立 Web、Embed、dev-host 调试壳及 CopilotKit 实验壳 |
+| [packages](packages/README.md) | Agent/MCP/Extension Runtime、跨端协议、Transport、Shared Chat Core、SDK、iframe 桥 |
+| [core](core/README.md) | Context 与 Evidence 的平台类型和纯规则 |
+| [extensions](extensions/README.md) | 经部署批准的宿主导航、平台诊断扩展 |
+| [deploy](deploy/README.md) | 平台打包、Docker 配置、初始化、启停、健康检查和备份 |
+| [docs/architecture-v2.0](docs/architecture-v2.0/00-README.md) | 架构、安全规范及 ADR；旧阶段文档按历史背景阅读 |
+| [docs/acceptance](docs/acceptance/README.md) | 分阶段验收及部署证据 |
+| `tests/` | 平台协议、安全、MCP、模型、附件等专项测试 |
 
-三个仓库**不**使用 workspace 或 `file:` 相互引用；演示与 MCP 需单独 `pnpm install` / `build`。
+## 本地开发
 
-## 主仓结构
-
-```text
-apps/
-  agent-server/              # Composition Root：REST/SSE/AG-UI、Session/Run、MCP 与 Extension 装配
-  assistant-web/             # 独立 Web Shell（会话、聊天、运行状态）
-  assistant-embed/           # iframe Shell + 声明式 assistant-loader.js
-  copilotkit-shell-spike/    # AG-UI 实验 Shell（可选）
-extensions/
-  host-navigation/           # 声明式宿主导航按钮（opaque target，无 URL）
-  platform-diagnostics/      # 平台诊断参考 Extension
-packages/
-  agent-runtime/             # 官方 Deep Agents 薄封装
-  mcp-client-runtime/        # MCP Tool 治理、批准快照、LangChain Tool 转换
-  platform-extension-runtime/# Platform Extension Manifest、Loader、Tool Factory
-  contracts/                 # 跨端协议（含 AG-UI、View、Host Action）
-  assistant-transport/       # 浏览器 API 客户端
-  assistant-ui/              # Shared Chat Core
-  assistant-sdk/             # 宿主 SDK（React）
-  iframe-bridge/             # iframe 安全桥与 loader 宿主逻辑
-core/
-  context/                   # ContextSnapshot 与宿主 Context 契约
-  evidence/                  # Evidence 元数据与解析
-docs/                        # 架构、ADR、验收与实施状态
-deploy/                      # 平台 Server/Web/Embed 打包
-tests/                       # 平台与集成测试
-start-local-development.ps1  # Windows 本地多进程启动（见下文）
-```
-
-已移除的旧机制：`adapters/`、`domains/`、业务 `plugin-runtime`、跨系统 Capability 层等（见 ADR-027 及架构文档）。
-
-## 本地开发（Product A 默认链路）
-
-### 一次性准备
-
-1. 主仓根目录配置 `.env`（模型 Key 等，勿提交 Git）。
-2. MCP 仓构建 stdio 入口，例如 `product-a-mcp/dist/stdio.js`。
-3. 三个仓库分别 `pnpm install`；主仓建议 `pnpm build`。
-
-### 一键启动（Windows）
+要求 Node.js 22+ 和 `package.json` 声明的 pnpm。所有 pnpm 命令由用户本人执行。
 
 ```powershell
 cd E:\Deep-Agents-AI-Assistant
-.\start-local-development.ps1 -OpenBrowser
+pnpm install
+pnpm build
 ```
 
-或双击 `start-local-development.cmd`。
-
-**默认**启动（不含 Product B）：
-
-| 组件 | 地址 | 说明 |
-| --- | --- | --- |
-| Product A Agent Server | `http://127.0.0.1:3411` | 含 stdio MCP、Product A 的 `host-navigation` Extension |
-| Product A Embed | `http://127.0.0.1:5511` | iframe 助手；API 代理到 `3411` |
-| Product A Demo（独立 Demo 仓） | `http://127.0.0.1:5411` | 宿主页面 |
-| 独立 Web 助手 A | `http://127.0.0.1:5173` | API 代理到 `3411` |
-
-脚本会先等待 `3411` OpenAPI 就绪，再拉起 Embed / Demo / 独立 Web，避免助手 API 502。
-
-常用参数：
+已有 Docker 平台时，日常 UI 调试推荐：
 
 ```powershell
-.\start-local-development.ps1 -IncludeProductB -OpenBrowser   # 再启动 B 链路（3412/5512/5412/5174）
-.\start-local-development.ps1 -SkipStandaloneWeb              # 不启动独立 Web
-.\start-local-development.ps1 -IncludeSdkHost -OpenBrowser    # SDK Host + 3310
-.\start-local-development.ps1 -DryRun                         # 只检查，不起进程
+$env:ASSISTANT_API_TARGET="http://127.0.0.1:3411"
+pnpm dev:host
 ```
 
-日志目录：`logs/local-development/<时间戳>/`。端口占用时需先关闭旧终端。
+打开 `http://127.0.0.1:5314`，粘贴后端认可的真实 Token。dev-host 同时提供悬浮助手和完整独立 Web，并启动共享 UI 样式监听。验证成功的 Token 保存在本站点 localStorage，刷新后重新验证；仅用于本地开发。详见 [dev-host](apps/dev-host/README.md)。
 
-### 手工启动（分终端）
+也可分别运行：
+
+| 根命令 | 默认行为 |
+| --- | --- |
+| `pnpm dev:server` | 从根 `.env` 启动源码服务，默认 `127.0.0.1:3000` |
+| `pnpm dev:web` | Vite `5173`，默认代理 API `3411`，此目标默认使用 external 身份模式 |
+| `pnpm dev:embed` | Vite `5315`，默认代理 API `3310`、宿主 Origin `5314`，需按实际服务显式对齐 |
+| `pnpm dev:copilotkit-spike` | Vite `5176`，代理 API `3000`，仅 Mock 身份实验 |
+
+源码服务启动前准备根 `.env`，配置持久的 `MODEL_ENCRYPTION_KEY`；`DATABASE_URL` 启用 PostgreSQL，`IDENTITY_HTTP_CONFIG_FILE` 启用实际 HTTP 身份接口。不配置身份接口或数据库时分别使用 Mock 身份或内存存储，不能视为生产集成。模型在 `/models` 页面配置；无可用模型时可启动平台，但不能完成模型请求。
+
+直接连接源码服务的 Web 示例：
 
 ```powershell
-# 终端 1 — Agent Server（示例 Product A）
-$env:SERVER_PORT='3411'
-$env:DEPLOYMENT_ID='local-product-a'
-# 配置 MCP_SERVERS、PLATFORM_EXTENSIONS 等，见 start-local-development.ps1
-pnpm dev:server
-
-# 终端 2 — Embed（须对齐 API 与宿主 Origin）
-$env:ASSISTANT_EMBED_PORT='5511'
-$env:ASSISTANT_API_TARGET='http://127.0.0.1:3411'
-$env:ASSISTANT_HOST_ORIGIN='http://127.0.0.1:5411'
-pnpm dev:embed
-
-# 终端 3 — Demo 仓
-cd E:\Deep-Agents-AI-Assistant-Demo
-pnpm dev:product-a
+$env:ASSISTANT_API_TARGET="http://127.0.0.1:3000"
+$env:VITE_IDENTITY_MODE="mock"
+pnpm dev:web
 ```
 
-**Embed 鉴权**：iframe 使用短期 `embed_*` 凭证，非宿主 HTML 里的 `mock-token-*`。重启 Agent Server 后若出现 `401`，应刷新宿主页面或关闭再打开助手；运行时会通过桥接自动申请新 ticket。
+修改共享组件 Tailwind 类时，单独运行 `pnpm --filter @assistant/assistant-ui dev:styles`；`dev:host` 已包含该监听。当前主仓没有旧的一键多仓启动脚本或根 `demo` 命令。
 
-### 根目录常用命令
+## 部署与当前能力
 
-```bash
-pnpm dev:server    # Agent Server
-pnpm dev:web       # 独立 Web（ASSISTANT_API_TARGET / ASSISTANT_WEB_PORT）
-pnpm dev:embed     # Embed + loader
+正式本地 Docker 操作见 [deploy/README.md](deploy/README.md)：先初始化配置，由用户执行质量门禁和 `pnpm pack:local`，再用 `deploy/local-compose.ps1 start` 启动平台。业务与 MCP 分别发布。
+
+- MCP：已实现 Streamable HTTP、目标/SSRF 校验、连接管理、Schema 摘要审批和按 Run 动态快照；stdio 仅用于显式开启的本地开发，不能与 HTTP 配置混用。
+- 持久化：PostgreSQL 保存会话、Run、事件、配置、审计及官方 Checkpoint，单实例 Runner 租约；未配置数据库的开发模式不持久。
+- 管理：模型加密存储、连接测试、会话模型选择、MCP 管理、平台扩展状态、Token 用量及经独立授权的 MCP 脱敏审计查询。
+- 聊天：受控 View、来源内联引用与重新核验、写审批、A2UI 字段收集及附件文档问答；附件首期支持 TXT/MD/CSV、文本型 PDF、DOCX，暂不支持图片理解、OCR、XLSX/PPTX。
+
+已实现不等于当前环境已验收；真实模型、业务身份、MCP 审批及双端验证以实施状态与部署记录为准。
+
+## 验证与规范
+
+```powershell
 pnpm lint
 pnpm typecheck
 pnpm build
 pnpm test
 ```
 
-各 `apps/*` 说明见 [`apps/README.md`](apps/README.md)。平台扩展见 [`extensions/README.md`](extensions/README.md)。
+`typecheck` 已先执行 build。真实 PostgreSQL、外部 stdio MCP、身份专项与 dev-host 测试有独立入口，不能用根 `test` 推断全部环境测试已完成；具体脚本见 `package.json`。
 
-## 文档与规范
-
-- 架构入口：[`docs/architecture-v2.0/00-README.md`](docs/architecture-v2.0/00-README.md)
-- Codex / Agent 实施纪律：[`AGENTS.md`](AGENTS.md)
-- 平台扩展机制：[`docs/architecture-v2.0/23-平台扩展机制.md`](docs/architecture-v2.0/23-平台扩展机制.md)
-
-## 当前能力摘要
-
-- MCP Client Runtime：Tool 治理、Schema 摘要批准、超时与结果大小限制。
-- Agent Server：stdio MCP 子进程、批准 Tool 注入 Deep Agents、AG-UI Run/SSE、会话与 Evidence。
-- Platform Extensions：如 `host-navigation`（对话内导航按钮，target 由宿主白名单映射路由）。
-- 前端：Shared Chat Core、独立 Web、iframe Embed + `assistant-loader.js`、iframe 桥接与 embed ticket。
-
-生产级 MCP 传输（Streamable HTTP、TLS、健康检查与密钥引用）按 V2.2 路线图后续阶段实现。
-
-## 安全提醒
-
-不要提交模型 Key、长期业务 Token、真实敏感样本或完整原始业务响应。业务权限与脱敏必须在 MCP 与原业务 API 侧强制执行。
+阅读入口：[架构索引](docs/architecture-v2.0/00-README.md)、[实施纪律](AGENTS.md)、[平台扩展](docs/architecture-v2.0/23-平台扩展机制.md)、[附件规范](docs/architecture-v2.0/25-会话附件上传与文档问答.md)。不提交模型 Key、长期 Token、数据库备份或敏感业务样本。

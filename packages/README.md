@@ -8,18 +8,18 @@
 | 目录 | 职责 |
 | --- | --- |
 | `agent-runtime/` | 官方 Deep Agents 的薄封装、运行策略和诊断去敏 |
-| `mcp-client-runtime/` | 外部 MCP 连接、Tool 发现/批准快照和 LangChain Tool 安全适配；不理解业务 Schema 语义 |
+| [mcp-client-runtime/](mcp-client-runtime/README.md) | 外部 MCP 连接、Tool 发现/批准快照和 LangChain Tool 安全适配；不理解业务 Schema 语义 |
 | `platform-extension-runtime/` | 纯平台 Extension 的批准、Tool 包装和 Skill 隔离启动快照 |
-| `contracts/` | REST、SSE、Assistant View 等跨端公共协议 |
-| `assistant-transport/` | Session/Run/Evidence 客户端和 SSE 断流续传 |
-| `assistant-ui/` | 独立 Web 与嵌入模式共享的 React Chat Core |
+| `contracts/` | REST、SSE、AG-UI、Assistant View、A2UI、附件及通用隐私规则 |
+| `assistant-transport/` | Session/Run/Evidence、MCP/模型管理、附件/用量/审计客户端与 SSE 续传 |
+| `assistant-ui/` | 双端共享 Chat Core、模型选择、附件、表单/审批、来源与公开执行过程 |
 | `assistant-sdk/` | React 与原生 JavaScript 宿主接入 API |
 | `iframe-bridge/` | 跨 Origin 消息、一次性 Ticket 和声明式 Loader 的安全桥 |
 
 ## 依赖边界
 
 - Package 应当可复用，不出现 Product A/B/C 的业务分支。
-- Agent Runtime 的目标路径只消费经批准的 MCP Tool Snapshot，不硬编码产品 Tool 名或业务字段。
+- Agent Runtime 接收经批准的 MCP Tools 与 Platform Extension Tools/Skills，不硬编码产品 Tool 名或业务字段。
 - UI、SDK 和 Transport 只消费受控 API/View 契约，不直接访问业务 API 或密钥。
 - V2.2 中，每个系统的 MCP 独立拥有自己的 Tool、Schema、权限和业务 API。主仓不保留
   `domains/*`、`adapters/*`、业务 `skills/*`、业务模板或 Plugin SDK/Runtime。

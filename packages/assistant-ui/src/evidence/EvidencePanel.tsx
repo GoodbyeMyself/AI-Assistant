@@ -153,7 +153,7 @@ export function EvidencePanel({
                 }
               />
             )}
-            <Descriptions column={1} size="small" bordered>
+            <Descriptions className="assistant-evidence-details" column={1} size="small" bordered>
               <Descriptions.Item label="引用 ID">{evidence.referenceId}</Descriptions.Item>
               <Descriptions.Item label="来源类型">
                 {evidence.execution ? "MCP 业务查询" : evidence.source.type}
