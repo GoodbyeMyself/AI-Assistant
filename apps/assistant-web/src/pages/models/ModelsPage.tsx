@@ -1,7 +1,20 @@
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
+import {
+  Alert,
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Switch,
+  Tag,
+  Tooltip,
+} from "antd";
+import { ApiOutlined, EditOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { ModelConfigurationDto, ModelDto, ModelInput } from "@assistant/contracts";
@@ -198,14 +211,33 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
                 { title: "配置版本", dataIndex: "version" },
                 {
                   title: "操作",
+                  width: 104,
+                  align: "center",
                   render: (_, m) => (
-                    <Space>
-                      <Button size="small" disabled={busy} onClick={() => open(m)}>
-                        编辑
-                      </Button>
-                      <Button size="small" disabled={busy} onClick={() => void test(m)}>
-                        测试连接
-                      </Button>
+                    <Space size={4}>
+                      <Tooltip title="编辑模型">
+                        <span>
+                          <Button
+                            type="text"
+                            icon={<EditOutlined />}
+                            aria-label={`编辑模型 ${m.id}`}
+                            disabled={busy}
+                            onClick={() => open(m)}
+                          />
+                        </span>
+                      </Tooltip>
+                      <Tooltip title="测试连接">
+                        <span>
+                          <Button
+                            color="orange"
+                            variant="text"
+                            icon={<ApiOutlined />}
+                            aria-label={`测试模型 ${m.id} 连接`}
+                            disabled={busy}
+                            onClick={() => void test(m)}
+                          />
+                        </span>
+                      </Tooltip>
                     </Space>
                   ),
                 },

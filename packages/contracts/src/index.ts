@@ -33,6 +33,7 @@ export type {
   McpConfigurationDto,
   McpDiscoveryDto,
 } from "./http/mcp-management.js";
+export type { McpSkillReview, McpSkillDiscoveryDto } from "./http/mcp-management.js";
 
 export type { ModelDto, ModelInput, ModelConfigurationDto } from "./http/model-management.js";
 

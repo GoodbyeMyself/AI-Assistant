@@ -107,6 +107,20 @@ export const openApiDocument = {
       post: { summary: "Approve an explicit tool subset and enable connection" },
     },
     "/api/v1/mcp/connections/{id}/state": { post: { summary: "Enable or disable connection" } },
+    "/api/v1/mcp/connections/{id}/skills-test": {
+      post: {
+        summary: "Review bounded MCP Skill documents without granting approval (administrator)",
+      },
+    },
+    "/api/v1/mcp/connections/{id}/skills-approval": {
+      post: {
+        summary:
+          "Approve reviewed MCP Skill selection with revision and digest binding (administrator)",
+      },
+      delete: {
+        summary: "Revoke MCP Skill approval without changing tool approval (administrator)",
+      },
+    },
     "/api/v1/platform/extensions": {
       get: { summary: "List approved Platform Extensions for administrators" },
     },

@@ -110,18 +110,25 @@ export function TraceGovernancePanel({
       {error ? <Alert type="error" showIcon title={error} /> : null}
       {notice ? <Alert type="success" showIcon title={notice} /> : null}
       {policy ? (
-        <Space wrap>
+        <Space
+          orientation={runId ? "vertical" : "horizontal"}
+          align="start"
+          size={12}
+          wrap={!runId}
+        >
           {runId ? (
             <>
-              <Button disabled={!policy.canExport || busy} onClick={() => void download(false)}>
-                导出元数据 JSON
-              </Button>
-              <Button
-                disabled={!policy.canExport || !policy.canReadContent || busy}
-                onClick={() => void download(true)}
-              >
-                导出含正文 JSON
-              </Button>
+              <Space wrap size={12}>
+                <Button disabled={!policy.canExport || busy} onClick={() => void download(false)}>
+                  导出元数据 JSON
+                </Button>
+                <Button
+                  disabled={!policy.canExport || !policy.canReadContent || busy}
+                  onClick={() => void download(true)}
+                >
+                  导出含正文 JSON
+                </Button>
+              </Space>
               {!policy.canExport ? (
                 <Typography.Text type="secondary">导出需要专用审计导出权限。</Typography.Text>
               ) : null}

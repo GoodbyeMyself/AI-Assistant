@@ -291,11 +291,29 @@ export function createApiHandler(options: {
           return json(await options.mcpManagement.save(await body(request), principal), 201);
       }
       const mcpConnectionMatch = url.pathname.match(
-        /^\/api\/v1\/mcp\/connections\/([a-z0-9._-]+)(?:\/(test|approval|state))?$/,
+        /^\/api\/v1\/mcp\/connections\/([a-z0-9._-]+)(?:\/(test|approval|state|skills-test|skills-approval))?$/,
       );
       if (mcpConnectionMatch && options.mcpManagement) {
         const id = mcpConnectionMatch[1]!;
         const action = mcpConnectionMatch[2];
+        if (action === "skills-test" && request.method === "POST")
+          return json(
+            await options.mcpManagement.testSkills(id, await body(request), principal),
+            200,
+            { "cache-control": "no-store" },
+          );
+        if (action === "skills-approval" && request.method === "POST")
+          return json(
+            await options.mcpManagement.approveSkills(id, await body(request), principal),
+            200,
+            { "cache-control": "no-store" },
+          );
+        if (action === "skills-approval" && request.method === "DELETE")
+          return json(
+            await options.mcpManagement.revokeSkills(id, await body(request), principal),
+            200,
+            { "cache-control": "no-store" },
+          );
         if (!action && request.method === "PUT")
           return json(await options.mcpManagement.save(await body(request), principal, id));
         if (!action && request.method === "DELETE")

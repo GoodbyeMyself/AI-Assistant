@@ -1,13 +1,21 @@
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import {
+  DeleteOutlined,
+  EditOutlined,
+  HistoryOutlined,
+  InboxOutlined,
+  RollbackOutlined,
+} from "@ant-design/icons";
 import { type AssistantApiTransport, type SessionDto } from "@assistant/assistant-transport";
 import { SessionActionDialog, type SessionAction } from "@assistant/assistant-ui";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Space } from "antd";
+import { Alert, Button, Space, Tooltip } from "antd";
 import { useEffect, useState } from "react";
 
 export function SessionsPage({ transport }: { transport: AssistantApiTransport }) {
+  const navigate = useNavigate();
   const [sessions, setSessions] = useState<SessionDto[]>([]);
   const [sessionAction, setSessionAction] = useState<SessionAction>();
   const [error, setError] = useState<string>();
@@ -42,27 +50,50 @@ export function SessionsPage({ transport }: { transport: AssistantApiTransport }
               },
               {
                 title: "操作",
+                width: 176,
+                align: "center",
                 render: (_, row) => (
-                  <Space>
-                    <Link to={`/run-traces?sessionId=${encodeURIComponent(row.id)}`}>运行记录</Link>
-                    <Button onClick={() => setSessionAction({ type: "rename", session: row })}>
-                      重命名
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        void transport
-                          .updateSession(row.id, { archived: row.status !== "archived" })
-                          .then(load)
-                      }
-                    >
-                      {row.status === "archived" ? "恢复" : "归档"}
-                    </Button>
-                    <Button
-                      danger
-                      onClick={() => setSessionAction({ type: "delete", session: row })}
-                    >
-                      删除
-                    </Button>
+                  <Space size={4}>
+                    <Tooltip title="运行记录">
+                      <Button
+                        type="text"
+                        icon={<HistoryOutlined />}
+                        aria-label={`查看 ${row.title} 的运行记录`}
+                        onClick={() =>
+                          void navigate(`/run-traces?sessionId=${encodeURIComponent(row.id)}`)
+                        }
+                      />
+                    </Tooltip>
+                    <Tooltip title="重命名">
+                      <Button
+                        type="text"
+                        icon={<EditOutlined />}
+                        aria-label={`重命名 ${row.title}`}
+                        onClick={() => setSessionAction({ type: "rename", session: row })}
+                      />
+                    </Tooltip>
+                    <Tooltip title={row.status === "archived" ? "恢复" : "归档"}>
+                      <Button
+                        type="text"
+                        icon={row.status === "archived" ? <RollbackOutlined /> : <InboxOutlined />}
+                        aria-label={`${row.status === "archived" ? "恢复" : "归档"} ${row.title}`}
+                        onClick={() =>
+                          void transport
+                            .updateSession(row.id, { archived: row.status !== "archived" })
+                            .then(load)
+                            .catch(() => setError("会话状态更新失败，请稍后重试。"))
+                        }
+                      />
+                    </Tooltip>
+                    <Tooltip title="删除">
+                      <Button
+                        type="text"
+                        danger
+                        icon={<DeleteOutlined />}
+                        aria-label={`删除 ${row.title}`}
+                        onClick={() => setSessionAction({ type: "delete", session: row })}
+                      />
+                    </Tooltip>
                   </Space>
                 ),
               },

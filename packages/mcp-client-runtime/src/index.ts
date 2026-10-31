@@ -35,6 +35,7 @@ export {
   MCP_SKILL_CATALOG_URI,
   parseMcpSkillApprovals,
   readApprovedMcpSkills,
+  reviewMcpSkills,
   type McpSkillApproval,
   type VerifiedMcpSkill,
 } from "./skills.js";

@@ -54,6 +54,8 @@ architecture-v2.0/
 
 可观测与审计的设计流程、管理员操作、权限矩阵及赋权配置，见 [可观测与审计设计及操作手册](../可观测与审计设计及操作手册.md)。
 
+MCP 目录与工具 / Skills 独立审批、自动 Run 加载流程见 [MCP 工具与 Skills 管理](../mcp-skills-management.md)（ADR-064，代码待用户验证与部署）。
+
 已实现 HTTP MCP 动态配置/审批、HTTP 身份接入、PostgreSQL/官方 Checkpoint、模型管理、Token 用量、A2UI、附件与来源内联引用；具体真实验证边界以 [实施状态](../implementation-status.md) 和 [验收记录](../acceptance/README.md) 为准。本索引不是新的通过证明。
 
 日常开发见 [根 README](../../README.md) 与 [dev-host](../../apps/dev-host/README.md)，正式打包和独立部署见 [deploy](../../deploy/README.md)。下面保留的 M0～M5、旧 Capability/Plugin 文档用于理解历史，不直接作为当前目录结构或命令手册；与 22/23 及后续 ADR 冲突时以后者为准。

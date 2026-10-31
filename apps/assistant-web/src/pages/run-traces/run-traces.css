@@ -1,6 +1,33 @@
 .run-traces-page {
   padding-bottom: 24px;
 }
+.run-traces-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.run-traces-detail .run-traces-governance {
+  margin: 16px 0 0;
+}
+.run-traces-detail .run-traces-summary {
+  margin: 0;
+}
+.run-traces-detail .ant-descriptions-item-label {
+  width: 116px;
+  white-space: nowrap;
+}
+.run-traces-detail .ant-descriptions-item-content {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.run-traces-detail > .ant-tree {
+  padding: 16px;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 8px;
+}
+.run-traces-detail .run-traces-spans {
+  margin: 0;
+}
 .run-traces-governance {
   display: grid;
   gap: 12px;

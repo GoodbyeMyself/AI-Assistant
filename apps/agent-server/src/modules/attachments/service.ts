@@ -293,20 +293,21 @@ export class AttachmentService {
         },
       );
       this.workers.add(worker);
+      let parsed: { sections?: AttachmentSection[]; error?: string } | undefined;
       const timer = setTimeout(() => {
         reject(new Error("PROCESSING_TIMEOUT"));
         void worker.terminate();
       }, this.config.processingTimeoutSeconds * 1000);
       worker.once("message", (result: { sections?: AttachmentSection[]; error?: string }) => {
-        if (result.sections) resolveResult(result.sections);
-        else reject(new Error(result.error ?? "PARSE_FAILED"));
-        void worker.terminate();
+        // Reporting a result does not mean the worker has finished cleaning up.
+        parsed = result;
       });
       worker.once("error", () => reject(new Error("PARSE_FAILED")));
-      worker.once("exit", () => {
+      worker.once("exit", (code) => {
         clearTimeout(timer);
         this.workers.delete(worker);
-        reject(new Error("PARSE_FAILED"));
+        if (code === 0 && parsed?.sections) resolveResult(parsed.sections);
+        else reject(new Error(code === 0 ? (parsed?.error ?? "PARSE_FAILED") : "PARSE_FAILED"));
       });
     });
   }

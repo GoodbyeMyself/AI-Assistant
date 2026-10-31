@@ -92,6 +92,38 @@ test("write and governance calls preserve encoded paths, methods and payloads", 
   ]);
 });
 
+test("Skill review, approval and revoke share credentials and bind the selected server and revision", async () => {
+  const calls = [];
+  const transport = new AssistantApiTransport({
+    getAccessCredential: () => "fixture",
+    fetchImpl: async (url, init) => {
+      assert.equal(init.headers.authorization, "Bearer fixture");
+      calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+      return Response.json({});
+    },
+  });
+  await transport.testMcpSkills("server/a", 4);
+  await transport.approveMcpSkills("server/a", 4, "review-id", ["read-guide"]);
+  await transport.revokeMcpSkills("server/a", 5);
+  assert.deepEqual(calls, [
+    {
+      url: "/api/v1/mcp/connections/server%2Fa/skills-test",
+      method: "POST",
+      body: { revision: 4 },
+    },
+    {
+      url: "/api/v1/mcp/connections/server%2Fa/skills-approval",
+      method: "POST",
+      body: { revision: 4, discoveryId: "review-id", skillNames: ["read-guide"] },
+    },
+    {
+      url: "/api/v1/mcp/connections/server%2Fa/skills-approval",
+      method: "DELETE",
+      body: { revision: 5 },
+    },
+  ]);
+});
+
 test("AG-UI reconnect uses the public getRun override and stops at a terminal run", async () => {
   let statusChecks = 0;
   class FixtureTransport extends AssistantApiTransport {

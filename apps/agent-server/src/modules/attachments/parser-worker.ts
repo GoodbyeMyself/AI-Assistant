@@ -15,4 +15,6 @@ try {
   parentPort?.postMessage({
     error: error instanceof Error && known.includes(error.message) ? error.message : "PARSE_FAILED",
   });
+} finally {
+  parentPort?.close();
 }

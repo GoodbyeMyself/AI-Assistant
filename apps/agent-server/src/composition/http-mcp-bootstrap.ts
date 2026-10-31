@@ -10,6 +10,7 @@ import {
   type McpToolApproval,
   parseMcpSkillApprovals,
   readApprovedMcpSkills,
+  reviewMcpSkills,
   type VerifiedMcpSkill,
 } from "@assistant/mcp-client-runtime";
 import { signMcpWriteApproval } from "./mcp-write-approval.js";
@@ -46,6 +47,24 @@ const serverSchema = z
         })
         .strict(),
     ),
+    skillApproval: z
+      .object({
+        catalogDigest: z.string().regex(/^[a-f0-9]{64}$/),
+        skillNames: z
+          .array(
+            z
+              .string()
+              .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+              .max(64),
+          )
+          .min(1)
+          .max(32)
+          .refine((names) => new Set(names).size === names.length, "Duplicate Skill names.")
+          .optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
   })
   .strict();
 
@@ -107,7 +126,10 @@ export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDepl
 export type HttpMcpServer = HttpMcpConfiguration["servers"][number];
 
 /** Discovery only: never invokes a business tool or exposes credential values. */
-export async function discoverHttpMcpConnection(config: HttpMcpConfiguration) {
+async function withDiscoveryConnection<T>(
+  config: HttpMcpConfiguration,
+  read: (client: Awaited<ReturnType<typeof connectApprovedHttpMcp>>["client"]) => Promise<T>,
+) {
   const server = config.servers[0];
   if (!server || config.servers.length !== 1) throw new Error("One discovery target is required.");
   const environmentToken = (name: string) => {
@@ -128,15 +150,35 @@ export async function discoverHttpMcpConnection(config: HttpMcpConfiguration) {
             );
   const connection = await connectApprovedHttpMcp(server, token);
   try {
-    const tools = await discoverMcpTools(connection.client, {
+    return await read(connection.client);
+  } finally {
+    await connection.close();
+  }
+}
+
+export async function discoverHttpMcpConnection(config: HttpMcpConfiguration) {
+  return withDiscoveryConnection(config, async (client) => {
+    const server = config.servers[0]!;
+    const tools = await discoverMcpTools(client, {
       serverId: server.serverId,
       timeoutMs: 5000,
     });
     if (tools.length > 200) throw new Error("Too many MCP tools.");
     return tools;
-  } finally {
-    await connection.close();
-  }
+  });
+}
+
+export async function discoverHttpMcpSkills(config: HttpMcpConfiguration) {
+  return withDiscoveryConnection(config, async (client) => {
+    const server = config.servers[0]!;
+    const tools = await discoverMcpTools(client, { serverId: server.serverId, timeoutMs: 5000 });
+    if (tools.length > 200) throw new Error("Too many MCP tools.");
+    createApprovedMcpToolSnapshot(
+      tools,
+      server.approvals.map((approval) => ({ ...approval, serverId: server.serverId })),
+    );
+    return reviewMcpSkills({ client, serverId: server.serverId, endpoint: server.endpoint, tools });
+  });
 }
 
 /** Each invocation owns an authenticated connection; credentials never cross principals. */
@@ -152,8 +194,12 @@ export async function connectApprovedHttpMcps(
   const tools: ConfiguredMcpRuntime["tools"][number][] = [];
   const serverStatuses: Record<string, unknown>[] = [];
   const toolStatuses: Record<string, unknown>[] = [];
-  const skillReaders: ((principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0]) => Promise<readonly VerifiedMcpSkill[]>)[] = [];
-  const skillApprovals = parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"]);
+  const skillReaders: ((
+    principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0],
+  ) => Promise<readonly VerifiedMcpSkill[]>)[] = [];
+  const skillApprovals = config.servers.some((server) => server.skillApproval === undefined)
+    ? parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"])
+    : [];
   const evidenceReaders = new Map<string, NonNullable<ConfiguredMcpRuntime["resolveEvidence"]>>();
   for (const server of config.servers) {
     if (!server.enabled) continue;
@@ -214,23 +260,45 @@ export async function connectApprovedHttpMcps(
     );
     try {
       const snapshot = await validate(discovery.client);
-      const skillApproval = skillApprovals.find(approval => approval.serverId === server.serverId);
+      const skillApproval =
+        server.skillApproval === undefined
+          ? skillApprovals.find((approval) => approval.serverId === server.serverId)
+          : server.skillApproval
+            ? {
+                serverId: server.serverId,
+                endpoint: server.endpoint,
+                catalogDigest: server.skillApproval.catalogDigest,
+                ...(server.skillApproval.skillNames === undefined
+                  ? {}
+                  : { skillNames: server.skillApproval.skillNames }),
+              }
+            : undefined;
       if (skillApproval) {
         if (skillApproval.endpoint !== server.endpoint || server.authentication !== "current-user")
-          throw new Error("MCP Skills require the approved endpoint and current-user authentication.");
-        skillReaders.push(async principal => {
+          throw new Error(
+            "MCP Skills require the approved endpoint and current-user authentication.",
+          );
+        skillReaders.push(async (principal) => {
           hooks.assertCurrent?.();
-          const connection = await connectApprovedHttpMcp(server, credential({
-            principalId: principal.id, tenantId: principal.tenantId,
-            authorizationRef: principal.authorizationRef,
-          }));
+          const connection = await connectApprovedHttpMcp(
+            server,
+            credential({
+              principalId: principal.id,
+              tenantId: principal.tenantId,
+              authorizationRef: principal.authorizationRef,
+            }),
+          );
           try {
             const current = await validate(connection.client);
             return await readApprovedMcpSkills({
-              client: connection.client, approval: skillApproval, approvedTools: current.approved,
+              client: connection.client,
+              approval: skillApproval,
+              approvedTools: current.approved,
               ...(hooks.assertCurrent ? { assertCurrent: hooks.assertCurrent } : {}),
             });
-          } finally { await connection.close(); }
+          } finally {
+            await connection.close();
+          }
         });
       }
       evidenceReaders.set(server.serverId, async (query, principal) => {
@@ -374,7 +442,8 @@ export async function connectApprovedHttpMcps(
     serverStatuses,
     toolStatuses,
     close: () => Promise.resolve(),
-    loadSkills: async principal => (await Promise.all(skillReaders.map(read => read(principal)))).flat(),
+    loadSkills: async (principal) =>
+      (await Promise.all(skillReaders.map((read) => read(principal)))).flat(),
     resolveEvidence: async (query, principal) => {
       const read = evidenceReaders.get(query.serverId);
       if (!read) throw new Error("Evidence server is no longer approved.");

@@ -1,40 +1,40 @@
-import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
-import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { MoreOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
   Alert,
   Button,
-  Drawer,
   Empty,
   Form,
   Input,
   Modal,
-  Popconfirm,
+  Dropdown,
+  List,
   Select,
   Space,
   Tag,
   Typography,
+  Tabs,
+  message,
 } from "antd";
 import { useEffect, useState } from "react";
+import { McpSkillsPanel } from "./McpSkillsPanel.js";
+import { McpToolsPanel } from "./McpToolsPanel.js";
+import "./mcp.css";
 import type {
   McpConfigurationDto,
   McpConnectionDto,
   McpConnectionInput,
-  McpDiscoveryDto,
 } from "@assistant/contracts";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 
 const transportKeys = new WeakMap<AssistantApiTransport, number>();
 let nextTransportKey = 0;
-const riskLabels = { read: "查询", write: "新增 / 编辑", destructive: "删除 / 破坏性操作" };
-function riskTag(risk: keyof typeof riskLabels) {
-  return (
-    <Tag color={risk === "read" ? "blue" : risk === "write" ? "orange" : "red"}>
-      {riskLabels[risk]}
-    </Tag>
-  );
-}
+const authenticationLabels: Record<string, string> = {
+  "current-user": "当前用户认证",
+  bearer: "服务凭证",
+  none: "公开服务",
+  "local-delegation": "本地委托",
+};
 function connectionStatus(status: string) {
   const labels: Record<string, string> = {
     ready: "最近连接正常",
@@ -73,7 +73,7 @@ export function McpPage({
     <PageContainer
       header={{
         title: "MCP 管理",
-        subTitle: "配置连接、测试服务并审批工具。配置动态生效，无需重新部署平台。",
+        subTitle: "按 MCP 管理连接，分别审核工具与 Skills。批准后新请求自动使用。",
       }}
     >
       {!isAdmin ? (
@@ -92,17 +92,19 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
   const [working, setWorking] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState<{ row?: McpConnectionDto }>();
-  const [review, setReview] = useState<{ connection: McpConnectionDto; result: McpDiscoveryDto }>();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [activeServer, setActiveServer] = useState<string>();
   const [form] = Form.useForm<Omit<McpConnectionInput, "revision">>();
   const [modal, modalContext] = Modal.useModal();
+  const [messageApi, messageContext] = message.useMessage();
   useEffect(() => {
     let disposed = false;
     transport
       .getMcpConfiguration()
       .then((value) => {
         if (!disposed) {
-          setConfiguration(value);
+          setConfiguration((previous) =>
+            !previous || value.revision >= previous.revision ? value : previous,
+          );
           setError(undefined);
         }
       })
@@ -124,7 +126,9 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     setNotice(undefined);
     try {
       const value = await operation();
-      setConfiguration(value);
+      setConfiguration((previous) =>
+        !previous || value.revision >= previous.revision ? value : previous,
+      );
       setNotice(message);
       return true;
     } catch (failure) {
@@ -156,54 +160,50 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     setNotice(undefined);
     try {
       const result = await transport.testMcpConnection(row.serverId, configuration.revision);
-      setSelected(result.tools.filter((t) => t.approved).map((t) => t.toolName));
-      setReview({ connection: row, result });
+      void messageApi.success(
+        `“${row.name}”连接测试通过，发现 ${result.tools.length} 个工具。未修改任何批准。`,
+      );
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
       setWorking(undefined);
     }
   };
-  const approve = () => {
-    if (!review || selected.length === 0) return;
-    const current = review;
-    const names = [...selected];
-    const writeCount = current.result.tools.filter(
-      (t) => names.includes(t.toolName) && t.riskLevel !== "read",
-    ).length;
+  const connectionAction = (row: McpConnectionDto, action: string) => {
+    if (!configuration || working) return;
+    const remove = action === "remove";
+    const currentRevision = configuration.revision;
     modal.confirm({
-      title: "批准所选工具并启用连接？",
-      content: `将批准 ${names.length} 个工具，其中 ${writeCount} 个具有写入能力。业务写入仍须用户二次确认，原业务权限继续生效。`,
-      okText: "批准并启用",
-      cancelText: "返回检查",
+      title: remove
+        ? `删除连接“${row.name}”？`
+        : `${row.enabled ? "停用" : "启用"}连接“${row.name}”？`,
+      content: remove
+        ? "仅删除平台接入配置及批准，不删除 MCP 服务或业务数据。"
+        : "新请求使用变更后的配置，旧审批可能需要重新发起。",
+      okText: remove ? "删除连接" : "确定",
+      cancelText: "取消",
+      okButtonProps: { danger: remove },
       onOk: async () => {
         const ok = await update(
-          "approval",
+          `${action}:${row.serverId}`,
           () =>
-            transport.approveMcpTools(
-              current.connection.serverId,
-              current.result.revision,
-              current.result.discoveryId,
-              names,
-            ),
-          "工具已批准，连接已启用。新请求将使用当前配置。",
+            remove
+              ? transport.removeMcpConnection(row.serverId, currentRevision)
+              : transport.setMcpConnectionEnabled(row.serverId, currentRevision, !row.enabled),
+          remove ? "连接已删除。" : row.enabled ? "连接已停用。" : "连接已启用。",
         );
-        if (ok) setReview(undefined);
-        else throw new Error("Approval was not committed.");
+        if (!ok) throw new Error("Connection update was not committed.");
       },
     });
   };
-  const tools =
-    configuration?.connections.flatMap((connection) =>
-      connection.approvals.map((tool) => ({
-        ...tool,
-        serverId: connection.serverId,
-        enabled: connection.enabled,
-      })),
-    ) ?? [];
+  const connection =
+    configuration?.connections.find((row) => row.serverId === activeServer) ??
+    configuration?.connections[0];
+  const tools = connection?.approvals ?? [];
   return (
     <main id="main-content" className="assistant-web-runtime-sections">
       {modalContext}
+      {messageContext}
       {error && !editor && (
         <Alert
           role="alert"
@@ -230,162 +230,175 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
           title="当前为临时开发存储，重启后不保留修改。生产部署请配置平台数据库。"
         />
       )}
-      <ProCard
-        title="MCP 连接"
-        extra={
-          <Space wrap>
+      <div className="mcp-management-layout">
+        <ProCard
+          title="MCP 列表"
+          className="mcp-directory"
+          extra={
             <Button
+              aria-label="刷新 MCP 配置"
               icon={<ReloadOutlined />}
               disabled={!!working}
-              onClick={() => setRevision((n) => n + 1)}
-            >
-              刷新
-            </Button>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              disabled={!configuration || !!working}
-              onClick={() => edit()}
-            >
-              新增连接
-            </Button>
-          </Space>
-        }
-      >
-        <Typography.Paragraph type="secondary">
-          先保存连接，再测试并选择允许使用的工具。接入状态是最近一次运行观察结果，测试连接不会执行任何业务操作。
-        </Typography.Paragraph>
-        <Table<McpConnectionDto>
-          rowKey="serverId"
-          loading={!configuration && !error}
-          dataSource={configuration?.connections ?? []}
-          pagination={TABLE_PAGINATION}
-          scroll={{ x: 1100 }}
-          locale={{ emptyText: <Empty description="尚未配置 MCP，新增连接以接入业务能力" /> }}
-          columns={[
-            {
-              title: "连接",
-              key: "connection",
-              render: (_, row) => (
-                <div>
-                  <Typography.Text strong>{row.name}</Typography.Text>
-                  <div>
-                    <Typography.Text type="secondary">{row.serverId}</Typography.Text>
-                  </div>
-                  <div style={{ maxWidth: 360, overflowWrap: "anywhere" }}>{row.endpoint}</div>
-                </div>
-              ),
-            },
-            {
-              title: "认证方式",
-              dataIndex: "authentication",
-              render: (value: string) =>
-                ({
-                  "current-user": "当前用户",
-                  bearer: "服务凭证",
-                  none: "公开服务",
-                  "local-delegation": "本地委托",
-                })[value] ?? value,
-            },
-            {
-              title: "启用状态",
-              dataIndex: "enabled",
-              render: (value: boolean) => (
-                <Tag color={value ? "blue" : "default"}>{value ? "已启用" : "已停用"}</Tag>
-              ),
-            },
-            { title: "接入状态", dataIndex: "status", render: connectionStatus },
-            { title: "批准工具", key: "tools", render: (_, row) => row.approvals.length },
-            {
-              title: "操作",
-              key: "actions",
-              render: (_, row) => (
-                <Space wrap>
+              onClick={() => {
+                setRevision((n) => n + 1);
+              }}
+            />
+          }
+        >
+          <Button
+            block
+            type="primary"
+            icon={<PlusOutlined />}
+            disabled={!configuration || !!working}
+            onClick={() => edit()}
+            style={{ marginBottom: 16 }}
+          >
+            新增连接
+          </Button>
+          {configuration?.connections.length ? (
+            <List
+              className="mcp-connection-list"
+              aria-label="MCP 服务列表"
+              split={false}
+              dataSource={configuration.connections}
+              renderItem={(row) => (
+                <List.Item
+                  key={row.serverId}
+                  className={
+                    row.serverId === connection?.serverId
+                      ? "mcp-list-row is-selected"
+                      : "mcp-list-row"
+                  }
+                >
                   <Button
-                    size="small"
-                    aria-label={`编辑 ${row.serverId}`}
+                    type="text"
+                    className="mcp-connection-item"
+                    aria-pressed={row.serverId === connection?.serverId}
                     disabled={!!working}
-                    onClick={() => edit(row)}
+                    onClick={() => {
+                      setActiveServer(row.serverId);
+                      setError(undefined);
+                      setNotice(undefined);
+                    }}
                   >
-                    编辑
+                    {row.name}
                   </Button>
-                  <Button
-                    size="small"
-                    aria-label={`测试连接与工具审批 ${row.serverId}`}
-                    loading={working === `test:${row.serverId}`}
+                  <Dropdown
+                    trigger={["click"]}
                     disabled={!!working}
-                    onClick={() => void test(row)}
-                  >
-                    测试 / 工具审批
-                  </Button>
-                  <Popconfirm
-                    title={row.enabled ? "停用此连接？" : "启用此连接？"}
-                    description="新请求将使用变更后的工具配置，旧审批可能需要重新发起。"
-                    okText="确定"
-                    cancelText="取消"
-                    onConfirm={() => {
-                      if (configuration)
-                        void update(
-                          `state:${row.serverId}`,
-                          () =>
-                            transport.setMcpConnectionEnabled(
-                              row.serverId,
-                              configuration.revision,
-                              !row.enabled,
-                            ),
-                          row.enabled ? "连接已停用。" : "连接已启用。",
-                        );
+                    menu={{
+                      items: [
+                        {
+                          key: "state",
+                          label: row.enabled ? "停用连接" : "启用连接",
+                          disabled: !row.enabled && !row.approvals.length && !row.skillApproval,
+                        },
+                        { type: "divider" },
+                        { key: "remove", label: "删除连接", danger: true },
+                      ],
+                      onClick: ({ key }) => connectionAction(row, key),
                     }}
                   >
                     <Button
-                      size="small"
-                      disabled={!!working || (!row.enabled && row.approvals.length === 0)}
-                    >
-                      {row.enabled ? "停用" : "启用"}
-                    </Button>
-                  </Popconfirm>
-                  <Popconfirm
-                    title="移除此 MCP 连接？"
-                    description="仅移除平台接入配置，不删除 MCP 服务或业务数据。可通过新增连接重新接入。"
-                    okText="移除"
-                    cancelText="取消"
-                    onConfirm={() => {
-                      if (configuration)
-                        void update(
-                          `remove:${row.serverId}`,
-                          () => transport.removeMcpConnection(row.serverId, configuration.revision),
-                          "连接已移除，业务数据未改变。",
-                        );
-                    }}
+                      type="text"
+                      icon={<MoreOutlined />}
+                      aria-label={`更多操作 ${row.name}`}
+                      disabled={!!working}
+                    />
+                  </Dropdown>
+                </List.Item>
+              )}
+            />
+          ) : (
+            <Empty description={configuration ? "暂无 MCP 连接" : "正在读取配置"} />
+          )}
+        </ProCard>
+        <ProCard>
+          {connection && configuration ? (
+            <>
+              <div className="mcp-connection-heading">
+                <div>
+                  <Typography.Title level={4} style={{ marginTop: 0, marginBottom: 8 }}>
+                    {connection.name}
+                  </Typography.Title>
+                  <Space wrap>
+                    {connection.name !== connection.serverId && <Tag>{connection.serverId}</Tag>}
+                    {connectionStatus(connection.status)}
+                    <Tag color={connection.enabled ? "blue" : "default"}>
+                      {connection.enabled ? "已启用" : "已停用"}
+                    </Tag>
+                  </Space>
+                  <Typography.Paragraph
+                    type="secondary"
+                    className="mcp-connection-endpoint"
+                    style={{ marginTop: 8, marginBottom: 0 }}
                   >
-                    <Button size="small" danger disabled={!!working}>
-                      移除
-                    </Button>
-                  </Popconfirm>
+                    {connection.endpoint} ·{" "}
+                    {authenticationLabels[connection.authentication] ?? connection.authentication}
+                  </Typography.Paragraph>
+                </div>
+                <Space wrap>
+                  <Button disabled={!!working} onClick={() => edit(connection)}>
+                    编辑连接
+                  </Button>
+                  <Button
+                    color="orange"
+                    variant="solid"
+                    loading={working === `test:${connection.serverId}`}
+                    disabled={!!working}
+                    onClick={() => void test(connection)}
+                  >
+                    测试连接
+                  </Button>
                 </Space>
-              ),
-            },
-          ]}
-        />
-      </ProCard>
-      <ProCard title={`已批准工具 · ${tools.length}`}>
-        <Table
-          dataSource={tools}
-          rowKey={(row) => `${row.serverId}:${row.toolName}`}
-          pagination={TABLE_PAGINATION}
-          scroll={{ x: 700 }}
-          columns={[
-            { title: "工具名称", dataIndex: "toolName" },
-            { title: "MCP Server", dataIndex: "serverId" },
-            { title: "操作风险", dataIndex: "riskLevel", render: riskTag },
-            {
-              title: "连接状态",
-              dataIndex: "enabled",
-              render: (enabled: boolean) => (enabled ? "已启用" : "已停用"),
-            },
-          ]}
-        />
-      </ProCard>
+              </div>
+              <Tabs
+                key={connection.serverId}
+                items={[
+                  {
+                    key: "tools",
+                    label: `工具 · ${tools.length}`,
+                    children: (
+                      <McpToolsPanel
+                        key={`${connection.serverId}:${configuration.revision}:${revision}`}
+                        connection={connection}
+                        revision={configuration.revision}
+                        transport={transport}
+                        onChange={(value) => {
+                          setConfiguration((previous) =>
+                            !previous || value.revision >= previous.revision ? value : previous,
+                          );
+                          setNotice("工具批准已更新，新 Run 将使用当前配置。");
+                        }}
+                      />
+                    ),
+                  },
+                  {
+                    key: "skills",
+                    label: "Skills",
+                    children: (
+                      <McpSkillsPanel
+                        key={`${connection.serverId}:${configuration.revision}:${revision}`}
+                        connection={connection}
+                        revision={configuration.revision}
+                        transport={transport}
+                        onChange={(value) => {
+                          setConfiguration((previous) =>
+                            !previous || value.revision >= previous.revision ? value : previous,
+                          );
+                          setNotice("Skill 批准已更新，新 Run 将使用当前配置。");
+                        }}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </>
+          ) : (
+            <Empty description="从左侧新增或选择一个 MCP，分别管理工具和 Skills" />
+          )}
+        </ProCard>
+      </div>
       <Modal
         title={editor?.row ? "编辑 MCP 连接" : "新增 MCP 连接"}
         open={!!editor}
@@ -414,7 +427,10 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                 ),
               "连接已保存。新增或更换目标后，请测试并审批工具。",
             ).then((ok) => {
-              if (ok) setEditor(undefined);
+              if (ok) {
+                setActiveServer(values.serverId);
+                setEditor(undefined);
+              }
             });
           }}
         >
@@ -460,85 +476,10 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             type="info"
             showIcon
             title="新连接不会自动启用"
-            description="保存后测试连接，检查工具及风险，再批准需要开放的工具。更换服务地址或认证配置会清空原工具批准并停用连接。"
+            description="保存后测试连接，检查工具及风险，再批准需要开放的工具。更换服务地址或认证配置会清空工具和 Skill 批准并停用连接。"
           />
         </Form>
       </Modal>
-      <Drawer
-        title={`工具审批 · ${review?.connection.name ?? ""}`}
-        open={!!review}
-        width={960}
-        onClose={() => {
-          if (!working) setReview(undefined);
-        }}
-        extra={
-          <Button
-            type="primary"
-            disabled={selected.length === 0 || !!working}
-            loading={working === "approval"}
-            onClick={approve}
-          >
-            批准所选并启用
-          </Button>
-        }
-      >
-        {review && (
-          <>
-            <Alert
-              type="success"
-              showIcon
-              title={`连接测试通过，发现 ${review.result.tools.length} 个工具`}
-              description="仅已批准且摘要匹配的工具会预先选中。新增工具需要你明确选择；测试不会执行任何业务操作。"
-              style={{ marginBottom: 16 }}
-            />
-            <Typography.Paragraph type="secondary">
-              {review.connection.endpoint} · 测试时间：
-              {new Date(review.result.testedAt).toLocaleString()} · 已选 {selected.length} 项
-            </Typography.Paragraph>
-            {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
-            <Table<McpDiscoveryDto["tools"][number]>
-              rowKey="toolName"
-              dataSource={review.result.tools}
-              pagination={TABLE_PAGINATION}
-              rowSelection={{
-                selectedRowKeys: selected,
-                onChange: (keys) => setSelected(keys.map(String)),
-              }}
-              scroll={{ x: 650 }}
-              expandable={{
-                expandedRowRender: (row) => (
-                  <div>
-                    <p style={{ overflowWrap: "anywhere" }}>Schema SHA-256：{row.schemaDigest}</p>
-                    <details>
-                      <summary>输入 Schema</summary>
-                      <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                        {JSON.stringify(row.inputSchema, null, 2)}
-                      </pre>
-                    </details>
-                    <details>
-                      <summary>输出 Schema</summary>
-                      <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                        {JSON.stringify(row.outputSchema, null, 2)}
-                      </pre>
-                    </details>
-                  </div>
-                ),
-              }}
-              columns={[
-                { title: "工具", dataIndex: "toolName" },
-                { title: "说明", dataIndex: "description", width: 280 },
-                { title: "操作风险", dataIndex: "riskLevel", render: riskTag },
-                {
-                  title: "当前批准",
-                  dataIndex: "approved",
-                  render: (approved: boolean) =>
-                    approved ? <Tag color="green">摘要匹配</Tag> : <Tag>未批准 / 已变化</Tag>,
-                },
-              ]}
-            />
-          </>
-        )}
-      </Drawer>
     </main>
   );
 }

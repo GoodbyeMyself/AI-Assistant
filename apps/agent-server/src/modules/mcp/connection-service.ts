@@ -1,11 +1,17 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { VerifiedPrincipal } from "@assistant/context";
-import type { McpConfigurationDto, McpDiscoveryDto } from "@assistant/contracts";
+import type {
+  McpConfigurationDto,
+  McpDiscoveryDto,
+  McpSkillDiscoveryDto,
+  McpSkillReview,
+} from "@assistant/contracts";
 import type { McpToolCandidate } from "@assistant/mcp-client-runtime";
-import { createRestrictedMcpFetch } from "@assistant/mcp-client-runtime";
+import { createRestrictedMcpFetch, parseMcpSkillApprovals } from "@assistant/mcp-client-runtime";
 import {
   discoverHttpMcpConnection,
+  discoverHttpMcpSkills,
   readHttpMcpDeploymentConfig,
   type HttpMcpConfiguration,
   type HttpMcpServer,
@@ -97,6 +103,16 @@ export class McpConnectionService {
   >();
   private readonly testing = new Set<string>();
   private readonly testedAt = new Map<string, number>();
+  private readonly skillDiscoveries = new Map<
+    string,
+    {
+      owner: string;
+      serverId: string;
+      fingerprint: string;
+      expiresAt: number;
+      review: McpSkillReview;
+    }
+  >();
   private readonly deploymentProfiles: McpAuthProfile[];
   statusProvider: () => readonly Record<string, unknown>[] = () => [];
   constructor(
@@ -107,6 +123,9 @@ export class McpConnectionService {
       config: HttpMcpConfiguration,
     ) => Promise<readonly McpToolCandidate[]> = discoverHttpMcpConnection,
     private readonly now: () => number = Date.now,
+    private readonly discoverSkills: (
+      config: HttpMcpConfiguration,
+    ) => Promise<McpSkillReview> = discoverHttpMcpSkills,
   ) {
     this.deploymentProfiles = z
       .array(profileSchema)
@@ -156,6 +175,26 @@ export class McpConnectionService {
       });
       return { revision: 0, profiles, connections };
     });
+    // Existing environment approvals remain a bootstrap source until this registry is saved.
+    // Explicit null persists a revocation and must never fall back to the environment.
+    const legacySkills = this.state.connections.some(
+      (entry) => entry.config.skillApproval === undefined,
+    )
+      ? parseMcpSkillApprovals(this.environment["MCP_SKILL_APPROVALS"])
+      : [];
+    for (const entry of this.state.connections) {
+      if (entry.config.skillApproval !== undefined) continue;
+      const legacy = legacySkills.find(
+        (item) =>
+          item.serverId === entry.config.serverId && item.endpoint === entry.config.endpoint,
+      );
+      entry.config.skillApproval = legacy
+        ? {
+            catalogDigest: legacy.catalogDigest,
+            ...(legacy.skillNames ? { skillNames: [...legacy.skillNames] } : {}),
+          }
+        : null;
+    }
     // Invalid persisted data must never silently grant stale tools.
     this.runtimeConfiguration();
   }
@@ -246,6 +285,7 @@ export class McpConnectionService {
         authentication: "none",
         localDemoHttp: false,
         approvals: config.approvals,
+        skillApproval: config.skillApproval ?? null,
       };
     }
     const profile = this.profiles().find((p) => p.id === profileId);
@@ -260,6 +300,7 @@ export class McpConnectionService {
       allowedHosts: [url.host],
       enabled: config.enabled,
       approvals: config.approvals,
+      skillApproval: config.skillApproval ?? null,
       authentication,
       localDemoHttp,
       ...(bearerTokenEnv === undefined ? {} : { bearerTokenEnv }),
@@ -306,6 +347,14 @@ export class McpConnectionService {
         authentication: this.effective(config, authProfileId).authentication,
         enabled: config.enabled,
         approvals: structuredClone(config.approvals),
+        skillApproval: config.skillApproval
+          ? {
+              catalogDigest: config.skillApproval.catalogDigest,
+              ...(config.skillApproval.skillNames === undefined
+                ? {}
+                : { skillNames: [...config.skillApproval.skillNames] }),
+            }
+          : null,
         status: observedStatus(config.serverId, config.enabled),
       })),
     };
@@ -341,6 +390,8 @@ export class McpConnectionService {
     this.state = next;
     for (const [key, value] of this.discoveries)
       if (value.serverId === id || value.expiresAt <= this.now()) this.discoveries.delete(key);
+    for (const [key, value] of this.skillDiscoveries)
+      if (value.serverId === id || value.expiresAt <= this.now()) this.skillDiscoveries.delete(key);
     return this.list(principal);
   }
   async save(input: unknown, principal: VerifiedPrincipal, existingId?: string) {
@@ -362,6 +413,7 @@ export class McpConnectionService {
         allowedHosts: [],
         enabled: sameTarget ? old.config.enabled : false,
         approvals: sameTarget ? old.config.approvals : [],
+        skillApproval: sameTarget ? (old.config.skillApproval ?? null) : null,
         authentication: "none",
         localDemoHttp: false,
       },
@@ -387,8 +439,8 @@ export class McpConnectionService {
     this.entry(id);
     const next = structuredClone(this.state);
     const entry = next.connections.find((c) => c.config.serverId === id)!;
-    if (value.enabled && entry.config.approvals.length === 0)
-      throw invalid("请先测试连接并批准工具。");
+    if (value.enabled && entry.config.approvals.length === 0 && !entry.config.skillApproval)
+      throw invalid("请先发现并批准工具或 Skills。");
     entry.config.enabled = value.enabled;
     return this.commit(
       next,
@@ -464,6 +516,154 @@ export class McpConnectionService {
     } finally {
       this.testing.delete(id);
     }
+  }
+  private skillConfiguration(id: string): HttpMcpConfiguration {
+    const entry = this.entry(id);
+    const config = this.effective({ ...entry.config, enabled: true }, entry.authProfileId);
+    if (config.authentication !== "current-user")
+      throw invalid("Skills 目前仅支持当前用户认证的 MCP 连接。");
+    return readHttpMcpDeploymentConfig({
+      ...this.environment,
+      MCP_HTTP_SERVERS: JSON.stringify([config]),
+    })!;
+  }
+  private blockedSkills(review: McpSkillReview, config: HttpMcpServer) {
+    return review.skills
+      .filter((skill) =>
+        skill.tools.some(
+          (name) =>
+            !config.approvals.some((tool) => tool.toolName === name && tool.riskLevel === "read"),
+        ),
+      )
+      .map((skill) => skill.name);
+  }
+  async testSkills(
+    id: string,
+    input: unknown,
+    principal: VerifiedPrincipal,
+  ): Promise<McpSkillDiscoveryDto> {
+    this.admin(principal);
+    const value = this.parse(z.object({ revision: revisionSchema }).strict(), input);
+    this.version(value.revision);
+    const entry = this.entry(id);
+    const key = `skills:${id}`;
+    if (this.testing.has(key) || this.now() - (this.testedAt.get(key) ?? -Infinity) < 3000)
+      throw new ServiceError("RATE_LIMITED", "请稍后再发现 Skills。", 429);
+    this.testing.add(key);
+    this.testedAt.set(key, this.now());
+    try {
+      const review = await this.discoverSkills(this.skillConfiguration(id));
+      this.version(value.revision);
+      this.admin(principal);
+      for (const [cachedId, cached] of this.skillDiscoveries)
+        if (cached.serverId === id || cached.expiresAt <= this.now())
+          this.skillDiscoveries.delete(cachedId);
+      const discoveryId = randomUUID();
+      this.skillDiscoveries.set(discoveryId, {
+        owner: `${principal.tenantId}:${principal.id}`,
+        serverId: id,
+        fingerprint: hash(entry),
+        expiresAt: this.now() + 600000,
+        review,
+      });
+      const approval = entry.config.skillApproval;
+      return {
+        ...review,
+        discoveryId,
+        revision: this.state.revision,
+        testedAt: new Date(this.now()).toISOString(),
+        approvedNames:
+          approval?.catalogDigest === review.catalogDigest
+            ? review.skills
+                .filter((skill) => !approval.skillNames || approval.skillNames.includes(skill.name))
+                .map((skill) => skill.name)
+            : [],
+        blockedNames: this.blockedSkills(review, entry.config),
+      };
+    } catch (error) {
+      if (error instanceof ServiceError) throw error;
+      throw new ServiceError(
+        "MCP_SKILL_DISCOVERY_FAILED",
+        "Skill 发现失败，请检查资源发布、文档格式及工具契约。",
+        502,
+      );
+    } finally {
+      this.testing.delete(key);
+    }
+  }
+  async approveSkills(id: string, input: unknown, principal: VerifiedPrincipal) {
+    this.admin(principal);
+    const value = this.parse(
+      z
+        .object({
+          revision: revisionSchema,
+          discoveryId: z.string().uuid(),
+          skillNames: z
+            .array(
+              z
+                .string()
+                .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+                .max(64),
+            )
+            .min(1)
+            .max(32),
+        })
+        .strict(),
+      input,
+    );
+    this.version(value.revision);
+    const entry = this.entry(id);
+    const cached = this.skillDiscoveries.get(value.discoveryId);
+    if (
+      !cached ||
+      cached.owner !== `${principal.tenantId}:${principal.id}` ||
+      cached.serverId !== id ||
+      cached.fingerprint !== hash(entry) ||
+      cached.expiresAt <= this.now()
+    )
+      throw invalid("Skill 发现结果已失效，请重新发现。");
+    const names = new Set(value.skillNames);
+    const blocked = new Set(this.blockedSkills(cached.review, entry.config));
+    if (
+      names.size !== value.skillNames.length ||
+      value.skillNames.some(
+        (name) => blocked.has(name) || !cached.review.skills.some((skill) => skill.name === name),
+      )
+    )
+      throw invalid("只能批准本次发现且只读工具依赖已批准的 Skills。");
+    // Re-read before committing: approval must bind exactly the documents the administrator reviewed.
+    let fresh: McpSkillReview;
+    try {
+      fresh = await this.discoverSkills(this.skillConfiguration(id));
+    } catch {
+      throw new ServiceError(
+        "MCP_SKILL_DISCOVERY_FAILED",
+        "无法重新核验 Skill 内容，请重新发现后审批。",
+        502,
+      );
+    }
+    this.version(value.revision);
+    this.admin(principal);
+    if (cached.expiresAt <= this.now() || hash(fresh) !== hash(cached.review))
+      throw invalid("Skill 内容已变化，请重新发现并审核。");
+    const next = structuredClone(this.state);
+    const target = next.connections.find((connection) => connection.config.serverId === id)!;
+    target.config.skillApproval = {
+      catalogDigest: fresh.catalogDigest,
+      skillNames: [...names].sort(),
+    };
+    target.config.enabled = true;
+    return this.commit(next, principal, "mcp.skills.approved", id);
+  }
+  async revokeSkills(id: string, input: unknown, principal: VerifiedPrincipal) {
+    this.admin(principal);
+    const value = this.parse(z.object({ revision: revisionSchema }).strict(), input);
+    this.version(value.revision);
+    this.entry(id);
+    const next = structuredClone(this.state);
+    next.connections.find((connection) => connection.config.serverId === id)!.config.skillApproval =
+      null;
+    return this.commit(next, principal, "mcp.skills.revoked", id);
   }
   async approve(id: string, input: unknown, principal: VerifiedPrincipal) {
     this.admin(principal);

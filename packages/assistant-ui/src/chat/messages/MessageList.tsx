@@ -10,7 +10,7 @@ import { useCopyToClipboard } from "../../hooks/use-copy-to-clipboard.js";
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
 import { MessageAttachments } from "./MessageAttachments.js";
 import { useAnswerPresentation } from "./useAnswerPresentation.js";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 
 import { EvidencePanel } from "../../evidence/EvidencePanel.js";
 import { ExecutionTimeline } from "../../execution/ExecutionTimeline.js";
@@ -172,15 +172,34 @@ export function MessageList({
   const listRef = useRef<ComponentRef<typeof Bubble.List>>(null);
   const followBottom = useRef(true);
   const hasMessages = messages.length > 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = listRef.current?.nativeElement;
     if (!root) return;
     const inner = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
+    const content = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-content");
     const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
+    const scrollPositions = new Map<HTMLElement, number>();
+    let frame: number | undefined;
+    const scheduleScroll = () => {
+      if (!followBottom.current || frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        if (!followBottom.current) return;
+        for (const element of [inner, outer]) {
+          if (!element) continue;
+          element.scrollTop = element.scrollHeight;
+          scrollPositions.set(element, element.scrollTop);
+        }
+      });
+    };
     const onScroll = (event: Event) => {
       const element = event.currentTarget as HTMLElement;
+      const previousTop = scrollPositions.get(element) ?? element.scrollTop;
+      scrollPositions.set(element, element.scrollTop);
       if (element.scrollHeight <= element.clientHeight) return;
-      followBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
+      if (element.scrollTop < previousTop) followBottom.current = false;
+      else if (element.scrollHeight - element.scrollTop - element.clientHeight < 48)
+        followBottom.current = true;
     };
     const onDisclosure = (event: Event) => {
       if (event.target instanceof Element && event.target.closest(".assistant-execution button")) {
@@ -188,27 +207,27 @@ export function MessageList({
       }
     };
     followBottom.current = true;
+    // The answer's typewriter keeps changing child layout after messages stop updating.
+    // Observe the growing content, not only the fixed-height scroll viewport.
+    const observer = new ResizeObserver(scheduleScroll);
+    for (const element of [content, root, outer]) {
+      if (element) observer.observe(element);
+    }
+    for (const element of [inner, outer]) {
+      if (element) scrollPositions.set(element, element.scrollTop);
+    }
     inner?.addEventListener("scroll", onScroll, { passive: true });
     outer?.addEventListener("scroll", onScroll, { passive: true });
     root.addEventListener("click", onDisclosure, true);
+    scheduleScroll();
     return () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
       inner?.removeEventListener("scroll", onScroll);
       outer?.removeEventListener("scroll", onScroll);
       root.removeEventListener("click", onDisclosure, true);
     };
   }, [hasMessages]);
-  useLayoutEffect(() => {
-    const root = listRef.current?.nativeElement;
-    if (!root || !followBottom.current) return;
-    const frame = requestAnimationFrame(() => {
-      if (!followBottom.current) return;
-      const inner = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
-      const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
-      if (inner) inner.scrollTop = inner.scrollHeight;
-      if (outer) outer.scrollTop = outer.scrollHeight;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [messages]);
   if (
     messages.length === 0 &&
     prompts !== undefined &&

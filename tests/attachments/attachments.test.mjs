@@ -266,13 +266,16 @@ test("real PDF extracts page text; blank PDF is rejected without claiming OCR", 
       .join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
     return output;
   }
-  const file = await f.upload("sample.pdf", pdf(true));
-  assert.equal(file.status, "ready", file.error);
-  assert.match(
-    (await f.attachments.sections(f.session.id, file.id, principal))[0].text,
-    /Document sample/,
-  );
-  assert.equal((await f.upload("blank.pdf", pdf(false))).status, "failed");
+  // Repeated worker creation/exit exercises successful and rejected PDF cleanup.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const file = await f.upload(`sample-${attempt}.pdf`, pdf(true));
+    assert.equal(file.status, "ready", file.error);
+    assert.match(
+      (await f.attachments.sections(f.session.id, file.id, principal))[0].text,
+      /Document sample/,
+    );
+    assert.equal((await f.upload(`blank-${attempt}.pdf`, pdf(false))).status, "failed");
+  }
 });
 
 test("real Node HTTP streams a file larger than JSON limit through authenticated transport", async (t) => {

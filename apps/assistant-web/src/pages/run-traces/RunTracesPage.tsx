@@ -5,6 +5,7 @@ import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
   Alert,
   Button,
+  Card,
   Descriptions,
   Drawer,
   Empty,
@@ -263,6 +264,12 @@ export function RunTracesPage({
         </ProCard>
         <Drawer
           title="运行详情"
+          classNames={{ body: "run-traces-detail" }}
+          extra={
+            <Button onClick={() => setRefresh((n) => n + 1)} loading={detailLoading}>
+              刷新运行状态
+            </Button>
+          }
           open={!!selected}
           onClose={() => {
             generation.current++;
@@ -273,31 +280,55 @@ export function RunTracesPage({
           destroyOnHidden
         >
           {selected ? (
-            <>
+            <Card size="small" title="导出与运维">
               <Link to={`/trace-operations?runId=${encodeURIComponent(selected)}`}>
                 性能、告警与托管归档
               </Link>
               <TraceGovernancePanel transport={transport} runId={selected} />
-            </>
+            </Card>
           ) : null}
           {detailError ? <Alert type="error" showIcon title={detailError} /> : null}
-          <Button onClick={() => setRefresh((n) => n + 1)} loading={detailLoading}>
-            刷新运行状态
-          </Button>
           {detail ? (
             <>
-              <Descriptions
-                column={1}
-                size="small"
-                className="run-traces-summary"
-                items={[
-                  { key: "run", label: "运行", children: detail.run.id },
-                  { key: "session", label: "会话", children: detail.run.sessionId },
-                  { key: "status", label: "状态", children: labels[detail.run.status] },
-                  { key: "context", label: "Context 快照", children: detail.run.contextSnapshotId },
-                  { key: "resume", label: "原运行", children: detail.run.resumedFromRunId ?? "—" },
-                ]}
-              />
+              <Card size="small" title="运行概览">
+                <Descriptions
+                  bordered
+                  column={1}
+                  size="small"
+                  className="run-traces-summary"
+                  items={[
+                    { key: "run", label: "运行", children: detail.run.id },
+                    { key: "session", label: "会话", children: detail.run.sessionId },
+                    {
+                      key: "status",
+                      label: "状态",
+                      children: (
+                        <Tag
+                          color={
+                            detail.run.status === "failed"
+                              ? "red"
+                              : detail.run.status === "completed"
+                                ? "green"
+                                : "blue"
+                          }
+                        >
+                          {labels[detail.run.status]}
+                        </Tag>
+                      ),
+                    },
+                    {
+                      key: "context",
+                      label: "Context 快照",
+                      children: detail.run.contextSnapshotId,
+                    },
+                    {
+                      key: "resume",
+                      label: "原运行",
+                      children: detail.run.resumedFromRunId ?? "—",
+                    },
+                  ]}
+                />
+              </Card>
               <Alert
                 type="info"
                 showIcon

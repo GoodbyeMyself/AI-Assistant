@@ -2,6 +2,7 @@ import type {
   McpConfigurationDto,
   McpConnectionInput,
   McpDiscoveryDto,
+  McpSkillDiscoveryDto,
 } from "@assistant/contracts";
 
 import type { HttpClient } from "../client/http-client.js";
@@ -28,6 +29,30 @@ export function createMcpClient(http: HttpClient) {
     testMcpConnection(serverId: string, revision: number): Promise<McpDiscoveryDto> {
       return http.request(`/mcp/connections/${encodeURIComponent(serverId)}/test`, {
         method: "POST",
+        body: JSON.stringify({ revision }),
+      });
+    },
+
+    testMcpSkills(serverId: string, revision: number): Promise<McpSkillDiscoveryDto> {
+      return http.request(`/mcp/connections/${encodeURIComponent(serverId)}/skills-test`, {
+        method: "POST",
+        body: JSON.stringify({ revision }),
+      });
+    },
+    approveMcpSkills(
+      serverId: string,
+      revision: number,
+      discoveryId: string,
+      skillNames: string[],
+    ): Promise<McpConfigurationDto> {
+      return http.request(`/mcp/connections/${encodeURIComponent(serverId)}/skills-approval`, {
+        method: "POST",
+        body: JSON.stringify({ revision, discoveryId, skillNames }),
+      });
+    },
+    revokeMcpSkills(serverId: string, revision: number): Promise<McpConfigurationDto> {
+      return http.request(`/mcp/connections/${encodeURIComponent(serverId)}/skills-approval`, {
+        method: "DELETE",
         body: JSON.stringify({ revision }),
       });
     },

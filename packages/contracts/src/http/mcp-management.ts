@@ -28,6 +28,25 @@ export interface McpConnectionDto {
   enabled: boolean;
   status: string;
   approvals: McpApprovalDto[];
+  skillApproval?: { catalogDigest: string; skillNames?: string[] } | null;
+}
+
+export interface McpSkillReview {
+  catalogDigest: string;
+  skills: {
+    name: string;
+    description: string;
+    tools: string[];
+    files: { path: string; digest: string; text: string }[];
+  }[];
+}
+
+export interface McpSkillDiscoveryDto extends McpSkillReview {
+  discoveryId: string;
+  revision: number;
+  testedAt: string;
+  approvedNames: string[];
+  blockedNames: string[];
 }
 
 export interface McpConfigurationDto {

@@ -5,6 +5,7 @@ import type {
   McpConfigurationDto,
   McpConnectionInput,
   McpDiscoveryDto,
+  McpSkillDiscoveryDto,
   ModelDto,
   ModelInput,
   ModelConfigurationDto,
@@ -191,6 +192,21 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 
   testMcpConnection(serverId: string, revision: number): Promise<McpDiscoveryDto> {
     return this.#mcp.testMcpConnection(serverId, revision);
+  }
+
+  testMcpSkills(serverId: string, revision: number): Promise<McpSkillDiscoveryDto> {
+    return this.#mcp.testMcpSkills(serverId, revision);
+  }
+  approveMcpSkills(
+    serverId: string,
+    revision: number,
+    discoveryId: string,
+    skillNames: string[],
+  ): Promise<McpConfigurationDto> {
+    return this.#mcp.approveMcpSkills(serverId, revision, discoveryId, skillNames);
+  }
+  revokeMcpSkills(serverId: string, revision: number): Promise<McpConfigurationDto> {
+    return this.#mcp.revokeMcpSkills(serverId, revision);
   }
 
   approveMcpTools(

@@ -49,7 +49,7 @@ export function ExecutionTimeline({
             {view.runDetail && !historyNote ? (
               <p className="assistant-execution-detail">{view.runDetail}</p>
             ) : null}
-            {view.activity.length > 0 ? (
+            {!view.running && view.activity.length > 0 ? (
               <div className="assistant-execution-note-card" role="note">
                 <span className="assistant-execution-note-label">
                   {historyNote ? "历史记录" : "执行记录"}
