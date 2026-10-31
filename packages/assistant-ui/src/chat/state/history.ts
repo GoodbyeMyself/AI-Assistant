@@ -2,6 +2,11 @@ import type { MessageDto } from "@assistant/assistant-transport";
 import { initialAgUiProjectionState, projectAssistantEventToAgUi } from "@assistant/contracts";
 import { chatReducer, initialChatState } from "./store.js";
 import type { ChatMessage, ChatState } from "./types.js";
+import { linkExecutionContinuations } from "./continuations.js";
+
+export function restoreHistoryMessages(messages: readonly MessageDto[]): ChatMessage[] {
+  return linkExecutionContinuations(messages.map(restoreHistoryMessage));
+}
 
 export function restoreHistoryMessage(message: MessageDto): ChatMessage {
   const base: ChatMessage = {
@@ -16,6 +21,7 @@ export function restoreHistoryMessage(message: MessageDto): ChatMessage {
     attachments: [...(message.attachments ?? [])],
     sessionId: message.sessionId,
     runId: message.runId,
+    ...(message.resumedFromRunId ? { resumedFromRunId: message.resumedFromRunId } : {}),
   };
   if (message.role !== "assistant") return base;
   let state: ChatState = { ...initialChatState, messages: [base] };

@@ -3,6 +3,21 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/index.js";
+import { restoreMessageHistory } from "../../apps/agent-server/dist/modules/session/history/restore.js";
+
+test("history exposes only explicit same-session and same-tenant resume lineage", () => {
+  const parent = { id: "parent", sessionId: "session", tenantId: "tenant", status: "interrupted", createdAt: "2026-10-31T00:00:00Z" };
+  const child = { ...parent, id: "child", status: "completed", resumedFromRunId: "parent" };
+  const message = { id: "message", runId: "child", sessionId: "session", role: "assistant", content: "", evidenceRefs: [], createdAt: parent.createdAt };
+  assert.equal(restoreMessageHistory([message], [parent, child], []).find((item) => item.id === "message").resumedFromRunId, "parent");
+  for (const mismatch of [{ sessionId: "other" }, { tenantId: "other" }]) {
+    const output = restoreMessageHistory([message], [{ ...parent, ...mismatch }, child], []).find((item) => item.id === "message");
+    assert.equal(output.resumedFromRunId, undefined);
+  }
+  const standalone = { ...child }; delete standalone.resumedFromRunId;
+  const output = restoreMessageHistory([{ ...message, resumedFromRunId: "forged-parent" }], [parent, standalone], []).find((item) => item.id === "message");
+  assert.equal(output.resumedFromRunId, undefined);
+});
 
 for (const backend of ["memory", "postgres"]) {
   test(

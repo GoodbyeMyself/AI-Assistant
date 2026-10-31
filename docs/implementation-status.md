@@ -1456,3 +1456,117 @@ Static diff checks passed. No pnpm, runtime tests, UI build, browser visual acce
 ### Standalone Web identity gate deployed (2026-10-31)
 
 User confirmed updated packaging completed. Verified the Web bundle contains IdentityGate and its scoped CSS; release packedAt 2026-10-30T23:49:53.497Z. Built assistant-web:local, preserved the prior image as assistant-web:before-identity-gate, and recreated only assistant-web using the existing macOS Compose configuration. GET http://127.0.0.1:8080/assistant returned 200; published JavaScript and CSS SHA-256 match the local release files. No pnpm commands were executed by Codex. Browser desktop/mobile layout and interactive login/retry remain user visual acceptance items; authentication behavior and backend services were not changed in this deployment.
+
+### Local deployment update (2026-10-31; Embed package blocked)
+
+User requested platform and MCP deployment updates. Both repositories were clean. Platform release packedAt 2026-10-31T04:10:17.577Z; server dist and MCP dist/tools/skills match existing local build outputs. Built four Docker images without pnpm; deployed agent-server, assistant-web and Product A MCP. MCP build reused its existing image. No approved tools, Skills, roles, secrets or business services changed.
+
+Saved previous images with before-update-20261031-153031 tags and private configuration backups under deploy/backups/before-update-20261031-153031. Paused platform/MCP writes and backed up PostgreSQL plus attachments, trace archives and MCP receipt/audit volumes. No data volumes deleted.
+
+Detected invalid Embed package: index.html references main-B0UqhWHw.js/main-CUrRpYe_.css while packaged assets are main-D3lUouWX.js/main-Bsu2-P0K.css. Restored previous Embed image and recreated Embed. Both current frontends serve their entry assets successfully; Web JS/CSS hashes match release. Platform verify-local passes, platform/MCP health checks pass, anonymous platform sessions and MCP Resources return 401. Real user/model/Context/Evidence acceptance not performed.
+
+No pnpm commands executed. Current lint/typecheck/build/full test results remain unconfirmed for this release. User must regenerate platform bundle with pnpm pack:local before completing Embed update; full deployment gate remains pending. No architecture or permission change requiring ADR.
+
+### Embed deployment completed after repackaging (2026-10-31)
+
+User confirmed platform repackaging completed. Verified release packedAt 2026-10-31T07:33:06.885Z and all Embed HTML entry assets present. Built assistant-embed:local and recreated only assistant-embed via macOS Compose with --no-build --no-deps --wait. Previous rollback image remains available. Published index, three JS/CSS assets and assistant-loader.js match local release SHA-256; verify-local passes, platform/MCP remain running and backend/MCP health healthy. Earlier missing-resource blocker is resolved. No pnpm commands executed by Codex, no configuration/permission/Context/Evidence change. Full lint/typecheck/build/test results and authenticated browser/model acceptance remain unconfirmed; this verifies deployment and static resource availability only.
+
+### Standalone Web deployment corrected (2026-10-31)
+
+User reported standalone Web still showed old code after repackaging. Confirmed deployed HTML referenced index-BeJl7Zcw.js/index-CqTJ3Fq7.css while latest package referenced index-q9dRXKIG.js/index-luHsVzR1.css: previous follow-up updated only Embed. Saved prior Web image as assistant-web:before-web-refresh-20261031, built latest Web image and recreated only assistant-web. Published /assistant HTML and referenced JS/CSS now match latest local release byte/hash checks. No pnpm, role/configuration or backend change. Authenticated visual acceptance remains pending.
+
+### MCP Tools/Skills discovery deployment repair (2026-10-31)
+
+User reported Tools and Skills management discovery failures. Diagnosed two deployment issues: running server lacked discoverHttpMcpSkills export while latest bundle contained it; running platform and MCP discovery delegation secrets differed. Privately backed up both deployment environment files under deploy/backups/before-mcp-fix-20261031-153807 and tagged previous server/MCP images. Restored MCP delegation secret to existing platform value, recreated MCP, built latest platform server bundle and recreated backend. No business JWT, audit secret, tool/Skill approvals, roles or schemas changed. Restarted Web/Embed proxies to refresh backend address.
+
+Actual container verification using persisted connection and production discovery functions successfully discovered 22 Tools and metadata-task-diagnosis/platform-capabilities Skills. This uses discovery-only credentials and does not invoke business tools or validate real-user Run Skill loading. verify-local passed; both frontend proxy session endpoints reject anonymous requests with 401. Existing data volumes preserved; no pnpm executed. User must refresh/re-authenticate after backend credential-memory reset. No architecture/permission changes or new ADR. Full source gates and real-user acceptance remain unconfirmed.
+
+### Protection audit source configuration repaired (2026-10-31)
+
+User authorized repair of unavailable audit source. Actual container inspection confirmed matching product-a-mcp audience but mismatched platform/MCP audit shared secrets. Backed up private MCP environment to deploy/backups/audit-fix-20261031-172918/mcp.env.local, aligned MCP audit shared secret with existing platform audit secret and recreated only MCP using existing image. Audit secret remains separate from delegation secret. No roles, approval scope, schemas, platform configuration or stored audit records changed/deleted; no pnpm executed.
+
+Verified from platform container via persisted approved endpoint and restricted transport: signed audit query returned 200 with items; anonymous request returned 403. Diagnostic used explicit deployment-audit-health-check subject and future date filter to avoid reading historical business records; request creates its normal audit-access record. This is a deployment signature/transport/storage check, not actual-user UI acceptance. Platform verify-local passed. Existing receipts/audit volume preserved. No architecture or permission change requiring ADR; user should refresh processing records page for real-login acceptance.
+
+### MCP 查询工具候选筛选（2026-10-31，待用户验证）
+
+按用户要求实现查询工具先筛选再交模型。MCP Tool Factory 增加本地风险元数据，Agent Runtime 使用官方中间件，将超过 6 个的已批准只读工具按本轮问题的名称/说明关键词排序，向模型提供最多 6 个候选完整 Schema。platform_search_query_tools 提供换词、精确名称和空查询分页搜索，下一次模型调用切换候选；写/删除、平台工具和 Skills 文件读取保持原机制。
+
+无新业务词典、业务 Schema、权限或网络目标；索引仅在当前 Agent，当前请求已移除工具不被重新加入。搜索不执行业务、不生成 Evidence，计入既有预算。Context、配置/Schema/身份校验、写确认及 Evidence 再鉴权不变。详见 ADR-065 和 mcp-query-tool-selection.md。词法匹配可能不准，尚无真实耗时或 Token 改善证明。
+
+新增 tests/runtime-policy/query-tool-selection.test.mjs，覆盖工厂风险来源、中英文排序、候选上限、写/平台工具保留、分页、隔离、当前轮重置、上游过滤、名称冲突及官方 Deep Agents 模拟模型搜索后的完整 Schema 绑定；接入 pnpm test:runtime-policy 和现有全量测试。仅 JavaScript 语法、JSON 和 git diff 静态检查，不运行 pnpm、构建、类型检查、运行测试或真实模型/MCP。本次未部署；门禁及真实验收待用户执行，旧部署结果不覆盖本次改动。
+
+### MCP 意图路由与查询/写入/删除分组（2026-10-31，待用户验证）
+
+按用户进一步要求，将尚未部署的查询筛选初版补齐为当前步骤意图路由。新增 mcp-tool-routing.ts，替代初版 query-tool-selection.ts：初次仅提供分组摘要和路由/搜索入口；主模型通过 platform_route_mcp_tools 选择 query、write、destructive，再提供该组最多 6 个候选完整 Schema。查询搜索直接选择 query，其他组也可搜索分页。平台/Skills 文件读取工具保留，支持同轮“先查再改”，不靠简单关键词自动切换组。
+
+新增 wrapToolCall 前置约束，未路由或跨组调用直接返回错误，不触发业务；同组继续原权限/确认流程。路由不批准业务操作，新用户重置，成功路由回执按官方 Checkpoint 消息重建；失败或未完成调用不能激活组，无跨 Agent 可变路由状态。无新业务契约/权限、数据库迁移或实际批准变更，ADR-065 和说明文档已同步。
+
+已更新专项回归代码，包含三组隔离、中文/英文候选、失败/未完成回执、分页、跨组切换、越组执行阻断，以及官方 Deep Agents 模拟模型的 Schema 重绑定、Checkpoint 确认批准/拒绝恢复。仅静态语法/差异检查，未运行 pnpm、类型检查、构建或测试，未部署。路由增加模型调用，不宣称更快；真实意图准确率、Token/耗时、Context 与业务 Evidence 验收均待用户验证。
+
+### 意图路由 lint 重验通过（2026-10-31）
+
+用户提供 lint 的两处 require-await 报错后，将路由和搜索 Tool 的同步描述返回改为显式 Promise.resolve，保持接口与行为不变。用户随后确认 pnpm lint 通过，按用户反馈记录，Codex 未独立复跑。最新 typecheck、路由专项、全量测试、build 及 pack:local 尚未确认，不据此认定完整门禁通过；部署仍待新发行包。
+
+### 意图路由与工具分组部署完成（2026-10-31，真实模型验收待完成）
+
+用户确认打包完成并已授权部署。检查 release packedAt 2026-10-31T10:25:36.639Z，包含 McpIntentRouting、platform_route_mcp_tools 与 Promise.resolve 修复；发行包 agent-runtime、mcp-client-runtime 和 agent-server 的 JavaScript 与本地 dist 哈希一致，Web/Embed HTML 引用资源完整。构建并重建平台三个应用，MCP/业务服务保持原状；未运行任何 pnpm、未更改身份/密钥/批准或业务数据。
+
+旧平台镜像保留 before-intent-routing-20261031-182616 标签；配置及暂停后端写入窗口中的 PostgreSQL、附件、追踪归档备份保存于 deploy/backups/before-intent-routing-20261031-182616，数据备份附 SHA256SUMS。未删除卷或执行回放/清理。
+
+Compose wait 与 verify-local 通过，三个运行容器镜像匹配新构建。线上 Web/Embed HTML、JS/CSS 及 Loader 哈希匹配发行包，两端代理匿名 sessions 均 401。真实 MCP 发现返回 22 个工具及两个 Skills；现有批准工具为 22 个。使用这些真实定义做元数据路由装配检查，query 10 个（候选 6）、write 8 个（候选 6）、destructive 4 个（候选 4）；业务执行使用禁止调用的替身，未调用真实模型、业务查询或写入，因此不等同真实用户/模型路由验收或专项测试通过。
+
+lint 通过来自用户反馈，打包完成来自用户确认；未收到完整 typecheck/专项/全量测试结果，不宣称完整源码门禁通过。真实登录后需刷新认证并以新查询验证路由、候选与来源；先查再改及独立确认需在授权测试环境验收。
+
+### 路由上线后的普通查询回归及安全回退（2026-10-31）
+
+用户报告“现在我有几个数据源”被错误追问而未查询。核对对应 Run 的事件仅 run.started/message.delta/run.completed，无路由/搜索/业务工具记录；未发现服务启动错误。初次模型请求隐藏全部业务 Schema、依赖模型主动路由的设计与该回归吻合，不能据此推定 MCP 查询接口或原业务无数据。
+
+已保留问题后端镜像为 assistant-agent-server:query-routing-regression-20261031，并将后端回退至 before-intent-routing-20261031-182616 的镜像（4d1b9a8fbd86561320408e8e068fa25965d2c92bba4d79c3fc1e69c66c8857c0），重新创建后端、重启 Web/Embed 代理。健康/匿名拦截检查通过。新前端、MCP、业务系统、数据库和数据卷、所有权限/批准/密钥保持原状；未执行历史请求或写操作。真实用户需刷新重新认证并验证查询，未声称真实业务恢复已验收。
+
+源码修正：默认进入 query，按本轮用户消息直接提供只读候选；普通数量/列表/状态请求不要求额外选组。write/destructive 仍须显式路由成功，跨组拦截及原表单/独立确认不变。新用户重置和路由记录缺失回到只读组。新增“数量查询无需路由即可执行”模拟模型用例，更新原初次候选与失败回执断言及 ADR-065/说明。仅语法与差异检查，所有 pnpm、类型检查、专项/全量测试、构建、打包待用户执行；修正版未部署。
+
+### 工具确认阶段显示修正（2026-10-31，待验证/未部署）
+
+核对用户删除确认截图：对应服务端中断 resolved，恢复 Run completed，原阶段含 tool.started/approval.required/run.interrupted，后续含 tool.completed。不能据此把确认状态改回待确认，也不将 completed 等同删除业务成功；本次未读取业务响应或重放删除。
+
+Shared Chat 按公开 toolCallId 关联确认卡和工具步骤，保留 AG-UI 的调用 ID；pendingInterrupts HTTP DTO 可选透传同字段，沿用当前会话鉴权。显示待确认/正在提交/已确认交接后续执行/已拒绝，实际工具成功或错误优先；确认提交后旧暂停阶段不继续显示等待用户或未知结果。历史暂停与当前待办分开，无成功工具事件不展示“调用返回”，已确认卡不因过期误变状态。无 ID 不推测具体工具，不修改服务端状态和原始事件。
+
+新增 approval-presentation.ts 及展示/reducer 回归断言，同步 ADR-066。JavaScript 语法和 git diff --check 通过；未运行 pnpm、类型检查、构建、运行测试、真实写操作或部署。待用户执行 pnpm typecheck、pnpm lint、pnpm test:ag-ui-chat-core、pnpm test:ag-ui-hitl、pnpm test、pnpm build 后打包。此前路由修正同样尚未部署；当前运行后端仍是查询回归前回退镜像。
+
+### 确认显示及默认查询修正版部署完成（2026-10-31）
+
+用户反馈构建完成；实际检查新 release packedAt 2026-10-31T10:52:08.363Z，Web/Embed 含确认显示修复且入口资源完整；后端包含默认 query 逻辑及 pendingInterrupts 关联字段，server/runtime/MCP runtime 的发行 JS 与本地 dist 一致。已构建并更新后端、独立 Web、Embed，三个运行镜像与新构建一致。MCP/业务服务、批准、权限、密钥及数据卷未改动。
+
+备份和旧镜像标签为 before-confirmation-fix-20261031-185327；配置、暂停后端写入时的 PostgreSQL/附件/追踪归档恢复点在 deploy/backups 同名目录，数据附 SHA256SUMS。问题后端回退镜像仍保留。未运行任何 pnpm、未重新执行用户的删除或其他业务工具。
+
+Compose wait、verify-local、线上 Web/Embed HTML/JS/CSS/Loader 哈希检查通过，两端匿名代理请求 401。实际 MCP 发现和批准均 22 个工具；使用真实定义及禁止业务调用的替身检查首轮装配，默认 6 个只读 Schema、0 个写入/删除 Schema，无需模型先调用路由。这仅验证装配，不证明真实模型选型或业务查询成功。确认状态修复的浏览器和真实用户验收待完成；完整专项/全量测试结果尚未收到，不把构建完成或部署检查等同完整门禁通过。
+
+### 消息输出自动滚动修正（2026-10-31，待用户验证/未部署）
+
+用户报告输出时未自动跟随。审计 MessageList 的手动滚动逻辑发现：任意 scrollTop 下降都会禁用跟随，包含内容折叠和视口变化产生的自动位置修正；且 effect 只在消息列表空/非空切换时重置，后续新提问不能恢复跟随。修正为结合 scrollHeight/clientHeight 判断真实上滚，向上滚轮立即取消排队中的自动贴底，向下滚回底部恢复；发送新用户消息重新开启跟随。优先使用安装版 Ant Design X 公开 scrollBoxNativeElement，补充 MutationObserver 监听固定视口内的文本/卡片变化，保留 ResizeObserver 和动画帧合并，覆盖 SSE 结束后的打字显示。
+
+仅修改 Shared Chat 的 MessageList，双端共用；保留向上阅读历史和展开执行详情时的位置。无协议、权限、Context/Evidence 或业务调用变化，不新增 ADR。git diff --check 通过；Chrome 浏览器连接不可用，未做实际浏览器验收。未执行 pnpm、构建、类型检查或运行测试，未打包部署。需用户执行 typecheck/lint/build/pack:local，并验收长回答持续跟随、上翻不抢位置、回到底部恢复、新提问恢复以及折叠卡片后的跟随。
+
+### 自动滚动修正版前端部署完成（2026-10-31）
+
+用户确认打包完成，检查 release packedAt 2026-10-31T11:12:04.831Z，编译后的 MessageList 含滚动修复，Web/Embed 发行入口和资源与本地构建一致。已构建并重建 assistant-web、assistant-embed；旧前端镜像保留 before-auto-scroll-20261031-191300 标签。后端、MCP、业务服务、配置及数据保持原状，未运行 pnpm 或真实模型/业务调用。
+
+两容器 Compose wait 成功，运行镜像与新构建一致；线上 HTML、JS/CSS、Embed Loader 哈希匹配发行包，两端代理匿名 sessions 均 401，verify-local 通过。部署检查不等同滚动交互验证；长回答跟随、手动上翻保持、回到底部及新提问恢复仍待用户浏览器验收，完整门禁结果未确认。
+
+### 历史暂停工具与恢复结果关联修复（2026-10-31，待验证/未部署）
+
+用户截图仍显示暂停工具“状态未确认”，恢复阶段工具无名称。实际数据库事件证明：原 Run 的删除 tool.started 与显式恢复 Run 的 tool.completed 为相同调用 ID，均有真实工具名；未查询或执行业务删除。根因为历史按 Run 独立还原，原修复仅关联当前确认卡；另 AG-UI 完成结果仅含 status，恢复时没有工具开始事件就丢失名称。
+
+服务端历史消息补充由 Run 记录提供的可选 resumedFromRunId，验证父记录同会话同租户；不接受缓存消息父关系。前端新增 continuations.ts，用显式恢复链和精确调用 ID 关联结果，多次暂停可沿链查找；不同会话、无父关系、不同调用和歧义分支不关联。上方保留原事件/状态，但显示“已在后续运行返回/后续调用失败”；下方从投影完成结果的可选公开 toolName 显示名称。实时 resume 同样保存会话/父关系并在结果到达时关联，无副作用或权限授予。
+
+更新历史/实时 reducer、投影和恢复来源回归，覆盖 completion-only 工具名、多次暂停、无错误关联及失败结果。同步 ADR-066 公开元数据契约。仅语法和 git diff 静态检查，未运行 pnpm、类型检查、构建、运行测试或真实模型/业务；未部署。需用户执行 typecheck、lint、test:ag-ui-poc、test:ag-ui-chat-core、test:session-history、test、build 与 pack:local 后发布，旧数据可由既有事件和 Run 父关系显示，不做数据库回填。
+
+### 历史恢复链与工具名修复部署完成（2026-10-31）
+
+用户确认打包完成。发行 packedAt 2026-10-31T11:28:26.446Z，后端/contracts/runtime JS 与本地构建一致；Web/Embed 入口完整，包含历史恢复显示。已构建并更新平台三个应用，保留 before-history-link-20261031-192903 旧镜像；配置及暂停写入窗口中的 PostgreSQL、附件、追踪归档备份位于 deploy/backups 同名目录，附数据摘要。未改 MCP/业务服务、权限、密钥或批准，未运行 pnpm。
+
+三服务 Compose wait、verify-local、线上 HTML/JS/CSS/Loader 哈希及匿名代理 401 检查通过，运行镜像匹配新构建。使用用户截图所涉会话的既有记录执行部署后只读核对：公开历史消息显式父子恢复关系存在，暂停开始与恢复完成调用 ID 相同，投影完成事件保留真实工具名 mcp_product-a-mcp_delete_data_source。未读取或输出原业务结果，未重放删除、改写事件或调用真实模型。以上验证元数据链路，不等同浏览器交互或完整专项/全量测试通过；需用户刷新重新打开会话验收显示，既有历史无需重新操作。
+
+### Alert evaluation toolbar spacing (2026-10-31; pending packaging)
+
+Wrapped the alert-center evaluation button in the existing run-traces-toolbar Space, matching the other operations tabs and restoring the existing 20px bottom margin before the table. No behavior, permissions or contracts changed. git diff --check passed; no pnpm, build, browser verification or deployment performed. User validation and packaging pending.

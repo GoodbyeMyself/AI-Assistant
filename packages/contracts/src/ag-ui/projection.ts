@@ -176,7 +176,11 @@ export function projectAssistantEventToAgUi(
             type: EventType.TOOL_CALL_RESULT,
             messageId: `${event.runId}:tool-result:${toolCallId}`,
             toolCallId,
-            content: JSON.stringify({ status }),
+            content: JSON.stringify({
+              status,
+              ...(typeof event.data["toolName"] === "string" && event.data["toolName"].length > 0
+                ? { toolName: event.data["toolName"] } : {}),
+            }),
             role: "tool",
           },
         ],

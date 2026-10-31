@@ -1,6 +1,7 @@
 export { runContextSchema, type RunContext } from "./context/run-context.js";
 export { sanitizeDiagnostic } from "./diagnostics/sanitize-diagnostic.js";
 export { createAgentRuntime, type AgentRuntimeOptions } from "./runtime/agent-runtime.js";
+export { createMcpToolRouting, MCP_TOOL_ROUTER, QUERY_TOOL_SEARCH } from "./runtime/mcp-tool-routing.js";
 export {
   agentRuntimePolicySchema,
   createRuntimePolicyMiddleware,

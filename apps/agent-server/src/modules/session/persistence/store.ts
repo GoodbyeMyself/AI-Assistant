@@ -69,6 +69,7 @@ export interface MessageRecord {
   readonly executionEvents?: readonly AssistantEvent[];
   readonly executionRecorded?: boolean;
   readonly runStatus?: RunRecord["status"];
+  readonly resumedFromRunId?: string;
 }
 
 export class InMemoryAgentStore {

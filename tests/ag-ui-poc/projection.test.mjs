@@ -107,7 +107,9 @@ test("projects tool status without exposing arguments or raw business results", 
     completed.events.map((event) => event.type),
     ["TOOL_CALL_END", "TOOL_CALL_RESULT"],
   );
-  assert.equal(completed.events[1].content, '{"status":"completed"}');
+  assert.deepEqual(JSON.parse(completed.events[1].content), {
+    status: "completed", toolName: "data_quality_get_trend",
+  });
   assert.equal(JSON.stringify(completed.events).includes("secret@example.com"), false);
 });
 

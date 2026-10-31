@@ -438,6 +438,7 @@ export function createApiHandler(options: {
             id: interrupt.id,
             runId: interrupt.runId,
             reason: interrupt.reason,
+            ...(interrupt.toolCallId === undefined ? {} : { toolCallId: interrupt.toolCallId }),
             ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
             ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
             ...(interrupt.form === undefined ? {} : { form: interrupt.form }),

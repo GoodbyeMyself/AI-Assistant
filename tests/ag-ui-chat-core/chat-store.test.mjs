@@ -6,7 +6,8 @@ import {
   projectAssistantEventToAgUi,
 } from "../../packages/contracts/dist/index.js";
 import { chatReducer, initialChatState } from "../../packages/assistant-ui/dist/chat/state/store.js";
-import { restoreHistoryMessage } from "../../packages/assistant-ui/dist/chat/state/history.js";
+import { restoreHistoryMessage, restoreHistoryMessages } from "../../packages/assistant-ui/dist/chat/state/history.js";
+import { toolPresentation } from "../../packages/assistant-ui/src/execution/tool-presentation.ts";
 
 const sessionId = "11111111-1111-4111-8111-111111111111";
 const runId = "22222222-2222-4222-8222-222222222222";
@@ -228,6 +229,7 @@ test("renders a standard AG-UI interrupt and prepares the resumed run", () => {
           id: "approve-publish-orders",
           reason: "business_write",
           message: "确认发布订单质量报告吗？",
+          toolCallId: "publish-call",
         },
       ],
     }),
@@ -236,6 +238,7 @@ test("renders a standard AG-UI interrupt and prepares the resumed run", () => {
   assert.equal(state.activeRunId, undefined);
   assert.equal(state.messages.at(-1).approvals[0].status, "pending");
   assert.equal(state.messages.at(-1).approvals[0].runId, runId);
+  assert.equal(state.messages.at(-1).approvals[0].toolCallId, "publish-call");
   assert.equal(state.messages.at(-1).executionSteps.at(-1).title, "等待你的确认");
 
   state = chatReducer(state, {
@@ -258,4 +261,69 @@ test("renders a standard AG-UI interrupt and prepares the resumed run", () => {
   assert.equal(state.messages.at(-2).approvals[0].status, "approved");
   assert.equal(state.messages.at(-1).executionSteps[0].title, "正在继续执行");
   assert.equal(state.activeRunId, "33333333-3333-4333-8333-333333333333");
+});
+
+function resumeHistory(outcome = "tool.completed") {
+  const base = { sessionId, role: "assistant", content: "", evidenceRefs: [],
+    createdAt: "2026-10-31T10:00:00Z", executionRecorded: true };
+  const childId = "33333333-3333-4333-8333-333333333333";
+  return [
+    { ...base, id: "paused", runId, runStatus: "interrupted", executionEvents: [
+      assistantEvent(1, "tool.started", { toolCallId: "same-call", toolName: "mcp_generic_remove" }),
+    ] },
+    { ...base, id: "resumed", runId: childId, resumedFromRunId: runId, runStatus: "completed", executionEvents: [
+      { ...assistantEvent(1, outcome, { toolCallId: "same-call", toolName: "mcp_generic_remove" }), runId: childId },
+    ] },
+  ];
+}
+
+test("resumed completion keeps tool name without a start event and links the paused call", () => {
+  for (const outcome of ["tool.completed", "tool.failed"]) {
+    const messages = restoreHistoryMessages(resumeHistory(outcome));
+    const before = messages[0].executionSteps.find((step) => step.key === "tool:same-call");
+    const after = messages[1].executionSteps.find((step) => step.key === "tool:same-call");
+    assert.equal(before.status, "loading"); // Original paused event was not rewritten.
+    assert.equal(before.continuation.outcome, outcome === "tool.failed" ? "error" : "success");
+    assert.match(toolPresentation(before, false).title, /后续运行/);
+    assert.doesNotMatch(toolPresentation(before, false).title, /状态未确认/);
+    assert.match(toolPresentation(after, false).title, /mcp_generic_remove/);
+    assert.equal(messages[0].approvals.length, 0); // No historical approval replay.
+  }
+});
+
+test("matching tool names or call IDs never link unrelated sessions or runs", () => {
+  for (const change of [
+    (items) => { delete items[1].resumedFromRunId; },
+    (items) => { items[1].sessionId = "other-session"; },
+    (items) => { items[1].executionEvents[0].data.toolCallId = "other-call"; },
+    (items) => { items.push({ ...items[1], id: "branch", runId: "other-child", executionEvents: [] }); },
+  ]) {
+    const items = resumeHistory(); change(items);
+    const before = restoreHistoryMessages(items)[0].executionSteps.find((step) => step.key === "tool:same-call");
+    assert.equal(before.continuation, undefined);
+  }
+});
+
+test("resume lineage can cross a form pause before the actual tool result", () => {
+  const items = resumeHistory();
+  const last = { ...items[1], id: "last", runId: "last-run", resumedFromRunId: items[1].runId,
+    executionEvents: items[1].executionEvents.map((event) => ({ ...event, runId: "last-run" })) };
+  items[1] = { ...items[1], executionEvents: [], runStatus: "interrupted" };
+  items.push(last);
+  const before = restoreHistoryMessages(items)[0].executionSteps.find((step) => step.key === "tool:same-call");
+  assert.equal(before.continuation.runId, "last-run");
+});
+
+test("live resumed result updates the paused call and retains its own tool name", () => {
+  const items = resumeHistory();
+  const paused = restoreHistoryMessage(items[0]);
+  paused.approvals = [{ id: "approval", runId, toolCallId: "same-call", reason: "business_write", status: "pending" }];
+  let state = { ...initialChatState, messages: [paused] };
+  state = chatReducer(state, { type: "resume-bound", interruptId: "approval", interruptRunId: runId,
+    decision: "approved", runId: items[1].runId,
+    assistant: { id: "live", role: "assistant", content: "", status: "loading", approvals: [], executionSteps: [], evidenceIds: [], views: [] } });
+  const projected = projectAssistantEventToAgUi(items[1].executionEvents[0], initialAgUiProjectionState);
+  for (const event of projected.events) state = chatReducer(state, { type: "event", event });
+  assert.equal(state.messages[0].executionSteps.find((step) => step.key === "tool:same-call").continuation.runId, items[1].runId);
+  assert.match(state.messages[1].executionSteps.find((step) => step.key === "tool:same-call").detail, /mcp_generic_remove/);
 });

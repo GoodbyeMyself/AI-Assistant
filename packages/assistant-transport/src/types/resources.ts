@@ -38,6 +38,7 @@ export interface MessageDto {
   executionEvents?: readonly AssistantEvent[];
   executionRecorded?: boolean;
   runStatus?: RunDto["status"];
+  resumedFromRunId?: string;
   attachments?: readonly AttachmentSummary[];
   id: string;
   sessionId: string;
@@ -51,6 +52,7 @@ export interface MessageDto {
 
 export interface PendingInterruptDto {
   id: string;
+  toolCallId?: string;
   runId: string;
   reason: string;
   message?: string;

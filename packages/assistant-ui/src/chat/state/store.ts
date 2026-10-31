@@ -9,6 +9,7 @@ import {
 } from "@assistant/contracts";
 
 import type { ChatAction, ChatState, PublicExecutionStep } from "./types.js";
+import { linkExecutionContinuations } from "./continuations.js";
 
 export const initialChatState: ChatState = {
   messages: [],
@@ -38,6 +39,16 @@ function toolResultStatus(content: unknown): "success" | "error" {
   } catch {
     return "error";
   }
+}
+
+function toolResultName(content: unknown): string | undefined {
+  if (typeof content !== "string") return undefined;
+  try {
+    const value = JSON.parse(content) as unknown;
+    if (typeof value !== "object" || value === null || !("toolName" in value)) return undefined;
+    return typeof value.toolName === "string" && value.toolName.length > 0 && value.toolName.length <= 200
+      ? value.toolName : undefined;
+  } catch { return undefined; }
 }
 
 function updateLastAssistant(
@@ -85,13 +96,16 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         ),
       })),
     };
-  if (action.type === "resume-bound")
+  if (action.type === "resume-bound") {
+    const parent = state.messages.find((message) => message.approvals.some((approval) =>
+      approval.id === action.interruptId && approval.runId === action.interruptRunId));
     return {
       ...state,
       activeRunId: action.runId,
       messages: [
         ...state.messages.map((message) => ({
           ...message,
+          ...(message === parent ? { runId: action.interruptRunId } : {}),
           approvals: message.approvals.map((approval) =>
             approval.id === action.interruptId && approval.runId === action.interruptRunId
               ? { ...approval, status: action.decision }
@@ -100,10 +114,14 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         })),
         {
           ...action.assistant,
+          runId: action.runId,
+          resumedFromRunId: action.interruptRunId,
+          ...(parent?.sessionId ? { sessionId: parent.sessionId } : {}),
           executionSteps: [{ key: "run", title: "正在继续执行", status: "loading" }],
         },
       ],
     };
+  }
   if (action.type === "failed")
     return {
       ...state,
@@ -162,13 +180,15 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     }));
   }
   if (event.type === EventType.TOOL_CALL_RESULT) {
+    const toolName = toolResultName(event.content);
     messages = updateLastAssistant({ ...state, messages }, (message) => ({
       ...message,
       executionSteps: upsertStep(message.executionSteps, {
         key: `tool:${event.toolCallId}`,
+        ...(toolName ? publicToolStep(toolName) : {}),
         title:
           message.executionSteps.find((step) => step.key === `tool:${event.toolCallId}`)?.title ??
-          "调用受控业务能力",
+          publicToolStep(toolName).title,
         status: toolResultStatus(event.content),
       }),
     }));
@@ -232,6 +252,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
               id: interrupt.id,
               runId: event.runId,
               reason: interrupt.reason,
+              ...(interrupt.toolCallId === undefined ? {} : { toolCallId: interrupt.toolCallId }),
               ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
               ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
               ...(interrupt.reason === "a2ui_form"
@@ -269,5 +290,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     }));
     activeRunId = undefined;
   }
-  return { messages, seenEventIds, activeRunId };
+  return {
+    messages: event.type === EventType.TOOL_CALL_RESULT ? linkExecutionContinuations(messages) : messages,
+    seenEventIds,
+    activeRunId,
+  };
 }

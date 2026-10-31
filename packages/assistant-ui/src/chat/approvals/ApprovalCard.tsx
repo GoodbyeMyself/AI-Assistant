@@ -11,7 +11,7 @@ export function ApprovalCard({
   onDecision: (approval: ApprovalRequest, decision: "approved" | "rejected") => void;
 }) {
   const expired =
-    approval.expiresAt !== undefined && Date.parse(approval.expiresAt) <= Date.now();
+    approval.status === "pending" && approval.expiresAt !== undefined && Date.parse(approval.expiresAt) <= Date.now();
   const actionable = approval.status === "pending";
   const statusLabel = expired
     ? "已过期"
@@ -21,13 +21,13 @@ export function ApprovalCard({
         ? "已拒绝"
         : approval.status === "submitting"
           ? "正在提交"
-          : "等待确认";
+          : "待确认";
 
   return (
     <section className="assistant-approval" aria-label="业务操作二次确认">
       <div className="assistant-approval-heading">
         <SafetyCertificateOutlined aria-hidden />
-        <strong>需要你的确认</strong>
+        <strong>{approval.status === "approved" ? "已提交确认" : approval.status === "rejected" ? "已拒绝此操作" : "需要你的确认"}</strong>
         <Tag color={actionable ? "warning" : "default"}>{statusLabel}</Tag>
       </div>
       <p>{approval.message ?? "Agent 请求在继续执行前确认此业务操作。"}</p>

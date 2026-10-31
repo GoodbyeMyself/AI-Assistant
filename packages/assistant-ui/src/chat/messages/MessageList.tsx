@@ -110,6 +110,7 @@ function AssistantMessageBody({
     <Space orientation="vertical" size={12} className="assistant-message-content">
       <ExecutionTimeline
         steps={message.executionSteps}
+        approvals={message.approvals}
         status={message.status}
         answering={answerText.length > 0}
       />
@@ -172,13 +173,18 @@ export function MessageList({
   const listRef = useRef<ComponentRef<typeof Bubble.List>>(null);
   const followBottom = useRef(true);
   const hasMessages = messages.length > 0;
+  const latestUserMessageId = messages.findLast((message) => message.role === "user")?.id;
   useLayoutEffect(() => {
     const root = listRef.current?.nativeElement;
     if (!root) return;
-    const inner = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
+    const inner = listRef.current?.scrollBoxNativeElement ??
+      root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
     const content = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-content");
     const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
-    const scrollPositions = new Map<HTMLElement, number>();
+    const scrollPositions = new Map<HTMLElement, { top: number; height: number; viewport: number }>();
+    const rememberPosition = (element: HTMLElement) => scrollPositions.set(element, {
+      top: element.scrollTop, height: element.scrollHeight, viewport: element.clientHeight,
+    });
     let frame: number | undefined;
     const scheduleScroll = () => {
       if (!followBottom.current || frame !== undefined) return;
@@ -188,18 +194,26 @@ export function MessageList({
         for (const element of [inner, outer]) {
           if (!element) continue;
           element.scrollTop = element.scrollHeight;
-          scrollPositions.set(element, element.scrollTop);
+          rememberPosition(element);
         }
       });
     };
     const onScroll = (event: Event) => {
       const element = event.currentTarget as HTMLElement;
-      const previousTop = scrollPositions.get(element) ?? element.scrollTop;
-      scrollPositions.set(element, element.scrollTop);
+      const previous = scrollPositions.get(element);
+      rememberPosition(element);
       if (element.scrollHeight <= element.clientHeight) return;
-      if (element.scrollTop < previousTop) followBottom.current = false;
-      else if (element.scrollHeight - element.scrollTop - element.clientHeight < 48)
+      if (previous && element.scrollTop < previous.top &&
+        element.scrollHeight === previous.height && element.clientHeight === previous.viewport)
+        followBottom.current = false;
+      else if (element.scrollHeight - element.scrollTop - element.clientHeight < 48 &&
+        (!previous || element.scrollTop > previous.top))
         followBottom.current = true;
+    };
+    // React/typewriter layout may grow or shrink before its scroll event arrives.
+    // An explicit upward wheel gesture cancels a queued pin immediately.
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY < 0) followBottom.current = false;
     };
     const onDisclosure = (event: Event) => {
       if (event.target instanceof Element && event.target.closest(".assistant-execution button")) {
@@ -214,20 +228,27 @@ export function MessageList({
       if (element) observer.observe(element);
     }
     for (const element of [inner, outer]) {
-      if (element) scrollPositions.set(element, element.scrollTop);
+      if (element) rememberPosition(element);
     }
+    // A fixed-size viewport can gain overflow without changing its border box.
+    // Also watch rendered text/cards, including typewriter updates after SSE ends.
+    const mutations = new MutationObserver(scheduleScroll);
+    mutations.observe(root, { childList: true, characterData: true, subtree: true });
     inner?.addEventListener("scroll", onScroll, { passive: true });
     outer?.addEventListener("scroll", onScroll, { passive: true });
+    outer?.addEventListener("wheel", onWheel, { passive: true });
     root.addEventListener("click", onDisclosure, true);
     scheduleScroll();
     return () => {
       observer.disconnect();
+      mutations.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
       inner?.removeEventListener("scroll", onScroll);
       outer?.removeEventListener("scroll", onScroll);
+      outer?.removeEventListener("wheel", onWheel);
       root.removeEventListener("click", onDisclosure, true);
     };
-  }, [hasMessages]);
+  }, [hasMessages, latestUserMessageId]);
   if (
     messages.length === 0 &&
     prompts !== undefined &&

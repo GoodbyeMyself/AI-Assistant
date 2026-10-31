@@ -4,6 +4,7 @@ import type { PublicExecutionStep } from "../chat/state/types.js";
 export function toolPresentation(step: PublicExecutionStep, running: boolean) {
   const tool = step.key.startsWith("tool:");
   const name = tool ? step.detail?.replace(/^业务能力\s*·\s*/, "").trim() : undefined;
+  const interaction = step.interaction;
   const active = running && step.status === "loading";
   const failed = step.status === "error";
   const pending = step.status === "pending" || (!running && step.status === "loading");
@@ -29,5 +30,20 @@ export function toolPresentation(step: PublicExecutionStep, running: boolean) {
     : step.detail
       ? `${tool ? "调用详情" : "任务标识"}：${step.detail}`
       : undefined;
+  if (step.continuation) return {
+    title: `${action} ${step.continuation.outcome === "error" ? "后续运行中调用失败" : "已在后续运行返回"}`,
+    status: step.continuation.outcome === "error" ? "error" as const : undefined,
+    active: false, tool, metadata,
+  };
+  if (interaction) {
+    const label = interaction.status === "approved"
+      ? interaction.kind === "form" ? "已提交表单，后续执行见继续运行" : "已确认，后续执行见继续运行"
+      : interaction.status === "rejected"
+        ? "已拒绝，后续处理见继续运行"
+        : interaction.status === "submitting"
+          ? "正在提交"
+          : interaction.kind === "form" ? "待填写表单" : "待确认";
+    return { title: `${action} ${label}`, status: "pending" as const, active: false, tool, metadata };
+  }
   return { title, status, active, tool, metadata };
 }

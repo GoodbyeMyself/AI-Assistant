@@ -25,7 +25,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } 
 import { ChatComposer } from "./composer/ChatComposer.js";
 import { ChatModelSelect } from "./composer/ChatModelSelect.js";
 import { MessageList } from "./messages/MessageList.js";
-import { restoreHistoryMessage } from "./state/history.js";
+import { restoreHistoryMessages } from "./state/history.js";
 import { chatReducer, initialChatState } from "./state/store.js";
 import type { ApprovalRequest, ChatMessage } from "./state/types.js";
 import { SessionActionDialog, type SessionAction } from "./sessions/SessionActionDialog.js";
@@ -38,13 +38,14 @@ export interface SelectedBusinessObject {
 }
 
 function toMessages(result: MessageListDto): ChatMessage[] {
-  const messages = result.items.map(restoreHistoryMessage);
+  const messages = restoreHistoryMessages(result.items);
   const pending = result.pendingInterrupts ?? [];
   if (pending.length === 0) return messages;
   const approvals: ApprovalRequest[] = pending.map((interrupt) => ({
     id: interrupt.id,
     runId: interrupt.runId,
     reason: interrupt.reason,
+    ...(interrupt.toolCallId === undefined ? {} : { toolCallId: interrupt.toolCallId }),
     ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
     ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
     ...(interrupt.form === undefined ? {} : { form: interrupt.form }),
@@ -230,6 +231,7 @@ export function ChatWorkspace({
         assistant: {
           id: `assistant:${localId}`,
           role: "assistant",
+          sessionId,
           content: "",
           status: "loading",
           executionSteps: [],

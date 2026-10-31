@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import type { PublicExecutionStep } from "../chat/state/types.js";
+import type { ApprovalRequest, PublicExecutionStep } from "../chat/state/types.js";
+import { approvalExecutionSteps } from "./approval-presentation.js";
 import { ReasoningContent, ReasoningRoot, ReasoningTrigger } from "../components/reasoning.js";
 import { ThinkingIndicator } from "../components/thinking-indicator.js";
 import { Trace } from "../components/ui/trace.js";
@@ -11,12 +12,14 @@ export function ExecutionTimeline({
   steps,
   status,
   answering = false,
+  approvals = [],
 }: {
   steps: PublicExecutionStep[];
   status: "loading" | "success" | "error" | "abort";
   answering?: boolean;
+  approvals?: readonly ApprovalRequest[];
 }) {
-  const view = executionPresentation(steps, status, answering);
+  const view = executionPresentation(approvalExecutionSteps(steps, approvals), status, answering);
   const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();
   const open = disclosure?.phase === view.phase ? disclosure.open : view.defaultOpen;
   const historyNote = view.runDetail === "历史执行记录；工具完成表示调用返回，不代表业务最终成功。";
@@ -49,7 +52,7 @@ export function ExecutionTimeline({
             {view.runDetail && !historyNote ? (
               <p className="assistant-execution-detail">{view.runDetail}</p>
             ) : null}
-            {!view.running && view.activity.length > 0 ? (
+            {!view.running && view.activity.some((step) => step.status === "success") ? (
               <div className="assistant-execution-note-card" role="note">
                 <span className="assistant-execution-note-label">
                   {historyNote ? "历史记录" : "执行记录"}

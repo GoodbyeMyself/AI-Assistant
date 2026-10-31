@@ -289,17 +289,19 @@ export function TraceOperationsPage({
                       自动检查最近 5
                       分钟的失败率和慢调用，同一问题去重。确认不等于恢复，条件消失后由评估器标记恢复。此处不发送外部消息。
                     </Typography.Paragraph>
-                    <Button
-                      disabled={!policy?.canManageAlerts || busy}
-                      onClick={() =>
-                        void action(async () => {
-                          const result = await transport.evaluateTraceAlerts();
-                          if (!result.healthy) throw new Error("Evaluation failed");
-                        })
-                      }
-                    >
-                      立即评估
-                    </Button>
+                    <Space wrap className="run-traces-toolbar">
+                      <Button
+                        disabled={!policy?.canManageAlerts || busy}
+                        onClick={() =>
+                          void action(async () => {
+                            const result = await transport.evaluateTraceAlerts();
+                            if (!result.healthy) throw new Error("Evaluation failed");
+                          })
+                        }
+                      >
+                        立即评估
+                      </Button>
+                    </Space>
                     <Table
                       rowKey="id"
                       dataSource={alerts}

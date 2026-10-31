@@ -4,6 +4,7 @@ export interface ChatMessage {
   attachments?: readonly AttachmentSummary[];
   sessionId?: string;
   runId?: string;
+  resumedFromRunId?: string;
   id: string;
   role: "user" | "assistant";
   content: string;
@@ -16,6 +17,7 @@ export interface ChatMessage {
 
 export interface ApprovalRequest {
   id: string;
+  toolCallId?: string;
   runId: string;
   reason: string;
   message?: string;
@@ -29,6 +31,8 @@ export interface PublicExecutionStep {
   title: string;
   detail?: string;
   status: "pending" | "loading" | "success" | "error";
+  interaction?: { kind: "confirmation" | "form"; status: ApprovalRequest["status"] };
+  continuation?: { runId: string; outcome: "success" | "error" };
 }
 
 export interface ChatState {

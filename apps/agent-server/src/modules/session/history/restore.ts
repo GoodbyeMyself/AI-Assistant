@@ -55,9 +55,15 @@ export function restoreMessageHistory(
       (a, b) => a.sequence - b.sequence,
     );
     const run = runsById.get(message.runId);
+    // Resume lineage is authoritative Run metadata, never a cached message claim.
+    const { resumedFromRunId: storedParent, ...messageFields } = message;
+    void storedParent;
     return {
-      ...message,
+      ...messageFields,
       ...(run ? { runStatus: run.status } : {}),
+      ...(run?.resumedFromRunId && runsById.get(run.resumedFromRunId)?.sessionId === run.sessionId &&
+        runsById.get(run.resumedFromRunId)?.tenantId === run.tenantId
+        ? { resumedFromRunId: run.resumedFromRunId } : {}),
       executionEvents: publicExecutionEvents(runEvents),
       executionRecorded: runEvents.length > 0,
       views: runEvents.flatMap((event) => {
