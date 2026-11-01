@@ -19,8 +19,16 @@ import {
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import { Conversations } from "@ant-design/x";
-import { Alert, Button, Divider, Dropdown, Popover, Spin } from "antd";
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { Alert, Button, Divider, Drawer, Dropdown, Popover, Spin } from "antd";
+import {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+  type UIEvent,
+} from "react";
 
 import { ChatComposer } from "./composer/ChatComposer.js";
 import { ChatModelSelect } from "./composer/ChatModelSelect.js";
@@ -28,8 +36,10 @@ import { MessageList } from "./messages/MessageList.js";
 import { restoreHistoryMessages } from "./state/history.js";
 import { chatReducer, initialChatState } from "./state/store.js";
 import type { ApprovalRequest, ChatMessage } from "./state/types.js";
+import { mergeSessionItems } from "./sessions/session-items.js";
 import { SessionActionDialog, type SessionAction } from "./sessions/SessionActionDialog.js";
 import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
+import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
 
 export interface SelectedBusinessObject {
   id: string;
@@ -100,6 +110,20 @@ export function ChatWorkspace({
   const resolvedHeading =
     headingTitle ?? (mode === "standalone" ? "数据证据工作台" : "业务智能助手");
   const [sessions, setSessions] = useState<SessionDto[]>([]);
+  const [sessionPage, setSessionPage] = useState<{
+    hasMore: boolean;
+    loading: boolean;
+    error?: string;
+  }>({ hasMore: false, loading: false });
+  const sessionPageRequest = useRef<{
+    generation: number;
+    loading: boolean;
+    cursor: string | undefined;
+    hasMore: boolean;
+  }>({ generation: 0, loading: false, cursor: undefined, hasMore: false });
+  const removedSessionIds = useRef(new Set<string>());
+  const sessionTransportRef = useRef(transport);
+  sessionTransportRef.current = transport;
   const [activeSessionId, setActiveSessionId] = useState<string>();
   const [sessionListOpen, setSessionListOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -151,14 +175,76 @@ export function ChatWorkspace({
     };
   }, [transport]);
 
-  const refreshSessions = useCallback(async () => {
-    const result = await transport.listSessions();
-    const items = result.items
-      .filter((item) => item.status === "active")
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    setSessions(items);
-    return items;
+  const refreshSessions = useCallback(
+    async (reset = false) => {
+      if (sessionTransportRef.current !== transport) return [];
+      const request = sessionPageRequest.current;
+      const generation = reset ? ++request.generation : request.generation;
+      if (reset) {
+        request.loading = false;
+        request.cursor = undefined;
+        request.hasMore = false;
+        setSessionPage({ hasMore: false, loading: false });
+        setSessions([]);
+      }
+      const result = await transport.listSessionPage({ limit: 20 });
+      if (generation !== request.generation) return [];
+      const items = result.items.filter(
+        (item) => item.status === "active" && !removedSessionIds.current.has(item.id),
+      );
+      setSessions((current) =>
+        mergeSessionItems(reset ? [] : current, items, true, removedSessionIds.current),
+      );
+      if (reset) {
+        request.cursor = result.nextCursor;
+        request.hasMore = result.hasMore;
+        setSessionPage({ hasMore: result.hasMore, loading: false });
+      }
+      return items;
+    },
+    [transport],
+  );
+
+  const loadMoreSessions = useCallback(async () => {
+    if (sessionTransportRef.current !== transport) return;
+    const request = sessionPageRequest.current;
+    const before = request.cursor;
+    if (request.loading || !request.hasMore || !before) return;
+    const generation = request.generation;
+    request.loading = true;
+    setSessionPage({ hasMore: request.hasMore, loading: true });
+    try {
+      const result = await transport.listSessionPage({ limit: 10, before });
+      if (generation !== request.generation) return;
+      if (result.hasMore && (!result.nextCursor || result.nextCursor === before))
+        throw new Error("Session cursor did not advance.");
+      setSessions((current) =>
+        mergeSessionItems(current, result.items, false, removedSessionIds.current),
+      );
+      request.cursor = result.nextCursor;
+      request.hasMore = result.hasMore;
+      setSessionPage({ hasMore: result.hasMore, loading: false });
+    } catch {
+      if (generation === request.generation)
+        setSessionPage({
+          hasMore: request.hasMore,
+          loading: false,
+          error: "会话加载失败，点击重试",
+        });
+    } finally {
+      if (generation === request.generation) request.loading = false;
+    }
   }, [transport]);
+
+  const onSessionScroll = (event: UIEvent<HTMLDivElement>) => {
+    const element = event.target;
+    if (
+      element instanceof HTMLElement &&
+      element.scrollHeight - element.scrollTop - element.clientHeight < 64 &&
+      !sessionPage.error
+    )
+      void loadMoreSessions();
+  };
 
   const createSession = useCallback(async () => {
     setError(undefined);
@@ -176,17 +262,18 @@ export function ChatWorkspace({
 
   useEffect(() => {
     let disposed = false;
-    void refreshSessions()
+    void refreshSessions(true)
       .then(async (items) => {
         if (disposed) return;
         const active = items.find((item) => item.status === "active");
         const id = active?.id ?? (await createSession());
         if (!disposed && id !== undefined) setActiveSessionId(id);
       })
-      .catch(() => setError("无法加载会话，请检查 Agent Server。"))
-      .finally(() => setLoading(false));
+      .catch(() => !disposed && setError("无法加载会话，请检查 Agent Server。"))
+      .finally(() => !disposed && setLoading(false));
     return () => {
       disposed = true;
+      sessionPageRequest.current.generation += 1;
     };
   }, [createSession, refreshSessions]);
 
@@ -394,6 +481,7 @@ export function ChatWorkspace({
   const deleteSession = async (sessionId: string) => {
     if (sessionBusy) throw new Error("Session execution is active.");
     await transport.deleteSession(sessionId);
+    removedSessionIds.current.add(sessionId);
     const remaining = sessions.filter((session) => session.id !== sessionId);
     setSessions(remaining);
     if (sessionId === activeSessionId) {
@@ -432,38 +520,68 @@ export function ChatWorkspace({
     ),
   );
 
-  const sessionListButton = (
+  const sessionListFooter =
+    sessions.length > 0 ? (
+      <div className="assistant-session-page-footer" aria-live="polite">
+        {sessionPage.loading ? (
+          <span role="status">
+            <Spin size="small" /> 正在加载会话…
+          </span>
+        ) : sessionPage.error || sessionPage.hasMore ? (
+          <Button size="small" type="text" onClick={() => void loadMoreSessions()}>
+            {sessionPage.error ?? "加载更多会话"}
+          </Button>
+        ) : (
+          <span>已显示全部会话</span>
+        )}
+      </div>
+    ) : null;
+
+  const sessionListContent = (
+    <div
+      className={`assistant-session-menu${panelLayout ? " assistant-session-drawer-list" : ""}`}
+      onScrollCapture={onSessionScroll}
+    >
+      {sessions.length === 0 ? (
+        <p className="assistant-session-menu-empty">还没有会话</p>
+      ) : (
+        <Conversations
+          {...(activeSessionId === undefined ? {} : { activeKey: activeSessionId })}
+          items={sessionItems}
+          menu={sessionMenu}
+          onActiveChange={(key) => {
+            setActiveSessionId(key);
+            setSessionListOpen(false);
+          }}
+        />
+      )}
+      {sessionListFooter}
+    </div>
+  );
+  const sessionListTrigger = (
+    <Button
+      type="text"
+      className="assistant-header-icon"
+      icon={<UnorderedListOutlined />}
+      aria-label="会话列表"
+      aria-expanded={sessionListOpen}
+      {...(panelLayout
+        ? { "aria-haspopup": "dialog" as const, onClick: () => setSessionListOpen(true) }
+        : {})}
+    />
+  );
+  const sessionListButton = panelLayout ? (
+    sessionListTrigger
+  ) : (
     <Popover
       trigger="click"
       placement="bottomRight"
       open={sessionListOpen}
       onOpenChange={setSessionListOpen}
       classNames={{ root: "assistant-session-popover" }}
-      content={
-        <div className="assistant-session-menu">
-          {sessions.length === 0 ? (
-            <p className="assistant-session-menu-empty">还没有会话</p>
-          ) : (
-            <Conversations
-              {...(activeSessionId === undefined ? {} : { activeKey: activeSessionId })}
-              items={sessionItems}
-              menu={sessionMenu}
-              onActiveChange={(key) => {
-                setActiveSessionId(key);
-                setSessionListOpen(false);
-              }}
-            />
-          )}
-        </div>
-      }
+      content={sessionListContent}
     >
-      <Button
-        type="text"
-        className="assistant-header-icon"
-        icon={<UnorderedListOutlined />}
-        aria-label="会话列表"
-        aria-expanded={sessionListOpen}
-      />
+      {sessionListTrigger}
     </Popover>
   );
   const activeSessionMenu = activeSessionId ? sessionMenu({ key: activeSessionId }) : undefined;
@@ -504,13 +622,14 @@ export function ChatWorkspace({
               onClick={() => void createSession()}
             />
           </div>
-          <div className="assistant-conversations-body">
+          <div className="assistant-conversations-body" onScrollCapture={onSessionScroll}>
             <Conversations
               {...(activeSessionId === undefined ? {} : { activeKey: activeSessionId })}
               items={sessionItems}
               menu={sessionMenu}
               onActiveChange={setActiveSessionId}
             />
+            {sessionListFooter}
           </div>
           {sidebarFooter !== undefined ? (
             <div className="assistant-sidebar-footer">{sidebarFooter}</div>
@@ -719,6 +838,25 @@ export function ChatWorkspace({
           </div>
         </div>
       </section>
+      {panelLayout && (
+        <Drawer
+          title="会话列表"
+          placement="right"
+          size="min(360px, calc(100% - 16px))"
+          open={sessionListOpen}
+          onClose={() => setSessionListOpen(false)}
+          getContainer={false}
+          rootClassName="assistant-session-drawer"
+          rootStyle={{ position: "absolute" }}
+          zIndex={ASSISTANT_OVERLAY_Z_INDEX}
+          closable={{ placement: "end" }}
+          mask={{ closable: true }}
+          styles={{ body: { padding: 0, overflow: "hidden" } }}
+          destroyOnHidden
+        >
+          {sessionListContent}
+        </Drawer>
+      )}
       {sessionAction !== undefined && (
         <SessionActionDialog
           key={`${sessionAction.type}:${sessionAction.session.id}`}

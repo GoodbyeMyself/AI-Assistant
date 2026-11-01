@@ -37,3 +37,20 @@ export const createRunRequestSchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length)
     .optional(),
 });
+
+/** Active sidebar sessions: bounded, newest-first cursor pagination. */
+export const sessionPageQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(20).default(20),
+    before: z
+      .string()
+      .min(1)
+      .max(512)
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .optional(),
+  })
+  .strict();
+export interface SessionPageOptions {
+  limit?: number;
+  before?: string;
+}

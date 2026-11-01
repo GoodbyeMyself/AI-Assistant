@@ -1,3 +1,4 @@
+import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type { AgUiEvent, ModelDto, ResumeRunRequest } from "@assistant/contracts";
 import type { SessionDto, MessageListDto, RunDto, EvidenceDto } from "../types/resources.js";
 import type { ChatAgentPort } from "./port.js";
@@ -30,6 +31,10 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
 
   listSessions(): Promise<{ items: SessionDto[] }> {
     return this.transport.listSessions();
+  }
+
+  listSessionPage(options: SessionPageOptions = {}): Promise<SessionPageDto> {
+    return this.transport.listSessionPage(options);
   }
 
   updateSession(

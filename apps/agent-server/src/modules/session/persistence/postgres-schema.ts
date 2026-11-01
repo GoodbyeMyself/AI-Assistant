@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS assistant.sessions (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS sessions_owner_idx ON assistant.sessions(tenant_id, owner_id, created_at);
+CREATE INDEX IF NOT EXISTS sessions_active_page_idx ON assistant.sessions(tenant_id, owner_id, created_at DESC, id DESC)
+  WHERE record->>'status'='active';
 CREATE TABLE IF NOT EXISTS assistant.context_snapshots (
   id uuid PRIMARY KEY, owner_id text NOT NULL, tenant_id text NOT NULL,
   record jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),

@@ -59,7 +59,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       position: fixed; right: 24px; bottom: 22px; z-index: ${zIndex};
       --assistant-panel-width: ${ASSISTANT_PANEL_DEFAULT_WIDTH}px;
       width: min(var(--assistant-panel-width), calc(100vw - 32px)); height: min(740px, calc(100vh - 44px));
-      overflow: hidden; border: 1px solid rgb(20 87 70 / 18%); border-radius: 14px;
+      overflow: visible; border: 1px solid rgb(20 87 70 / 18%); border-radius: 14px;
       background: #f8fbfa; box-shadow: 0 28px 80px rgb(6 31 25 / 30%);
       opacity: 0; visibility: hidden; pointer-events: none;
       transform: translateY(18px) scale(.975); transform-origin: right bottom;
@@ -73,12 +73,12 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       user-select: none;
     }
     .assistant-panel-resize-handle {
-      position: absolute; left: 0; top: 0; bottom: 0; z-index: 4;
-      width: 10px; margin: 0; padding: 0; border: 0; background: transparent;
+      position: absolute; left: -12px; top: 14px; bottom: 14px; z-index: 4;
+      width: 12px; margin: 0; padding: 0; border: 0; background: transparent;
       cursor: ew-resize; touch-action: none; pointer-events: auto;
     }
     .assistant-panel-resize-handle::after {
-      content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 56px;
+      content: ""; position: absolute; left: 5px; top: 50%; width: 3px; height: 56px;
       border-radius: 2px; transform: translateY(-50%);
       background: #d9d9d9;
       opacity: 0; transition: opacity 160ms ease;
@@ -92,7 +92,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       outline: 2px solid #bfbfbf;
       outline-offset: -2px;
     }
-    .assistant-loader-frame { width: 100%; height: 100%; border: 0; background: #f8fbfa; }
+    .assistant-loader-frame { display: block; width: 100%; height: 100%; border: 0; border-radius: inherit; background: #f8fbfa; }
     .assistant-loader-close {
       position: absolute; top: 8px; right: 8px; z-index: 5; display: grid; place-items: center;
       width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px;
@@ -106,7 +106,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
     }
     .assistant-loader-status {
       position: absolute; inset: 0; z-index: 2; display: grid; place-items: center;
-      color: #3b5c53; background: #f8fbfa; font: 600 14px/1.5 "Microsoft YaHei", sans-serif;
+      border-radius: inherit; color: #3b5c53; background: #f8fbfa; font: 600 14px/1.5 "Microsoft YaHei", sans-serif;
     }
     .assistant-loader-status[hidden] { display: none; }
     .assistant-loader-status.is-error { color: #a33b32; }

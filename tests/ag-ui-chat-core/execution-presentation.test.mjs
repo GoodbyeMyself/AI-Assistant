@@ -16,7 +16,7 @@ test("summary counts actual operations without counting the run marker", () => {
 test("successful run does not hide a failed tool", () => {
   const view = executionPresentation([run, { ...tool, status: "error" }], "success", true);
   assert.equal(view.label, "执行遇到问题");
-  assert.equal(view.defaultOpen, true);
+  assert.equal(view.defaultOpen, false);
   assert.equal(view.active, false);
 });
 
@@ -57,4 +57,15 @@ test("a run without tool events is explicit and never invents tool steps", () =>
   const view = executionPresentation([run], "success", true);
   assert.equal(view.label, "分析完成 · 无工具调用记录");
   assert.deepEqual(view.activity, []);
+});
+
+test("failure collapses once content is available while keeping its error label and manual disclosure", () => {
+  const steps = [{ ...run, status: "error", detail: "GRAPH_RECURSION_LIMIT" }, tool];
+  const before = executionPresentation(steps, "error", false);
+  const after = executionPresentation(steps, "error", true);
+  assert.equal(before.defaultOpen, true);
+  assert.equal(after.defaultOpen, false);
+  assert.equal(after.label, "执行遇到问题");
+  assert.equal(after.runDetail, "GRAPH_RECURSION_LIMIT");
+  assert.notEqual(before.phase, after.phase);
 });

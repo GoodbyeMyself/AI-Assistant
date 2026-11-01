@@ -31,20 +31,6 @@ import { TraceCollector } from "./collection/collector.js";
 import { payloadInfo, type TracePayloadCodec } from "./security/payload.js";
 import type { TraceRepository, TraceRoot } from "./persistence/repository.js";
 
-function summary(run: RunRecord): RunTraceSummary {
-  return {
-    id: run.id,
-    sessionId: run.sessionId,
-    ownerId: run.ownerId,
-    status: run.status,
-    modelConfigVersion: run.modelConfigVersion,
-    contextSnapshotId: run.contextSnapshotId,
-    ...(run.mcpConfigVersion ? { mcpConfigVersion: run.mcpConfigVersion } : {}),
-    createdAt: run.createdAt,
-    ...(run.resumedFromRunId ? { resumedFromRunId: run.resumedFromRunId } : {}),
-  };
-}
-
 export class TraceService {
   constructor(
     readonly repository: TraceRepository,
@@ -110,7 +96,7 @@ export class TraceService {
     const items: RunTraceSummary[] = [];
     for (const row of rows.slice(0, 10)) {
       try {
-        items.push(summary(await this.current(row.run.id, principal)));
+        items.push(await this.store.getRunTraceSummary(row.run.id, principal));
       } catch (error) {
         if (!(error instanceof ServiceError) || error.status !== 404) throw error;
       }
@@ -152,9 +138,10 @@ export class TraceService {
         ...(output ? { output: retentionInfo(payloadInfo(output), expired) } : {}),
       };
     });
+    const runSummary = await this.store.getRunTraceSummary(id, principal);
     await this.current(id, principal);
     return {
-      run: summary(run),
+      run: runSummary,
       spans,
       canReadContent: principal.permissionScopes.includes("platform:trace-content"),
       ...(rows.length > 100 ? { nextCursor: String(offset + 100) } : {}),
@@ -308,7 +295,7 @@ export class TraceService {
       formatVersion: "1",
       exportedAt,
       includesContent: parsed.data.includeContent,
-      run: summary(run),
+      run: await this.store.getRunTraceSummary(id, principal),
       spans,
     };
     const serialized = JSON.stringify(payload);

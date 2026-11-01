@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 import { hostNavigationActionSchema } from "./host-actions.js";
+import { chartDataSchema } from "./charts.js";
 
 const viewBaseSchema = z.object({
   viewId: z.string().uuid(),
@@ -18,6 +19,12 @@ const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
  * UI 白名单渲染协议。插件和模型不能通过该协议注入任意 HTML、脚本或组件。
  */
 export const assistantViewSchema = z.discriminatedUnion("viewType", [
+  viewBaseSchema.extend({
+    viewType: z.literal("chart.echarts"),
+    title: z.string().min(1).max(160),
+    data: chartDataSchema,
+    evidenceIds: z.array(z.string()).length(1),
+  }),
   viewBaseSchema.extend({
     viewType: z.literal("text"),
     data: z.object({ content: z.string() }),
@@ -37,19 +44,6 @@ export const assistantViewSchema = z.discriminatedUnion("viewType", [
       columns: z.array(z.object({ key: z.string(), label: z.string() })),
       rows: z.array(z.record(z.string(), scalarSchema)),
     }),
-  }),
-  // chart.line 要求 title 必填，与 metric/table 可选 title 的 base 形态不同，故单独定义。
-  z.object({
-    viewId: z.string().uuid(),
-    viewType: z.literal("chart.line"),
-    schemaVersion: z.literal("1"),
-    title: z.string().min(1),
-    data: z.object({
-      xField: z.literal("time"),
-      yField: z.literal("value"),
-      rows: z.array(z.object({ time: z.string(), value: z.number() })),
-    }),
-    evidenceIds: z.array(z.string()),
   }),
   viewBaseSchema.extend({
     viewType: z.literal("references"),

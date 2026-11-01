@@ -1,5 +1,166 @@
 # 实施状态
 
+## 助手右侧 16px 留白部署（2026-11-01，已部署/待页面验收）
+
+- 发行时间 2026-11-01T07:22:11.903Z（北京时间 15:22:11），确认打包 CSS 的消息内容内部右侧留白为 16px。仅更新 assistant-embed，Web、后端及数据库未重启。
+- 保留回退镜像 before-embed-spacing16-20261101-072301，记录位于 deploy/backups 同名目录。
+- Docker build/up、node deploy/verify-local.mjs 成功；入口、加载脚本及 JS/CSS 共 6 个 HTTP 资源哈希匹配，追踪代理匿名 401。未执行 pnpm，本轮类型/Lint 日志未提供，实际页面留白待用户刷新验收。下方未部署描述为实施时记录。
+
+## 助手消息右侧留白 16px（2026-11-01，待用户验证/未部署）
+
+- apps/assistant-embed/src/styles.css 将滚动内容内部的 padding-inline-end 从 12px 改为 16px；滚动盒位置、导航与外侧拖拽手柄保持不变。
+- 仅 CSS，无能力契约、权限、Context/Evidence 或 ADR 变化。差异检查通过；未执行 pnpm、构建、浏览器验收或部署。
+
+## 外侧拖拽手柄修正版部署（2026-11-01，已部署/待页面验收）
+
+- 发行时间 2026-11-01T07:16:59.590Z（北京时间 15:16:59）；核对加载脚本依赖包含 left -12px 的外侧手柄、允许外部显示及圆角继承，Embed 包含导航 left -6px 和消息左内边距 24px。
+- 仅构建并更新 assistant-embed，Web、后端、数据库未重启。回退镜像标签 before-external-resize-20261101-071735，记录在 deploy/backups 同名目录。
+- Docker build/up、node deploy/verify-local.mjs 成功；加载脚本、入口及全部 JS/CSS 共 6 个 HTTP 资源哈希匹配，追踪代理匿名 401。未执行 pnpm，本轮类型/Lint 日志未提供；需刷新业务宿主页面重新加载脚本后验收拖拽、导航、头像和圆角。下方未部署描述为实施时记录。
+
+## 助手拖拽手柄外移与导航分区（2026-11-01，待用户验证/未部署）
+
+- 宿主拖拽热区移到面板左边框外侧 12px，保留原指针捕获及宽度计算；面板允许外部手柄显示，iframe 和状态层自行继承圆角。窄屏仍隐藏手柄。
+- Embed 导航点击范围位于面板内部约 8–28px，消息内容在有导航时从约 38px 开始；纠正此前左内边距被后续等优先级规则覆盖的问题，将导航专用内容规则置于基础规则之后。拖拽与导航、头像分区，右侧内部留白不变。
+- 修改 packages/iframe-bridge/src/host/loader-styles.ts 与 apps/assistant-embed/src/styles.css；无能力契约、权限、Context/Evidence 或 ADR 变化。未执行 pnpm、浏览器验收、构建或部署，退出门禁待用户验证。
+
+## 滚动条贴边与导航避让部署（2026-11-01，已部署/待页面验收）
+
+- 发行时间 2026-11-01T07:10:39.549Z（北京时间 15:10:39），核对产物包含 Web 内部横向留白和导航 left 12px、Embed 导航 left 4px 及有导航时内容左侧 34px 留白。
+- 已构建并更新两个前端容器，后端和数据库未重启。旧镜像保留 before-scroll-nav-fix-20261101-071103 标签，回退记录位于 deploy/backups 同名目录。
+- Docker build/up、node deploy/verify-local.mjs 通过；Web 3 个和 Embed 4 个 JS/CSS HTTP 哈希一致，两端追踪代理匿名 401。未执行 pnpm，本轮 lint/typecheck 日志未提供；实际滚动条位置、导航点击与拖拽隔离待用户页面验收。下方未部署描述为实施时记录。
+
+
+## Web 滚动条贴边与助手导航避让（2026-11-01，待用户验证/未部署）
+
+- Web 外层消息区取消横向 padding，改到内部消息内容，保持最大宽度 1040px；实际列表滚动盒延伸至右侧边缘，导航单独定位在左侧 12px。
+- Embed 保留宿主左侧 10px 拖拽热区，导航点击区域移至距面板左侧约 18px，刻度中心约 28px；有导航时消息内容左侧增加 34px 内边距，使头像与导航分开。保留消息内部右侧 12px 留白，不改变拖拽事件或宽度计算。
+- 仅 Shell CSS，无能力契约、权限、Context/Evidence 或 ADR 变化。差异检查通过；未执行 pnpm、浏览器交互验收、构建或部署。
+
+## 聊天宽度与滚动条修正版部署（2026-11-01，已部署/待页面验收）
+
+- 用户确认完成打包，发行时间 2026-11-01T06:57:36.690Z（北京时间 14:57:36）；已核对 Web 1040px 最大宽度、Embed 外层右内边距 0 和内部右侧 12px 均进入产物。
+- 仅构建更新 assistant-web、assistant-embed，未重启后端和数据库。旧镜像保留 before-chat-width-fix-20261101-065806 标签，回退记录位于 deploy/backups 同名目录。
+- Docker build/up、node deploy/verify-local.mjs 成功；Web 3 个及 Embed 4 个 JS/CSS HTTP 哈希一致，两端追踪代理匿名 401。未执行 pnpm，当前类型/Lint 结果未提供，真实页面效果待验收。下方未部署描述为实施时记录。
+
+
+## 聊天宽度与滚动条位置修正（2026-11-01，待用户验证/未部署）
+
+- 根据页面反馈，将 Web 消息内容最大宽度从 860px 放宽至 1040px，保持居中和窄屏自适应。
+- 撤回 Embed 外层滚动区的右侧 12px 内边距，改为 Bubble.List 滚动内容内部的右侧 12px 内边距；滚动盒延伸至面板右侧，头像和消息保留内部留白。
+- 仅修改两个 Shell 的 CSS，无能力契约、权限、Context/Evidence 或 ADR 变化。差异检查通过；未执行 pnpm、浏览器验收、构建或部署。
+
+
+## Chat spacing deployment (2026-11-01)
+
+- Release: 2026-11-01T06:46:20.249Z. Verified Web max-width 860px and Embed right padding 12px in packed CSS. Updated assistant-web and assistant-embed only; backend and database were not restarted.
+- Rollback images: before-chat-spacing-20261101-064811; records in deploy/backups under the same directory name.
+- Docker build/up and node deploy/verify-local.mjs passed. HTTP SHA-256 matched all Web (3) and Embed (4) JS/CSS files. Both trace proxies reject anonymous access with 401. No pnpm commands executed; browser acceptance and current lint/typecheck results remain unverified. Earlier pending-deployment notes below describe implementation-time status.
+
+
+## 嵌入助手消息右侧留白（2026-11-01，待用户验证/未部署）
+
+- apps/assistant-embed/src/styles.css 的消息滚动区右内边距由 0 调整为 12px，增加头像与面板右边框的距离；其余方向内边距保持不变。
+- 仅展示样式，无能力契约、安全、Context/Evidence 或 ADR 变化。git diff --check 通过；未执行 pnpm、浏览器验收或部署。
+
+## Web 聊天正文宽度调整（2026-11-01，待用户验证/未部署）
+
+- 独立 Web 的消息内容容器最大宽度调整为 860px 并居中；窄屏继续使用可用宽度。滚动视口保持全宽，左侧 Conversation Map 不随正文居中移动。助手嵌入端和输入框保持原布局。
+- 仅修改 apps/assistant-web/src/styles/app.css，无能力契约、权限、Context/Evidence 或 ADR 变化。git diff --check 通过；未执行 pnpm、浏览器验收、构建或部署，门禁待用户验证。
+
+## Conversation Map 视觉与滚动修正（2026-11-01，前端已部署，待页面验收）
+
+- 部署补充：用户确认重新打包，发行时间 03:47:41Z；仅更新 Web/Embed，后端和数据库未重启。健康/匿名鉴权、Web 3 个与 Embed 4 个 JS/CSS HTTP 哈希检查通过。旧镜像保存于 before-map-refinement-20261101-034825 标签，记录见 deploy/backups 同名目录。浏览器滚动验收与本轮测试日志尚未提供。下方未部署描述为实施时记录。
+- 按 Codex 参考将刻度统一为 6×2px 灰线，当前轮次深灰，可见轮次中灰，其余浅灰；取消蓝色及长度变化。导航移至聊天区域左边缘约 22px，不再占用正文网格列。
+- 实际滚动盒在每次测量时查找，通过捕获阶段监听内部滚动，避免 Ant Bubble.List 初始化时滚动盒 ref 尚未挂载导致监听遗漏；约束列表高度，导航保持在视口左侧。补充页面滚动、窗口缩放监听及清理。
+- 仅改 Shared Chat Core 展示和定位，无能力契约、权限、Context/Evidence 变化，无新增 ADR。差异检查执行；pnpm 门禁及真实浏览器滚动验收待用户执行，未部署。
+
+## 登录引导页简洁视觉调整（2026-11-01，待用户验证/未部署）
+
+- 按用户要求参考 shadcn 登录区块风格，收窄卡片至 400px、圆角 12px，使用中性色、细边框和轻阴影；小型身份图标搭配左对齐标题与说明，主按钮近黑色、辅助按钮描边，减少字号、留白和装饰文案，补充清晰焦点态及减少动画偏好。
+- 只调整 IdentityGate 与专用样式，保留业务系统登录链接、原重新验证动作及身份状态判断，不增加表单、依赖、认证入口或权限，不改变 Context/Evidence，无新增 ADR。
+- TSX 静态语法、CSS 解析/格式化及差异检查执行；未运行 pnpm、构建或浏览器视觉验收，未打包/部署。此为低影响展示修改，不新增实现镜像式测试；用户类型/Lint/构建与页面验证待完成。
+
+## 会话内消息刻度导航 Conversation Map（2026-11-01，已部署，待页面验收）
+
+- 部署补充：用户确认验证通过并完成打包，已部署 03:31:57Z 发行包；北京时间 11:34 健康、Web/Embed 资源及关键模块哈希、追踪接口匿名 401 检查通过。保留旧镜像和一致数据库/卷/配置恢复点，未调用真实模型/业务；真实页面验收待完成。下方未部署描述为历史，详见 [部署记录](acceptance/evolution/conversation-map-deployment-2026-11-01.md)。
+
+- 参考用户提供的 assistant-ui 示例，在聊天正文左侧增加一轮一个刻度的导航：悬停/聚焦显示公开文本预览，当前阅读与可见轮次高亮，点击跳转到用户提问。支持方向键/Home/End 与减少动画偏好，长列表刻度独立滚动。
+- 复用现有 Shared Chat 消息和 Bubble.List，不引入另一套 Runtime/Provider 或依赖；切换/卸载清理观察器和帧。跳转先暂停自动跟随，避免流式输出拉回底部。预览不读取工具参数/结果、系统提示或私有推理，不增加历史请求；Context/Evidence 与后端权限不变，无新增契约或 ADR。
+- 新增归组、预览、位置计算与可访问标记测试代码，接入 test:ag-ui-chat-core；未运行 pnpm/编译/测试，未打包/部署，真实交互待验收。详见 [消息导航说明](会话内消息导航与ConversationMap.md)。
+- 静态 TS/TSX 语法解析、新测试文件 node --check 和 git diff --check 通过，不代替类型检查或运行测试。
+
+## 运行追踪关联会话名称与删除标记（ADR-070，2026-11-01，已部署，待页面验收）
+
+- 部署补充：用户确认验证通过并完成打包，已部署 03:31:57Z 发行包；北京时间 11:34 健康、Web/Embed 资源及关键模块哈希、追踪接口匿名 401 检查通过。保留旧镜像和一致数据库/卷/配置恢复点，未调用真实模型/业务；真实页面验收待完成。下方未部署描述为历史，详见 [部署记录](acceptance/evolution/conversation-map-deployment-2026-11-01.md)。
+
+- 用户反馈上一轮建议的验证命令执行通过；按用户反馈记录，不编造日志或测试数量，Codex 未执行 pnpm。该功能尚未重新打包或部署，页面验收待完成。
+
+- 运行追踪列表新增关联会话名称，详情分别显示名称和会话 ID；名称从当前会话记录读取，重命名后刷新更新。已删除会话在列表显示名称及“会话已删除”标记，运行详情入口禁用。
+- RunTraceSummary 增加 sessionTitle/sessionStatus，服务端为同租户 platform:admin 提供明确字段白名单的摘要读取；Run/Session 的租户与拥有者必须一致，名称经过既有敏感输出保护。已删除会话只开放摘要，不返回消息、附件、步骤或正文；详情、正文、在线导出继续拒绝，未恢复会话或绕过删除边界。
+- 同步两类存储、TraceService、列表/详情和契约；无需新表或数据迁移，不改变 MCP/Context/Evidence。补充正常/重命名/删除、权限与租户隔离、摘要无正文、详情/导出拒绝及名称敏感保护测试代码。未执行 pnpm、编译或运行测试，未打包/部署，待用户门禁及页面验收。
+- 静态语法解析、测试文件 node --check 与 git diff --check 通过；这些检查不替代类型检查或运行测试。PostgreSQL 分支仍需既有专用 *_test 数据库，未执行时不算数据库验证通过。
+
+## 助手模式会话列表改为右侧抽屉（2026-11-01，已部署，待页面验收）
+
+- 部署补充：用户反馈验证通过并打包，已部署 02:43:04Z 发行包。北京时间 10:44 健康/资源哈希/匿名 401 检查通过，分页索引已建立；旧镜像与一致数据库/卷/配置恢复点已保留，真实页面验收待完成。下方未执行/未部署描述为实现阶段历史，详见 [部署记录](acceptance/evolution/session-pagination-deployment-2026-11-01.md)。
+
+- panel 助手模式的会话按钮改为打开右侧 Drawer，限制在助手工作区内，宽度最多 360px，窄容器保留左侧间距；关闭按钮、遮罩关闭及选择会话后关闭。Web 侧栏及其窄屏 Popover 交互不变。
+- 抽屉内复用同一会话列表及 20/10 服务端分页、滚动触底加载、并发保护、重试和去重状态；仅重构展示容器，不新增接口、权限或数据契约，不改变右侧正文、Context/Evidence。无新增 ADR。
+- 已核对安装版 Ant Design Drawer 类型；未运行 pnpm、编译或浏览器验收，未打包/部署。需用户验证抽屉滑出、滚动追加、选择关闭与重命名/删除操作。
+
+## 左侧会话列表分页（ADR-069，2026-11-01，已部署，待页面验收）
+
+- 部署补充：用户反馈验证通过并打包，已部署 02:43:04Z 发行包。北京时间 10:44 健康/资源哈希/匿名 401 检查通过，分页索引已建立；旧镜像与一致数据库/卷/配置恢复点已保留，真实页面验收待完成。下方未执行/未部署描述为实现阶段历史，详见 [部署记录](acceptance/evolution/session-pagination-deployment-2026-11-01.md)。
+
+- 用户 typecheck 在 API 分页参数处报 TS2379：Schema 输出的可选 before 含 undefined，与 exactOptionalPropertyTypes 下接口形态不同。API 转交存储前现显式省略未提供字段，保持严格类型约束；未改变游标、权限或协议语义。修复后的 typecheck 待用户重跑，未自行执行 pnpm。
+
+- 用户明确范围为左侧会话列表；首屏 20 条，滚动接近底部后每次 10 条，增加去重、请求锁、加载状态和重试入口。保留已加载及选中的旧会话，保护本地重命名、删除和身份切换后的失效响应；窄屏入口复用同一分页。右侧正文历史不改。
+- 新增当前用户/租户 active 会话只读接口 GET /sessions/page，默认/最大 20 条，以时间和 UUID 游标进行 PostgreSQL 范围查询，最多读取 limit+1 行并保留微秒精度；新增 active 查询索引，无新表、权限、业务契约或 Context/Evidence 变化。会话管理接口独立保留。
+- 同步 contracts/OpenAPI、Transport/AG-UI port、两类存储和共享 UI。新增分页、并发插入/删除、隔离、参数、HTTP、Transport 及合并回归代码，接入 session-history；真实数据库分支只允许专用 *_test 库。未运行 pnpm/编译/测试，未变更实际数据库或部署。详见 [分页说明](左侧会话列表分页与滚动加载.md)。
+- 静态结果：16 个变更文件格式化完成，TS/TSX 语法解析、新测试 node --check 与 git diff --check 通过。session-history 按文件串行，避免真实测试库的独占 Runner 租约冲突；这些结果不等于类型检查或测试通过。
+
+## 图表柱宽与少量数据排版优化（2026-11-01，已部署，待页面验收）
+
+- 部署补充：用户反馈验证通过并打包，已部署 02:43:04Z 发行包。北京时间 10:44 健康/资源哈希/匿名 401 检查通过，分页索引已建立；旧镜像与一致数据库/卷/配置恢复点已保留，真实页面验收待完成。下方未执行/未部署描述为实现阶段历史，详见 [部署记录](acceptance/evolution/session-pagination-deployment-2026-11-01.md)。
+
+- 用户 typecheck 报系列联合类型 TS2322 和可选 series 字段 TS2375。改为显式 BarSeriesOption / LineSeriesOption / PieSeriesOption 数组，柱形与折线分别构造，确保 series 始终存在；保持原样式与数据语义，不使用 any 或关闭严格检查。修复后需用户重跑验证，未执行 pnpm。
+
+- ECharts 柱形系列增加最大柱宽 40px 和分类间距，避免单分类撑满绘图区；非堆叠柱标签放在柱外，堆叠标签保留柱内。单系列直角坐标图隐藏重复图例并缩减底部留白；记录计数纵轴最小刻度间距为 1，其他测量值保持自动刻度。仅改变通用展示配置，无契约、权限、数据、Context 或 Evidence 变化。
+- 未执行 pnpm、编译、测试或重新部署，待用户 typecheck/lint/build 与真实页面验证；不新增实现镜像式测试，无新增 ADR。
+
+## 图表真实验收修正与回答布局（ADR-068，2026-11-01，用户确认测试通过，已部署）
+
+- 当前验证/部署状态：用户明确确认 lint、test:charts、test 全部通过并已打包；已部署 01:18:25Z 发行包，北京时间 10:04 核对健康/页面/API/匿名 401、Web 3/Embed 4 个资源与服务端 5 个模块哈希通过。容器实际预算为图 256 步/工具 12 次/模型 10 次/120 秒。旧镜像与暂停写入时的数据库/卷/配置恢复点保留，未调用真实模型/业务，双端交互重验待用户完成；下方未执行/未部署表述为修复过程历史。详见 [修正版部署补充](acceptance/evolution/echarts-deployment-2026-11-01.md)。
+
+- 用户图表专项反馈 11 项通过、1 个布局测试文件加载失败：Node 解析 x-markdown 的 DebugPanel.css 报 SyntaxError；XNotification 不支持为环境警告。依赖源码还明确无 DOM 时跳过 Markdown 正文渲染，故布局测试改为使用纯文本 Markdown 替身，保留真实 MessageList/图表/来源组合及顺序断言；仅在测试文件加载期间替换并恢复依赖缓存，不修改生产 CSS、Markdown 安全处理、权限或构建。该测试不是实际 Markdown/浏览器集成验收；修正后专项与全量待用户重跑，未执行 pnpm。
+
+- 用户全量测试反馈 MCP 离线平台对话失败（预期 completed、实际 failed）。静态发现本轮新增的 namespace.length===0 回答条件过严，会过滤带官方模型命名空间的正文；改为仅排除 tools: 后代消息，保留模型节点正常回答。离线专项补充最终正文断言与失败码提示，Runner 测试增加非空 model_request 命名空间并继续覆盖子图草稿排除。修复未运行 pnpm/测试，需用户重跑确认，不改为允许空回答通过。
+
+- 用户截图显示图表已产生但 Run 失败。只读核对真实 Run：六次模型调用完成、绘图已发布、Checkpoint 停在 step=50，达到原默认图步骤上限；官方 out_of_steps 对应 GraphRecursionError。默认图预算由 50 调至 256，保留模型 10 次/工具 12 次/120 秒预算，新增 GRAPH_RECURSION_LIMIT 公开原因；错误不伪装成功、不自动重放。
+- 原图将 id=1 作为数量。新增业务无关 aggregation=count（valueFields=[]），程序按实际返回记录的分类计数，保留 none 直接数值映射；不做全量推断、去重或跨系统汇总，不把 ID 值当数量。图中说明计数仅针对返回记录，不授予业务权限。
+- Shared Chat 输出顺序调整为正文→图表/审批→数据来源，沿用单一内联来源处理器与鉴权抽屉。正文到达或图表可见即收起执行过程，错误标签与手动展开保留，待办交互仍可见；失败/取消的已生成图表明确标为部分结果。
+- 移除 tools: 命名空间猜测协作任务的逻辑，协作步骤来自官方 task Tool 的真实调用/成功返回；子图草稿不拼入主回答，不修补旧记录。
+- 新增字段计数、官方多轮 Mock 模型图执行（原 50 步拒绝/新预算完成）、错误分类/部分结果、协作识别、SSR 排序及折叠回归代码。12 个变更文件完成格式化，TS/TSX 静态语法解析、四个测试文件 node --check 与 git diff --check 通过；静态检查不等于运行验证，修正版 pnpm/typecheck/lint/test/打包/部署均待用户执行；此前用户通过和部署记录仅覆盖旧发行包。
+
+
+## 对话 ECharts 图表（ADR-067，2026-11-01，自动化门禁通过，真实验收待完成）
+
+- 部署补充（2026-11-01）：用户打包后已部署 00:03:54Z 发行包的三个平台应用。Agent Server/数据库健康、Web/Embed/API 可访问、直接及代理匿名 401；Web 3/Embed 4 个 JS/CSS 与服务端 5 个关键文件哈希一致，容器内绘图工具可装配且旧图表契约拒绝。旧镜像及暂停写入期间的数据库/附件/归档/配置恢复点已保留；未重启 MCP/业务或调用真实模型/业务工具。部署门禁通过，真实双端图表验收待完成；早期未部署表述为历史。详见 [部署记录](acceptance/evolution/echarts-deployment-2026-11-01.md)。
+
+- 验证补充（2026-11-01）：用户明确反馈 pnpm typecheck、pnpm lint、pnpm test:charts、pnpm test 全部通过；typecheck 包含构建。按用户执行结果记录，Codex 未代跑，未收到详细日志或测试计数。图表专项中的模型/MCP 为 Mock，不等于真实业务集成验收；真实模型、真实 MCP 数据与双端浏览器验收仍待完成，未部署。本节后续“未执行/待验证”保留为实施时的历史记录，以本补充为当前自动化验证状态。
+
+- 按用户要求将前端图表组件、参数转换器与按需引擎收拢到 assistant-ui/src/view/charts/，同步渲染入口、专项测试导入和包目录说明；不保留旧路径转发，无功能或契约变化，未运行 pnpm。
+
+- 用户反馈 lint 失败（54 个错误）。只读核对发现 contracts/dist/index.d.ts 未导出新增图表契约且 dist/ui/charts.d.ts 尚不存在，消费方解析旧 dist 导致连带类型错误；先前建议先 lint 的顺序不合适，已修正为 install → typecheck（含 build）→ lint → test:charts。不采用 any、屏蔽规则或跨包 src 导入规避。pnpm-lock.yaml 已出现用户安装生成的 ECharts 6.1.0 记录；不能据此宣称构建或测试通过。此次未运行 pnpm，构建后是否仍有独立报错待用户提供输出。
+
+- 新增内置纯展示工具 platform_present_chart：模型选择 bar/line/pie/donut、来源引用与字段映射，数值只从本轮成功的已批准 MCP 查询 ToolMessage 机械提取，并校验平台 artifact 的 Run 及受保护结果摘要；不接受模型数值、任意 option、脚本、远程地址或业务字段目录。使用官方 ToolRuntime 注入，不修改 Deep Agents Loop。
+- 新增 chart.echarts 通用 View 契约，限制 500 行/6 系列/12 层路径、禁止原型字段和隐式类型转换；缺失值不当零，饼/环拒绝负值、缺失、多系列、全零与堆叠。服务端仅接受保留工具与 Run 绑定私有 artifact，核验当前来源归属与敏感信息，再沿已有持久事件/AG-UI/历史恢复发布。
+- Shared Chat 接入 ECharts 6.1.0 动态按需加载、Canvas/richText tooltip、自适应尺寸/主题、资源释放、失败提示及可展开数据表；双 Shell 共用；按用户明确要求，开发阶段删除旧折线图协议、LineChartView 包装组件、专用样式与兼容测试，不迁移或回填旧数据。移除根据 data.points 硬编码自动生成 Quality trend 的旧 Runner 分支。后续换图先按当前身份重新查询，不复用历史引用；历史输出按原会话权限读取，不宣称最新或已重新业务鉴权，引用详情保持原重新查询/鉴权/摘要核对。
+- 无新业务 Schema、权限、表或跨仓依赖；图表结果不产生新的业务 Evidence。新增专项测试代码并纳入 test，覆盖官方 ToolNode/Deep Agents（Mock 模型/MCP）、隔离/摘要篡改、字段与资源边界、持久化/AG-UI 去重/历史恢复。详见 [对话图表](conversation-charts.md)。
+- 静态结果：12 个变更 TS/TSX 文件语法解析无错误，新增测试文件 node --check 与 git diff --check 通过；不等于编译、类型或测试通过。
+- 本次仅执行只读审计、官方 API/包类型核对、源码格式化及静态检查；未执行 pnpm、编译或运行测试，未部署/调用真实模型或业务。package.json 新增依赖，pnpm-lock.yaml 待用户执行 pnpm install 生成；Lint/typecheck/build/专项/全量与真实双端验收均未执行，不能宣称退出门禁通过。
+
+
 ## 附件解析 Worker 退出时序修正（2026-10-31，待用户验证）
 
 - 用户全量测试再次在 DOCX 通过后出现附件测试文件级失败，未提供具体断言或原生退出信号；此前单项/完整附件重跑曾通过，当前不宣称已确认崩溃根因。

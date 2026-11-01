@@ -222,10 +222,22 @@ select {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 12px clamp(20px, 5vw, 48px);
+  --assistant-chat-inline-padding: clamp(20px, 5vw, 48px);
+  padding: 12px 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
   background: #fff;
+}
+
+.codex-workspace .assistant-conversation-map { left: 12px; }
+
+/* Keep the scroll viewport full-width so the conversation map stays at the edge. */
+.codex-workspace .assistant-message-list .ant-bubble-list-scroll-content {
+  width: 100%;
+  max-width: 1040px;
+  padding-inline: var(--assistant-chat-inline-padding);
+  margin-inline: auto;
+  box-sizing: border-box;
 }
 
 .codex-workspace .assistant-independent-welcome--independent {

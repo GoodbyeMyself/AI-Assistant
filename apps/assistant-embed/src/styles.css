@@ -71,8 +71,21 @@ body,
   scrollbar-width: thin;
 }
 
+/* Resizing lives outside the host border; navigation owns the inner left gutter. */
+.assistant-embed-page .assistant-conversation-map {
+  left: -6px;
+}
+
 .assistant-embed-page .assistant-message-list .ant-bubble-list-scroll-content {
   padding-inline-start: 0;
+  /* Inset messages, keeping the scroll box flush with the panel edge. */
+  padding-inline-end: 16px;
+  box-sizing: border-box;
+}
+
+/* Keep this after the base content rule so the avatar clears the navigation rail. */
+.assistant-embed-page .assistant-conversation-thread--with-map .ant-bubble-list-scroll-content {
+  padding-inline-start: 24px;
 }
 
 .assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-title {

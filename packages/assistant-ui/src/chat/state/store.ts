@@ -46,9 +46,14 @@ function toolResultName(content: unknown): string | undefined {
   try {
     const value = JSON.parse(content) as unknown;
     if (typeof value !== "object" || value === null || !("toolName" in value)) return undefined;
-    return typeof value.toolName === "string" && value.toolName.length > 0 && value.toolName.length <= 200
-      ? value.toolName : undefined;
-  } catch { return undefined; }
+    return typeof value.toolName === "string" &&
+      value.toolName.length > 0 &&
+      value.toolName.length <= 200
+      ? value.toolName
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function updateLastAssistant(
@@ -92,13 +97,19 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       messages: state.messages.map((message) => ({
         ...message,
         approvals: message.approvals.map((approval) =>
-          approval.id === action.interruptId && approval.runId === action.interruptRunId ? { ...approval, status: action.status } : approval,
+          approval.id === action.interruptId && approval.runId === action.interruptRunId
+            ? { ...approval, status: action.status }
+            : approval,
         ),
       })),
     };
   if (action.type === "resume-bound") {
-    const parent = state.messages.find((message) => message.approvals.some((approval) =>
-      approval.id === action.interruptId && approval.runId === action.interruptRunId));
+    const parent = state.messages.find((message) =>
+      message.approvals.some(
+        (approval) =>
+          approval.id === action.interruptId && approval.runId === action.interruptRunId,
+      ),
+    );
     return {
       ...state,
       activeRunId: action.runId,
@@ -262,7 +273,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             })),
       executionSteps: upsertStep(message.executionSteps, {
         key: "run",
-        title: cancelled ? "已取消" : interrupts?.some((item) => item.reason === "a2ui_form") ? "等待填写表单" : interrupted ? "等待你的确认" : "分析完成",
+        title: cancelled
+          ? "已取消"
+          : interrupts?.some((item) => item.reason === "a2ui_form")
+            ? "等待填写表单"
+            : interrupted
+              ? "等待你的确认"
+              : "分析完成",
         status: cancelled ? "error" : interrupted ? "pending" : "success",
       }),
     }));
@@ -271,6 +288,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   if (event.type === EventType.RUN_ERROR) {
     const safePublicMessage =
       event.code === "MCP_BUSINESS_REJECTED" ||
+      event.code === "GRAPH_RECURSION_LIMIT" ||
       event.code === "SENSITIVE_DATA_BLOCKED" ||
       event.code === "MCP_CONFIGURATION_CHANGED" ||
       event.code === "MODEL_CONFIGURATION_CHANGED" ||
@@ -291,7 +309,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     activeRunId = undefined;
   }
   return {
-    messages: event.type === EventType.TOOL_CALL_RESULT ? linkExecutionContinuations(messages) : messages,
+    messages:
+      event.type === EventType.TOOL_CALL_RESULT ? linkExecutionContinuations(messages) : messages,
     seenEventIds,
     activeRunId,
   };

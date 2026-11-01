@@ -155,6 +155,28 @@ for (const backend of ["memory", "postgres"]) {
         await assert.rejects(service.detail(run.id, "-1", admin), { code: "INVALID_INPUT" });
         const list = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
         assert.equal(list.items[0].id, run.id);
+        assert.equal(
+          list.items[0].sessionTitle,
+          (await store.requireSession(session.id, user)).title,
+        );
+        assert.equal(list.items[0].sessionStatus, "active");
+        await store.patchSession(session.id, user, { title: "Updated audit session" });
+        assert.equal(
+          (await service.list(new URLSearchParams({ sessionId: session.id }), admin)).items[0]
+            .sessionTitle,
+          "Updated audit session",
+        );
+        assert.equal(
+          (await service.detail(run.id, null, admin)).run.sessionTitle,
+          "Updated audit session",
+        );
+        await assert.rejects(async () => store.getRunTraceSummary(run.id, user), {
+          code: "FORBIDDEN",
+        });
+        await assert.rejects(
+          async () => store.getRunTraceSummary(run.id, { ...admin, tenantId: "other" }),
+          { code: "NOT_FOUND" },
+        );
         if (!storage) assert.ok(repo.accesses.some((a) => a.action === "trace.content"));
         else {
           const audit = await storage.store.pool.query(
@@ -169,8 +191,29 @@ for (const backend of ["memory", "postgres"]) {
         await assert.rejects(service.content(run.id, modelId, "input", auditor), {
           code: "NOT_FOUND",
         });
+        const deletedList = await service.list(
+          new URLSearchParams({ sessionId: session.id }),
+          admin,
+        );
+        assert.equal(deletedList.items.length, 1);
+        assert.equal(deletedList.items[0].sessionTitle, "Updated audit session");
+        assert.equal(deletedList.items[0].sessionStatus, "deleted");
+        for (const field of ["message", "attachments", "spans", "inputContent", "outputContent"])
+          assert.equal(Object.hasOwn(deletedList.items[0], field), false);
+        assert.equal(JSON.stringify(deletedList).includes("actual prompt"), false);
+        assert.equal(JSON.stringify(deletedList).includes(run.message), false);
+        await assert.rejects(service.detail(run.id, null, admin), { code: "NOT_FOUND" });
+        await assert.rejects(
+          service.exportRun(
+            run.id,
+            { includeContent: false },
+            { ...admin, permissionScopes: ["platform:admin", "platform:trace-export"] },
+          ),
+          { code: "NOT_FOUND" },
+        );
+        await assert.rejects(service.list(new URLSearchParams(), user), { code: "FORBIDDEN" });
         assert.equal(
-          (await service.list(new URLSearchParams({ sessionId: session.id }), admin)).items.length,
+          (await service.list(new URLSearchParams(), { ...admin, tenantId: "other" })).items.length,
           0,
         );
       } finally {
@@ -476,4 +519,24 @@ test("official Deep Agents callbacks and HTTP expose actual Mock model/tool call
   } finally {
     await app.dispose();
   }
+});
+
+test("audit session names use the existing sensitive-output protection", async () => {
+  const store = new InMemoryAgentStore();
+  const repo = new TraceRepository();
+  await repo.initialize();
+  const service = new TraceService(repo, new TracePayloadCodec(key), store);
+  const { session, run } = await makeRun(store);
+  await service.begin(run);
+  const email = ["auditor", "example.com"].join("@");
+  await store.patchSession(session.id, user, { title: email });
+  const page = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
+  assert.equal(page.items[0].sessionTitle.includes(email), false);
+  const secretPattern = "sk-" + "x".repeat(24);
+  await store.patchSession(session.id, user, { title: secretPattern });
+  await store.deleteSession(session.id, user);
+  const deleted = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
+  assert.equal(deleted.items[0].sessionTitle, "会话名称不可显示");
+  assert.equal(deleted.items[0].sessionStatus, "deleted");
+  assert.equal(JSON.stringify(deleted).includes(secretPattern), false);
 });

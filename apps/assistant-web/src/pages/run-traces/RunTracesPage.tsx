@@ -21,11 +21,23 @@ import { useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
   RunTraceDetail,
+  RunTraceSummary,
   RunTracePage,
   RunTraceSpan,
   TracePayloadInfo,
 } from "@assistant/contracts";
 import "./run-traces.css";
+
+function TraceSessionName({ run }: { run: RunTraceSummary }) {
+  return (
+    <Space size={6} wrap>
+      <Typography.Text ellipsis style={{ maxWidth: 240 }} title={run.sessionTitle}>
+        {run.sessionTitle || "未命名会话"}
+      </Typography.Text>
+      {run.sessionStatus === "deleted" ? <Tag color="default">会话已删除</Tag> : null}
+    </Space>
+  );
+}
 
 const labels: Record<string, string> = {
   queued: "排队中",
@@ -218,16 +230,31 @@ export function RunTracesPage({
             loading={loading}
             dataSource={page.items}
             pagination={false}
-            scroll={{ x: 900 }}
+            scroll={{ x: 1200 }}
             columns={[
               {
                 title: "运行 ID",
                 dataIndex: "id",
-                render: (id: string) => (
-                  <Button type="link" onClick={() => setSelected(id)}>
+                render: (id: string, run: RunTraceSummary) => (
+                  <Button
+                    type="link"
+                    disabled={run.sessionStatus === "deleted"}
+                    title={
+                      run.sessionStatus === "deleted"
+                        ? "会话已删除，仅保留运行摘要"
+                        : "查看运行详情"
+                    }
+                    onClick={() => setSelected(id)}
+                  >
                     {id}
                   </Button>
                 ),
+              },
+              {
+                title: "关联会话",
+                key: "session",
+                width: 320,
+                render: (_value: unknown, run: RunTraceSummary) => <TraceSessionName run={run} />,
               },
               { title: "用户", dataIndex: "ownerId" },
               { title: "模型版本", dataIndex: "modelConfigVersion" },
@@ -298,7 +325,12 @@ export function RunTracesPage({
                   className="run-traces-summary"
                   items={[
                     { key: "run", label: "运行", children: detail.run.id },
-                    { key: "session", label: "会话", children: detail.run.sessionId },
+                    {
+                      key: "session-name",
+                      label: "会话名称",
+                      children: <TraceSessionName run={detail.run} />,
+                    },
+                    { key: "session", label: "会话 ID", children: detail.run.sessionId },
                     {
                       key: "status",
                       label: "状态",

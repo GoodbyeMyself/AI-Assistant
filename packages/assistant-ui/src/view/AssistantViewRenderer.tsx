@@ -1,8 +1,9 @@
 import { assistantViewSchema, type HostNavigationAction } from "@assistant/contracts";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Statistic, Table, Tag } from "antd";
+import { useMemo } from "react";
 
-import { LineChartView } from "./LineChartView.js";
+import { EChartsView } from "./charts/EChartsView.js";
 import { SafeContent } from "./SafeContent.js";
 
 function displayScalar(value: unknown): string {
@@ -18,9 +19,10 @@ export function AssistantViewRenderer({
   value: unknown;
   onHostAction?: (action: HostNavigationAction) => void;
 }) {
-  const parsed = assistantViewSchema.safeParse(value);
+  const parsed = useMemo(() => assistantViewSchema.safeParse(value), [value]);
   if (!parsed.success) return <Alert type="warning" showIcon title="此结构化结果无法安全显示" />;
   const view = parsed.data;
+  if (view.viewType === "chart.echarts") return <EChartsView title={view.title} data={view.data} />;
   if (view.viewType === "text") return <SafeContent content={view.data.content} />;
   if (view.viewType === "metric")
     return (
@@ -78,5 +80,5 @@ export function AssistantViewRenderer({
       </Card>
     );
 
-  return <LineChartView title={view.title} rows={view.data.rows} />;
+  return null;
 }

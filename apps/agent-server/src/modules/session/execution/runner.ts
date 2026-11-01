@@ -7,6 +7,8 @@ import {
   hostNavigationActionSchema,
   assertSensitiveInputSafe,
   SensitiveDataError,
+  CHART_TOOL_NAME,
+  CHART_VIEW_ARTIFACT,
   type AssistantInterrupt,
   type HostNavigationAction,
   type ResumeRunRequest,
@@ -61,7 +63,6 @@ function capabilityResult(value: unknown):
   | {
       status?: string;
       evidence: Evidence[];
-      data?: { points?: Array<{ time: string; value: number }> };
     }
   | undefined {
   if (typeof value !== "object" || value === null) return undefined;
@@ -71,14 +72,9 @@ function capabilityResult(value: unknown):
         (item): item is Evidence => typeof item === "object" && item !== null,
       )
     : [];
-  const data =
-    typeof candidate["data"] === "object" && candidate["data"] !== null
-      ? (candidate["data"] as { points?: Array<{ time: string; value: number }> })
-      : undefined;
   return {
     ...(typeof candidate["status"] === "string" ? { status: candidate["status"] } : {}),
     evidence,
-    ...(data === undefined ? {} : { data }),
   };
 }
 
@@ -196,7 +192,7 @@ export class AgentRunner {
     let assistantText = "";
     const evidenceRefs = new Set<string>();
     const capabilityStatuses: Array<"success" | "partial" | "error"> = [];
-    const subagentNamespaces = new Set<string>();
+    const subagentToolCalls = new Set<string>();
     const toolCallIds = new Set<string>();
     const timeoutSignal = AbortSignal.timeout(this.runtimePolicy.limits.runTimeoutMs);
 
@@ -260,11 +256,6 @@ export class AgentRunner {
         if (executionSignal.aborted) break;
         const item = tuple(raw);
         if (item === undefined) continue;
-        const subagent = item.namespace.find((part) => part.startsWith("tools:"));
-        if (subagent !== undefined && !subagentNamespaces.has(subagent)) {
-          subagentNamespaces.add(subagent);
-          await this.store.appendEvent(run.id, "subagent.started", { namespace: subagent });
-        }
         if (AIMessage.isInstance(item.message)) {
           for (const call of item.message.tool_calls ?? []) {
             const callId = call.id ?? `${call.name}:unknown`;
@@ -274,9 +265,23 @@ export class AgentRunner {
                 toolCallId: callId,
                 toolName: call.name,
               });
+              // The locked Deep Agents SDK delegates through its reserved task tool.
+              // A tools:<task-id> graph namespace alone is an ordinary tool execution.
+              if (call.name === "task") {
+                subagentToolCalls.add(callId);
+                await this.store.appendEvent(run.id, "subagent.started", {
+                  namespace: `task:${callId}`,
+                });
+              }
             }
           }
-          if ((item.message.tool_calls?.length ?? 0) === 0 && item.message.text.length > 0)
+          if (
+            // Official model nodes can have their own namespace. Only tool/subagent
+            // descendants are excluded from the public main-agent answer.
+            !item.namespace.some((part) => part.startsWith("tools:")) &&
+            (item.message.tool_calls?.length ?? 0) === 0 &&
+            item.message.text.length > 0
+          )
             assistantText += item.message.text;
         } else if (ToolMessage.isInstance(item.message)) {
           const toolName = item.message.name ?? "unknown";
@@ -284,6 +289,16 @@ export class AgentRunner {
           const parsed = capabilityResult(rawResult);
           const hostAction = platformHostAction(rawResult, toolName, snapshot.context.hostActions);
           const platformToolResult = toolName.startsWith("platform_");
+          if (
+            subagentToolCalls.has(item.message.tool_call_id) &&
+            item.message.status !== "error" &&
+            parsed?.status !== "error"
+          ) {
+            await this.store.appendEvent(run.id, "subagent.completed", {
+              namespace: `task:${item.message.tool_call_id}`,
+            });
+            subagentToolCalls.delete(item.message.tool_call_id);
+          }
           if (
             !platformToolResult &&
             (parsed?.status === "success" ||
@@ -297,6 +312,21 @@ export class AgentRunner {
             { toolCallId: item.message.tool_call_id, toolName },
           );
           const artifact = item.message.artifact as Record<string, unknown> | undefined;
+          const chartReceipt = artifact?.[CHART_VIEW_ARTIFACT] as
+            | { runId?: string; view?: unknown }
+            | undefined;
+          if (
+            toolName === CHART_TOOL_NAME &&
+            item.message.status !== "error" &&
+            chartReceipt?.runId === run.id
+          ) {
+            const chart = assistantViewSchema.parse(chartReceipt.view);
+            if (chart.viewType !== "chart.echarts") throw new Error("Invalid chart receipt.");
+            for (const referenceId of chart.evidenceIds)
+              await this.store.requireEvidenceForRun(referenceId, run.id, principal);
+            assertSensitiveInputSafe(chart);
+            await this.store.appendEvent(run.id, "view.created", chart);
+          }
           const receipt = artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT] as
             | { runId?: string; evidence?: unknown }
             | undefined;
@@ -319,18 +349,6 @@ export class AgentRunner {
               sourceType: evidence.source.type,
             });
           }
-          const rows = parsed?.data?.points;
-          if (rows !== undefined) {
-            const view = assistantViewSchema.parse({
-              viewId: randomUUID(),
-              viewType: "chart.line",
-              schemaVersion: "1",
-              title: "Quality trend",
-              data: { xField: "time", yField: "value", rows },
-              evidenceIds: [...evidenceRefs],
-            });
-            await this.store.appendEvent(run.id, "view.created", view);
-          }
           if (hostAction !== undefined) {
             const view = assistantViewSchema.parse({
               viewId: randomUUID(),
@@ -344,8 +362,6 @@ export class AgentRunner {
           }
         }
       }
-      for (const namespace of subagentNamespaces)
-        await this.store.appendEvent(run.id, "subagent.completed", { namespace });
       if (signal.aborted) return;
       if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
       const interrupts = await this.#readInterrupts(config, agent);
@@ -427,7 +443,11 @@ export class AgentRunner {
         failure.code,
       );
     } finally {
-      await Promise.all([usage?.finalize(), trace?.finalize(), runAgent === this.agent ? undefined : runAgent?.dispose?.()]);
+      await Promise.all([
+        usage?.finalize(),
+        trace?.finalize(),
+        runAgent === this.agent ? undefined : runAgent?.dispose?.(),
+      ]);
     }
   }
 
@@ -474,6 +494,12 @@ export class AgentRunner {
         };
       if (current instanceof McpToolInvocationError && current.code === "MCP_BUSINESS_REJECTED")
         return { code: current.code, message: current.message };
+      if (current.name === "GraphRecursionError")
+        return {
+          code: "GRAPH_RECURSION_LIMIT",
+          message:
+            "本轮执行达到图步骤上限，未完成回答；已生成内容仅为部分结果。请缩小查询范围后重新发起。",
+        };
       if (current.name === "ToolCallLimitExceededError")
         return {
           code: "TOOL_CALL_LIMIT_EXCEEDED",

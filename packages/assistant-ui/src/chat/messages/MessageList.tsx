@@ -2,7 +2,7 @@ import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
 import { UserOutlined } from "@ant-design/icons";
 import { Bubble } from "@ant-design/x";
-import { Avatar, Space } from "antd";
+import { Alert, Avatar, Space } from "antd";
 import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
 import { MessageActions, type Reaction } from "../../components/message-actions.js";
 import { useCopyToClipboard } from "../../hooks/use-copy-to-clipboard.js";
@@ -10,7 +10,10 @@ import { useCopyToClipboard } from "../../hooks/use-copy-to-clipboard.js";
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
 import { MessageAttachments } from "./MessageAttachments.js";
 import { useAnswerPresentation } from "./useAnswerPresentation.js";
-import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
+import { ConversationMap } from "./conversation-map/ConversationMap.js";
+import { conversationMapEntries } from "./conversation-map/model.js";
+import { useConversationMap } from "./conversation-map/use-conversation-map.js";
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 
 import { EvidencePanel } from "../../evidence/EvidencePanel.js";
 import { ExecutionTimeline } from "../../execution/ExecutionTimeline.js";
@@ -102,7 +105,6 @@ function AssistantMessageBody({
   compactEvidenceOverlay?: boolean;
 }) {
   const presentation = useAnswerPresentation(message.content, message.status);
-  const answerText = presentation.text.trim();
   const isStreaming = message.status === "loading";
   const showStructuredResults = !isStreaming && !presentation.presenting;
 
@@ -112,7 +114,9 @@ function AssistantMessageBody({
         steps={message.executionSteps}
         approvals={message.approvals}
         status={message.status}
-        answering={answerText.length > 0}
+        answering={
+          message.content.trim().length > 0 || (showStructuredResults && message.views.length > 0)
+        }
       />
       <EvidencePanel
         answer={presentation.text}
@@ -120,23 +124,29 @@ function AssistantMessageBody({
         referenceIds={message.evidenceIds}
         transport={transport}
         {...(compactEvidenceOverlay ? { compactOverlay: true } : {})}
-      />
-      {showStructuredResults
-        ? message.views.map((view) => (
-            <AssistantViewRenderer
-              key={view.viewId}
-              value={view}
-              {...(onHostAction === undefined ? {} : { onHostAction })}
-            />
-          ))
-        : null}
-      {message.approvals.map((approval) =>
-        approval.form === undefined ? (
-          <ApprovalCard key={approval.id} approval={approval} onDecision={onApproval} />
-        ) : (
-          <A2uiFormCard key={approval.id} approval={approval} onDecision={onApproval} />
-        ),
-      )}
+      >
+        {showStructuredResults &&
+        message.views.length > 0 &&
+        (message.status === "error" || message.status === "abort") ? (
+          <Alert type="warning" showIcon title="本轮执行未完成，下方仅为已生成的部分结果" />
+        ) : null}
+        {showStructuredResults
+          ? message.views.map((view) => (
+              <AssistantViewRenderer
+                key={view.viewId}
+                value={view}
+                {...(onHostAction === undefined ? {} : { onHostAction })}
+              />
+            ))
+          : null}
+        {message.approvals.map((approval) =>
+          approval.form === undefined ? (
+            <ApprovalCard key={approval.id} approval={approval} onDecision={onApproval} />
+          ) : (
+            <A2uiFormCard key={approval.id} approval={approval} onDecision={onApproval} />
+          ),
+        )}
+      </EvidencePanel>
     </Space>
   );
 }
@@ -172,19 +182,28 @@ export function MessageList({
 }) {
   const listRef = useRef<ComponentRef<typeof Bubble.List>>(null);
   const followBottom = useRef(true);
+  const mapEntries = useMemo(() => conversationMapEntries(messages), [messages]);
+  const map = useConversationMap(mapEntries, listRef, followBottom);
   const hasMessages = messages.length > 0;
   const latestUserMessageId = messages.findLast((message) => message.role === "user")?.id;
   useLayoutEffect(() => {
     const root = listRef.current?.nativeElement;
     if (!root) return;
-    const inner = listRef.current?.scrollBoxNativeElement ??
+    const inner =
+      listRef.current?.scrollBoxNativeElement ??
       root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
     const content = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-content");
     const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
-    const scrollPositions = new Map<HTMLElement, { top: number; height: number; viewport: number }>();
-    const rememberPosition = (element: HTMLElement) => scrollPositions.set(element, {
-      top: element.scrollTop, height: element.scrollHeight, viewport: element.clientHeight,
-    });
+    const scrollPositions = new Map<
+      HTMLElement,
+      { top: number; height: number; viewport: number }
+    >();
+    const rememberPosition = (element: HTMLElement) =>
+      scrollPositions.set(element, {
+        top: element.scrollTop,
+        height: element.scrollHeight,
+        viewport: element.clientHeight,
+      });
     let frame: number | undefined;
     const scheduleScroll = () => {
       if (!followBottom.current || frame !== undefined) return;
@@ -203,11 +222,17 @@ export function MessageList({
       const previous = scrollPositions.get(element);
       rememberPosition(element);
       if (element.scrollHeight <= element.clientHeight) return;
-      if (previous && element.scrollTop < previous.top &&
-        element.scrollHeight === previous.height && element.clientHeight === previous.viewport)
+      if (
+        previous &&
+        element.scrollTop < previous.top &&
+        element.scrollHeight === previous.height &&
+        element.clientHeight === previous.viewport
+      )
         followBottom.current = false;
-      else if (element.scrollHeight - element.scrollTop - element.clientHeight < 48 &&
-        (!previous || element.scrollTop > previous.top))
+      else if (
+        element.scrollHeight - element.scrollTop - element.clientHeight < 48 &&
+        (!previous || element.scrollTop > previous.top)
+      )
         followBottom.current = true;
     };
     // React/typewriter layout may grow or shrink before its scroll event arrives.
@@ -296,52 +321,69 @@ export function MessageList({
       />
     );
   return (
-    <Bubble.List
-      className="assistant-message-list"
-      ref={listRef}
-      autoScroll={false}
-      role={bubbleRoles}
-      items={messages.map((message) => {
-        const isAssistant = message.role === "assistant";
-        const showActions =
-          isAssistant && message.status !== "loading" && message.content.trim().length > 0;
-        return {
-          key: message.id,
-          role: isAssistant ? "ai" : "user",
-          status: message.status,
-          streaming: message.status === "loading",
-          ...(showActions
-            ? {
-                footer: (
-                  <AssistantMessageActions
-                    content={message.content}
-                    referenceIds={message.evidenceIds}
+    <div
+      className={`assistant-conversation-thread${mapEntries.length ? " assistant-conversation-thread--with-map" : ""}`}
+    >
+      <ConversationMap
+        entries={mapEntries}
+        activeId={map.activeId}
+        visibleIds={map.visibleIds}
+        onSelect={map.select}
+      />
+      <Bubble.List
+        className="assistant-message-list"
+        ref={listRef}
+        autoScroll={false}
+        role={bubbleRoles}
+        items={messages.map((message) => {
+          const isAssistant = message.role === "assistant";
+          const showActions =
+            isAssistant && message.status !== "loading" && message.content.trim().length > 0;
+          return {
+            key: message.id,
+            role: isAssistant ? "ai" : "user",
+            status: message.status,
+            streaming: message.status === "loading",
+            ...(showActions
+              ? {
+                  footer: (
+                    <AssistantMessageActions
+                      content={message.content}
+                      referenceIds={message.evidenceIds}
+                    />
+                  ),
+                }
+              : {}),
+            content: (
+              <div
+                className="assistant-conversation-message"
+                data-conversation-message-id={message.id}
+              >
+                {isAssistant ? (
+                  <AssistantMessageBody
+                    message={message}
+                    transport={transport}
+                    onApproval={onApproval}
+                    {...(compactEvidenceOverlay ? { compactEvidenceOverlay: true } : {})}
+                    {...(onHostAction === undefined ? {} : { onHostAction })}
                   />
-                ),
-              }
-            : {}),
-          content: isAssistant ? (
-            <AssistantMessageBody
-              message={message}
-              transport={transport}
-              onApproval={onApproval}
-              {...(compactEvidenceOverlay ? { compactEvidenceOverlay: true } : {})}
-              {...(onHostAction === undefined ? {} : { onHostAction })}
-            />
-          ) : (
-            <Space orientation="vertical" size={8}>
-              {message.content}
-              {message.sessionId && Boolean(message.attachments?.length) && (
-                <MessageAttachments
-                  files={message.attachments!}
-                  sessionId={message.sessionId}
-                  transport={transport}
-                />
-              )}
-            </Space>
-          ),
-        };
-      })}
-    />
+                ) : (
+                  <Space orientation="vertical" size={8}>
+                    {message.content}
+                    {message.sessionId && Boolean(message.attachments?.length) && (
+                      <MessageAttachments
+                        files={message.attachments!}
+                        sessionId={message.sessionId}
+                        transport={transport}
+                      />
+                    )}
+                  </Space>
+                )}
+              </div>
+            ),
+          };
+        })}
+      />
+    </div>
   );
 }

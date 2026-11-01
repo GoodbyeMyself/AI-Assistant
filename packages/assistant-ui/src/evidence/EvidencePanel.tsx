@@ -15,7 +15,7 @@ import {
   Space,
   Typography,
 } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
 import { SafeContent } from "../view/SafeContent.js";
@@ -28,6 +28,7 @@ export function EvidencePanel({
   compactOverlay = false,
   answer,
   streaming = false,
+  children,
 }: {
   referenceIds: readonly string[];
   transport: ChatAgentPort<AgUiEvent>;
@@ -35,6 +36,7 @@ export function EvidencePanel({
   compactOverlay?: boolean;
   answer?: string;
   streaming?: boolean;
+  children?: ReactNode;
 }) {
   const [selected, setSelected] = useState<string>();
   const [evidence, setEvidence] = useState<EvidenceDto>();
@@ -75,32 +77,35 @@ export function EvidencePanel({
 
   return (
     <>
-      {answer && (
-        <SafeContent
-          content={answer}
-          streaming={streaming}
-          referenceIds={referenceIds}
-          onOpenEvidence={open}
-        />
-      )}
-      {referenceIds.length > 0 && !streaming && (
-        <Card
-          className="assistant-evidence-card"
-          size="small"
-          title={`数据来源 · ${referenceIds.length} 条查询依据`}
-        >
-          <Space orientation="vertical" style={{ width: "100%" }}>
-            <Typography.Text type="secondary">
-              来源由服务端查询记录生成；模型分析请结合数据核对。
-            </Typography.Text>
-            {referenceIds.map((referenceId, index) => (
-              <Button key={referenceId} block onClick={() => open(referenceId)}>
-                来源 {index + 1} · 查看查询依据
-              </Button>
-            ))}
-          </Space>
-        </Card>
-      )}
+      <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+        {answer && (
+          <SafeContent
+            content={answer}
+            streaming={streaming}
+            referenceIds={referenceIds}
+            onOpenEvidence={open}
+          />
+        )}
+        {children}
+        {referenceIds.length > 0 && !streaming && (
+          <Card
+            className="assistant-evidence-card"
+            size="small"
+            title={`数据来源 · ${referenceIds.length} 条查询依据`}
+          >
+            <Space orientation="vertical" style={{ width: "100%" }}>
+              <Typography.Text type="secondary">
+                来源由服务端查询记录生成；模型分析请结合数据核对。
+              </Typography.Text>
+              {referenceIds.map((referenceId, index) => (
+                <Button key={referenceId} block onClick={() => open(referenceId)}>
+                  来源 {index + 1} · 查看查询依据
+                </Button>
+              ))}
+            </Space>
+          </Card>
+        )}
+      </Space>
       <Drawer
         title="数据来源核验"
         closable={{ placement: "end" }}

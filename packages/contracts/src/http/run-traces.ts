@@ -28,6 +28,8 @@ export interface RunTraceSpan {
 }
 
 export interface RunTraceSummary {
+  sessionTitle: string;
+  sessionStatus: "active" | "archived" | "deleted";
   id: string;
   sessionId: string;
   ownerId: string;

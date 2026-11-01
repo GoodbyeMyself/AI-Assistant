@@ -14,6 +14,13 @@ export interface SessionDto {
   createdAt: string;
 }
 
+export type { SessionPageOptions } from "@assistant/contracts";
+export interface SessionPageDto {
+  items: SessionDto[];
+  hasMore: boolean;
+  nextCursor?: string;
+}
+
 export interface ProtectionAuditRecord {
   id: string;
   timestamp: string;

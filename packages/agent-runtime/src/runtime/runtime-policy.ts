@@ -51,14 +51,14 @@ const contextCompressionPolicySchema = z
 
 const runtimeLimitPolicySchema = z
   .object({
-    recursionLimit: z.number().int().positive().default(50),
+    recursionLimit: z.number().int().positive().default(256),
     maxToolCallsPerRun: z.number().int().positive().default(12),
     maxModelCallsPerRun: z.number().int().positive().default(10),
     runTimeoutMs: z.number().int().positive().default(120_000),
   })
   .strict()
   .default({
-    recursionLimit: 50,
+    recursionLimit: 256,
     maxToolCallsPerRun: 12,
     maxModelCallsPerRun: 10,
     runTimeoutMs: 120_000,

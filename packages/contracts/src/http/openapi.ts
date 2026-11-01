@@ -57,6 +57,24 @@ export const openApiDocument = {
       get: { summary: "List owned sessions" },
       post: { summary: "Create session" },
     },
+    "/api/v1/sessions/page": {
+      get: {
+        summary: "Read owned active sidebar sessions, newest first",
+        parameters: [
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 20, default: 20 },
+          },
+          {
+            name: "before",
+            in: "query",
+            schema: { type: "string", maxLength: 512 },
+            description: "Opaque nextCursor from the previous page",
+          },
+        ],
+      },
+    },
     "/api/v1/sessions/{id}": { get: {}, patch: {}, delete: {} },
     "/api/v1/sessions/{id}/messages": { get: {} },
     "/api/v1/sessions/{id}/runs": { post: { summary: "Create an idempotent run" } },

@@ -55,6 +55,7 @@ test("resolves one immutable runtime policy with governed defaults", () => {
 
   assert.equal(policy.limits.maxToolCallsPerRun, 4);
   assert.equal(policy.limits.maxModelCallsPerRun, 10);
+  assert.equal(policy.limits.recursionLimit, 256);
   assert.equal(policy.contextCompression.triggerTokens, 40_000);
   assert.equal(policy.answerValidation.requireEvidenceForBusinessResults, true);
   assert.equal(Object.isFrozen(policy), true);

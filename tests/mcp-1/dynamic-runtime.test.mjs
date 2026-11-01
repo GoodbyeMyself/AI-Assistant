@@ -236,7 +236,12 @@ test("official Deep Agents platform boots without connecting and can run while M
       principal,
     );
     await app.runner.wait(run.id);
-    assert.equal((await app.store.requireRun(run.id, principal)).status, "completed");
+    const finished = await app.store.requireRun(run.id, principal);
+    assert.equal(finished.status, "completed", `Run failure: ${finished.errorCode ?? "unknown"}`);
+    const answer = (await app.store.listMessages(session.id, principal)).find(
+      (message) => message.role === "assistant",
+    );
+    assert.equal(answer?.content, "平台独立运行。");
     assert.match(
       (await app.store.requireRun(run.id, principal)).mcpConfigVersion,
       /^[a-f0-9]{64}$/,

@@ -1,3 +1,4 @@
+import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
   AgUiEvent,
   AssistantEvent,
@@ -102,6 +103,10 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 
   listSessions(): Promise<{ items: SessionDto[] }> {
     return this.#sessions.listSessions();
+  }
+
+  listSessionPage(options: SessionPageOptions = {}): Promise<SessionPageDto> {
+    return this.#sessions.listSessionPage(options);
   }
 
   createSession(input: {

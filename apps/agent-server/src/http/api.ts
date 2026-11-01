@@ -3,6 +3,7 @@ import type { TraceOperationsService } from "../modules/traces/operations/servic
 import type { TraceService } from "../modules/traces/service.js";
 import {
   apiErrorSchema,
+  sessionPageQuerySchema,
   getAgUiEventCursor,
   openApiDocument,
   type AgUiEvent,
@@ -374,6 +375,21 @@ export function createApiHandler(options: {
         return json(await options.service.createSession(await body(request), principal), 201);
       if (url.pathname === "/api/v1/sessions" && request.method === "GET")
         return json({ items: await options.service.store.listSessions(principal) });
+      if (url.pathname === "/api/v1/sessions/page" && request.method === "GET") {
+        const query = sessionPageQuerySchema.safeParse(Object.fromEntries(url.searchParams));
+        if (!query.success)
+          throw new ServiceError(
+            "INVALID_SESSION_PAGE",
+            "Invalid session pagination parameters.",
+            400,
+          );
+        return json(
+          await options.service.store.listSessionPage(principal, {
+            limit: query.data.limit,
+            ...(query.data.before === undefined ? {} : { before: query.data.before }),
+          }),
+        );
+      }
       if (url.pathname === "/api/v1/models" && request.method === "GET")
         return json(
           options.service.models?.list(principal) ?? { items: options.service.runtimeInfo.models },

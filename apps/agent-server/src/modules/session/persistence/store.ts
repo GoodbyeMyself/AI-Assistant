@@ -2,6 +2,7 @@ import type { Evidence } from "@assistant/evidence";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
   validateInterruptResponse,
+  type SessionPageOptions,
   type AssistantEvent,
   type AssistantEventType,
   type AssistantInterrupt,
@@ -12,6 +13,8 @@ import {
 import { resolveEvidence, type EvidenceRecord } from "@assistant/evidence";
 import { randomUUID } from "node:crypto";
 
+import { readSessionPage, sessionPage } from "../history/session-page.js";
+import { traceSummary } from "../history/trace-summary.js";
 import { restoreMessageHistory } from "../history/restore.js";
 import { firstMessageTitle, isDefaultSessionTitle } from "../history/title.js";
 
@@ -134,6 +137,21 @@ export class InMemoryAgentStore {
       .map((item) => structuredClone(item));
   }
 
+  listSessionPage(principal: VerifiedPrincipal, options: SessionPageOptions = {}) {
+    const { limit, cursor } = readSessionPage(options);
+    const rows = this.listSessions(principal)
+      .filter(
+        (item) =>
+          item.status === "active" &&
+          (!cursor ||
+            Date.parse(item.createdAt) < Date.parse(cursor.createdAt) ||
+            (Date.parse(item.createdAt) === Date.parse(cursor.createdAt) && item.id < cursor.id)),
+      )
+      .slice(0, limit + 1)
+      .map((record) => ({ record, cursorTime: record.createdAt }));
+    return sessionPage(rows, limit);
+  }
+
   requireSession(id: string, principal: VerifiedPrincipal): SessionRecord {
     const value = this.#sessions.get(id);
     if (
@@ -243,6 +261,22 @@ export class InMemoryAgentStore {
       createdAt: new Date().toISOString(),
     });
     return { run: structuredClone(run), created: true };
+  }
+
+  getRunTraceSummary(id: string, principal: VerifiedPrincipal) {
+    if (!principal.permissionScopes.includes("platform:admin"))
+      throw new ServiceError("FORBIDDEN", "Trace metadata permission required.", 403);
+    const run = this.#runs.get(id);
+    const session = run ? this.#sessions.get(run.sessionId) : undefined;
+    if (
+      !run ||
+      !session ||
+      run.tenantId !== principal.tenantId ||
+      session.tenantId !== run.tenantId ||
+      session.ownerId !== run.ownerId
+    )
+      throw notFound();
+    return traceSummary(run, session.title, session.status);
   }
 
   /** Internal retention metadata lookup; includes deleted sessions, never returns content. */

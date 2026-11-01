@@ -1,3 +1,4 @@
+import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type { SessionDto, MessageListDto } from "../types/resources.js";
 
 import type { HttpClient } from "../client/http-client.js";
@@ -6,6 +7,13 @@ export function createSessionsClient(http: HttpClient) {
   return {
     listSessions(): Promise<{ items: SessionDto[] }> {
       return http.request("/sessions");
+    },
+
+    listSessionPage(options: SessionPageOptions = {}): Promise<SessionPageDto> {
+      const query = new URLSearchParams();
+      if (options.limit !== undefined) query.set("limit", String(options.limit));
+      if (options.before !== undefined) query.set("before", options.before);
+      return http.request(`/sessions/page${query.size ? `?${query}` : ""}`);
     },
 
     createSession(input: {

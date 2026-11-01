@@ -5,6 +5,7 @@
  * 不要依赖 dist 子路径或 src 相对路径，以免内部目录调整破坏引用。
  */
 export { assistantViewSchema, type AssistantView } from "./ui/views.js";
+export * from "./ui/charts.js";
 export {
   hostActionParametersSchema,
   hostNavigationActionSchema,
@@ -13,6 +14,8 @@ export {
 export * from "./governance/interrupts.js";
 export { apiErrorSchema } from "./http/errors.js";
 export {
+  sessionPageQuerySchema,
+  type SessionPageOptions,
   createRunRequestSchema,
   createSessionRequestSchema,
   patchSessionRequestSchema,

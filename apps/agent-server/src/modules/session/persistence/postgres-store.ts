@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
   validateInterruptResponse,
+  type SessionPageOptions,
   type AssistantEvent,
   type AssistantEventType,
   type AssistantInterrupt,
@@ -13,6 +14,8 @@ import { resolveEvidence, type Evidence, type EvidenceRecord } from "@assistant/
 import { ServiceError, notFound } from "../../../shared/errors.js";
 import type { AgentStore } from "./agent-store.js";
 import type { MessageRecord, PendingInterruptRecord, RunRecord, SessionRecord } from "./store.js";
+import { readSessionPage, sessionPage } from "../history/session-page.js";
+import { traceSummary } from "../history/trace-summary.js";
 import { restoreMessageHistory } from "../history/restore.js";
 import { firstMessageTitle, isDefaultSessionTitle } from "../history/title.js";
 import { POSTGRES_SCHEMA_V1 } from "./postgres-schema.js";
@@ -149,6 +152,22 @@ export class PostgresAgentStore implements AgentStore {
       this.pool,
       "SELECT record FROM assistant.sessions WHERE owner_id=$1 AND tenant_id=$2 AND record->>'status'<>'deleted' ORDER BY created_at DESC,id DESC",
       [principal.id, principal.tenantId],
+    );
+  }
+
+  async listSessionPage(principal: VerifiedPrincipal, options: SessionPageOptions = {}) {
+    const { limit, cursor } = readSessionPage(options);
+    const result = await this.pool.query<{ record: SessionRecord; cursor_time: string }>(
+      `SELECT record, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time
+       FROM assistant.sessions
+       WHERE owner_id=$1 AND tenant_id=$2 AND record->>'status'='active'
+         AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid))
+       ORDER BY created_at DESC,id DESC LIMIT $5`,
+      [principal.id, principal.tenantId, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+    );
+    return sessionPage(
+      result.rows.map((row) => ({ record: row.record, cursorTime: row.cursor_time })),
+      limit,
     );
   }
 
@@ -325,6 +344,30 @@ export class PostgresAgentStore implements AgentStore {
       });
       return { run, created: true };
     });
+  }
+
+  async getRunTraceSummary(id: string, principal: VerifiedPrincipal) {
+    if (!principal.permissionScopes.includes("platform:admin"))
+      throw new ServiceError("FORBIDDEN", "Trace metadata permission required.", 403);
+    const result = await this.pool.query<{
+      run: Parameters<typeof traceSummary>[0];
+      title: string;
+      session_status: SessionRecord["status"];
+    }>(
+      `SELECT jsonb_strip_nulls(jsonb_build_object(
+         'id',r.id, 'sessionId',r.session_id, 'ownerId',r.owner_id, 'status',r.status,
+         'modelConfigVersion',r.record->>'modelConfigVersion', 'contextSnapshotId',r.record->>'contextSnapshotId',
+         'createdAt',r.record->>'createdAt', 'mcpConfigVersion',r.record->>'mcpConfigVersion',
+         'resumedFromRunId',r.record->>'resumedFromRunId'
+       )) AS run, s.record->>'title' AS title, s.record->>'status' AS session_status
+       FROM assistant.runs r JOIN assistant.sessions s ON s.id=r.session_id
+         AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
+       WHERE r.id=$1 AND r.tenant_id=$2`,
+      [id, principal.tenantId],
+    );
+    const row = result.rows[0];
+    if (!row) throw notFound();
+    return traceSummary(row.run, row.title, row.session_status);
   }
 
   /** Internal retention metadata lookup; includes deleted sessions, never returns content. */

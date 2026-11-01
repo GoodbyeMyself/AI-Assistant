@@ -1,3 +1,4 @@
+import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
   AssistantEvent,
   AttachmentPolicy,
@@ -18,6 +19,7 @@ export interface ChatAgentPort<TEvent> {
   attachmentText?(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }>;
   downloadAttachment?(sessionId: string, id: string): Promise<Blob>;
   listSessions(): Promise<{ items: SessionDto[] }>;
+  listSessionPage(options?: SessionPageOptions): Promise<SessionPageDto>;
   listModels?(): Promise<{ items: ModelDto[] }>;
   createSession(input: {
     title?: string;
