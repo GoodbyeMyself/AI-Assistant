@@ -46,6 +46,8 @@ acceptance/
 
 ## V2.2 与当前平台演进
 
+- [Web 安全与额度保护：验证及部署](evolution/security-budgets-deployment-2026-11-01.md)
+
 M0～M5、E0～E5 中的 Adapter/Capability/Plugin 为当时架构证据，不是当前可用目录或部署入口。当前以一系统一 MCP 和平台扩展边界为准。
 
 - [V2.2 S1 结构纠偏](evolution/v2.2-s1-acceptance-report.md)

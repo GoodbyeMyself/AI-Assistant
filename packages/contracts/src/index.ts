@@ -72,3 +72,5 @@ export type {
   TraceOperationsPolicy,
   TraceRotationPlan,
 } from "./http/trace-operations.js";
+
+export * from "./http/security.js";

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { VerifiedPrincipal } from "@assistant/context";
 import type { TokenUsageQuery, TokenUsageReport } from "@assistant/contracts";
 import { ServiceError } from "../../shared/errors.js";
-import { UsageCollector, type UsageBinding } from "./usage-collector.js";
+import { UsageCollector, type UsageBinding, type UsageBudgetGuard } from "./usage-collector.js";
 import type { UsageRepository } from "./usage-repository.js";
 
 const date = z
@@ -29,8 +29,8 @@ export class UsageService {
   initialize(): Promise<void> {
     return this.repository.initialize();
   }
-  collector(binding: UsageBinding): UsageCollector {
-    return new UsageCollector(this.repository, binding);
+  collector(binding: UsageBinding, budget?: UsageBudgetGuard): UsageCollector {
+    return new UsageCollector(this.repository, binding, budget);
   }
   async report(
     input: TokenUsageQuery | Record<string, unknown>,

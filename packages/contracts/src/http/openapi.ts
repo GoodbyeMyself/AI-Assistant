@@ -8,6 +8,8 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: { title: "Enterprise AI Assistant API", version: "1.0.0-m3" },
   paths: {
+    "/api/v1/security/configuration": { get: {}, put: {} },
+    "/api/v1/security/status": { get: {} },
     "/api/v1/trace-operations/policy": { get: {} },
     "/api/v1/trace-operations/metrics": { get: {} },
     "/api/v1/trace-operations/alerts": { get: {} },

@@ -277,6 +277,9 @@ test("approved platform profile succeeds without pretending to be business Evide
     async () => ({ platformExtension: easterEggExtension }),
   );
   class ProfileModel extends BaseChatModel {
+    invocationParams() {
+      return { max_tokens: 2048 };
+    }
     _llmType() {
       return "platform-profile-test";
     }

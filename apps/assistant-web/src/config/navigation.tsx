@@ -17,6 +17,7 @@ export const PAGE_PATHS = [
   "/trace-operations",
   "/protection-audit",
   "/token-usage",
+  "/security",
 ] as const;
 
 export type PagePath = (typeof PAGE_PATHS)[number];
@@ -33,6 +34,7 @@ export const shellRoute = {
     { path: "/sessions", name: "会话管理", icon: <MessageOutlined /> },
     { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
     { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
+    { path: "/security", name: "安全与额度", icon: <SecurityScanOutlined /> },
     { path: "/models", name: "模型配置", icon: <SettingOutlined /> },
     { path: "/trace-operations", name: "审计运维", icon: <SecurityScanOutlined /> },
     { path: "/run-traces", name: "运行追踪", icon: <ApiOutlined /> },

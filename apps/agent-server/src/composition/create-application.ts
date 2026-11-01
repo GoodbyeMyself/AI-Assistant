@@ -1,3 +1,7 @@
+import { SecurityService } from "../modules/security/service.js";
+import { SecurityRepository } from "../modules/security/repository.js";
+import { resolveAgentRuntimePolicy, type AgentRuntimePolicy } from "@assistant/agent-runtime";
+import type { UsageBudgetGuard } from "../modules/usage/usage-collector.js";
 import type { VerifiedPrincipal } from "@assistant/context";
 import { createRunSkillSnapshot, runSkillPermissions } from "./mcp-skill-snapshot.js";
 import type { VerifiedMcpSkill } from "@assistant/mcp-client-runtime";
@@ -82,7 +86,11 @@ export async function createAgentApplication(options: {
     credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
   };
   dynamicMcp?: ConfiguredMcpRuntime & {
-    snapshot(): Promise<{ tools: readonly StructuredToolInterface[]; version: string; loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]> }>;
+    snapshot(): Promise<{
+      tools: readonly StructuredToolInterface[];
+      version: string;
+      loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]>;
+    }>;
   };
 }) {
   const modelConfig = options.modelConfig ?? {
@@ -139,6 +147,38 @@ export async function createAgentApplication(options: {
       storage ? new PostgresUsageRepository(storage.store.pool) : new MemoryUsageRepository(),
     );
     await usage.initialize();
+    const security = new SecurityService(new SecurityRepository(storage?.store.pool));
+    await security.initialize();
+    const runPolicies = new Map<string, AgentRuntimePolicy>();
+    const policyFor = (id: string) =>
+      runPolicies.get(id) ?? resolveAgentRuntimePolicy(options.runtimePolicy);
+    const budgetFor = (principal: VerifiedPrincipal, maxCalls: number): UsageBudgetGuard => {
+      let calls = 0;
+      const started = new Set<string>();
+      return {
+        before: async (id, payload, extra) => {
+          if (started.has(id)) return;
+          if (++calls > maxCalls)
+            throw new ServiceError("MODEL_CALL_LIMITED", "本轮模型调用已达安全上限。", 429);
+          const invocation = extra?.["invocation_params"] as Record<string, unknown> | undefined;
+          const output = invocation?.["max_completion_tokens"] ?? invocation?.["max_tokens"];
+          if (typeof output !== "number")
+            throw new ServiceError(
+              "MODEL_OUTPUT_LIMITED",
+              "模型未提供明确输出上限，已阻止调用。",
+              409,
+            );
+          await security.reserve(
+            id,
+            principal,
+            Buffer.byteLength(JSON.stringify({ payload, invocation })),
+            output,
+          );
+          started.add(id);
+        },
+        after: (id, total) => security.settle(id, total),
+      };
+    };
     const models = options.managedModels
       ? new ModelService(
           storage ? new PostgresModelRepository(storage.store.pool) : new MemoryModelRepository(),
@@ -147,19 +187,24 @@ export async function createAgentApplication(options: {
       : undefined;
     await models?.initialize();
     if (models) {
+      models.outputTokenLimit = () => security.currentPolicy.maxOutputTokens;
+      models.acquireTest = async (principal) => (await security.acquire(principal)).release;
       models.isInUse = (id) => store.hasUnfinishedModelRuns(id);
       models.usageForTest = (model, principal) =>
-        usage.collector({
-          tenantId: principal.tenantId,
-          userId: principal.id,
-          userName: principal.displayName,
-          source: "connection-test",
-          modelId: model.id,
-          modelVersion: model.id + "@" + model.version,
-          modelName: model.name,
-          provider: model.provider,
-          model: model.model,
-        });
+        usage.collector(
+          {
+            tenantId: principal.tenantId,
+            userId: principal.id,
+            userName: principal.displayName,
+            source: "connection-test",
+            modelId: model.id,
+            modelVersion: model.id + "@" + model.version,
+            modelName: model.name,
+            provider: model.provider,
+            model: model.model,
+          },
+          budgetFor(principal, 1),
+        );
     }
     if (!models && !options.model)
       throw new Error("A model or managed model registry is required.");
@@ -198,68 +243,82 @@ export async function createAgentApplication(options: {
       boot.agent as unknown as StreamingAgent,
       store,
       boot.runtimePolicy,
-      dynamicMcp === undefined && models === undefined
-        ? undefined
-        : async (run, principal) => {
-            const model = models?.modelForVersion(run.modelConfigVersion) ?? bootstrapModel;
-            const snapshot: { tools: readonly StructuredToolInterface[]; version: string; loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]> } = dynamicMcp
-              ? await dynamicMcp.snapshot()
-              : { tools: [], version: "none" };
-            if (run.resumedFromRunId) {
-              const previous = await store.requireRun(run.resumedFromRunId, principal);
-              if (previous.mcpConfigVersion !== snapshot.version)
-                throw new ServiceError(
-                  "MCP_CONFIGURATION_CHANGED",
-                  "MCP 配置或可用工具已变化，请重新发起操作并确认。",
-                  409,
-                );
-            }
-            await store.setRunMcpConfigVersion(run.id, snapshot.version);
-            const tools = [...(options.tools ?? []), ...snapshot.tools];
-            if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
-              throw new Error("Configured Tool names conflict.");
-            const mcpSkills = await snapshot.loadSkills?.(principal) ?? [];
-            const skillSnapshot = mcpSkills.length ? await createRunSkillSnapshot({
+      async (run, principal) => {
+        const model = models?.modelForVersion(run.modelConfigVersion) ?? bootstrapModel;
+        const snapshot: {
+          tools: readonly StructuredToolInterface[];
+          version: string;
+          loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]>;
+        } = dynamicMcp ? await dynamicMcp.snapshot() : { tools: [], version: "none" };
+        if (run.resumedFromRunId) {
+          const previous = await store.requireRun(run.resumedFromRunId, principal);
+          if (previous.mcpConfigVersion !== snapshot.version)
+            throw new ServiceError(
+              "MCP_CONFIGURATION_CHANGED",
+              "MCP 配置或可用工具已变化，请重新发起操作并确认。",
+              409,
+            );
+        }
+        await store.setRunMcpConfigVersion(run.id, snapshot.version);
+        const tools = [...(options.tools ?? []), ...snapshot.tools];
+        if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
+          throw new Error("Configured Tool names conflict.");
+        const mcpSkills = (await snapshot.loadSkills?.(principal)) ?? [];
+        const skillSnapshot = mcpSkills.length
+          ? await createRunSkillSnapshot({
               mcpSkills,
               ...(options.workspaceRoot ? { workspaceRoot: options.workspaceRoot } : {}),
               ...(options.skills ? { skills: options.skills } : {}),
-            }) : undefined;
-            try {
-              const agent = createAgentPlatformRuntime({
-                ...options, model, tools, checkpointer,
-                ...(skillSnapshot ? {
+            })
+          : undefined;
+        try {
+          const agent = createAgentPlatformRuntime({
+            ...options,
+            model,
+            tools,
+            checkpointer,
+            runtimePolicy: policyFor(run.id),
+            ...(skillSnapshot
+              ? {
                   workspaceRoot: skillSnapshot.workspaceRoot,
                   skills: skillSnapshot.skills,
                   permissions: runSkillPermissions,
-                } : {}),
-              }).agent as unknown as StreamingAgent;
-              return {
-                stream: (input, config) => agent.stream(input, config),
-                ...(agent.getState ? { getState: (config: unknown) => agent.getState!(config) } : {}),
-                dispose: async () => { await skillSnapshot?.close(); },
-              };
-            } catch (error) {
+                }
+              : {}),
+          }).agent as unknown as StreamingAgent;
+          return {
+            stream: (input, config) => agent.stream(input, config),
+            ...(agent.getState ? { getState: (config: unknown) => agent.getState!(config) } : {}),
+            dispose: async () => {
               await skillSnapshot?.close();
-              throw error;
-            }
-          },
+            },
+          };
+        } catch (error) {
+          await skillSnapshot?.close();
+          throw error;
+        }
+      },
       (run, principal) => {
         const model = models?.describeVersion(run.modelConfigVersion);
-        return usage.collector({
-          tenantId: principal.tenantId,
-          userId: principal.id,
-          userName: principal.displayName,
-          sessionId: run.sessionId,
-          runId: run.id,
-          source: "conversation",
-          modelId: model?.id ?? modelConfig.id,
-          modelVersion: run.modelConfigVersion,
-          modelName: model?.name ?? modelConfig.model,
-          provider: model?.provider ?? modelConfig.provider,
-          model: model?.model ?? modelConfig.model,
-        });
+        return usage.collector(
+          {
+            tenantId: principal.tenantId,
+            userId: principal.id,
+            userName: principal.displayName,
+            sessionId: run.sessionId,
+            runId: run.id,
+            source: "conversation",
+            modelId: model?.id ?? modelConfig.id,
+            modelVersion: run.modelConfigVersion,
+            modelName: model?.name ?? modelConfig.model,
+            provider: model?.provider ?? modelConfig.provider,
+            model: model?.model ?? modelConfig.model,
+          },
+          budgetFor(principal, policyFor(run.id).limits.maxModelCallsPerRun),
+        );
       },
     );
+    runner.policyForRun = (run) => policyFor(run.id);
     runner.traceForRun = async (run) => {
       try {
         return await traces.begin(run);
@@ -289,6 +348,38 @@ export async function createAgentApplication(options: {
       models,
       attachments,
     );
+    service.admission = async (principal) => {
+      const lease = await security.acquire(principal);
+      let runId: string | undefined;
+      return {
+        started: (id) => {
+          runId = id;
+          const base = resolveAgentRuntimePolicy(options.runtimePolicy);
+          runPolicies.set(
+            id,
+            resolveAgentRuntimePolicy({
+              ...base,
+              limits: {
+                ...base.limits,
+                maxModelCallsPerRun: Math.min(
+                  base.limits.maxModelCallsPerRun,
+                  lease.policy.maxModelCallsPerRun,
+                ),
+                maxToolCallsPerRun: Math.min(
+                  base.limits.maxToolCallsPerRun,
+                  lease.policy.maxToolCallsPerRun,
+                ),
+                runTimeoutMs: Math.min(base.limits.runTimeoutMs, lease.policy.runTimeoutMs),
+              },
+            }),
+          );
+        },
+        release: () => {
+          if (runId) runPolicies.delete(runId);
+          lease.release();
+        },
+      };
+    };
     const identity = options.identity ?? new MockIdentityProvider();
     const embedTickets = new EmbedTicketService(identity);
     const handler = createApiHandler({
@@ -298,6 +389,7 @@ export async function createAgentApplication(options: {
       usage,
       traces,
       traceOperations: operations,
+      security,
       ...(mcpManagement ? { mcpManagement } : {}),
     });
     operations.start();
@@ -318,6 +410,7 @@ export async function createAgentApplication(options: {
       traces,
       traceOperations: operations,
       mcpManagement,
+      security,
       usage,
       models,
       service,

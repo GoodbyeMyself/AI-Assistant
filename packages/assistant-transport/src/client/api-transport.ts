@@ -1,5 +1,7 @@
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
+  SecurityConfiguration,
+  SecurityStatus,
   AgUiEvent,
   AssistantEvent,
   ResumeRunRequest,
@@ -54,6 +56,7 @@ import { createStreamingClient } from "../streaming/run-events.js";
 type JsonObject = Record<string, unknown>;
 
 export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
+  readonly #http: HttpClient;
   readonly #attachments: ReturnType<typeof createAttachmentsClient>;
   readonly #sessions: ReturnType<typeof createSessionsClient>;
   readonly #runs: ReturnType<typeof createRunsClient>;
@@ -66,6 +69,7 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 
   constructor(options: AssistantTransportOptions) {
     const http = new HttpClient(options);
+    this.#http = http;
     this.#attachments = createAttachmentsClient(http);
     this.#sessions = createSessionsClient(http);
     this.#runs = createRunsClient(http);
@@ -79,6 +83,19 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
       (runId) => this.getRun(runId),
       options.reconnectAttempts ?? 2,
     );
+  }
+
+  getSecurityConfiguration(): Promise<SecurityConfiguration> {
+    return this.#http.request("/security/configuration", { cache: "no-store" });
+  }
+  saveSecurityConfiguration(input: SecurityConfiguration): Promise<SecurityConfiguration> {
+    return this.#http.request("/security/configuration", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+  getSecurityStatus(): Promise<SecurityStatus> {
+    return this.#http.request("/security/status", { cache: "no-store" });
   }
 
   attachmentPolicy(): Promise<AttachmentPolicy> {

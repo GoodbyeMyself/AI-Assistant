@@ -112,6 +112,7 @@ function messageWithContext(message: string, snapshot: ContextSnapshot): string 
 }
 
 export class AgentRunner {
+  policyForRun: ((run: RunRecord) => AgentRuntimePolicy) | undefined;
   traceForRun: ((run: RunRecord) => Promise<TraceCollector>) | undefined;
   attachmentContextProvider:
     | ((run: RunRecord, principal: VerifiedPrincipal) => Promise<string>)
@@ -194,7 +195,8 @@ export class AgentRunner {
     const capabilityStatuses: Array<"success" | "partial" | "error"> = [];
     const subagentToolCalls = new Set<string>();
     const toolCallIds = new Set<string>();
-    const timeoutSignal = AbortSignal.timeout(this.runtimePolicy.limits.runTimeoutMs);
+    const executionPolicy = this.policyForRun?.(run) ?? this.runtimePolicy;
+    const timeoutSignal = AbortSignal.timeout(executionPolicy.limits.runTimeoutMs);
 
     let usage: UsageCollector | undefined;
     let trace: TraceCollector | undefined;
@@ -227,7 +229,7 @@ export class AgentRunner {
         configurable: { thread_id: session.threadId },
         streamMode: "messages",
         subgraphs: true,
-        recursionLimit: this.runtimePolicy.limits.recursionLimit,
+        recursionLimit: executionPolicy.limits.recursionLimit,
         signal: executionSignal,
       };
       const agentInput =
@@ -487,6 +489,13 @@ export class AgentRunner {
 
     let current = error;
     for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+      if (
+        current instanceof ServiceError &&
+        /^(MODEL_(CALLS_PAUSED|INPUT_LIMITED|OUTPUT_LIMITED)|TOKEN_BUDGET_EXCEEDED|SECURITY_|MODEL_CALL_LIMITED)/.test(
+          current.code,
+        )
+      )
+        return { code: current.code, message: current.message };
       if (current instanceof SensitiveDataError)
         return {
           code: "SENSITIVE_DATA_BLOCKED",

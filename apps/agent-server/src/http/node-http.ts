@@ -115,7 +115,12 @@ async function dispatch(
 }
 
 export function createNodeHttpServer(handler: (request: Request) => Promise<Response>): Server {
-  return createServer((request, response) => {
-    void dispatch(request, response, handler);
-  });
+  const server = createServer(
+    { headersTimeout: 15000, requestTimeout: 180000, maxHeaderSize: 16384 },
+    (request, response) => {
+      void dispatch(request, response, handler);
+    },
+  );
+  server.keepAliveTimeout = 5000;
+  return server;
 }

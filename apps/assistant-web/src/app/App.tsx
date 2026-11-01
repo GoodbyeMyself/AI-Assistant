@@ -1,3 +1,4 @@
+import { SecurityPage } from "../pages/security/SecurityPage.js";
 import { TraceOperationsPage } from "../pages/run-traces/TraceOperationsPage.js";
 import { RunTracesPage } from "../pages/run-traces/RunTracesPage.js";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -20,6 +21,11 @@ function AssistantRoute() {
 function SessionsRoute() {
   const { transport } = useAppOutletContext();
   return <SessionsPage transport={transport} />;
+}
+
+function SecurityRoute() {
+  const { transport, isAdmin, profile } = useAppOutletContext();
+  return <SecurityPage key={profile} transport={transport} isAdmin={isAdmin} />;
 }
 
 function TokenUsageRoute() {
@@ -56,6 +62,7 @@ export function App({ getAccessCredential }: { getAccessCredential?: () => strin
         <Route path="/" element={<Navigate to="/assistant" replace />} />
         <Route path="/assistant" element={<AssistantRoute />} />
         <Route path="/sessions" element={<SessionsRoute />} />
+        <Route path="/security" element={<SecurityRoute />} />
         <Route path="/token-usage" element={<TokenUsageRoute />} />
         <Route path="/trace-operations" element={<TraceOperationsRoute />} />
         <Route path="/run-traces" element={<RunTracesRoute />} />

@@ -432,6 +432,9 @@ test("trusted role mapping requires explicit audit-content configuration", async
 
 test("official Deep Agents callbacks and HTTP expose actual Mock model/tool calls without SSE bodies", async () => {
   class TraceModel extends FakeStreamingChatModel {
+    invocationParams() {
+      return { max_tokens: 2048 };
+    }
     bindTools() {
       return this;
     }

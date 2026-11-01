@@ -49,6 +49,8 @@ const safe = ({ encryptedKey, ...record }: ModelRecord): ModelDto => ({
 /** Credentials are encrypted with authenticated, model-id-bound AES-256-GCM. */
 export class ModelService {
   private state!: ModelState;
+  outputTokenLimit: (() => number) | undefined;
+  acquireTest: ((principal: VerifiedPrincipal) => Promise<() => void>) | undefined;
   usageForTest?: (model: ModelDto, principal: VerifiedPrincipal) => UsageCollector;
   isInUse: (id: string) => boolean | Promise<boolean> = () => false;
   private readonly key: Buffer;
@@ -194,7 +196,7 @@ export class ModelService {
       apiKey: this.decrypt(record),
       model: record.model,
       temperature: record.temperature,
-      maxTokens: record.maxTokens,
+      maxTokens: Math.min(record.maxTokens, this.outputTokenLimit?.() ?? record.maxTokens),
       maxRetries: 0,
       timeout: 30000,
       streamUsage: true,
@@ -260,17 +262,29 @@ export class ModelService {
     if (!record) throw invalid("模型不存在。");
     if (this.testing.has(id) || Date.now() - (this.testedAt.get(id) ?? 0) < 3000)
       throw new ServiceError("RATE_LIMITED", "请稍后再测试。", 429);
+    const release = await this.acquireTest?.(principal);
+    // Admission is asynchronous; another administrator may have started this probe meanwhile.
+    if (this.testing.has(id) || Date.now() - (this.testedAt.get(id) ?? 0) < 3000) {
+      release?.();
+      throw new ServiceError("RATE_LIMITED", "请稍后再测试。", 429);
+    }
     this.testing.add(id);
     this.testedAt.set(id, Date.now());
     const usage = this.usageForTest?.(safe(record), principal);
     try {
       await this.probe(this.client(record), usage);
       return { ok: true, message: "连接和工具调用测试通过（不执行任何业务工具）。" };
-    } catch {
+    } catch (error) {
+      if (error instanceof ServiceError && /^(MODEL_|TOKEN_BUDGET_|SECURITY_)/.test(error.code))
+        throw error;
       return { ok: false, message: "连接或工具调用测试失败，请检查密钥、地域、模型权限及配额。" };
     } finally {
       this.testing.delete(id);
-      await usage?.finalize();
+      try {
+        await usage?.finalize();
+      } finally {
+        release?.();
+      }
     }
   }
 }

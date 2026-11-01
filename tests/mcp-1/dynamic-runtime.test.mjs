@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DynamicMcpRuntime } from "../../apps/agent-server/dist/composition/dynamic-mcp-runtime.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
-import { FakeStreamingChatModel } from "@langchain/core/utils/testing";
+import { BudgetedFakeStreamingChatModel as FakeStreamingChatModel } from "../helpers/budgeted-model.mjs";
 import { AIMessage } from "@langchain/core/messages";
 
 const server = (serverId, enabled = true) => ({

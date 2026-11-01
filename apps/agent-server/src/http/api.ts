@@ -1,3 +1,4 @@
+import type { SecurityService } from "../modules/security/service.js";
 import { handleTraceOperations } from "./trace-operations.js";
 import type { TraceOperationsService } from "../modules/traces/operations/service.js";
 import type { TraceService } from "../modules/traces/service.js";
@@ -107,6 +108,9 @@ export class FixedWindowRateLimiter {
   ) {}
   check(key: string): boolean {
     const window = Math.floor(Date.now() / this.windowMs);
+    for (const [storedKey, value] of this.#counts)
+      if (value.window !== window) this.#counts.delete(storedKey);
+    if (!this.#counts.has(key) && this.#counts.size >= 10000) return false;
     const current = this.#counts.get(key);
     if (current === undefined || current.window !== window) {
       this.#counts.set(key, { window, count: 1 });
@@ -126,6 +130,7 @@ export function createApiHandler(options: {
   service: AgentService;
   embedTickets?: EmbedTicketService;
   rateLimiter?: FixedWindowRateLimiter;
+  security?: SecurityService;
 }) {
   const limiter = options.rateLimiter ?? new FixedWindowRateLimiter();
   return async (request: Request): Promise<Response> => {
@@ -154,9 +159,30 @@ export function createApiHandler(options: {
         request.headers.get("authorization"),
         request,
       );
-      if (!limiter.check(principal.id))
+      if (
+        !(
+          request.method === "POST" && /^\/api\/v1\/runs\/[0-9a-f-]+\/cancel$/i.test(url.pathname)
+        ) &&
+        !limiter.check(JSON.stringify([principal.tenantId, principal.id]))
+      )
         throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
 
+      if (url.pathname === "/api/v1/security/configuration" && options.security) {
+        if (request.method === "GET")
+          return json(await options.security.configuration(principal), 200, {
+            "cache-control": "no-store",
+          });
+        if (request.method === "PUT")
+          return json(await options.security.save(await body(request), principal), 200, {
+            "cache-control": "no-store",
+          });
+      }
+      if (
+        url.pathname === "/api/v1/security/status" &&
+        request.method === "GET" &&
+        options.security
+      )
+        return json(await options.security.status(principal), 200, { "cache-control": "no-store" });
       if (url.pathname.startsWith("/api/v1/trace-operations/"))
         return await handleTraceOperations(
           request,
@@ -538,6 +564,9 @@ export function createApiHandler(options: {
       return json(
         apiErrorSchema.parse({ code: safe.code, message: safe.message, traceId }),
         safe.status,
+        safe.status === 429
+          ? { "retry-after": "60", "cache-control": "no-store" }
+          : { "cache-control": "no-store" },
       );
     }
   };

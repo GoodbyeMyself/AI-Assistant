@@ -1,3 +1,4 @@
+import { SecurityAlertBanner } from "../pages/security/SecurityAlertBanner.js";
 import { TraceAlertBanner } from "../pages/run-traces/TraceAlertBanner.js";
 import { AssistantApiTransport } from "@assistant/assistant-transport";
 import { AssistantBrandIcon } from "@assistant/assistant-ui";
@@ -64,8 +65,7 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
     [transport, profile, current.object, identity, authenticatedExternally],
   );
 
-  if (authenticatedExternally && !identity)
-    return <IdentityGate failed={identityError} />;
+  if (authenticatedExternally && !identity) return <IdentityGate failed={identityError} />;
 
   return (
     <div className="assistant-desktop-shell">
@@ -113,6 +113,7 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
       >
         <div className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}>
           {outletContext.isAdmin ? <TraceAlertBanner key={profile} transport={transport} /> : null}
+          <SecurityAlertBanner key={profile} transport={transport} />
           <Outlet context={outletContext} />
         </div>
       </div>

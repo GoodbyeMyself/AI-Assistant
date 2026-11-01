@@ -43,6 +43,35 @@ function requireSafeInput(value: unknown): void {
 }
 
 export class AgentService {
+  admission:
+    | ((
+        principal: VerifiedPrincipal,
+      ) => Promise<{ release: () => void; started: (runId: string) => void }>)
+    | undefined;
+  private async admitted<T extends { run: { id: string }; created: boolean }>(
+    principal: VerifiedPrincipal,
+    create: () => T | Promise<T>,
+    start: (result: T) => void,
+  ): Promise<T> {
+    const admission = await this.admission?.(principal);
+    let running = false;
+    try {
+      const result = await create();
+      if (result.created) {
+        admission?.started(result.run.id);
+        start(result);
+        running = true;
+        if (admission)
+          void this.runner
+            .wait(result.run.id)
+            .finally(() => admission.release())
+            .catch(() => undefined);
+      }
+      return result;
+    } finally {
+      if (!running) admission?.release();
+    }
+  }
   constructor(
     readonly store: AgentStore,
     private readonly contexts: ContextService,
@@ -150,13 +179,20 @@ export class AgentService {
         input.attachmentIds ?? [],
         principal,
       );
-      const result = await this.store.createRun({
+      const result = await this.admitted(
         principal,
-        sessionId,
-        ...input,
-        ...binding,
-        ...(attachments?.length ? { attachments } : {}),
-      });
+        async () => {
+          const created = await this.store.createRun({
+            principal,
+            sessionId,
+            ...input,
+            ...binding,
+            ...(attachments?.length ? { attachments } : {}),
+          });
+          return created;
+        },
+        (result) => this.runner.start(result.run, principal),
+      );
       // Idempotency keys cannot silently change the referenced documents or question.
       if (
         result.run.message !== input.message ||
@@ -164,7 +200,6 @@ export class AgentService {
           JSON.stringify(input.attachmentIds ?? [])
       )
         throw new ServiceError("IDEMPOTENCY_CONFLICT", "重复请求的内容不一致。", 409);
-      if (result.created) this.runner.start(result.run, principal);
       return result.run;
     };
     return this.attachments ? this.attachments.withOwnerLock(principal, create) : create();
@@ -176,12 +211,16 @@ export class AgentService {
     if (input.status === "resolved" && "form" in input.payload)
       requireSafeInput(input.payload.form.action.context.values);
     this.models?.modelForVersion(previous.modelConfigVersion);
-    const result = await this.store.createResumeRun({
+    const result = await this.admitted(
       principal,
-      interruptedRunId: runId,
-      response: input,
-    });
-    if (result.created) this.runner.resume(result.run, principal, input);
+      () =>
+        this.store.createResumeRun({
+          principal,
+          interruptedRunId: runId,
+          response: input,
+        }),
+      (result) => this.runner.resume(result.run, principal, input),
+    );
     return result.run;
   }
 }

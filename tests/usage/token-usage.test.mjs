@@ -244,6 +244,9 @@ test("invalid dates, unbounded ranges and unsupported query parameters are rejec
 });
 
 class ReportedUsageModel extends FakeStreamingChatModel {
+  invocationParams() {
+    return { max_tokens: 2048 };
+  }
   bindTools() {
     return this;
   }

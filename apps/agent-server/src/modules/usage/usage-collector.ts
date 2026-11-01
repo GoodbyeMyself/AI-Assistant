@@ -88,6 +88,10 @@ export function readTokenUsage(output: unknown): Tokens {
   return {};
 }
 
+export interface UsageBudgetGuard {
+  before(id: string, payload: unknown, extra?: Record<string, unknown>): Promise<void>;
+  after(id: string, total?: number): Promise<void>;
+}
 export type UsageBinding = Omit<
   TokenUsageCall,
   "id" | "parentCallId" | "startedAt" | "finishedAt" | "outcome" | keyof Tokens
@@ -98,17 +102,38 @@ export class UsageCollector extends BaseCallbackHandler {
   name = "platform_token_usage";
   override awaitHandlers = true;
   override raiseError = true;
+  private readonly starting = new Map<string, Promise<void>>();
   private readonly active = new Map<string, TokenUsageCall>();
   private readonly ended = new Set<string>();
   private readonly reported = new Map<string, Tokens>();
   constructor(
     private readonly repository: UsageRepository,
     private readonly binding: UsageBinding,
+    private readonly budget?: UsageBudgetGuard,
   ) {
     super();
   }
-  private async start(id: string, parent?: string): Promise<void> {
+  private start(
+    id: string,
+    parent?: string,
+    payload?: unknown,
+    extra?: Record<string, unknown>,
+  ): Promise<void> {
+    const pending = this.starting.get(id);
+    if (pending) return pending;
+    const task = this.startOnce(id, parent, payload, extra);
+    this.starting.set(id, task);
+    void task.finally(() => this.starting.delete(id)).catch(() => undefined);
+    return task;
+  }
+  private async startOnce(
+    id: string,
+    parent?: string,
+    payload?: unknown,
+    extra?: Record<string, unknown>,
+  ): Promise<void> {
     if (this.active.has(id) || this.ended.has(id)) return;
+    await this.budget?.before(id, payload, extra);
     const record: TokenUsageCall = {
       ...this.binding,
       id,
@@ -116,24 +141,31 @@ export class UsageCollector extends BaseCallbackHandler {
       startedAt: new Date().toISOString(),
       outcome: "running",
     };
-    await this.repository.start(record);
+    try {
+      await this.repository.start(record);
+    } catch (error) {
+      await this.budget?.after(id);
+      throw error;
+    }
     this.active.set(id, record);
   }
   override handleChatModelStart(
     _llm: Serialized,
-    _messages: BaseMessage[][],
+    messages: BaseMessage[][],
     id: string,
     parent?: string,
+    extra?: Record<string, unknown>,
   ): Promise<void> {
-    return this.start(id, parent);
+    return this.start(id, parent, messages, extra);
   }
   override handleLLMStart(
     _llm: Serialized,
-    _prompts: string[],
+    prompts: string[],
     id: string,
     parent?: string,
+    extra?: Record<string, unknown>,
   ): Promise<void> {
-    return this.start(id, parent);
+    return this.start(id, parent, prompts, extra);
   }
   override async handleLLMEnd(output: LLMResult, id: string): Promise<void> {
     const tokens = readTokenUsage(output);
@@ -178,6 +210,7 @@ export class UsageCollector extends BaseCallbackHandler {
       outcome,
       finishedAt: new Date().toISOString(),
     });
+    await this.budget?.after(id, tokens.totalTokens);
     this.ended.add(id);
     this.active.delete(id);
     this.reported.delete(id);
