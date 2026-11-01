@@ -35,8 +35,8 @@ export function SecurityAlertBanner({ transport }: { transport: AssistantApiTran
       showIcon
       title={warning}
       action={
-        <Link to="/security">
-          <Button size="small">查看安全与额度</Button>
+        <Link to="/security/overview">
+          <Button size="small">查看额度概览</Button>
         </Link>
       }
       style={{ margin: "8px 16px" }}

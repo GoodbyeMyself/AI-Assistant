@@ -1,4 +1,4 @@
-import { Alert, Button, Descriptions, Modal, Space, Typography } from "antd";
+import { Alert, Button, Descriptions, Modal, Space, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { TraceCleanupPlan, TraceGovernancePolicy } from "@assistant/contracts";
@@ -110,12 +110,7 @@ export function TraceGovernancePanel({
       {error ? <Alert type="error" showIcon title={error} /> : null}
       {notice ? <Alert type="success" showIcon title={notice} /> : null}
       {policy ? (
-        <Space
-          orientation={runId ? "vertical" : "horizontal"}
-          align="start"
-          size={12}
-          wrap={!runId}
-        >
+        <div className={runId ? "run-traces-export-controls" : "run-traces-retention"}>
           {runId ? (
             <>
               <Space wrap size={12}>
@@ -135,23 +130,35 @@ export function TraceGovernancePanel({
             </>
           ) : (
             <>
-              <Typography.Text>正文保留 {policy.payloadRetentionDays} 天</Typography.Text>
-              <Typography.Text type="secondary">
-                已结束运行按策略到期后停止提供正文；运行中、暂停中的记录保留。
-              </Typography.Text>
-              <Button
-                disabled={!policy.canCleanup || busy}
-                loading={busy}
-                onClick={() => void preview()}
-              >
-                预览过期正文清理
-              </Button>
-              {!policy.canCleanup ? (
-                <Typography.Text type="secondary">清理需要专用保留治理权限。</Typography.Text>
-              ) : null}
+              <div className="run-traces-retention-copy">
+                <Typography.Text strong>正文保留 {policy.payloadRetentionDays} 天</Typography.Text>
+                <Typography.Text type="secondary">
+                  已结束运行到期后停止提供正文，运行中与暂停中的记录继续保留。
+                </Typography.Text>
+              </div>
+              <div className="run-traces-retention-actions">
+                <Tooltip
+                  title={
+                    policy.canCleanup
+                      ? "预览待清理记录，确认后才会执行清理。"
+                      : "清理需要专用保留治理权限。"
+                  }
+                  trigger={["hover", "focus"]}
+                >
+                  <span tabIndex={!policy.canCleanup ? 0 : undefined}>
+                    <Button
+                      disabled={!policy.canCleanup || busy}
+                      loading={busy}
+                      onClick={() => void preview()}
+                    >
+                      预览过期正文清理
+                    </Button>
+                  </span>
+                </Tooltip>
+              </div>
             </>
           )}
-        </Space>
+        </div>
       ) : null}
       <Modal
         title="确认清理过期追踪正文"

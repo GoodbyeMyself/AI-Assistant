@@ -1,6 +1,8 @@
+import { RefreshButton } from "../../components/RefreshButton.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION, PAGE_SIZE } from "../../config/pagination.js";
 import { useEffect, useState } from "react";
+import { InfoCircleOutlined } from "@ant-design/icons";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
   Alert,
@@ -17,6 +19,7 @@ import {
   Tabs,
   Tag,
   Typography,
+  Tooltip,
 } from "antd";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
@@ -257,96 +260,106 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
         <Space vertical size="middle" style={{ width: "100%" }}>
           <ProCard
             title="统计范围"
-            extra={<Tag color="blue">{isAdmin ? "当前租户" : "仅本人"} · 北京时间</Tag>}
+            className="token-usage-filter-card"
+            extra={
+              <Space size={8}>
+                <RefreshButton
+                  label="刷新当前统计结果"
+                  loading={loading}
+                  onClick={() => setRequest((n) => n + 1)}
+                />
+                <Tag color="blue">{isAdmin ? "当前租户" : "仅本人"} · 北京时间</Tag>
+                <Tooltip
+                  trigger={["hover", "focus", "click"]}
+                  title="仅统计本功能上线后采集的供应商实际用量，不补造历史数据。未返回完整用量的调用单列为未知；缓存与推理 Token 为子集，不重复加到总量。失败、取消或中断可能已产生用量，未知不代表免费。本页不计算费用。配置变更前后的用量保留原模型名称和版本。"
+                >
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<InfoCircleOutlined />}
+                    aria-label="统计口径说明"
+                  />
+                </Tooltip>
+              </Space>
+            }
           >
             <Form<Filters>
               form={form}
-              layout="inline"
+              layout="vertical"
               className="token-usage-filters"
               initialValues={query}
               onFinish={apply}
             >
-              <Form.Item
-                name="from"
-                label="开始日期"
-                rules={[{ required: true, message: "请选择开始日期" }]}
-              >
-                <Input type="date" aria-label="统计开始日期" />
-              </Form.Item>
-              <Form.Item
-                name="to"
-                label="结束日期"
-                rules={[{ required: true, message: "请选择结束日期" }]}
-              >
-                <Input type="date" aria-label="统计结束日期" />
-              </Form.Item>
-              <Form.Item name="interval" label="时间粒度">
-                <Select
-                  aria-label="时间统计粒度"
-                  style={{ width: 100 }}
-                  options={[
-                    { value: "day", label: "按天" },
-                    { value: "week", label: "按周" },
-                    { value: "month", label: "按月" },
-                  ]}
-                />
-              </Form.Item>
-              <Form.Item name="modelId" label="模型">
-                <Select
-                  aria-label="筛选模型"
-                  allowClear
-                  placeholder="全部模型"
-                  style={{ minWidth: 170 }}
-                  options={options.modelOptions.map((m) => ({ value: m.id, label: m.name }))}
-                />
-              </Form.Item>
-              {isAdmin && (
-                <Form.Item name="userId" label="用户">
+              <div className="token-usage-filter-grid">
+                <Form.Item
+                  name="from"
+                  label="开始日期"
+                  rules={[{ required: true, message: "请选择开始日期" }]}
+                >
+                  <Input type="date" aria-label="统计开始日期" />
+                </Form.Item>
+                <Form.Item
+                  name="to"
+                  label="结束日期"
+                  rules={[{ required: true, message: "请选择结束日期" }]}
+                >
+                  <Input type="date" aria-label="统计结束日期" />
+                </Form.Item>
+                <Form.Item name="interval" label="时间粒度">
                   <Select
-                    aria-label="筛选用户"
-                    showSearch
-                    optionFilterProp="label"
-                    allowClear
-                    placeholder="全部用户"
-                    style={{ minWidth: 150 }}
-                    options={options.userOptions.map((u) => ({ value: u.id, label: u.name }))}
+                    aria-label="时间统计粒度"
+                    options={[
+                      { value: "day", label: "按天" },
+                      { value: "week", label: "按周" },
+                      { value: "month", label: "按月" },
+                    ]}
                   />
                 </Form.Item>
-              )}
-              <Form.Item name="source" label="调用来源">
-                <Select
-                  aria-label="筛选调用来源"
-                  allowClear
-                  placeholder="全部来源"
-                  style={{ width: 150 }}
-                  options={[
-                    { value: "conversation", label: "会话与内部调用" },
-                    { value: "connection-test", label: "模型连接测试" },
-                  ]}
-                />
-              </Form.Item>
-              <Form.Item>
-                <Space>
+                <Form.Item name="modelId" label="模型">
+                  <Select
+                    aria-label="筛选模型"
+                    allowClear
+                    placeholder="全部模型"
+                    options={options.modelOptions.map((m) => ({ value: m.id, label: m.name }))}
+                  />
+                </Form.Item>
+                {isAdmin && (
+                  <Form.Item name="userId" label="用户">
+                    <Select
+                      aria-label="筛选用户"
+                      showSearch
+                      optionFilterProp="label"
+                      allowClear
+                      placeholder="全部用户"
+                      options={options.userOptions.map((u) => ({ value: u.id, label: u.name }))}
+                    />
+                  </Form.Item>
+                )}
+                <Form.Item name="source" label="调用来源">
+                  <Select
+                    aria-label="筛选调用来源"
+                    allowClear
+                    placeholder="全部来源"
+                    options={[
+                      { value: "conversation", label: "会话与内部调用" },
+                      { value: "connection-test", label: "模型连接测试" },
+                    ]}
+                  />
+                </Form.Item>
+              </div>
+              <div className="token-usage-filter-footer">
+                <Typography.Text type="secondary" className="token-usage-filter-hint">
+                  日期含首尾两天，最多 366 天；每周从周一开始。
+                </Typography.Text>
+                <Space className="token-usage-filter-actions">
                   <Button type="primary" htmlType="submit" loading={loading}>
-                    查 询
-                  </Button>
-                  <Button disabled={loading} onClick={() => setRequest((n) => n + 1)}>
-                    刷新
+                    查询
                   </Button>
                 </Space>
-              </Form.Item>
+              </div>
             </Form>
-            <Typography.Text type="secondary">
-              日期含首尾两天，最多 366 天；每周从周一开始。配置变更前后的用量保留原模型名称和版本。
-            </Typography.Text>
           </ProCard>
           {current?.error && <Alert type="error" showIcon title={current.error} />}
-          <Alert
-            type="info"
-            showIcon
-            title="统计口径"
-            description="仅统计本功能上线后采集的供应商实际用量，不补造历史数据。未返回完整用量的调用单列为未知；缓存与推理 Token 为子集，不重复加到总量。失败、取消或中断可能已产生用量，未知不代表免费。本页不计算费用。"
-          />
           {loading ? (
             <Skeleton active paragraph={{ rows: 6 }} />
           ) : (
@@ -355,7 +368,9 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
                 <Row gutter={[16, 16]}>
                   {cards.map((card) => (
                     <Col xs={24} sm={12} xl={8} xxl={4} key={card.label}>
-                      <ProCard className="token-usage-metric">
+                      <ProCard
+                        className={`token-usage-metric${card.label === "已知 Token 总量" ? " token-usage-metric-primary" : ""}`}
+                      >
                         <Statistic title={card.label} value={card.value ?? "—"} />
                         <div className="token-usage-caption">{card.description}</div>
                       </ProCard>

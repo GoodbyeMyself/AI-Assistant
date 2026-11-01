@@ -133,10 +133,7 @@ export function McpToolsPanel({
           title="原批准工具有变化或缺失，请核对整个列表后使用批量审批。"
         />
       )}
-      <div className="mcp-section-toolbar">
-        <Typography.Text type="secondary">
-          勾选列表进行批量审批，或在行内审批单个工具。已选 {selected.length} 项
-        </Typography.Text>
+      <div className="mcp-section-toolbar mcp-tools-toolbar">
         <Space wrap>
           <Button loading={working} disabled={working} onClick={() => void discover()}>
             刷新工具

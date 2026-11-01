@@ -1,9 +1,11 @@
+import { RefreshButton } from "../../components/RefreshButton.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
   Alert,
   Button,
+  Collapse,
   Form,
   Input,
   InputNumber,
@@ -14,10 +16,12 @@ import {
   Tag,
   Tooltip,
 } from "antd";
-import { ApiOutlined, EditOutlined } from "@ant-design/icons";
+import { ApiOutlined, EditOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { ModelConfigurationDto, ModelDto, ModelInput } from "@assistant/contracts";
+
+import "./models.css";
 
 const errorMessage = (error: unknown) =>
   error instanceof AssistantApiError ? error.message : "操作失败，请刷新后重试。";
@@ -160,9 +164,7 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
             title="可用模型"
             extra={
               <Space>
-                <Button loading={busy} onClick={() => void refresh()}>
-                  刷新
-                </Button>
+                <RefreshButton label="刷新模型列表" loading={busy} onClick={() => void refresh()} />
                 <Button
                   type="primary"
                   disabled={!configuration || busy}
@@ -244,11 +246,30 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
               ]}
             />
           </ProCard>
-          <Alert
-            type="info"
-            showIcon
-            title="配置使用说明"
-            description="可为同一供应商添加多个模型。编辑中可启用、停用或设为默认；停用不删除历史会话。测试连接会发送少量测试内容并检查工具调用能力，可能产生少量费用。API Key 不会返回浏览器，也不会写入会话。"
+          <Collapse
+            ghost
+            size="small"
+            className="models-help"
+            items={[
+              {
+                key: "configuration-help",
+                label: (
+                  <Space size={6}>
+                    <InfoCircleOutlined aria-hidden="true" />
+                    配置使用说明
+                  </Space>
+                ),
+                children: (
+                  <ul>
+                    <li>
+                      同一供应商可添加多个模型；在编辑中启用、停用或设为默认，停用不删除历史会话。
+                    </li>
+                    <li>测试连接会发送少量测试内容并检查工具调用能力，可能产生少量费用。</li>
+                    <li>API Key 不会返回浏览器，也不会写入会话。</li>
+                  </ul>
+                ),
+              },
+            ]}
           />
         </Space>
         <Modal

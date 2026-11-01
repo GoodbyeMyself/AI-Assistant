@@ -313,7 +313,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             <Empty description={configuration ? "暂无 MCP 连接" : "正在读取配置"} />
           )}
         </ProCard>
-        <ProCard>
+        <ProCard className="mcp-content-card">
           {connection && configuration ? (
             <>
               <div className="mcp-connection-heading">

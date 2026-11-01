@@ -1,3 +1,4 @@
+import { RailSubmenu } from "./RailSubmenu.js";
 import { SecurityAlertBanner } from "../pages/security/SecurityAlertBanner.js";
 import { TraceAlertBanner } from "../pages/run-traces/TraceAlertBanner.js";
 import { AssistantApiTransport } from "@assistant/assistant-transport";
@@ -74,19 +75,23 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
           <AssistantBrandIcon />
         </Link>
         <div className="assistant-desktop-rail-links">
-          {shellRoute.routes.map((item) => (
-            <Tooltip title={item.name} placement="right" key={item.path}>
-              <NavLink
-                to={item.path}
-                className={({ isActive }) =>
-                  `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
-                }
-                aria-label={item.name}
-              >
-                {item.icon}
-              </NavLink>
-            </Tooltip>
-          ))}
+          {shellRoute.routes.map((item) =>
+            item.children?.length ? (
+              <RailSubmenu key={item.path} item={item} />
+            ) : (
+              <Tooltip title={item.name} placement="right" key={item.path}>
+                <NavLink
+                  to={item.path}
+                  className={({ isActive }) =>
+                    `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
+                  }
+                  aria-label={item.name}
+                >
+                  {item.icon}
+                </NavLink>
+              </Tooltip>
+            ),
+          )}
         </div>
         <Popover
           trigger="click"

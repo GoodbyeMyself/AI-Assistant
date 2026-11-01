@@ -13,6 +13,7 @@ export default tseslint.config(
       "deepagentsjs/**",
       "源码 Deep agents/**",
       "deploy/out/**",
+      "deploy/backups/**",
       "deploy/.pack-tmp/**",
       ".data/**",
       "templates/plugin-bundle-v2/**",

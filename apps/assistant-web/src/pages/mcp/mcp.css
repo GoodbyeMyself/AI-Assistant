@@ -48,7 +48,15 @@
 .mcp-skills-panel,
 .mcp-skill-files {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: 16px;
+}
+.mcp-skills-panel > *,
+.mcp-skill-files > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .mcp-skill-files pre {
   white-space: pre-wrap;
@@ -93,4 +101,122 @@
     max-height: 220px;
     overflow: auto;
   }
+}
+
+/* Let the detail column shrink; the table owns horizontal scrolling, not the page. */
+.mcp-content-card,
+.mcp-content-card > .ant-pro-card-body,
+.mcp-content-card .ant-tabs,
+.mcp-content-card .ant-tabs-content-holder,
+.mcp-content-card .ant-tabs-content,
+.mcp-content-card .ant-tabs-tabpane,
+.mcp-content-card .ant-table-wrapper {
+  min-width: 0;
+  max-width: 100%;
+}
+.mcp-connection-heading > *,
+.mcp-section-toolbar > .ant-space,
+.mcp-section-toolbar .ant-space-item {
+  min-width: 0;
+  max-width: 100%;
+}
+.mcp-section-toolbar .ant-typography,
+.mcp-connection-heading h4 {
+  overflow-wrap: anywhere;
+}
+.mcp-approval-table .ant-tag {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mcp-skills-summary {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #e8edf3;
+  border-radius: 8px;
+  background: #fafbfc;
+}
+.mcp-skills-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.mcp-skills-actions-row {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block: 2px;
+}
+.mcp-skills-actions.ant-space {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  min-width: 100%;
+  width: max-content;
+  max-width: none;
+}
+.mcp-skills-actions > .ant-space-item {
+  flex-shrink: 0;
+}
+.mcp-skills-help.ant-btn {
+  flex-shrink: 0;
+  color: #8190a5;
+  width: 24px;
+  height: 24px;
+}
+.mcp-skills-help-content {
+  font-size: 12px;
+  line-height: 1.7;
+  max-width: 280px;
+}
+.mcp-skills-help-content p {
+  margin: 6px 0 0;
+}
+.mcp-skills-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 8px 16px;
+  color: #7a8698;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.mcp-skills-digest,
+.mcp-skills-discovered {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.mcp-skills-metadata .ant-typography {
+  font-size: 11px;
+  margin: 0;
+}
+.mcp-skills-digest code {
+  margin: 0;
+  border: 0;
+  padding: 2px 5px;
+  background: #eff2f6;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mcp-skills-discovered time {
+  white-space: nowrap;
+  color: #697586;
+}
+@media (max-width: 600px) {
+  .mcp-skills-summary {
+    padding: 12px;
+  }
+  .mcp-skills-metadata {
+    gap: 8px 16px;
+  }
+}
+
+.mcp-tools-toolbar {
+  justify-content: flex-end;
 }

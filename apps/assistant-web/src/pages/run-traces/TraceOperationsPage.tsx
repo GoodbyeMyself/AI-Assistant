@@ -1,3 +1,4 @@
+import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
@@ -204,21 +205,29 @@ export function TraceOperationsPage({
       <main id="main-content" className="run-traces-page">
         {error ? <Alert type="error" showIcon title={error} /> : null}
         {notice ? <Alert type="info" showIcon title={notice} /> : null}
-        <ProCard>
-          <Space wrap className="run-traces-toolbar">
-            <Button loading={loading} disabled={busy} onClick={() => setVersion((v) => v + 1)}>
-              刷新
-            </Button>
-            <Tag color={policy?.evaluation.healthy ? "success" : "warning"}>
-              {policy?.evaluation.healthy ? "告警评估器可用" : "告警评估尚未完成或不可用"}
-            </Tag>
-            <Typography.Text type="secondary">
-              最近评估：
-              {policy?.evaluation.lastCheckedAt
-                ? new Date(policy.evaluation.lastCheckedAt).toLocaleString()
-                : "—"}
-            </Typography.Text>
-          </Space>
+        <ProCard
+          title={
+            <Space wrap className="run-traces-header-toolbar">
+              <Tag color={policy?.evaluation.healthy ? "success" : "warning"}>
+                {policy?.evaluation.healthy ? "告警评估器可用" : "告警评估尚未完成或不可用"}
+              </Tag>
+              <Typography.Text type="secondary">
+                最近评估：
+                {policy?.evaluation.lastCheckedAt
+                  ? new Date(policy.evaluation.lastCheckedAt).toLocaleString()
+                  : "—"}
+              </Typography.Text>
+            </Space>
+          }
+          extra={
+            <RefreshButton
+              label="刷新审计运维数据"
+              loading={loading}
+              disabled={busy}
+              onClick={() => setVersion((v) => v + 1)}
+            />
+          }
+        >
           <Tabs
             activeKey={tab}
             onChange={(key) => {

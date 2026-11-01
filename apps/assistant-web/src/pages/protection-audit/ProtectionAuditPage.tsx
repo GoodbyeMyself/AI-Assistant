@@ -1,3 +1,4 @@
+import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Alert, Button, Empty, Input, Select, Space, Table, Tag, Typography } from "antd";
@@ -72,10 +73,18 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
   return (
     <main id="main-content" className="protection-audit-page">
       <Alert
+        className="protection-audit-notice"
         type="info"
         showIcon
-        title="记录说明"
-        description="记录反映 MCP 的脱敏处理，不代表业务操作最终成功；数量仅统计配置字段规则。历史文件不在此页面展示。"
+        title={
+          <span className="protection-audit-notice-text">
+            <strong>记录说明</strong>
+            <span>
+              记录反映 MCP
+              的脱敏处理，不代表业务操作最终成功；数量仅统计配置字段规则。历史文件不在此页面展示。
+            </span>
+          </span>
+        }
       />
       <ProCard className="protection-audit-card">
         <div className="protection-audit-header">
@@ -83,9 +92,11 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
             <Typography.Title level={4}>处理记录</Typography.Title>
             <Typography.Text type="secondary">仅展示当前租户的安全摘要</Typography.Text>
           </div>
-          <Button onClick={() => setVersion((value) => value + 1)} loading={loading}>
-            刷新
-          </Button>
+          <RefreshButton
+            label="刷新处理记录"
+            onClick={() => setVersion((value) => value + 1)}
+            loading={loading}
+          />
         </div>
         <Space wrap className="protection-audit-filters">
           <Input

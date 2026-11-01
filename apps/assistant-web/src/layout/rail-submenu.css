@@ -1,0 +1,48 @@
+.rail-submenu-trigger {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.rail-submenu-popover .ant-popover-container {
+  padding: 8px;
+  border: 1px solid var(--ant-color-border-secondary, #ededed);
+  border-radius: 16px;
+  box-shadow:
+    0 12px 36px rgb(0 0 0 / 10%),
+    0 2px 8px rgb(0 0 0 / 4%);
+}
+.rail-submenu-panel {
+  width: 208px;
+  max-width: calc(100vw - 96px);
+}
+.rail-submenu-title {
+  padding: 7px 12px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ant-color-text-tertiary, #8a8a8a);
+}
+.rail-submenu-menu.ant-menu-vertical {
+  border-inline-end: 0;
+  background: transparent;
+}
+.rail-submenu-menu .ant-menu-item {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  line-height: 42px;
+  margin: 2px 0;
+  width: 100%;
+  border-radius: 9px;
+  padding-inline: 12px !important;
+}
+.rail-submenu-menu .ant-menu-item .anticon {
+  font-size: 19px;
+}
+.rail-submenu-menu .ant-menu-title-content {
+  font-size: 14px;
+}
+.rail-submenu-menu .ant-menu-item-selected {
+  color: var(--ant-color-text, #252525);
+  background: var(--ant-color-fill-tertiary, #f2f2f2);
+}

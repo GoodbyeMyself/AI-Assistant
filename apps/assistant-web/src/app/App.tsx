@@ -1,4 +1,5 @@
-import { SecurityPage } from "../pages/security/SecurityPage.js";
+import { QuotaOverviewPage } from "../pages/security/QuotaOverviewPage.js";
+import { ProtectionRulesPage } from "../pages/security/ProtectionRulesPage.js";
 import { TraceOperationsPage } from "../pages/run-traces/TraceOperationsPage.js";
 import { RunTracesPage } from "../pages/run-traces/RunTracesPage.js";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -23,9 +24,13 @@ function SessionsRoute() {
   return <SessionsPage transport={transport} />;
 }
 
-function SecurityRoute() {
+function SecurityRoute({ page }: { page: "overview" | "rules" }) {
   const { transport, isAdmin, profile } = useAppOutletContext();
-  return <SecurityPage key={profile} transport={transport} isAdmin={isAdmin} />;
+  return page === "overview" ? (
+    <QuotaOverviewPage key={profile} transport={transport} isAdmin={isAdmin} />
+  ) : (
+    <ProtectionRulesPage key={profile} transport={transport} isAdmin={isAdmin} />
+  );
 }
 
 function TokenUsageRoute() {
@@ -62,7 +67,9 @@ export function App({ getAccessCredential }: { getAccessCredential?: () => strin
         <Route path="/" element={<Navigate to="/assistant" replace />} />
         <Route path="/assistant" element={<AssistantRoute />} />
         <Route path="/sessions" element={<SessionsRoute />} />
-        <Route path="/security" element={<SecurityRoute />} />
+        <Route path="/security" element={<Navigate to="/security/rules" replace />} />
+        <Route path="/security/overview" element={<SecurityRoute page="overview" />} />
+        <Route path="/security/rules" element={<SecurityRoute page="rules" />} />
         <Route path="/token-usage" element={<TokenUsageRoute />} />
         <Route path="/trace-operations" element={<TraceOperationsRoute />} />
         <Route path="/run-traces" element={<RunTracesRoute />} />

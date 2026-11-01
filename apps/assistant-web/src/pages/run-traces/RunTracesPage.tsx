@@ -1,3 +1,4 @@
+import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
 import { Link } from "react-router-dom";
 import { TraceGovernancePanel } from "./TraceGovernancePanel.js";
@@ -207,23 +208,30 @@ export function RunTracesPage({
     <PageContainer header={{ title: "运行追踪", subTitle: "沿调用关系检查模型、工具与执行异常" }}>
       <main id="main-content" className="run-traces-page">
         <TraceGovernancePanel transport={transport} onCleaned={() => setRefresh((n) => n + 1)} />
-        <ProCard>
-          <Space wrap className="run-traces-toolbar">
-            <Input.Search
-              aria-label="按会话 ID 筛选"
-              placeholder="输入会话 ID"
-              value={sessionId}
-              allowClear
-              onChange={(e) => setSessionId(e.target.value)}
-              onSearch={() => {
-                setCursors([undefined]);
-                setFilter(sessionId.trim());
-              }}
+        <ProCard
+          title={
+            <Space wrap className="run-traces-header-toolbar">
+              <Input.Search
+                aria-label="按会话 ID 筛选"
+                placeholder="输入会话 ID"
+                value={sessionId}
+                allowClear
+                onChange={(e) => setSessionId(e.target.value)}
+                onSearch={() => {
+                  setCursors([undefined]);
+                  setFilter(sessionId.trim());
+                }}
+              />
+            </Space>
+          }
+          extra={
+            <RefreshButton
+              label="刷新运行列表"
+              onClick={() => setRefresh((n) => n + 1)}
+              loading={loading}
             />
-            <Button onClick={() => setRefresh((n) => n + 1)} loading={loading}>
-              刷新
-            </Button>
-          </Space>
+          }
+        >
           {error ? <Alert type="error" showIcon title={error} /> : null}
           <Table
             rowKey="id"
@@ -293,9 +301,11 @@ export function RunTracesPage({
           title="运行详情"
           classNames={{ body: "run-traces-detail" }}
           extra={
-            <Button onClick={() => setRefresh((n) => n + 1)} loading={detailLoading}>
-              刷新运行状态
-            </Button>
+            <RefreshButton
+              label="刷新运行状态"
+              onClick={() => setRefresh((n) => n + 1)}
+              loading={detailLoading}
+            />
           }
           open={!!selected}
           onClose={() => {

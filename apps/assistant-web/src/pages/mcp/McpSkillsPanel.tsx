@@ -1,3 +1,4 @@
+import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -9,6 +10,7 @@ import {
   Popconfirm,
   Space,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
 import type {
@@ -71,7 +73,7 @@ export function McpSkillsPanel({
         });
       if (!active.current) return;
       setReview(result);
-      setSelected(result.approvedNames.filter((name) => !result.blockedNames.includes(name)));
+      // Approval status is informational; batch selection must be explicit each discovery.
     } catch (failure) {
       fail(failure);
     } finally {
@@ -130,15 +132,12 @@ export function McpSkillsPanel({
   };
   const approval = connection.skillApproval;
   const supported = connection.authentication === "current-user";
+  const approvalSummary = approval
+    ? (approval.skillNames?.join("、") ?? "已批准固定清单中的全部 Skills")
+    : "发现不会自动授予加载权限";
   return (
     <div className="mcp-skills-panel">
       {context}
-      <Alert
-        type="info"
-        showIcon
-        title="审批一次，新 Run 自动加载"
-        description="先发现并阅读文档，再选择需要开放的 Skills。每轮按当前用户校验内容和只读工具依赖，挂载到本 Run 的只读目录；文档变化后须重新审核。"
-      />
       {!supported && (
         <Alert type="warning" showIcon title="此认证方式暂不支持 Skills，需要当前用户认证配置。" />
       )}
@@ -146,16 +145,52 @@ export function McpSkillsPanel({
       {singleBlocked && (
         <Alert type="warning" showIcon title="Skill 清单已变化，请审核整个列表后使用批量审批。" />
       )}
-      <div className="mcp-section-toolbar">
-        <Space wrap>
-          <Tag color={approval ? "blue" : "default"}>{approval ? "已有内容批准" : "尚未批准"}</Tag>
-          <Typography.Text type="secondary">
-            {approval
-              ? (approval.skillNames?.join("、") ?? "已批准固定清单中的全部 Skills")
-              : "发现不会自动授予加载权限"}
-          </Typography.Text>
-        </Space>
-        <Space wrap>
+      <section className="mcp-skills-summary" aria-label="Skills 审批与发现信息">
+        <div className="mcp-skills-heading">
+          <div className="mcp-skills-metadata">
+            <Tooltip
+              trigger={["hover", "focus", "click"]}
+              title={
+                <div className="mcp-skills-help-content">
+                  <strong>{approval ? "已有内容批准" : "尚未批准"}</strong>
+                  <p>{approvalSummary}</p>
+                  <p>先阅读再审批；新 Run 按当前用户校验并加载，文档变化须重新审核。</p>
+                </div>
+              }
+            >
+              <Button
+                type="text"
+                size="small"
+                className="mcp-skills-help"
+                aria-label="Skills 审批说明"
+                icon={<InfoCircleOutlined aria-hidden="true" />}
+              />
+            </Tooltip>
+            {review ? (
+              <>
+                <span className="mcp-skills-digest">
+                  <span>清单 SHA-256</span>
+                  <Tooltip title={review.catalogDigest}>
+                    <Typography.Text code copyable={{ text: review.catalogDigest }}>
+                      {review.catalogDigest.slice(0, 12)}…{review.catalogDigest.slice(-8)}
+                    </Typography.Text>
+                  </Tooltip>
+                </span>
+                <span className="mcp-skills-discovered">
+                  <span>发现时间</span>
+                  <time dateTime={review.testedAt}>
+                    {new Date(review.testedAt).toLocaleString("zh-CN", { hour12: false })}
+                  </time>
+                </span>
+              </>
+            ) : (
+              <span>尚未发现 Skills</span>
+            )}
+          </div>
+        </div>
+      </section>
+      <div className="mcp-skills-actions-row">
+        <Space size={8} className="mcp-skills-actions">
           {approval && (
             <Popconfirm
               title="撤销此 MCP 的全部 Skill 批准？"
@@ -164,12 +199,13 @@ export function McpSkillsPanel({
               cancelText="取消"
               onConfirm={() => void revoke()}
             >
-              <Button danger disabled={working}>
+              <Button size="small" danger disabled={working}>
                 撤销批准
               </Button>
             </Popconfirm>
           )}
           <Button
+            size="small"
             loading={working}
             disabled={!supported || working}
             onClick={() => void discover()}
@@ -177,6 +213,7 @@ export function McpSkillsPanel({
             发现 / 刷新 Skills
           </Button>
           <Button
+            size="small"
             type="primary"
             disabled={working || !selected.length || !review}
             onClick={() => approve()}
@@ -187,10 +224,6 @@ export function McpSkillsPanel({
       </div>
       {review ? (
         <>
-          <Typography.Paragraph type="secondary" className="mcp-digest">
-            清单 SHA-256：{review.catalogDigest} · 发现时间：
-            {new Date(review.testedAt).toLocaleString()}
-          </Typography.Paragraph>
           <PaginatedTable<McpSkillDiscoveryDto["skills"][number]>
             rowKey="name"
             className="mcp-approval-table"

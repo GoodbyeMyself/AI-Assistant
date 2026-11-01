@@ -1,6 +1,7 @@
+import { RefreshButton } from "../../components/RefreshButton.js";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Empty, Space, Spin } from "antd";
+import { Alert, Empty, Space, Spin } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
 
 type Resource = "servers" | "tools" | "extensions";
@@ -81,13 +82,11 @@ export function ResourcePanel({
             {current?.updatedAt && (
               <span className="assistant-web-read-time">最近读取：{current.updatedAt}</span>
             )}
-            <Button
-              aria-label={`刷新${title}`}
+            <RefreshButton
+              label={`刷新${title}`}
               loading={loading}
               onClick={() => setRevision((n) => n + 1)}
-            >
-              刷新
-            </Button>
+            />
           </Space>
         ) : undefined
       }
