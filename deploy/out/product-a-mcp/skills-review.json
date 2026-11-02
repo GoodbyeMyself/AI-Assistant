@@ -1,5 +1,5 @@
 {
-  "catalogDigest": "324c12b380d981b14cdf6715510cfac0c4245887b37e212bd710098900f239e4",
+  "catalogDigest": "87138707ffd2d53e996770fcb27c2b089f5f12a815c0bbb13055823ba10c994c",
   "catalog": {
     "protocol": "assistant-mcp-skills-v1",
     "skills": [
@@ -13,7 +13,7 @@
         "files": [
           {
             "path": "SKILL.md",
-            "digest": "9abf1fd10da2a9d76f68485862a8c81f35fe33378bf2220f4f31949c1fb81528"
+            "digest": "8b1a02e144602604249cd097aec472e598eb69712bae024802b0aaa5b8cd785d"
           }
         ]
       },
@@ -24,7 +24,7 @@
         "files": [
           {
             "path": "SKILL.md",
-            "digest": "e22153f6ce4bf51bd7c84836c0101ca9defcff6e097e270690a8da70bcdeb347"
+            "digest": "7330ee9d694660fbad2a0f0c4d5f50e450ba2b089de4d9dc183eefedd7d9a252"
           }
         ]
       }

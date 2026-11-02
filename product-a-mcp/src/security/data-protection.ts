@@ -64,6 +64,18 @@ export function protectionDigest(rules: readonly FieldProtectionRule[]): string 
 
 /** Audit contains only a fixed event, tool name, policy digest, status and aggregate counts. */
 export function protectConfiguredResult(value: unknown, rules: readonly FieldProtectionRule[], tool: string, audit?: (event: ProtectionAuditEvent) => void): unknown {
+  const policySnapshot = {
+    version: DATA_PROTECTION_POLICY.version,
+    rules: [
+      ...rules.map(rule => ({ target: rule.path, action: rule.action === "mask" ? "遮盖" : "移除", description: rule.action === "mask" ? "字段值替换为 ***" : "从响应中移除此字段" })),
+      { target: "通用：敏感字段", action: "移除", description: `按字段名称匹配并移除。匹配规则：${DATA_PROTECTION_POLICY.secretField}；${DATA_PROTECTION_POLICY.identityField}` },
+      { target: "通用：敏感文本", action: "替换", description: `匹配后替换为 [敏感内容已移除]。匹配规则：${DATA_PROTECTION_POLICY.secretValue}` },
+      { target: "通用：手机号", action: "遮盖", description: `保留前三位和后四位，中间替换为 ****。匹配规则：${DATA_PROTECTION_POLICY.phone}` },
+      { target: "通用：邮箱", action: "遮盖", description: `保留首字符及域名，中间替换为 ***。匹配规则：${DATA_PROTECTION_POLICY.email}` },
+      { target: "通用：证件号", action: "移除或替换", description: `独立字段值移除，文本内替换为 [证件号已移除]。匹配规则：${DATA_PROTECTION_POLICY.identity}` },
+      { target: "通用：异常敏感格式", action: "阻止", description: "无法安全处理的数字手机号、不安全整数、无法识别格式的非空电话/邮箱字段、超出结构大小或深度限制时，拒绝返回结果。" },
+    ],
+  };
   let removed = 0;
   let masked = 0;
   let result: unknown;
@@ -92,13 +104,13 @@ export function protectConfiguredResult(value: unknown, rules: readonly FieldPro
     }
     result = protectProductAResult(copy);
   } catch {
-    const event: ProtectionAuditEvent = { event: "data_protection", tool, policyDigest: protectionDigest(rules), status: "blocked", removed, masked };
-    console.error(JSON.stringify(event));
+    const event: ProtectionAuditEvent = { event: "data_protection", tool, policyDigest: protectionDigest(rules), status: "blocked", removed, masked, policySnapshot };
+    console.error(JSON.stringify({ ...event, policySnapshot: undefined }));
     audit?.(event);
     throw new Error("Data protection failed.");
   }
-  const event: ProtectionAuditEvent = { event: "data_protection", tool, policyDigest: protectionDigest(rules), status: "processed", removed, masked };
-  console.error(JSON.stringify(event));
+  const event: ProtectionAuditEvent = { event: "data_protection", tool, policyDigest: protectionDigest(rules), status: "processed", removed, masked, policySnapshot };
+  console.error(JSON.stringify({ ...event, policySnapshot: undefined }));
   audit?.(event);
   return result;
 }

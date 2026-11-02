@@ -96,7 +96,21 @@ test("field policies validate schema paths, protect nested arrays and emit value
   const events = [];
   t.mock.method(console, "error", (event) => events.push(JSON.parse(event)));
   const raw = { items: [{ name: "synthetic-private-name", note: "synthetic-private-note" }] };
-  assert.deepEqual(protectConfiguredResult(raw, rules, "test_tool"), { items: [{ name: "***" }] });
+  let captured;
+  assert.deepEqual(protectConfiguredResult(raw, rules, "test_tool", event => { captured = event; }), { items: [{ name: "***" }] });
+  assert.deepEqual(captured.policySnapshot.rules.slice(0, 2), [
+    { target: "items.*.name", action: "遮盖", description: "字段值替换为 ***" },
+    { target: "items.*.note", action: "移除", description: "从响应中移除此字段" },
+  ]);
+  assert.ok(!JSON.stringify(captured).includes("synthetic-private"));
+  assert.equal(events[0].policySnapshot, undefined, "ordinary logs remain summary-only");
+  const original = JSON.stringify(captured.policySnapshot);
+  rules[0].path = "changed";
+  assert.equal(JSON.stringify(captured.policySnapshot), original, "snapshot is detached from current configuration");
+  let blocked;
+  assert.throws(() => protectConfiguredResult({ name: 123 }, [{ path: "name", action: "mask" }], "test_tool", event => { blocked = event; }));
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.policySnapshot.rules[0].target, "name");
   assert.equal(raw.items[0].name, "synthetic-private-name");
   assert.equal(events[0].event, "data_protection");
   assert.equal(events[0].masked, 1);
@@ -133,12 +147,15 @@ test("protection audit persists safe records, paginates, and fails closed when u
   process.env.PRODUCT_A_PROTECTION_AUDIT_DIR = dir;
   process.env.PRODUCT_A_MCP_DELEGATION_SECRET = "synthetic-test-secret-".repeat(4);
   const event = { event: "data_protection", tool: "list_records", policyDigest: protectionDigest([]), status: "processed", removed: 1, masked: 2 };
-  persistProtectionAudit(event, auth);
-  persistProtectionAudit({ ...event, tool: "other_tool" }, auth);
+  const policySnapshot = { version: "test-policy", rules: [{ target: "name", action: "遮盖", description: "字段值替换为 ***" }] };
+  persistProtectionAudit({ ...event, policySnapshot }, auth);
+  persistProtectionAudit({ ...event, tool: "other_tool", policySnapshot }, auth);
   const page = queryProtectionAudit(dir, { limit: 1 });
   assert.equal(page.items.length, 1);
   assert.equal(queryProtectionAudit(dir, { limit: 1, before: page.nextCursor }).items.length, 1);
   assert.equal(queryProtectionAudit(dir, { limit: 10, tool: "list_records" }).items.length, 1);
+  assert.deepEqual(queryProtectionAudit(dir, { limit: 10, tool: "list_records" }).items[0].policySnapshot, policySnapshot);
+  assert.throws(() => persistProtectionAudit(event, auth), "records without a rule snapshot must be rejected");
   assert.equal(queryProtectionAudit(dir, { limit: 10, status: "blocked" }).items.length, 0);
   assert.equal(queryProtectionAudit(dir, { limit: 10, status: "processed" }).items.length, 2);
   assert.throws(() => queryProtectionAudit(dir, { limit: 10, from: "bad-date" }));
@@ -155,6 +172,7 @@ test("legacy audit records remain separately queryable without migration", (t) =
   const id = "11111111-1111-4111-8111-111111111111";
   const record = { event: "data_protection", tool: "list_records", policyDigest: "a".repeat(64), status: "processed", removed: 0, masked: 1,
     id, timestamp: "2026-10-27T01:55:43.374Z", tenantRef: "b".repeat(64), actorRef: "c".repeat(64) };
+  record.policySnapshot = { version: "test-policy", rules: [] };
   writeFileSync(join(dir, `20261027T015543374Z-${id}.json`), JSON.stringify(record));
   assert.deepEqual(queryLegacyProtectionAudit(dir, { limit: 10 }).items, [record]);
 });

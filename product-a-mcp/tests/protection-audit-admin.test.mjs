@@ -14,7 +14,8 @@ test("signed audit admin queries are tenant-scoped, body-bound and cannot be rep
   const prior = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]));
   Object.assign(process.env, env);
   t.after(() => { for (const key of Object.keys(env)) { if (prior[key] === undefined) delete process.env[key]; else process.env[key] = prior[key]; } rmSync(dir, { recursive: true, force: true }); });
-  const event = { event: "data_protection", tool: "list_records", policyDigest: "a".repeat(64), status: "processed", masked: 1, removed: 0 };
+  const event = { event: "data_protection", tool: "list_records", policyDigest: "a".repeat(64), status: "processed", masked: 1, removed: 0,
+    policySnapshot: { version: "test-policy", rules: [{ target: "name", action: "遮盖", description: "字段值替换为 ***" }] } };
   for (const tenant of ["tenant-a", "tenant-b"]) persistProtectionAudit(event, { signal: new AbortController().signal, authInfo: { token: "fixture", clientId: "fixture", scopes: [], extra: { tenantId: tenant, subjectId: "subject" } } });
   const body = JSON.stringify({ limit: 20 });
   const now = Math.floor(Date.now() / 1000);

@@ -9,6 +9,14 @@ export const protectionAuditEventSchema = z.object({
   event: z.literal("data_protection"), tool: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
   policyDigest: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["processed", "blocked"]),
   removed: z.number().int().min(0).max(50000), masked: z.number().int().min(0).max(50000),
+  policySnapshot: z.object({
+    version: z.string().min(1).max(100),
+    rules: z.array(z.object({
+      target: z.string().min(1).max(500),
+      action: z.string().min(1).max(100),
+      description: z.string().min(1).max(4000),
+    }).strict()).max(100),
+  }).strict(),
 }).strict();
 export type ProtectionAuditEvent = z.infer<typeof protectionAuditEventSchema>;
 const recordSchema = protectionAuditEventSchema.extend({
