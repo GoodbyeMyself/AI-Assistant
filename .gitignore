@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 /deploy/pnpm-store/
+
+# Generated Docker deployment bundle
+/deploy/out/
