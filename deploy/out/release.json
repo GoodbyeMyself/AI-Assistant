@@ -1,9 +1,0 @@
-{
-  "packedAt": "2026-11-02T09:48:33.637Z",
-  "services": [
-    "server",
-    "web",
-    "embed"
-  ],
-  "businessCapabilitySource": "external-mcp"
-}
