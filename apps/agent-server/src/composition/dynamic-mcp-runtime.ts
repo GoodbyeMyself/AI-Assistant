@@ -107,7 +107,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     return [...this.#entries.values()].flatMap((entry) => entry.runtime?.toolStatuses ?? []);
   }
 
-  async snapshot() {
+  async snapshot(serverIds?: readonly string[]) {
     if (this.#closed) throw new Error("MCP runtime is closed.");
     let config: Config | undefined;
     try {
@@ -118,7 +118,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     const revision = this.#revision;
     await Promise.allSettled(
       (config?.servers ?? [])
-        .filter((server) => server.enabled)
+        .filter((server) => server.enabled && (!serverIds || serverIds.includes(server.serverId)))
         .map(async (server) => {
           const entry = this.#entries.get(server.serverId)!;
           if (entry.pending) return entry.pending;
@@ -180,25 +180,29 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     }
     if (this.#revision !== revision || this.#invalid)
       throw new Error("MCP configuration changed during discovery.");
-    const tools = this.tools;
+    const selectedEntries = [...this.#entries.values()].filter(
+      (entry) =>
+        entry.enabled && entry.runtime && (!serverIds || serverIds.includes(entry.serverId)),
+    );
+    const tools = selectedEntries.flatMap((entry) => entry.runtime!.tools);
     if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
       throw new Error("MCP tool names conflict.");
-    const runtimes = [...this.#entries.values()]
-      .filter((entry) => entry.enabled && entry.runtime)
-      .map((entry) => entry.runtime!);
+    const runtimes = selectedEntries.map((entry) => entry.runtime!);
     return {
       tools,
-      version: digest({ revision, tools: this.toolStatuses }),
+      version: digest({ revision, tools: runtimes.flatMap((runtime) => runtime.toolStatuses) }),
       loadSkills: async (
         principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0],
+        runId?: string,
       ) => {
         this.sync();
         if (revision !== this.#revision) throw new Error("MCP Skill configuration changed.");
-        const skills = (
-          await Promise.all(
-            runtimes.map(async (runtime) => (await runtime.loadSkills?.(principal)) ?? []),
-          )
-        ).flat();
+        const results = await Promise.allSettled(
+          runtimes.map(async (runtime) => (await runtime.loadSkills?.(principal, runId)) ?? []),
+        );
+        const skills = results.flatMap((result) =>
+          result.status === "fulfilled" ? result.value : [],
+        );
         this.sync();
         if (revision !== this.#revision) throw new Error("MCP Skill configuration changed.");
         return skills;

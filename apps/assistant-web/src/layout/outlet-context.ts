@@ -8,6 +8,7 @@ export type AppOutletContext = {
   transport: AssistantApiTransport;
   profile: Profile;
   isAdmin: boolean;
+  platformAccount?: boolean;
   selectedObject: SelectedBusinessObject | undefined;
 };
 

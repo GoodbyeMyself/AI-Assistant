@@ -1,3 +1,5 @@
+import type { McpAccountBindings } from "../modules/mcp/accounts/service.js";
+import type { PlatformAccountService } from "../modules/identity/accounts/service.js";
 import type { SecurityService } from "../modules/security/service.js";
 import { handleTraceOperations } from "./trace-operations.js";
 import type { TraceOperationsService } from "../modules/traces/operations/service.js";
@@ -127,6 +129,8 @@ export function createApiHandler(options: {
   usage?: UsageService;
   mcpManagement?: McpConnectionService;
   identity: IdentityProvider;
+  accounts?: PlatformAccountService;
+  mcpAccounts?: McpAccountBindings;
   service: AgentService;
   embedTickets?: EmbedTicketService;
   rateLimiter?: FixedWindowRateLimiter;
@@ -141,6 +145,90 @@ export function createApiHandler(options: {
         return json(openApiDocument);
       if (!url.pathname.startsWith("/api/v1/"))
         throw new ServiceError("NOT_FOUND", "Resource not found.", 404);
+      if (url.pathname === "/api/v1/auth/config" && request.method === "GET")
+        return json({ platformAccounts: Boolean(options.accounts) });
+      if (url.pathname.startsWith("/api/v1/auth/") && options.accounts) {
+        const accounts = options.accounts;
+        if (url.pathname === "/api/v1/auth/login" && request.method === "POST")
+          return json({ ok: true }, 200, {
+            "set-cookie": await accounts.login(await body(request), request),
+          });
+        if (url.pathname === "/api/v1/auth/logout" && request.method === "POST")
+          return json({ ok: true }, 200, { "set-cookie": await accounts.logout(request) });
+        const account = await accounts.authenticate(request);
+        if (!limiter.check(JSON.stringify([account.tenantId, account.id])))
+          throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
+        if (url.pathname === "/api/v1/auth/session" && request.method === "GET")
+          return json({
+            id: account.id,
+            displayName: account.displayName,
+            isAdmin: account.permissionScopes.includes("platform:admin"),
+          });
+        if (url.pathname === "/api/v1/auth/mcp-connections" && request.method === "GET")
+          return json(
+            options.mcpAccounts ? await options.mcpAccounts.list(account) : { items: [] },
+          );
+        const providerMatch = url.pathname.match(
+          /^\/api\/v1\/auth\/mcp-connections\/([a-z0-9][a-z0-9._-]{1,63})\/provider$/,
+        );
+        if (providerMatch?.[1] && options.mcpAccounts) {
+          if (request.method === "GET")
+            return json(await options.mcpAccounts.providerSettings(providerMatch[1], account));
+          if (request.method === "PUT")
+            return json(
+              await options.mcpAccounts.configure(providerMatch[1], await body(request), account),
+            );
+        }
+        const bindingMatch = url.pathname.match(
+          /^\/api\/v1\/auth\/mcp-connections\/([a-z0-9][a-z0-9._-]{1,63})$/,
+        );
+        if (bindingMatch?.[1] && options.mcpAccounts) {
+          if (request.method === "POST")
+            return json(
+              await options.mcpAccounts.bind(
+                bindingMatch[1],
+                await body(request),
+                account,
+                request,
+              ),
+            );
+          if (request.method === "DELETE")
+            return json(await options.mcpAccounts.disconnect(bindingMatch[1], account));
+        }
+        if (url.pathname === "/api/v1/auth/password" && request.method === "POST") {
+          await accounts.changePassword(await body(request), account);
+          return json({ ok: true }, 200, { "set-cookie": accounts.cookie("", true) });
+        }
+        if (url.pathname === "/api/v1/auth/users") {
+          if (request.method === "GET") return json(await accounts.list(account));
+          if (request.method === "POST")
+            return json(await accounts.create(await body(request), account), 201);
+        }
+        const resetMatch = url.pathname.match(
+          /^\/api\/v1\/auth\/users\/(platform-user:[0-9a-f-]{36})\/password$/i,
+        );
+        if (resetMatch?.[1] && request.method === "POST") {
+          await accounts.resetPassword(resetMatch[1], await body(request), account);
+          return json({ ok: true });
+        }
+        const userMatch = url.pathname.match(
+          /^\/api\/v1\/auth\/users\/(platform-user:[0-9a-f-]{36})$/i,
+        );
+        if (userMatch?.[1] && request.method === "PATCH") {
+          const value = await body(request);
+          if (
+            !value ||
+            typeof value !== "object" ||
+            Object.keys(value).length !== 1 ||
+            !("disabled" in value) ||
+            typeof value.disabled !== "boolean"
+          )
+            throw new ServiceError("INVALID_INPUT", "Invalid account update.", 400);
+          await accounts.setDisabled(userMatch[1], value.disabled, account);
+          return json({ ok: true });
+        }
+        throw new ServiceError("NOT_FOUND", "Resource not found.", 404);
+      }
       if (url.pathname === "/api/v1/embed/exchange" && request.method === "POST") {
         if (options.embedTickets === undefined)
           throw new ServiceError("NOT_FOUND", "Resource not found.", 404);

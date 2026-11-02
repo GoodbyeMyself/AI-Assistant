@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { MoreOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
@@ -64,9 +65,11 @@ const errorMessage = (error: unknown) =>
 export function McpPage({
   transport,
   isAdmin,
+  accountsEnabled = false,
 }: {
   transport: AssistantApiTransport;
   isAdmin: boolean;
+  accountsEnabled?: boolean;
 }) {
   if (!transportKeys.has(transport)) transportKeys.set(transport, ++nextTransportKey);
   return (
@@ -74,6 +77,11 @@ export function McpPage({
       header={{
         title: "MCP 管理",
         subTitle: "按 MCP 管理连接，分别审核工具与 Skills。批准后新请求自动使用。",
+        extra: accountsEnabled ? (
+          <Link to="/my-connections">
+            <Button>我的 MCP 连接与业务认证</Button>
+          </Link>
+        ) : undefined,
       }}
     >
       {!isAdmin ? (

@@ -1,3 +1,12 @@
+import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
+import { McpAccountBindings } from "../modules/mcp/accounts/service.js";
+import { McpCredentialCipher } from "../modules/mcp/accounts/crypto.js";
+import {
+  PlatformAccountService,
+  withPlatformAccounts,
+  isPlatformAccount,
+} from "../modules/identity/accounts/service.js";
+import type { PlatformAccountsConfig } from "../modules/identity/accounts/config.js";
 import { SecurityService } from "../modules/security/service.js";
 import { SecurityRepository } from "../modules/security/repository.js";
 import { resolveAgentRuntimePolicy, type AgentRuntimePolicy } from "@assistant/agent-runtime";
@@ -79,6 +88,7 @@ export async function createAgentApplication(options: {
   runtimePolicy?: AgentRuntimePolicyInput;
   databaseUrl?: string;
   identity?: EmbedIdentityProvider;
+  platformAccounts?: PlatformAccountsConfig;
   resolveMcpEvidence?: ConfiguredMcpRuntime["resolveEvidence"];
   managedMcp?: {
     environment: NodeJS.ProcessEnv;
@@ -86,10 +96,13 @@ export async function createAgentApplication(options: {
     credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
   };
   dynamicMcp?: ConfiguredMcpRuntime & {
-    snapshot(): Promise<{
+    snapshot(serverIds?: readonly string[]): Promise<{
       tools: readonly StructuredToolInterface[];
       version: string;
-      loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]>;
+      loadSkills?: (
+        principal: VerifiedPrincipal,
+        runId?: string,
+      ) => Promise<readonly VerifiedMcpSkill[]>;
     }>;
   };
 }) {
@@ -110,6 +123,7 @@ export async function createAgentApplication(options: {
     storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
   const checkpointer = storage?.checkpointer ?? new MemorySaver();
   let managedRuntime: DynamicMcpRuntime | undefined;
+  let mcpAccounts: McpAccountBindings | undefined;
   let traceOperations: TraceOperationsService | undefined;
   const attachments = options.attachments
     ? new AttachmentService(
@@ -225,7 +239,22 @@ export async function createAgentApplication(options: {
       const management = mcpManagement;
       managedRuntime = new DynamicMcpRuntime(
         () => management.runtimeConfiguration(),
-        options.managedMcp.credentialFor,
+        options.platformAccounts
+          ? async (context) => {
+              if (context.authorizationRef?.startsWith("platform-account:")) {
+                if (!mcpAccounts)
+                  throw new ServiceError("MCP_AUTH_REQUIRED", "尚未绑定业务账号。", 403);
+                return mcpAccounts.credentialFor(context);
+              }
+              if (!options.managedMcp?.credentialFor)
+                throw new ServiceError("MCP_AUTH_REQUIRED", "业务身份不可用。", 403);
+              return mcpAccounts
+                ? mcpAccounts.legacyCredentialFor(context.serverId, () =>
+                    options.managedMcp!.credentialFor!(context),
+                  )
+                : options.managedMcp.credentialFor(context);
+            }
+          : options.managedMcp.credentialFor,
       );
       management.statusProvider = () => managedRuntime!.serverStatuses;
     }
@@ -245,11 +274,24 @@ export async function createAgentApplication(options: {
       boot.runtimePolicy,
       async (run, principal) => {
         const model = models?.modelForVersion(run.modelConfigVersion) ?? bootstrapModel;
+        const grants =
+          isPlatformAccount(principal) && mcpAccounts
+            ? await mcpAccounts.forRun(principal, run.id)
+            : undefined;
         const snapshot: {
           tools: readonly StructuredToolInterface[];
           version: string;
-          loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]>;
-        } = dynamicMcp ? await dynamicMcp.snapshot() : { tools: [], version: "none" };
+          loadSkills?: (
+            principal: VerifiedPrincipal,
+            runId?: string,
+          ) => Promise<readonly VerifiedMcpSkill[]>;
+        } =
+          isPlatformAccount(principal) && !grants
+            ? { tools: [], version: "platform-account:no-business-grants" }
+            : dynamicMcp
+              ? await dynamicMcp.snapshot(grants?.serverIds)
+              : { tools: [], version: "none" };
+        if (grants) snapshot.version += ":" + grants.version;
         if (run.resumedFromRunId) {
           const previous = await store.requireRun(run.resumedFromRunId, principal);
           if (previous.mcpConfigVersion !== snapshot.version)
@@ -263,7 +305,7 @@ export async function createAgentApplication(options: {
         const tools = [...(options.tools ?? []), ...snapshot.tools];
         if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
           throw new Error("Configured Tool names conflict.");
-        const mcpSkills = (await snapshot.loadSkills?.(principal)) ?? [];
+        const mcpSkills = (await snapshot.loadSkills?.(principal, run.id)) ?? [];
         const skillSnapshot = mcpSkills.length
           ? await createRunSkillSnapshot({
               mcpSkills,
@@ -380,10 +422,49 @@ export async function createAgentApplication(options: {
         },
       };
     };
-    const identity = options.identity ?? new MockIdentityProvider();
+    const legacyIdentity: EmbedIdentityProvider =
+      options.identity ??
+      (options.platformAccounts
+        ? {
+            authenticate: () =>
+              Promise.reject(new ServiceError("UNAUTHENTICATED", "Authentication required.", 401)),
+            issueTemporaryCredential: () => {
+              throw new ServiceError("FORBIDDEN", "Business identity is not configured.", 403);
+            },
+          }
+        : new MockIdentityProvider());
+    let accounts: PlatformAccountService | undefined;
+    if (options.platformAccounts) {
+      if (!storage) throw new Error("Platform accounts require PostgreSQL persistence.");
+      accounts = new PlatformAccountService(storage.store.pool, options.platformAccounts);
+      await accounts.setup();
+    }
+    if (accounts && options.platformAccounts && mcpManagement && storage) {
+      const management = mcpManagement;
+      mcpAccounts = new McpAccountBindings(
+        storage.store.pool,
+        new McpCredentialCipher(
+          options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
+            options.managedMcp?.environment["MODEL_ENCRYPTION_KEY"] ??
+            "",
+        ),
+        () => management.accountTargets(),
+        options.platformAccounts,
+        undefined,
+        legacyIdentity instanceof HttpProfileIdentityProvider ? legacyIdentity.config : undefined,
+      );
+      await mcpAccounts.setup();
+      const bindings = mcpAccounts;
+      accounts.revokeMcpBindings = (client, userId) => bindings.revokeForAccount(client, userId);
+      mcpManagement.auditIdentityFor = (principal, serverId) =>
+        bindings.auditIdentityFor(principal, serverId);
+    }
+    const identity = accounts ? withPlatformAccounts(legacyIdentity, accounts) : legacyIdentity;
     const embedTickets = new EmbedTicketService(identity);
     const handler = createApiHandler({
       identity,
+      ...(accounts ? { accounts } : {}),
+      ...(mcpAccounts ? { mcpAccounts } : {}),
       service,
       embedTickets,
       usage,

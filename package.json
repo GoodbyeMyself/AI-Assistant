@@ -29,7 +29,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
     "test:identity-http": "pnpm --filter @assistant/agent-server... build && node --test tests/identity/http-profile-identity.test.mjs",
-    "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:mcp-skills && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:session-history && pnpm test:run-traces && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui && pnpm test:attachments && pnpm test:transport && pnpm test:charts && pnpm test:security",
+    "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:mcp-skills && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:session-history && pnpm test:run-traces && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui && pnpm test:attachments && pnpm test:transport && pnpm test:charts && pnpm test:security && pnpm test:platform-accounts",
     "test:a2ui": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/a2ui/forms.test.mjs",
     "test:postgres": "pnpm --filter @assistant/agent-server... build && node --env-file=deploy/.env.local --test tests/postgres/persistence.test.mjs",
     "test:privacy": "pnpm --filter @assistant/agent-server... build && node --test tests/privacy/sensitive-data.test.mjs",
@@ -57,7 +57,8 @@
     "skills:approve": "pnpm --filter @assistant/platform-extension-runtime... build && node scripts/approve-platform-skills.mjs",
     "test:mcp-skills": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/skills.test.mjs",
     "test:charts": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/charts/charts.test.mjs tests/charts/message-layout.test.mjs",
-    "test:security": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-transport... build && node --test tests/security/security.test.mjs tests/security/postgres.test.mjs"
+    "test:security": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-transport... build && node --test tests/security/security.test.mjs tests/security/postgres.test.mjs",
+    "test:platform-accounts": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/identity/platform-accounts.test.mjs tests/mcp-1/user-bindings.test.mjs tests/identity/platform-accounts-postgres.test.mjs tests/identity/mcp-bindings-postgres.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.2",

@@ -104,6 +104,57 @@ export const openApiDocument = {
       },
     },
     "/api/v1/models": { get: { summary: "List safe model metadata for this deployment" } },
+    "/api/v1/auth/mcp-connections": {
+      get: { summary: "List only the current platform user's connection bindings; no credentials" },
+    },
+    "/api/v1/auth/mcp-connections/{id}": {
+      post: {
+        summary:
+          "Bind approved business login cookie or access token; verify identity and MCP handshake",
+      },
+      delete: { summary: "Delete the current user's credential and revoke future use" },
+    },
+    "/api/v1/auth/mcp-connections/{id}/provider": {
+      get: {
+        summary: "Platform account administrator reads approved identity verifier configuration",
+      },
+      put: {
+        summary: "Configure target-bound verifier and login metadata; no user passwords or tokens",
+      },
+    },
+    "/api/v1/auth/config": {
+      get: { summary: "Public platform account availability, no credentials" },
+    },
+    "/api/v1/auth/login": {
+      post: {
+        summary:
+          "Platform password login; approved Origin and X-Platform-Request: 1 required; sets HttpOnly session cookie",
+      },
+    },
+    "/api/v1/auth/logout": {
+      post: { summary: "Revoke current platform session and clear cookie" },
+    },
+    "/api/v1/auth/session": {
+      get: { summary: "Current platform account only; never falls back to business identity" },
+    },
+    "/api/v1/auth/password": {
+      post: {
+        summary: "Change own password after current-password verification; revoke all sessions",
+      },
+    },
+    "/api/v1/auth/users": {
+      get: { summary: "Platform-account administrator lists safe account metadata" },
+      post: { summary: "Platform-account administrator creates user or administrator" },
+    },
+    "/api/v1/auth/users/{id}": {
+      patch: { summary: "Enable or disable another account and revoke its sessions" },
+    },
+    "/api/v1/auth/users/{id}/password": {
+      post: {
+        summary:
+          "Platform-account administrator resets another account password and revokes sessions",
+      },
+    },
     "/api/v1/identity": {
       get: {
         summary:

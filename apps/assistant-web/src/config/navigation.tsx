@@ -12,6 +12,8 @@ import {
 } from "@ant-design/icons";
 
 export const PAGE_PATHS = [
+  "/my-connections",
+  "/accounts",
   "/assistant",
   "/sessions",
   "/mcp",

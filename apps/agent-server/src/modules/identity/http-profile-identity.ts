@@ -4,7 +4,7 @@ import type { VerifiedPrincipal } from "@assistant/context";
 import type { EmbedIdentityProvider } from "./identity.js";
 import { ServiceError } from "../../shared/errors.js";
 
-const configSchema = z
+export const httpProfileConfigSchema = z
   .object({
     endpoint: z.string().url(),
     allowedOrigin: z.string().url(),
@@ -43,10 +43,13 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
     { token: string; principal: VerifiedPrincipal; expiresAt: number }
   >();
   readonly #temporary = new Map<string, { ref: string; expiresAt: number }>();
-  readonly config: z.infer<typeof configSchema>;
+  readonly config: z.infer<typeof httpProfileConfigSchema>;
 
-  constructor(raw: unknown) {
-    this.config = configSchema.parse(raw);
+  constructor(
+    raw: unknown,
+    private readonly fetchProfile: typeof fetch = (input, init) => fetch(input, init),
+  ) {
+    this.config = httpProfileConfigSchema.parse(raw);
     const url = new URL(this.config.endpoint);
     if (
       url.origin !== this.config.allowedOrigin ||
@@ -65,7 +68,7 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
 
   async #profile(token: string): Promise<VerifiedPrincipal> {
     try {
-      const response = await fetch(this.config.endpoint, {
+      const response = await this.fetchProfile(this.config.endpoint, {
         headers: { Authorization: `Bearer ${token}` },
         redirect: "error",
         signal: AbortSignal.timeout(5000),

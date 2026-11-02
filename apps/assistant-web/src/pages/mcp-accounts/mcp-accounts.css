@@ -1,0 +1,44 @@
+.mcp-accounts-list {
+  display: grid;
+  gap: 0;
+}
+.mcp-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 18px 0;
+  min-width: 0;
+}
+.mcp-account-row + .mcp-account-row {
+  border-top: 1px solid #edf0f4;
+}
+.mcp-account-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mcp-account-copy > .ant-typography {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.mcp-account-copy .ant-tag {
+  margin-inline-end: 0;
+}
+.mcp-account-actions {
+  flex-shrink: 0;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.mcp-binding-note {
+  margin-top: 16px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+@media (max-width: 1000px) {
+  .mcp-account-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

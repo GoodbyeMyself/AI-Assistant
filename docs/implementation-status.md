@@ -1,5 +1,60 @@
 # 实施状态
 
+## 平台独立账号及 MCP 绑定部署完成（2026-11-02）
+
+- 用户确认六项检查通过并完成 pack:local，使用 packedAt=2026-11-02T14:42:50.115Z 包；用户授权初始化 admin，指定密码仅经 stdin 生成加盐哈希，未写入源码、文档或明文配置。私有配置 deploy/platform-accounts/config.json，已由 Git 忽略。
+- 一致性备份位于 deploy/backups/before-platform-accounts-20261102-224534，含停写 PostgreSQL、附件/归档卷和配置/匹配密钥。未创建旧镜像备份标签，未删除卷；仅更新平台后端、Web、Embed，未更新 Product A 或 MCP。
+- 使用 docker-compose.accounts.yml 显式启用新账号模式。Compose 成功，verify-local.mjs 通过；真实 HTTP 验证 auth/config 已启用、未登录 401、无 Origin 登录 403、管理员登录成功、账号列表无密码、退出后会话失效。Web/Embed 入口及资源与发行包匹配。
+- MCP 连接页可读取，product-a-mcp 当前 unbound/canBind=false；管理员可读取现有批准身份配置作为预填模板，尚未保存业务认证设置或绑定真实业务账号，未调用真实模型、业务 Tool 或发起写操作。登录后需审核保存该连接的业务认证设置并自行绑定。
+- 后续平台 Compose 更新必须继续追加账号覆盖文件，避免误切回旧登录入口。业务嵌入、真实多 MCP 绑定和浏览器交互仍待用户验收；源码门禁为用户确认结果，独立数据库专项是否跳过未单独验证。
+
+## 平台账号与 MCP 绑定部署前检查（2026-11-02）
+
+- 用户确认 typecheck、lint、test:platform-accounts、test:identity-http、test:mcp-1、build 六项命令通过；未提供独立测试库分支输出，不单独宣称 PostgreSQL 专项通过。
+- 实际部署前只读核对：当前 dist 已含新账号和绑定模块，但 deploy/out 仍为 2026-11-02T12:52:23.017Z 的旧发行包且模块不匹配；独立账号私有配置尚未创建。
+- 需要用户执行 pack:local 和安全的初始账号配置脚本后才能继续部署；未启动停机备份、未切换容器或修改实际账号，避免旧包覆盖或缺失初始化配置导致登录不可用。
+
+## 账号与绑定 lint 门禁修正（2026-11-02）
+
+- 根据用户实际 lint 输出，将 McpCredentialCipher 改为纯类型导入；账号启停和 MCP 断开的确认回调改为同步入口显式启动异步操作，保留原 try/catch/finally 和 busy 控制。
+- 格式化和 git diff --check 通过；修正后的 lint、测试待用户执行，未部署。
+
+## MCP 绑定类型门禁修正（2026-11-02）
+
+- 根据用户实际 typecheck 输出 TS18048，绑定列表返回到期时间前显式检查 row 存在，保留原绑定有效性和展示语义。
+- git diff --check 通过；修正后的 typecheck、lint 和测试仍待用户执行，未部署。
+
+## 按 MCP 绑定业务账号第二阶段（2026-11-02，待用户统一验证/未部署）
+
+- 新增“我的 MCP 连接”，支持当前可用业务登录 Cookie 或访问令牌绑定、更换账号和断开；管理员通过页面配置每个连接的可信身份接口、登录页、身份字段及业务审计角色，普通用户只能管理本人授权。
+- 授权按平台租户/用户/连接加密持久保存，HKDF 派生独立子密钥、GCM AAD 绑定目标与版本。每次使用检查当前平台会话及原业务身份；不同用户/连接不共用个人 Token。绑定版本固定到运行，变更后拒绝旧运行继续写入，不自动重放；撤销会取消进行中的绑定，停用/重置/改密同事务撤销业务绑定。
+- 动态运行时只加载当前用户可用连接；个人认证失败不标记共享服务整体失败，Skills 失败只排除对应源。旧业务嵌入的凭证不能盲发给新增 MCP。业务审计要求平台管理员同时具备绑定业务账号的审计角色。
+- 新增密码学/故障隔离/旧身份路由及可选 PostgreSQL+Mock 身份接口回归，覆盖换绑、撤销、错误密钥、跨租户与目标变化。已有账号脚本 test:platform-accounts 扩展为串行执行上述测试；未运行任何 pnpm、类型检查、lint、build、运行测试或浏览器验证。
+- 格式化与源码语法/差异检查完成；未打包部署，未修改真实账号、业务授权或在线数据。OAuth、刷新令牌及高德兼容仍未实现。ADR-076 与 docs/mcp-account-bindings.md 说明边界；第一阶段“平台账号不加载业务 MCP”为历史状态，本阶段在显式绑定后有条件开放。
+
+
+## 平台独立账号第一阶段（2026-11-02，待用户验证/未部署）
+
+- 用户选择管理员创建的平台独立账号。新增持久账号/会话、scrypt 密码、来源校验与 CSRF 头、登录限流和哈希并发上限；新增管理员创建/启停/重置密码、用户改密/退出及平台操作审计。
+- 独立 Web 自动识别显式启用的账号模式，账号菜单提供账号管理与改密/退出；按用户重新挂载聊天，服务端 Cookie 失效时回到平台登录。旧业务嵌入与票据仍按原业务身份验证；未改真实身份配置、账号或会话。
+- 新账号使用独立 ID 与 platform: 租户，不合并旧账号或迁移历史数据；平台账号尚无业务授权，运行不加载动态 MCP 工具/Skills，业务审计返回授权提示。多 MCP 用户绑定/OAuth/高德接入尚未实现，不宣称当前已完成全流程。
+- 增加账号专项单元及可选专用 PostgreSQL 测试、旧会话隔离与业务审计授权用例、初始化脚本及可选部署覆盖文件。说明与 ADR-075 见 docs/platform-accounts.md 和架构决策记录。
+- 仅进行格式化与源码差异检查；所有 pnpm、类型检查、lint、build、运行测试、浏览器验证及真实数据库专项均未执行/待用户验证。未打包、未部署，也未修改 MCP 或 Product A。
+
+## 清理旧脱敏审计以恢复查询（2026-11-02）
+
+- 排查确认两端审计密钥、来源标识、委派密钥匹配，SQLite 可读；22 条旧 protection_events 全部缺少 ADR-072 必填 policySnapshot，导致整个审计列表校验失败。
+- 用户明确要求旧记录直接删除；先用 SQLite VACUUM INTO 创建一致性备份，保存至 deploy/backups/before-delete-legacy-audit-20261102-210624/protection-audit.sqlite（私有权限），再事务删除仅缺少 policySnapshot 的 22 条记录。保留访问日志及其他数据，未伪造快照、未放宽校验。
+- 真实删除计数 22，剩余事件 0，原 MCP 查询函数成功返回空列表，verify-local.mjs 通过；无需重打包或重启。登录页面刷新待用户确认。
+- 沿用 ADR-072 不兼容旧格式的决定；无接口/权限/契约变更，未执行 pnpm 或真实业务调用。
+
+## 平台与 Product A MCP 更新部署（2026-11-02）
+
+- 用户确认两仓打包完成后部署。平台包时间 2026-11-02T12:52:23.017Z；分别在各仓构建镜像，先更新 product-a-mcp，再更新 agent-server、assistant-web、assistant-embed。未执行 pnpm；用户未提供本轮完整 lint/typecheck/test 输出，不代称源码门禁通过。
+- 停止平台与 MCP 写入后，一致性备份 PostgreSQL、附件卷、审计归档卷、MCP 回执/SQLite 审计全卷（含 WAL）及现有配置、密钥与 Skills，位置 deploy/backups/before-platform-mcp-update-20261102-205855。未建立旧镜像备份标签，未删除卷或修改密钥/审批。
+- 两个后端健康检查成功；verify-local.mjs 通过；MCP /health=200、匿名 /mcp=401；Web/Embed index、入口资源和 loader 与打包产物匹配；MCP dist/tools/skills 共 136 文件哈希匹配。
+- 原业务容器和平台 PostgreSQL 未重建。真实登录、模型与业务工具、工具/Skills 漂移审批仍待用户验收，未执行业务写操作。无新增契约或 ADR 变更。
+
 ## 性能聚合筛选说明间距（2026-11-02）
 
 - 在审计运维“最近小时数”输入行下方增加 8px 间距，分隔统计说明。
@@ -313,7 +368,6 @@
 - 已完成变更文件格式整理、TS/TSX 静态语法解析、MJS node --check 与 git diff --check；这些不代表编译、类型或运行测试通过。
 - 新增 test:security 与可选专用 \*\_test PostgreSQL 用例，既有 Mock 模型补明确输出契约。未运行 pnpm、编译、运行测试或真实模型/业务/浏览器/代理验证，未修改实际数据库或部署；lint/typecheck/build/test:security/test 门禁待用户执行。详见 [说明](security-and-budgets.md) 与 ADR-071。
 
-
 ## 助手右侧 16px 留白部署（2026-11-01，已部署/待页面验收）
 
 - 发行时间 2026-11-01T07:22:11.903Z（北京时间 15:22:11），确认打包 CSS 的消息内容内部右侧留白为 16px。仅更新 assistant-embed，Web、后端及数据库未重启。
@@ -343,7 +397,6 @@
 - 已构建并更新两个前端容器，后端和数据库未重启。旧镜像保留 before-scroll-nav-fix-20261101-071103 标签，回退记录位于 deploy/backups 同名目录。
 - Docker build/up、node deploy/verify-local.mjs 通过；Web 3 个和 Embed 4 个 JS/CSS HTTP 哈希一致，两端追踪代理匿名 401。未执行 pnpm，本轮 lint/typecheck 日志未提供；实际滚动条位置、导航点击与拖拽隔离待用户页面验收。下方未部署描述为实施时记录。
 
-
 ## Web 滚动条贴边与助手导航避让（2026-11-01，待用户验证/未部署）
 
 - Web 外层消息区取消横向 padding，改到内部消息内容，保持最大宽度 1040px；实际列表滚动盒延伸至右侧边缘，导航单独定位在左侧 12px。
@@ -356,20 +409,17 @@
 - 仅构建更新 assistant-web、assistant-embed，未重启后端和数据库。旧镜像保留 before-chat-width-fix-20261101-065806 标签，回退记录位于 deploy/backups 同名目录。
 - Docker build/up、node deploy/verify-local.mjs 成功；Web 3 个及 Embed 4 个 JS/CSS HTTP 哈希一致，两端追踪代理匿名 401。未执行 pnpm，当前类型/Lint 结果未提供，真实页面效果待验收。下方未部署描述为实施时记录。
 
-
 ## 聊天宽度与滚动条位置修正（2026-11-01，待用户验证/未部署）
 
 - 根据页面反馈，将 Web 消息内容最大宽度从 860px 放宽至 1040px，保持居中和窄屏自适应。
 - 撤回 Embed 外层滚动区的右侧 12px 内边距，改为 Bubble.List 滚动内容内部的右侧 12px 内边距；滚动盒延伸至面板右侧，头像和消息保留内部留白。
 - 仅修改两个 Shell 的 CSS，无能力契约、权限、Context/Evidence 或 ADR 变化。差异检查通过；未执行 pnpm、浏览器验收、构建或部署。
 
-
 ## Chat spacing deployment (2026-11-01)
 
 - Release: 2026-11-01T06:46:20.249Z. Verified Web max-width 860px and Embed right padding 12px in packed CSS. Updated assistant-web and assistant-embed only; backend and database were not restarted.
 - Rollback images: before-chat-spacing-20261101-064811; records in deploy/backups under the same directory name.
 - Docker build/up and node deploy/verify-local.mjs passed. HTTP SHA-256 matched all Web (3) and Embed (4) JS/CSS files. Both trace proxies reject anonymous access with 401. No pnpm commands executed; browser acceptance and current lint/typecheck results remain unverified. Earlier pending-deployment notes below describe implementation-time status.
-
 
 ## 嵌入助手消息右侧留白（2026-11-01，待用户验证/未部署）
 
@@ -412,7 +462,7 @@
 - 运行追踪列表新增关联会话名称，详情分别显示名称和会话 ID；名称从当前会话记录读取，重命名后刷新更新。已删除会话在列表显示名称及“会话已删除”标记，运行详情入口禁用。
 - RunTraceSummary 增加 sessionTitle/sessionStatus，服务端为同租户 platform:admin 提供明确字段白名单的摘要读取；Run/Session 的租户与拥有者必须一致，名称经过既有敏感输出保护。已删除会话只开放摘要，不返回消息、附件、步骤或正文；详情、正文、在线导出继续拒绝，未恢复会话或绕过删除边界。
 - 同步两类存储、TraceService、列表/详情和契约；无需新表或数据迁移，不改变 MCP/Context/Evidence。补充正常/重命名/删除、权限与租户隔离、摘要无正文、详情/导出拒绝及名称敏感保护测试代码。未执行 pnpm、编译或运行测试，未打包/部署，待用户门禁及页面验收。
-- 静态语法解析、测试文件 node --check 与 git diff --check 通过；这些检查不替代类型检查或运行测试。PostgreSQL 分支仍需既有专用 *_test 数据库，未执行时不算数据库验证通过。
+- 静态语法解析、测试文件 node --check 与 git diff --check 通过；这些检查不替代类型检查或运行测试。PostgreSQL 分支仍需既有专用 \*\_test 数据库，未执行时不算数据库验证通过。
 
 ## 助手模式会话列表改为右侧抽屉（2026-11-01，已部署，待页面验收）
 
@@ -430,7 +480,7 @@
 
 - 用户明确范围为左侧会话列表；首屏 20 条，滚动接近底部后每次 10 条，增加去重、请求锁、加载状态和重试入口。保留已加载及选中的旧会话，保护本地重命名、删除和身份切换后的失效响应；窄屏入口复用同一分页。右侧正文历史不改。
 - 新增当前用户/租户 active 会话只读接口 GET /sessions/page，默认/最大 20 条，以时间和 UUID 游标进行 PostgreSQL 范围查询，最多读取 limit+1 行并保留微秒精度；新增 active 查询索引，无新表、权限、业务契约或 Context/Evidence 变化。会话管理接口独立保留。
-- 同步 contracts/OpenAPI、Transport/AG-UI port、两类存储和共享 UI。新增分页、并发插入/删除、隔离、参数、HTTP、Transport 及合并回归代码，接入 session-history；真实数据库分支只允许专用 *_test 库。未运行 pnpm/编译/测试，未变更实际数据库或部署。详见 [分页说明](左侧会话列表分页与滚动加载.md)。
+- 同步 contracts/OpenAPI、Transport/AG-UI port、两类存储和共享 UI。新增分页、并发插入/删除、隔离、参数、HTTP、Transport 及合并回归代码，接入 session-history；真实数据库分支只允许专用 \*\_test 库。未运行 pnpm/编译/测试，未变更实际数据库或部署。详见 [分页说明](左侧会话列表分页与滚动加载.md)。
 - 静态结果：16 个变更文件格式化完成，TS/TSX 语法解析、新测试 node --check 与 git diff --check 通过。session-history 按文件串行，避免真实测试库的独占 Runner 租约冲突；这些结果不等于类型检查或测试通过。
 
 ## 图表柱宽与少量数据排版优化（2026-11-01，已部署，待页面验收）
@@ -456,7 +506,6 @@
 - 移除 tools: 命名空间猜测协作任务的逻辑，协作步骤来自官方 task Tool 的真实调用/成功返回；子图草稿不拼入主回答，不修补旧记录。
 - 新增字段计数、官方多轮 Mock 模型图执行（原 50 步拒绝/新预算完成）、错误分类/部分结果、协作识别、SSR 排序及折叠回归代码。12 个变更文件完成格式化，TS/TSX 静态语法解析、四个测试文件 node --check 与 git diff --check 通过；静态检查不等于运行验证，修正版 pnpm/typecheck/lint/test/打包/部署均待用户执行；此前用户通过和部署记录仅覆盖旧发行包。
 
-
 ## 对话 ECharts 图表（ADR-067，2026-11-01，自动化门禁通过，真实验收待完成）
 
 - 部署补充（2026-11-01）：用户打包后已部署 00:03:54Z 发行包的三个平台应用。Agent Server/数据库健康、Web/Embed/API 可访问、直接及代理匿名 401；Web 3/Embed 4 个 JS/CSS 与服务端 5 个关键文件哈希一致，容器内绘图工具可装配且旧图表契约拒绝。旧镜像及暂停写入期间的数据库/附件/归档/配置恢复点已保留；未重启 MCP/业务或调用真实模型/业务工具。部署门禁通过，真实双端图表验收待完成；早期未部署表述为历史。详见 [部署记录](acceptance/evolution/echarts-deployment-2026-11-01.md)。
@@ -473,7 +522,6 @@
 - 无新业务 Schema、权限、表或跨仓依赖；图表结果不产生新的业务 Evidence。新增专项测试代码并纳入 test，覆盖官方 ToolNode/Deep Agents（Mock 模型/MCP）、隔离/摘要篡改、字段与资源边界、持久化/AG-UI 去重/历史恢复。详见 [对话图表](conversation-charts.md)。
 - 静态结果：12 个变更 TS/TSX 文件语法解析无错误，新增测试文件 node --check 与 git diff --check 通过；不等于编译、类型或测试通过。
 - 本次仅执行只读审计、官方 API/包类型核对、源码格式化及静态检查；未执行 pnpm、编译或运行测试，未部署/调用真实模型或业务。package.json 新增依赖，pnpm-lock.yaml 待用户执行 pnpm install 生成；Lint/typecheck/build/专项/全量与真实双端验收均未执行，不能宣称退出门禁通过。
-
 
 ## 附件解析 Worker 退出时序修正（2026-10-31，待用户验证）
 
@@ -615,7 +663,6 @@
 - No changes to protocol shapes, permissions, Context/Evidence, server modules or deployment artifacts. Current layout: [directory boundaries](current-directory-layout.md).
 - Static source preservation checks only; pnpm lint/typecheck/build and client regression checks await user execution. Not deployed.
 
-
 ## 管理页面分页统一（2026-10-30，待用户验证，未部署）
 
 - 补齐交互统一：数字/游标列表均复用 ListPagination，底部统一“第 N 页 · 每页 10 条”及“首页/上一页/下一页”，加载时禁用导航，边界页禁用相应按钮，窄屏换行。运行追踪、归档补充游标历史栈支持返回上一页；筛选与归档创建后回首页。普通表格由 PaginatedTable 复用相同导航，保留 Ant Design 全量排序后分页行为，不伪造游标列表总页数。仅前端调整，无权限/接口变更，pnpm 与浏览器验证待用户执行。
@@ -712,7 +759,6 @@
 - PostgreSQL 按会话批量查询事件与 Run，读取结束重新核验会话；保留用户、租户、软删除边界，不新增业务权限或业务契约，不改变 Context/Evidence 及 MCP 脱敏审计。
 - 新增前端恢复、HTTP 越权/删除/正文缺失/敏感载荷排除用例，以及内存/可选专用 PostgreSQL 一致性用例；test:session-history 加入全量 test。运行测试与 pnpm lint/typecheck/build 均未执行，须由用户运行。真实模型、数据库和双端浏览器验收待完成，未部署。
 - 本阶段只恢复已采集的公开执行状态；未建设每次模型提示词快照、工具参数/返回正文、独立审计权限和全局追踪管理页面。旧数据不补造，执行事件保留期沿用现有存储策略，不承诺永久完整审计。
-
 
 ## 会话回答打字机展示修复（2026-10-29，待用户验证）
 
@@ -1581,6 +1627,7 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 正文来源引用已于 2026-10-28 部署：用户明确授权 Codex 本次直接执行 pnpm，pnpm pack:local 和平台 Compose 更新成功。数据库、附件卷、配置和旧镜像均已备份；部署健康、双端实际资源摘要一致、引用实现存在、来源/会话未认证 401、历史 Run 数量保留检查通过。真实模型和双端交互验收由用户后续执行，未代办或宣称通过；业务系统与 MCP 未更新。详见 docs/acceptance/evolution/inline-citations-deployment-2026-10-28.md。
 
 - 正文来源编号对齐调整（2026-10-29）：根据用户真实截图，将共享 .assistant-inline-citation 的 vertical-align 从 super 改为 middle，使编号与所在行正文垂直居中，保留原大小、颜色及点击核验。仅 CSS 展示变更，无权限/契约/ADR 变更；差异检查通过，未运行 pnpm，未重新构建或部署，双端显示待验证。
+
 ## assistant-ui / shadcn 官方执行过程组件接入（2026-10-29，代码门禁通过，专项与视觉验收待完成）
 
 - 用户已执行官方 CLI 安装。Shared Chat Core 使用 assistant-ui standalone Reasoning/ThinkingIndicator 和 shadcn Base UI Trace，替代原 Think/ThoughtChain 双卡片；保留官方 shimmer 与折叠动画，不新增聊天 Runtime 或 Cloud 服务。生成文件已适配 NodeNext 相对导入、cn、布局 Effect 路径与 Base UI className 类型；Reasoning 增加可本地化 label 及可关闭的文字渐隐层（离散工具行不遮挡）。来源与本地适配见 packages/assistant-ui/src/components/README.md。
@@ -1589,61 +1636,73 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - Node 22.17 首次直接加载 TS 测试失败（未知扩展名），加 --experimental-strip-types 后 6/6 逻辑测试通过；覆盖失败、待确认、取消、缺失工具结果、步骤计数和收起时机，非真实模型/视觉验收。专项脚本已纳入这些用例。Prettier 格式化及静态差异检查已执行；pnpm lint/typecheck/build、完整 chat-core 专项及双端浏览器效果待用户执行，未部署。选型补充记录在 ADR-010，无权限/协议变更。
 
 - 用户随后确认补充依赖安装完成，pnpm lint、pnpm typecheck、pnpm build 全部通过，按用户真实执行反馈更新，Codex 未独立复跑。此前“待用户执行”的三项代码门禁状态由本条取代；pnpm test:ag-ui-chat-core 尚未收到结果，双端动画、键盘、窄面板和历史恢复验收仍待完成，未部署。
+
 ## Product A 本地登录 CORS 修复（2026-10-29，重启后登录待验证）
 
 - 真实空载荷请求 /api/auth-center/login：Origin 8000 返回 403 Invalid CORS request，已批准的 Origin 19001 返回 400 参数校验失败，确认本地来源被业务服务 CORS 拒绝。
 - Demo 仓 Govern 的 dev 业务代理显式设置上游 Origin 为 PRODUCT_A_GATEWAY_DEV_ORIGIN（默认 http://127.0.0.1:19001）。只影响本地 dev 业务代理，test/pre、助手票据代理、Docker 白名单、业务登录和权限校验不变。主仓本地调试文档已更新；不得将此开发代理作为公共代理部署。
 - Node 实际加载代理配置并使用其目标/头部发送空载荷，验证返回 400 参数校验失败，且 test/pre/票据代理无该头部修改；未使用账号或凭证。配置差异检查通过，未执行 pnpm；本地服务重启后的真实登录、助手握手待用户验证，未部署。
+
 ## 通用 dev-host 本地调试壳（2026-10-29，新增依赖待重新安装，门禁待验证）
 
 - apps/dev-host 提供内存 Token 输入与真实 identity 验证、通用宿主 Context 编辑、交互记录、悬浮助手与完整独立 Web 切换；无 Product A/B 业务契约或业务 API。根命令 pnpm dev:host 同时启动 Vite 与共享 UI 样式监听，默认只监听 127.0.0.1:5314，API 代理到固定配置的真实后端。
 - 悬浮模式复用正式 mountIframeAssistant 与 Embed 入口、短期票据和原桥接。Web 模式复用现有 App / AppLayout 与管理路由；AppLayout 新增可选 getAccessCredential 注入，仍请求服务端 identity，普通用户不获得管理权限，正式入口不传入时保持原身份模式。dev-only Vite 别名复用本仓现有入口，正式部署不依赖 dev-host。
 - Token 不持久化到浏览器存储、Cookie、URL 或日志；Web iframe 凭证消息校验同源、指定窗口、随机 channel 与消息类型，清除后卸载视图。Context 不授予权限；仍连接真实会话、模型、MCP、Evidence 与审批。开发壳静态构建后禁用凭证界面，不进入正式 pack 产物。
 - Node 直接执行 4 项 Token/消息边界逻辑测试通过，启动脚本语法检查通过。用户首次安装后，为完整 Web 补充的 react-router-dom / Ant Design X 依赖尚未链接；用户 pnpm typecheck 在包含的 build 中因 TS2307 失败，已核对 manifest 声明与缺失链接，须再次 pnpm install 后重跑。未宣称本轮 lint/typecheck/build 通过；真实 Token 与浏览器热更新待验证，未部署。主仓调试文档已将 dev-host 设为推荐入口。
+
 ## dev-host 独立助手按钮补充（2026-10-29）
 
 - 悬浮挂载补传 standaloneUrl，恢复正式容器的右上角独立助手按钮；打开本地 /?view=web，新标签页默认选择完整 Web 视图。未传 Token 到 URL 或浏览器存储，新标签页需要独立粘贴验证；壳内切换继续复用当前内存凭证。
 - 无新增凭证共享、权限、Context 或 Evidence 契约；沿用 ADR-010 dev-host 边界。格式与差异检查已执行，本次 pnpm 门禁及按钮真实点击待用户验证，未部署。
+
 ## dev-host 本地 Token 持久化（2026-10-29，待用户门禁与浏览器验证）
 
 - 用户明确要求刷新不再重复粘贴 Token，dev-host 改为 identity 验证成功后保存到当前站点 localStorage，按真实后端完整地址隔离。页面刷新和新标签页读取后重新验证，401/403 删除保存值，未验证前不挂载助手；存储不可用时提示并允许手动连接。
 - 清除会删除本地保存值并卸载当前视图；storage 事件通知同站点其他调试标签页同步清除/重新验证。Token 不进入 URL、Cookie、源码或日志，正式 Web/Embed 身份默认行为不变。此条取代本轮早先“dev-host Token 仅内存”的要求，范围仅为开发调试壳；ADR-010 开发补充同步更新。
 - Node 直接运行专项共 6/6 通过，其中持久化恢复、后端隔离及异常值清除使用内存 Storage 替身，不代表真实浏览器或真实身份验证。pnpm lint/typecheck/build、真实刷新/新标签页/跨页清除待用户执行，未部署。
+
 ## 思考状态动画、对齐与浅灰色调整（2026-10-29）
 
 - 保留 assistant-ui 的 ReasoningTrigger 与官方 tw-shimmer：去掉箭头上边距，统一文字 20px 行高、图标 16px 尺寸与 flex 居中；显式恢复浅灰色 #858b95，避免按钮继承样式覆盖。短中文标签使用窄灰白扫光，运行中图标轻微呼吸，完成后静止，减少动态效果偏好仍禁用动画。
 - 通过已运行的本地 dev-host 加载临时组件状态样例，浏览器实测同一行三项中心坐标相同、颜色 rgb(133,139,149)、运行标签伪元素为 tw-shimmer-translate 且周期 1.28s，完成标签无动画。截图保存在 .data/ui-previews/reasoning-alignment-2026-10-29.png；临时预览源码已清理。该验证不连接模型，不代表真实 Run 验收。
 - 样式监听已生成更新产物，Codex 未执行 pnpm；格式与差异检查已执行，本次 lint/typecheck/build 待用户验证。无权限、协议、Context/Evidence 或 ADR 变化，未部署。
+
 ## 工具调用按官方 Tool 组合调整（2026-10-29，待用户门禁）
 
 - 用户安装 shadcn CodeBlock（首轮配色请求超时、重试成功）后，ExecutionTimeline 的步骤改用官方 Trace + CodeBlock 组合；移除成功勾选和重复状态尾缀，工具标题显示原生工具标识与调用状态，协作任务使用独立图标。运行中只显示状态行，结束后按需折叠元数据，错误默认展开且显示红色。
 - 新增 ToolExecutionStep 与 tool-presentation，仅消费已有公开 executionSteps；CodeBlock 明确标注工具/任务标识，不把元数据冒充工具执行输出，不暴露原始 ToolResult、参数或私有推理。新生成源码适配 NodeNext Button 导入和 Base UI className 类型，无服务端/Context/Evidence 契约变化。
 - 直接 Node 执行工具展示与执行摘要共 10/10 逻辑测试通过。通过本地 dev-host 临时组件样例实测可展开、灰底 rgb(244,244,245)、错误行红色、CodeBlock 自动换行；未连接模型。截图 .data/ui-previews/tool-trace-2026-10-29.png；临时源码已删除。pnpm lint/typecheck/build 和完整 chat-core 专项、真实 Run 验收待用户，未部署。
+
 ## 工具区空状态排查（2026-10-29）
 
 - 用户反馈新提问只显示分析完成。只读统计真实 PostgreSQL assistant.events 的最近 6 次运行：最近 3 次 completed 仅有 run.started / message.delta / run.completed；较早 2 次各有 2 组工具开始/完成和 2 组协作开始/完成。没有读取用户正文、工具参数或凭证。现有 Run 完成 reducer 保留已接收步骤，未发现完成时清空工具列表的逻辑。
 - 无工具活动时摘要明确显示“分析完成 · 无工具调用记录”，展开显示缺少公开调用记录的说明；不再显示只有隐私说明的空列表，不伪造工具调用。不据此断言模型为何未调用工具，真实业务原因需继续结合具体 Run 排查。
 - Node 直接执行摘要与工具展示共 11 项逻辑测试通过；pnpm 门禁未执行，真实会话更新效果待验证。无服务端协议、权限或 ADR 变化，未部署。
+
 ## 本地与部署入口 Context 差异修复（2026-10-29）
 
 - 用户确认悬浮模式异常且部署正常后继续只读比对：近期两边身份指纹、模型配置与 MCP 配置指纹一致；部署样本携带 /workplace 页面，本地样本归一化后仅剩 user/permissions。未读取用户正文、工具参数或凭证。此前事件计数只能证明没有记录到调用，不能排除前端上下文差异。
 - 已定位 dev-host 默认 page 缺少 type；现有 ContextAuthorizer 仅在 raw.page.type 存在时保留 page，而正式宿主包含 business-page。修复 dev-host 默认 Context 为完整 debug-page，并在 Context 编辑时拒绝缺 page.type 或不完整 object.type/rawId 的输入，避免提示应用成功却被服务端丢弃。不修改服务端或伪造业务对象，也不保证调试页面与正式业务页面下模型决策相同。
 - Node 直接运行 dev-host 9/9 测试通过，其中以构建好的既有服务端 ContextAuthorizer 验证默认页面归一化后保留路由；属于本地逻辑/Mock 主体验证，不是模型/MCP 集成成功。需刷新 dev-host 加载新的默认上下文，再以匹配的真实 Context 和新会话复验；pnpm 门禁待用户，未部署。平台 Context/Evidence/权限契约不变。
+
 ## 消息区白底与头像/气泡统一（2026-10-29）
 
 - 助手消息头像复用 AssistantBrandIcon，与顶栏 Logo 同源；用户头像使用浅灰底与灰色图标，用户提问气泡改为浅灰 #f3f4f6。共享消息区及独立 Web 的覆盖背景改为白色。
 - 助手回答使用已安装 Ant Design X 的 borderless variant，内容透明、无边框/阴影/额外气泡内边距，保留 Bubble.List 的消息布局、滚动、操作及结构化结果。未改 Context、模型、事件消费、工具、Evidence 或权限逻辑，无新增 ADR。
 - 通过已运行的 dev-host 临时组件样例检查：用户气泡实际 rgb(243,244,246)，助手内容透明、padding 0、shadow none，Logo 与灰色用户头像正常显示；样例不调用模型，临时源码已清理。截图 .data/ui-previews/chat-neutral-2026-10-29.png。格式与差异检查通过，pnpm lint/typecheck/build 与真实双端会话效果待用户验证，未部署。
+
 ## shadcn Model Selector 接入（2026-10-29，待用户命令门禁）
 
 - 用户通过官方 CLI 安装 dropdown-menu / input-group 及生成依赖。ChatModelSelect 以官方 DropdownMenu + InputGroupButton + RadioGroup/RadioItem 替换 Ant Design Select，按实际 provider 分组，显示当前选中、默认模型、模型原生名称与切换中状态；保留真实列表、打开刷新、原 updateSession(modelId) 和运行/待确认期间禁用逻辑，不增加未被后端支持的 effort 配置。
 - 新生成源码适配 NodeNext 相对导入、type-only React 和 Base UI className 类型；补齐原生主题语义变量、菜单 Portal 主题作用域及平台浮层层级，移除旧 Select 专用 CSS。没有身份、Session/Run、模型授权、Context/Evidence 或后端契约变化，无新增 ADR。
 - 在已运行的 dev-host 临时组件样例中验证分组/当前项、打开刷新回调、鼠标选择更新并关闭、执行中 disabled、Enter 展开与确认，共 5 类交互通过；样例使用示例模型且不请求后端。截图 .data/ui-previews/model-selector-2026-10-29.png，临时源码已清理。格式及差异检查通过；本轮 pnpm lint/typecheck/build、真实会话切换与失败恢复待用户验证，未部署。
+
 ## 悬浮入口波纹与名称提示（2026-10-29）
 
 - iframe-bridge 提取原生 createAssistantLauncher 组件，保留正式宿主 Shadow DOM 入口及开关行为，增加两层低透明度外扩波纹（3.2s 循环、错开 1.6s），hover/focus-visible 时在左侧滑入 Copilot AI Tooltip。去掉重复的原生 title 提示，使用 role=tooltip 和 aria-describedby。
 - 动画仅使用 transform/opacity；减少动态效果时停用波纹和位移过渡。组件样例实际确认波纹 CSS 动画、名称在按钮左侧可见；截图 .data/ui-previews/launcher-wave-2026-10-29.png。样例未挂载会话或请求后端，临时源码已清理。
 - 格式与差异检查通过，pnpm lint/typecheck/build 未执行，真实宿主 hover/键盘及开启面板验收待用户验证；无权限、Context、Evidence 或协议变化，未部署。
+
 ## assistant-ui 官方 Message Actions 替换（2026-10-29）
 
 - 用户通过官方 registry 安装 elements-message-actions 和 use-copy-to-clipboard。MessageList 使用官方 Standalone MessageActions 替换 Ant Design X Actions，复制接官方 Hook 的成功反馈/计时，点赞点踩使用互斥且可取消的 Reaction 状态，沿用原复制内容中的 Evidence 标记到来源编号转换。反馈依旧仅为界面状态，不宣称已提交服务端。
@@ -1738,13 +1797,11 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 
 - 来源核验抽屉顶部圆角改为 8px、标题栏最小高度 44px、内边距 8px/16px、标题 14px；使用已安装 Ant Design Drawer 的 closable placement=end，将标题置左、关闭按钮置右（2026-10-29）。格式与差异检查通过；界面及 pnpm 门禁待用户验证，无契约变化。
 
-
 ## 本地三组 Docker 部署（2026-10-29）
 
 - 用户在本次会话明确授权执行 pnpm。完成主平台、Product A 和 Product A MCP 本机独立部署；全部容器运行，具备探针的服务均健康。主仓 lint/typecheck/build/test/pack、MCP typecheck/test/pack、Product A 前端检查/构建、Java 九模块打包通过。
 - 修复高亮模块导入与严格可选类型、stdio 测试 Windows 路径假设、两仓发布包自身符号链接；添加旧 Compose 和 Apple Silicon 部署配置。平台页面、身份链路、MCP 发现与匿名拦截、业务三个入口只读路由验收通过。
 - 未提供模型 Key；历史 22 项工具批准与当前 Schema 摘要不同，未自动替换批准。模型配置、页面工具审批、真实模型及双端 Context/Evidence 交互待用户验收。无权限或业务契约变化，无新增 ADR。详见 [部署记录](acceptance/evolution/local-docker-deployment-2026-10-29.md)。
-
 
 ## 独立 Web 极简欢迎页（2026-10-29）
 
@@ -1760,13 +1817,11 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 
 - 欢迎文案定稿（2026-10-29）：按用户确认，独立 Web 与嵌入助手统一使用“携手 Copilot AI，从深度洞察走向高效行动。”；同步 ChatWorkspace 和 MessageList 的默认文案。保持既有字号、换行与定位，无业务契约、权限、Context/Evidence 变化，无新增 ADR；pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过，Web/Embed 容器已更新，两端 HTTP 200；视觉待用户刷新验收。
 
-
 ## 会话列表创建时间倒序（2026-10-29）
 
 - PostgreSQL 原按 created_at,id 正序，内存 Store 原按插入顺序返回。两者统一按创建时间倒序、ID 倒序稳定排序；会话管理页直接使用 API 顺序，聊天会话列表沿用已有创建时间倒序和新建前置。不以最后发言时间重排，不迁移历史数据。主体/租户过滤、软删除及授权不变。
-- pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过；新增 tests/session-order/session-order.test.mjs 两项测试分别验证内存和真实专用 PostgreSQL _test 数据库的新建倒序、用户/租户隔离、删除后顺序，2/2 通过。Agent Server Docker 已更新；真实当前管理员会话 API 倒序及平台健康脚本通过，界面刷新待用户验收。
+- pnpm typecheck（含 build）、pnpm lint、pnpm pack:local 通过；新增 tests/session-order/session-order.test.mjs 两项测试分别验证内存和真实专用 PostgreSQL \_test 数据库的新建倒序、用户/租户隔离、删除后顺序，2/2 通过。Agent Server Docker 已更新；真实当前管理员会话 API 倒序及平台健康脚本通过，界面刷新待用户验收。
 - 返回顺序约定补充见 ADR-048；无新增字段、数据库迁移、业务 MCP 或权限变化。
-
 
 ## 独立 Web 桌面式布局（2026-10-29）
 
@@ -1812,20 +1867,18 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 助手欢迎入口卡片继续缩小（2026-10-30）：列表居中且最大宽度 272px，卡片最小高度 54px、内边距 8px/12px、间隔 8px；图标底缩至 30px、标题 13px 常规偏中字重、副文案 12px，窄屏同步收紧。欢迎标题与 Logo、点击逻辑不变，无权限、契约、Context/Evidence 或 ADR 变化。Prettier 与 git diff --check 见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，未部署或进行浏览器验收。
 
 - 输入区模型选择器精简（2026-10-30）：ChatModelSelect 使用已有 ghost 变体，触发器高度 28px、字号 12px、常规字重与次级文字色，去除边框和阴影、缩小内边距及间距；悬停/展开保留轻量底色和已有键盘焦点反馈。共享输入区双端生效，模型菜单、切换回调、禁用与审批逻辑不变，无权限、契约、Context/Evidence 或 ADR 变化。Prettier 与差异检查见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，样式需用户启动 dev:styles 或构建后确认，未部署或进行浏览器视觉验收。
-`n- 来源核验详情标签单行（2026-10-30）：EvidencePanel 的 Descriptions 增加专属类，标签列禁止换行并按最长标签自然分配宽度，避免结果摘要 SHA-256 断行；内容列允许长 ID/摘要换行。仅展示变化，无鉴权、契约、Context/Evidence 语义或 ADR 变化。Prettier 和差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证，未部署或进行浏览器验收。
+  `n- 来源核验详情标签单行（2026-10-30）：EvidencePanel 的 Descriptions 增加专属类，标签列禁止换行并按最长标签自然分配宽度，避免结果摘要 SHA-256 断行；内容列允许长 ID/摘要换行。仅展示变化，无鉴权、契约、Context/Evidence 语义或 ADR 变化。Prettier 和差异检查通过；pnpm lint/typecheck/build 未执行、待用户验证，未部署或进行浏览器验收。
 
 - 正文来源数字标识上移 1px（2026-10-30）：assistant-inline-citation 增加 translateY(-1px)，尺寸、间距与点击行为不变。仅样式变化，无权限、契约、Context/Evidence 或 ADR 变化。Prettier 与差异检查见任务报告；pnpm lint/typecheck/build 未执行、待用户验证，未部署。
-
 
 ## 平台本地更新部署（2026-10-30）
 
 - 以干净工作区的 b82db7b 为源执行部署，复用原 deploy/.env.local、模型主密钥、身份配置及数据库；Product A 和 product-a-mcp 未更新或重启。平台 Agent Server/Web/Embed 镜像已替换且健康，增加现有 Compose 声明的私有追踪归档卷与 Skills 只读挂载，已批准 local-platform-skills 正常加载，没有重生成批准或启用额外扩展。
 - 实际执行 pnpm install --frozen-lockfile、pnpm typecheck（包含 build）、pnpm lint、pnpm test、pnpm pack:local 均最终通过。macOS 默认临时目录祖先含符号链接导致首轮 Skill 测试失败，设置 TMPDIR=/private/tmp 后全量通过，未放宽目录校验。
-- PostgreSQL persistence 初轮清理漏删测试消息，触发 runs 外键约束并留下测试连接；仅在测试 finally 中补齐同会话消息删除后重新执行，专用 _test 数据库 5/5 通过。run-traces 三组在专用 PostgreSQL 上 41/41 通过，未使用生产库运行这些测试；未执行真实模型或业务写入。
+- PostgreSQL persistence 初轮清理漏删测试消息，触发 runs 外键约束并留下测试连接；仅在测试 finally 中补齐同会话消息删除后重新执行，专用 \_test 数据库 5/5 通过。run-traces 三组在专用 PostgreSQL 上 41/41 通过，未使用生产库运行这些测试；未执行真实模型或业务写入。
 - 更新前保留旧镜像标签，暂停 Agent Server 写入后完成数据库 SQL、附件卷及部署配置一致性备份，目录 /Users/mayunlong/Documents/Git/Deep-Agents-AI-Assistant/.data/deployment-backups/20261030-195144（私有忽略目录，含秘密配置，不提交）。备份成功后更新应用，保留全部旧数据卷；会话/消息/模型/MCP 配置数量前后逐项一致。
 - 平台健康脚本通过，附件与追踪归档卷可写；使用当前运行网关签名配置生成仅内存短期凭证验证 identity/sessions/models/MCP connections/platform extensions/run-traces 均 HTTP 200，匿名追踪与扩展接口 401。发现业务仓磁盘环境文件的签名密钥与当前运行网关不同，未改业务环境或重启业务；初次使用磁盘配置的身份检查为 401，改用真实运行配置后通过。
 - 当前未配置 RUN_TRACE_ENCRYPTION_KEY/KEYRING，按已有设计关闭正文采集，元数据功能可用；未授予 trace-content/export 等额外权限，不自动批准工具或扩展。真实模型、登录后双端 UI 及新增审计页面操作待用户验收。本次仅修复测试清理，不改变平台契约或安全边界，沿用既有 ADR。
-
 
 ## 根目录模型配置应用到本地部署（2026-10-30）
 
@@ -1833,7 +1886,6 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 - 使用当前真实业务管理员短期凭证，通过既有模型配置 API 从空列表新增 default/DeepSeek（deepseek-flash），启用并设置默认；API Key 仅在内存读取与本地管理员请求中传输，按原 MODEL_ENCRYPTION_KEY 加密落库，不打印、不写入新增文件，也不删除注册表或绕过权限。没有变更容器环境、主密钥、业务/MCP 配置或模型源代码。
 - 真实模型 connection_check 工具调用探针成功（不执行业务工具），聊天模型列表确认 default 已启用且 keyConfigured=true。配置即时生效，无需重启；Web/Embed 刷新后可见。后续数据库仍为模型配置唯一来源，不自动将 .env 变更覆盖页面管理配置。
 - 本次仅部署配置操作，未重复运行 pnpm 构建/测试；真实双端聊天待用户页面验收，无契约/权限边界变化，无新增 ADR。
-
 
 ## 旧会话恢复后的工具可用性误判（2026-10-30）
 
@@ -1850,12 +1902,11 @@ SDK 发布、生产 IdP 委派或生产 CSP/域名白名单已上线。
 
 - 补充验证限制：尝试在 Node 中以 React SSR 验证历史表格，首先被 XMarkdown 的 CSS 导入阻止；测试 harness 忽略 CSS 导入后，该组件仍未在 SSR 输出表格，结构断言未通过，因此没有把 SSR 结果作为渲染或布局通过证据。构建/部署健康已通过，客户端实际视觉仍待用户刷新确认。
 
-
 ## 两项平台 Skill 激活与运行修复（2026-10-30）
 
 - 检查发现本地只启用 host-navigation 与 local-platform-skills，包式 platform-easter-egg 未部署启用，因而 creator-introduction 和 creator_profile 都不可用。按用户要求启用仓库 README 既有 1.1.0 固定批准，先核对实现 Manifest 摘要相等，保留原扩展及所有密钥；未自动重新生成 Skill 或扩展批准。原环境文件已备份至私有忽略目录 .data/skills-activation。
-- 快照由 /skills/<extension>__<skill> 改为 /skills/<extension>/<skill>，末级目录与已审核 frontmatter name 相同，消除官方 SDK 命名警告；源 Skill 正文和内容摘要不变。每个新 message Run 使用已锁定 SDK 支持的 skillsMetadata:null 重新发现当前启动快照，避免旧会话沿用初次缓存清单；resume 不额外刷新，官方循环与图状态机制未改写。
-- 创建者 Tool 返回 success 曾被旧的通用结果识别当作业务结果，错误要求业务 Evidence。Runner 对受批准工厂保留的 platform_ 命名空间不再累计业务 capabilityStatuses；MCP 的 mcp_ 名称、原业务鉴权、Evidence 引用和发布门禁保持不变，平台品牌档案不伪装成业务数据来源。
+- 快照由 /skills/<extension>\_\_<skill> 改为 /skills/<extension>/<skill>，末级目录与已审核 frontmatter name 相同，消除官方 SDK 命名警告；源 Skill 正文和内容摘要不变。每个新 message Run 使用已锁定 SDK 支持的 skillsMetadata:null 重新发现当前启动快照，避免旧会话沿用初次缓存清单；resume 不额外刷新，官方循环与图状态机制未改写。
+- 创建者 Tool 返回 success 曾被旧的通用结果识别当作业务结果，错误要求业务 Evidence。Runner 对受批准工厂保留的 platform* 命名空间不再累计业务 capabilityStatuses；MCP 的 mcp* 名称、原业务鉴权、Evidence 引用和发布门禁保持不变，平台品牌档案不伪装成业务数据来源。
 - 官方 SDK 加载回归验证目录名、Skill metadata 和缓存显式刷新；完整 Mock 图回归验证 creator_profile 后能够发布说明且不生成业务 Evidence。最初新增回归错误使用不支持顺序工具响应的 FakeStreamingChatModel 导致空响应，改为按真实 ToolMessage 驱动的受控模型替身后通过，未将替身当真实模型验收；临时错误诊断代码已移除。
 - pnpm typecheck（含 build）、pnpm lint、扩展专项 20/20 通过；TMPDIR=/private/tmp pnpm test 全量通过，修复已部署。真实平台指引 Run 0af85b21-a514-491c-bf3a-54a7cf3638cc 在原会话读取并输出 PLATFORM_SKILL_GUIDE_V1；创造者最终 Run cb85d238-e3a0-424d-87fc-ad99c35e5239 完成，成功调用 creator_profile 并回答“小马哥”。两条链路均未调用业务 MCP。无业务契约或权限扩大，ADR-061/062 补充快照与发布语义。
 
@@ -1938,7 +1989,7 @@ User requested platform and MCP deployment updates. Both repositories were clean
 
 Saved previous images with before-update-20261031-153031 tags and private configuration backups under deploy/backups/before-update-20261031-153031. Paused platform/MCP writes and backed up PostgreSQL plus attachments, trace archives and MCP receipt/audit volumes. No data volumes deleted.
 
-Detected invalid Embed package: index.html references main-B0UqhWHw.js/main-CUrRpYe_.css while packaged assets are main-D3lUouWX.js/main-Bsu2-P0K.css. Restored previous Embed image and recreated Embed. Both current frontends serve their entry assets successfully; Web JS/CSS hashes match release. Platform verify-local passes, platform/MCP health checks pass, anonymous platform sessions and MCP Resources return 401. Real user/model/Context/Evidence acceptance not performed.
+Detected invalid Embed package: index.html references main-B0UqhWHw.js/main-CUrRpYe\_.css while packaged assets are main-D3lUouWX.js/main-Bsu2-P0K.css. Restored previous Embed image and recreated Embed. Both current frontends serve their entry assets successfully; Web JS/CSS hashes match release. Platform verify-local passes, platform/MCP health checks pass, anonymous platform sessions and MCP Resources return 401. Real user/model/Context/Evidence acceptance not performed.
 
 No pnpm commands executed. Current lint/typecheck/build/full test results remain unconfirmed for this release. User must regenerate platform bundle with pnpm pack:local before completing Embed update; full deployment gate remains pending. No architecture or permission change requiring ADR.
 
@@ -2046,21 +2097,18 @@ Compose wait、verify-local、线上 Web/Embed HTML/JS/CSS/Loader 哈希检查�
 
 Wrapped the alert-center evaluation button in the existing run-traces-toolbar Space, matching the other operations tabs and restoring the existing 20px bottom margin before the table. No behavior, permissions or contracts changed. git diff --check passed; no pnpm, build, browser verification or deployment performed. User validation and packaging pending.
 
-
 ## 平台额度概览与独立 Token 菜单（2026-11-02，待用户验证）
 
 侧栏“安全与额度”包含额度概览与安全防护，Token 用量为独立一级菜单。额度概览统一使用 security/status 的 platform 汇总，展示部署内全部租户的今日额度、实际 Token、模型调用、未知调用和当前平台运行数量；移除租户历史趋势、个人运行/拦截及范围切换，不将租户值标为平台值。按安全账本配置时区/日期计量，仅覆盖账本启用后调用，历史 Token 查询保留在独立页面。
 
 保留现有 platform:admin 服务端数据边界，不新增角色体系或菜单可见性配置；普通主体无平台聚合时显示权限说明，告警入口转向个人 Token 页面。无 HTTP 契约、MCP、Context、Evidence 或数据库变更。未运行 pnpm、测试、构建、打包或部署，门禁及浏览器验收待用户执行。
 
-
 ## 个人 Token 与全平台统计分离（2026-11-02，待用户验证/未部署）
 
 - Token 用量页固定 scope=self，包括管理员；移除用户筛选及按用户统计页签，按模型/时间/调用明细只统计当前可信主体所属租户内的本人记录。
 - 额度概览复用 Token 统计组件，以 scope=platform 查询本部署全部租户；展示日期/模型/来源筛选、Token 输入输出趋势、实际用量卡片、按模型/用户/时间及调用明细页签。按用户统计只在概览显示，分组采用租户+用户组合键与标识，避免跨租户同名用户合并。今日保护账本与历史供应商用量保持独立口径。
 - GET /usage/tokens 增加 scope=self|platform，默认 self；platform 仅现有 platform:admin 可访问，无此权限直接 403。管理员 self 也不能以 userId 查询其他用户。日期、分页、参数化 SQL、no-store、未知用量原边界保留。平台统计明确允许当前部署管理员读取跨租户调用元数据，不含消息/密钥/原始错误；不影响业务 MCP 权限。
-- 新增/调整内存、HTTP 及可选专用 PostgreSQL 回归代码，覆盖管理员本人默认范围、普通用户平台拒绝、跨租户汇总、同名用户分组、日期/来源和分页。未运行 pnpm、运行测试、类型检查、构建、打包或部署；格式整理及静态检查不代表门禁通过。用户需执行 pnpm lint、pnpm typecheck、pnpm build、pnpm test:usage、pnpm test:postgres（专用 *_test 库）与 pnpm test:transport，并验收两页统计范围。
-
+- 新增/调整内存、HTTP 及可选专用 PostgreSQL 回归代码，覆盖管理员本人默认范围、普通用户平台拒绝、跨租户汇总、同名用户分组、日期/来源和分页。未运行 pnpm、运行测试、类型检查、构建、打包或部署；格式整理及静态检查不代表门禁通过。用户需执行 pnpm lint、pnpm typecheck、pnpm build、pnpm test:usage、pnpm test:postgres（专用 \*\_test 库）与 pnpm test:transport，并验收两页统计范围。
 
 ## ADR-073 回归修正（2026-11-02，待用户重跑）
 

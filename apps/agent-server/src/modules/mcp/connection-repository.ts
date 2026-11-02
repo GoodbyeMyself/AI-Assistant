@@ -16,7 +16,7 @@ export interface McpAuthProfile {
 }
 export interface McpRegistryState {
   revision: number;
-  connections: { config: HttpMcpServer; authProfileId: string }[];
+  connections: { config: HttpMcpServer; authProfileId: string; bindingId?: string }[];
   profiles: McpAuthProfile[];
 }
 export interface McpConnectionRepository {
@@ -46,7 +46,9 @@ export class MemoryMcpConnectionRepository implements McpConnectionRepository {
     this.state = structuredClone(state);
     return Promise.resolve();
   }
-  auditProtectionRead(): Promise<void> { return Promise.resolve(); }
+  auditProtectionRead(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 /** The platform's exclusive database runner lease also owns this registry cache. */

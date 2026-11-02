@@ -1,3 +1,4 @@
+import { isPlatformAccount } from "../identity/accounts/service.js";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { VerifiedPrincipal } from "@assistant/context";
@@ -223,8 +224,14 @@ export class McpConnectionService {
     if (!principal.permissionScopes.includes("platform:admin"))
       throw new ServiceError("FORBIDDEN", "需要平台管理员权限。", 403);
   }
+  auditIdentityFor?: (
+    principal: VerifiedPrincipal,
+    serverId: string,
+  ) => Promise<{ id: string; tenantId: string }>;
   async protectionAudit(input: Record<string, unknown>, principal: VerifiedPrincipal) {
     this.admin(principal);
+    if (isPlatformAccount(principal) && !this.auditIdentityFor)
+      throw new ServiceError("MCP_AUTH_REQUIRED", "尚未授权访问该业务 MCP 的审计记录。", 403);
     const parsed = auditQuerySchema.safeParse(input);
     if (
       !parsed.success ||
@@ -244,6 +251,9 @@ export class McpConnectionService {
       (entry) => entry.serverId === serverId && entry.enabled,
     );
     if (!server) throw new ServiceError("AUDIT_UNAVAILABLE", "审计来源未启用。", 503);
+    const auditIdentity = isPlatformAccount(principal)
+      ? await this.auditIdentityFor!(principal, serverId)
+      : principal;
     await this.repository.auditProtectionRead(principal, serverId);
     const body = JSON.stringify(parsed.data);
     const now = Math.floor(Date.now() / 1000);
@@ -251,8 +261,8 @@ export class McpConnectionService {
       JSON.stringify({
         iss: "assistant-audit",
         aud: serverId,
-        sub: principal.id,
-        tenant: principal.tenantId,
+        sub: auditIdentity.id,
+        tenant: auditIdentity.tenantId,
         iat: now,
         exp: now + 30,
         jti: randomUUID(),
@@ -323,6 +333,23 @@ export class McpConnectionService {
       ...(discoveryTokenEnv === undefined ? {} : { discoveryTokenEnv }),
       ...(requireWriteProof === undefined ? {} : { requireWriteProof }),
     };
+  }
+  accountTargets() {
+    return this.state.connections.map((entry) => {
+      const server = this.effective(entry.config, entry.authProfileId);
+      return {
+        server,
+        fingerprint: hash({
+          bindingId: entry.bindingId ?? `legacy:${server.serverId}`,
+          endpoint: server.endpoint,
+          authProfileId: entry.authProfileId,
+          authentication: server.authentication,
+          localDemoHttp: server.localDemoHttp,
+          discoveryTokenEnv: server.discoveryTokenEnv,
+          requireWriteProof: server.requireWriteProof,
+        }),
+      };
+    });
   }
   runtimeConfiguration(): HttpMcpConfiguration {
     const servers = this.state.connections.map((c) => this.effective(c.config, c.authProfileId));
@@ -437,7 +464,11 @@ export class McpConnectionService {
     );
     const next = structuredClone(this.state);
     next.connections = next.connections.filter((c) => c.config.serverId !== value.serverId);
-    next.connections.push({ config, authProfileId: value.authProfileId });
+    next.connections.push({
+      config,
+      authProfileId: value.authProfileId,
+      bindingId: sameTarget ? (old.bindingId ?? `legacy:${value.serverId}`) : randomUUID(),
+    });
     return this.commit(
       next,
       principal,

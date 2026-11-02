@@ -267,3 +267,7 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 按本次开发要求不兼容旧数据：没有 keyId 的旧密文不猜测解密或回填，会拒绝读取/轮换并阻止安全退役。上线前须接受这个数据边界；本阶段未动实际密钥、旧数据、角色或容器。告警仅平台内通知，本地归档不提供云容灾或 WORM。
 
 先由用户执行 `pnpm typecheck`、`pnpm lint`、`pnpm test:run-traces`、`pnpm test:identity-http` 和 `pnpm test`。专项内 PostgreSQL 分支需专用测试库；未配置时跳过，不视为数据库通过。本次不能使用旧发行包部署新功能，门禁后需重新打包。详细参数、接口与边界见 [审计运维设计](../docs/architecture-v2.0/27-审计运维归档告警与密钥轮换.md)。
+
+## 可选：平台独立账号登录（待用户验证，未部署）
+
+通过可选 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用。管理员创建平台账号，独立 Web 不再依赖 Product A 登录；旧业务嵌入身份保留，不自动合并历史账号。平台账号通过“我的 MCP 连接”逐个绑定业务身份后，才加载对应的已批准工具/Skills，见 [业务账号绑定](../docs/mcp-account-bindings.md)。检查、初始化及启用步骤见 [平台独立账号](../docs/platform-accounts.md)，不要在未验证时直接切换现有部署。

@@ -188,6 +188,8 @@ export async function connectApprovedHttpMcps(
     principalId: string;
     tenantId: string;
     authorizationRef?: string | undefined;
+    serverId: string;
+    runId?: string | undefined;
   }) => Promise<string>,
   hooks: { assertCurrent?: () => void; onUnavailable?: () => void } = {},
 ): Promise<ConfiguredMcpRuntime> {
@@ -196,6 +198,7 @@ export async function connectApprovedHttpMcps(
   const toolStatuses: Record<string, unknown>[] = [];
   const skillReaders: ((
     principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0],
+    runId?: string,
   ) => Promise<readonly VerifiedMcpSkill[]>)[] = [];
   const skillApprovals = config.servers.some((server) => server.skillApproval === undefined)
     ? parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"])
@@ -215,13 +218,14 @@ export async function connectApprovedHttpMcps(
       principalId: string;
       tenantId: string;
       authorizationRef?: string | undefined;
+      runId?: string | undefined;
     }) =>
       server.authentication === "none"
         ? undefined
         : server.authentication === "bearer"
           ? () => environmentToken(server.bearerTokenEnv!)
           : server.authentication === "current-user"
-            ? () => credentialFor!(identity)
+            ? () => credentialFor!({ ...identity, serverId: server.serverId })
             : () =>
                 Promise.resolve(
                   tokenFor(
@@ -278,7 +282,7 @@ export async function connectApprovedHttpMcps(
           throw new Error(
             "MCP Skills require the approved endpoint and current-user authentication.",
           );
-        skillReaders.push(async (principal) => {
+        skillReaders.push(async (principal, runId) => {
           hooks.assertCurrent?.();
           const connection = await connectApprovedHttpMcp(
             server,
@@ -286,6 +290,7 @@ export async function connectApprovedHttpMcps(
               principalId: principal.id,
               tenantId: principal.tenantId,
               authorizationRef: principal.authorizationRef,
+              ...(runId ? { runId } : {}),
             }),
           );
           try {
@@ -361,12 +366,7 @@ export async function connectApprovedHttpMcps(
               })
               .parse(context);
             options.signal?.throwIfAborted();
-            const connection = await connectApprovedHttpMcp(server, credential(identity)).catch(
-              (error) => {
-                hooks.onUnavailable?.();
-                throw error;
-              },
-            );
+            const connection = await connectApprovedHttpMcp(server, credential(identity));
             try {
               options.signal?.throwIfAborted();
               await validate(connection.client);
@@ -406,7 +406,6 @@ export async function connectApprovedHttpMcps(
               }
               return await callCurrent(request);
             } catch {
-              hooks.onUnavailable?.();
               throw new Error(`MCP Tool request failed for '${server.serverId}'.`);
             } finally {
               await connection.close();
@@ -442,8 +441,8 @@ export async function connectApprovedHttpMcps(
     serverStatuses,
     toolStatuses,
     close: () => Promise.resolve(),
-    loadSkills: async (principal) =>
-      (await Promise.all(skillReaders.map((read) => read(principal)))).flat(),
+    loadSkills: async (principal, runId) =>
+      (await Promise.all(skillReaders.map((read) => read(principal, runId)))).flat(),
     resolveEvidence: async (query, principal) => {
       const read = evidenceReaders.get(query.serverId);
       if (!read) throw new Error("Evidence server is no longer approved.");

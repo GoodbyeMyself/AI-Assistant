@@ -1,3 +1,7 @@
+import { MyMcpConnectionsPage } from "../pages/mcp-accounts/MyMcpConnectionsPage.js";
+import { PlatformAccountGate } from "../pages/accounts/PlatformAccountGate.js";
+import { AccountsPage } from "../pages/accounts/AccountsPage.js";
+import type { PlatformUser } from "../pages/accounts/api.js";
 import { QuotaOverviewPage } from "../pages/security/QuotaOverviewPage.js";
 import { ProtectionRulesPage } from "../pages/security/ProtectionRulesPage.js";
 import { TraceOperationsPage } from "../pages/run-traces/TraceOperationsPage.js";
@@ -55,13 +59,38 @@ function ProtectionAuditRoute() {
 }
 
 function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
-  const { transport, isAdmin } = useAppOutletContext();
+  const { transport, isAdmin, platformAccount } = useAppOutletContext();
   if (page === "models") return <ModelsPage transport={transport} isAdmin={isAdmin} />;
-  if (page === "mcp") return <McpPage transport={transport} isAdmin={isAdmin} />;
+  if (page === "mcp")
+    return platformAccount && !isAdmin ? (
+      <MyMcpConnectionsPage isAdmin={false} />
+    ) : (
+      <McpPage transport={transport} isAdmin={isAdmin} accountsEnabled={Boolean(platformAccount)} />
+    );
   return <PlatformExtensionsPage transport={transport} isAdmin={isAdmin} />;
 }
 
 export function App({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
+  return (
+    <PlatformAccountGate enabled={!getAccessCredential}>
+      {(user) => (
+        <AppRoutes
+          key={user?.id ?? "legacy"}
+          {...(getAccessCredential ? { getAccessCredential } : {})}
+          {...(user ? { platformUser: user } : {})}
+        />
+      )}
+    </PlatformAccountGate>
+  );
+}
+
+function AppRoutes({
+  getAccessCredential,
+  platformUser,
+}: {
+  getAccessCredential?: () => string;
+  platformUser?: PlatformUser;
+}) {
   return (
     <ConfigProvider
       theme={{
@@ -75,8 +104,35 @@ export function App({ getAccessCredential }: { getAccessCredential?: () => strin
       }}
     >
       <Routes>
-        <Route element={<AppLayout {...(getAccessCredential ? { getAccessCredential } : {})} />}>
+        <Route
+          element={
+            <AppLayout
+              {...(getAccessCredential ? { getAccessCredential } : {})}
+              {...(platformUser ? { platformUser } : {})}
+            />
+          }
+        >
           <Route path="/" element={<Navigate to="/assistant" replace />} />
+          <Route
+            path="/my-connections"
+            element={
+              platformUser ? (
+                <MyMcpConnectionsPage isAdmin={platformUser.isAdmin} />
+              ) : (
+                <Navigate to="/assistant" replace />
+              )
+            }
+          />
+          <Route
+            path="/accounts"
+            element={
+              platformUser ? (
+                <AccountsPage user={platformUser} />
+              ) : (
+                <Navigate to="/assistant" replace />
+              )
+            }
+          />
           <Route path="/assistant" element={<AssistantRoute />} />
           <Route path="/sessions" element={<SessionsRoute />} />
           <Route path="/security" element={<Navigate to="/security/rules" replace />} />

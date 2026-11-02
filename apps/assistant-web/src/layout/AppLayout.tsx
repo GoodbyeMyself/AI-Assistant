@@ -1,3 +1,5 @@
+import { PlatformAccountMenu } from "../pages/accounts/PlatformAccountMenu.js";
+import { sessionExpiredEvent, type PlatformUser } from "../pages/accounts/api.js";
 import { RailSubmenu } from "./RailSubmenu.js";
 import { SecurityAlertBanner } from "../pages/security/SecurityAlertBanner.js";
 import { TraceAlertBanner } from "../pages/run-traces/TraceAlertBanner.js";
@@ -15,14 +17,19 @@ import type { AppOutletContext } from "./outlet-context.js";
 import { HeaderIdentity } from "./HeaderIdentity.js";
 import { IdentityGate } from "./IdentityGate.js";
 
-export function AppLayout({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
-  const authenticatedExternally = externalIdentity || getAccessCredential !== undefined;
+export function AppLayout({
+  getAccessCredential,
+  platformUser,
+}: { getAccessCredential?: () => string; platformUser?: PlatformUser } = {}) {
+  const authenticatedExternally =
+    Boolean(platformUser) || externalIdentity || getAccessCredential !== undefined;
   const location = useLocation();
   const [profile, setProfile] = useState<Profile>("user-a");
-  const [identity, setIdentity] = useState<{ displayName: string; isAdmin: boolean }>();
+  const [legacyIdentity, setIdentity] = useState<{ displayName: string; isAdmin: boolean }>();
+  const identity = platformUser ?? legacyIdentity;
   const [identityError, setIdentityError] = useState(false);
   useEffect(() => {
-    if (!authenticatedExternally) return;
+    if (!authenticatedExternally || platformUser) return;
     const abort = new AbortController();
     void fetch("/api/v1/identity", {
       credentials: getAccessCredential ? "omit" : "same-origin",
@@ -44,15 +51,33 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
         if (!abort.signal.aborted) setIdentityError(true);
       });
     return () => abort.abort();
-  }, [authenticatedExternally, getAccessCredential]);
+  }, [authenticatedExternally, getAccessCredential, platformUser]);
   const current = profileConfig[profile];
   const transport = useMemo(
     () =>
       new AssistantApiTransport({
         getAccessCredential: () =>
-          getAccessCredential?.() ?? (externalIdentity ? "" : current.token),
+          getAccessCredential?.() ?? (platformUser || externalIdentity ? "" : current.token),
+        ...(platformUser
+          ? {
+              fetchImpl: async (input: RequestInfo | URL, init?: RequestInit) => {
+                const request = new Request(
+                  input instanceof Request ? input : new URL(String(input), window.location.origin),
+                  init,
+                );
+                request.headers.delete("authorization");
+                request.headers.set("x-platform-request", "1");
+                const response = await fetch(request, {
+                  credentials: "same-origin",
+                  redirect: "error",
+                });
+                if (response.status === 401) window.dispatchEvent(new Event(sessionExpiredEvent));
+                return response;
+              },
+            }
+          : {}),
       }),
-    [current.token, getAccessCredential],
+    [current.token, getAccessCredential, platformUser],
   );
   const pathname = normalizePathname(location.pathname);
   const isChatPage = pathname === "/assistant";
@@ -62,8 +87,9 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
       profile,
       isAdmin: authenticatedExternally ? identity?.isAdmin === true : profile === "admin",
       selectedObject: authenticatedExternally ? undefined : current.object,
+      platformAccount: Boolean(platformUser),
     }),
-    [transport, profile, current.object, identity, authenticatedExternally],
+    [transport, profile, current.object, identity, authenticatedExternally, platformUser],
   );
 
   if (authenticatedExternally && !identity) return <IdentityGate failed={identityError} />;
@@ -97,12 +123,16 @@ export function AppLayout({ getAccessCredential }: { getAccessCredential?: () =>
           trigger="click"
           placement="rightBottom"
           content={
-            <HeaderIdentity
-              externalIdentity={authenticatedExternally}
-              identityDisplayName={identity?.displayName}
-              profile={profile}
-              onProfileChange={setProfile}
-            />
+            platformUser ? (
+              <PlatformAccountMenu user={platformUser} />
+            ) : (
+              <HeaderIdentity
+                externalIdentity={authenticatedExternally}
+                identityDisplayName={identity?.displayName}
+                profile={profile}
+                onProfileChange={setProfile}
+              />
+            )
           }
         >
           <Button

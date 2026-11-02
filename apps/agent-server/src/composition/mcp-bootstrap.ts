@@ -33,7 +33,10 @@ export interface ConfiguredMcpRuntime {
   readonly tools: readonly StructuredToolInterface[];
   readonly serverStatuses: readonly Readonly<Record<string, unknown>>[];
   readonly toolStatuses: readonly Readonly<Record<string, unknown>>[];
-  loadSkills?: (principal: VerifiedPrincipal) => Promise<readonly VerifiedMcpSkill[]>;
+  loadSkills?: (
+    principal: VerifiedPrincipal,
+    runId?: string,
+  ) => Promise<readonly VerifiedMcpSkill[]>;
   resolveEvidence?: (
     query: McpEvidenceQuery,
     principal: VerifiedPrincipal,

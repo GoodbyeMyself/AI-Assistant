@@ -1,3 +1,4 @@
+import { platformAccountsConfigSchema } from "./modules/identity/accounts/config.js";
 import { readOperationsConfig, readTraceKeyring } from "./modules/traces/operations/config.js";
 import { readTraceRetentionDays } from "./modules/traces/governance/retention.js";
 import { existsSync, readFileSync } from "node:fs";
@@ -43,6 +44,14 @@ const loadHttpMcpConfig = () => {
 };
 if (developmentMcpConfig !== undefined && hasHttpMcpConfig)
   throw new Error("Configure either stdio or HTTP MCP, not both.");
+const accountsFile = envValue("PLATFORM_ACCOUNTS_CONFIG_FILE");
+const platformAccounts = accountsFile
+  ? platformAccountsConfigSchema.parse(JSON.parse(readFileSync(accountsFile, "utf8")))
+  : undefined;
+if (platformAccounts && developmentMcpConfig)
+  throw new Error(
+    "Platform accounts require governed HTTP MCP connections; development stdio is not supported.",
+  );
 const identityFile = envValue("IDENTITY_HTTP_CONFIG_FILE");
 const identity =
   identityFile === undefined
@@ -81,6 +90,7 @@ const skillPermissions: readonly FilesystemPermission[] = [
 ];
 const traceKeyring = readTraceKeyring(process.env);
 const application = await createAgentApplication({
+  ...(platformAccounts ? { platformAccounts } : {}),
   attachments: readAttachmentConfiguration(process.env),
   traceOperations: readOperationsConfig(process.env),
   traceRetentionDays: readTraceRetentionDays(process.env),

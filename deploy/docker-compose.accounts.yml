@@ -1,0 +1,7 @@
+# Opt-in only; append after the normal platform Compose files.
+services:
+  agent-server:
+    environment:
+      PLATFORM_ACCOUNTS_CONFIG_FILE: /opt/assistant/platform-accounts.json
+    volumes:
+      - ./platform-accounts/config.json:/opt/assistant/platform-accounts.json:ro

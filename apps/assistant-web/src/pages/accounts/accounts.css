@@ -1,0 +1,48 @@
+.platform-login {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f6f8fb;
+}
+.platform-login-card {
+  width: min(100%, 420px);
+  padding: 32px;
+  border: 1px solid #e8edf3;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 40px rgb(18 40 75 / 4%);
+}
+.platform-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #697586;
+  font-size: 13px;
+  margin-bottom: 28px;
+}
+.platform-login-brand > svg {
+  width: 28px;
+  height: 28px;
+}
+.platform-login-card h1 {
+  margin: 0 0 12px;
+  font-size: 23px;
+}
+.platform-login-description {
+  color: #7a8393;
+  font-size: 13px;
+  line-height: 1.8;
+  margin-bottom: 24px;
+}
+.platform-login-card .ant-alert {
+  margin-bottom: 16px;
+}
+@media (max-width: 480px) {
+  .platform-login {
+    padding: 16px;
+  }
+  .platform-login-card {
+    padding: 24px;
+  }
+}

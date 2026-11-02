@@ -101,6 +101,10 @@ test("audit query requires platform admin and signs a bounded request to the app
     }),
   });
   await assert.rejects(service.protectionAudit({}, user), { code: "FORBIDDEN" });
+  await assert.rejects(
+    service.protectionAudit({}, { ...admin, authorizationRef: "platform-account:test" }),
+    { code: "MCP_AUTH_REQUIRED" },
+  );
   await assert.rejects(service.protectionAudit({ limit: 101 }, admin), { code: "INVALID_INPUT" });
   assert.equal(calls, 0);
   assert.deepEqual(await service.protectionAudit({ limit: 10 }, admin), { items: [] });
