@@ -11,6 +11,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       border-radius: 50%; color: #1261ed; background: linear-gradient(145deg, #fff, #e8f2ff);
       box-shadow: 0 8px 24px rgb(18 97 237 / 18%); cursor: pointer;
       pointer-events: auto;
+      touch-action: none; user-select: none;
       isolation: isolate;
       font: 600 14px/1.2 "Microsoft YaHei", "PingFang SC", sans-serif;
       transition: transform 180ms ease, box-shadow 180ms ease, opacity 160ms ease;
@@ -41,6 +42,14 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       opacity: 1; visibility: visible; transform: translate(0, -50%);
     }
     .assistant-loader-launcher:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(18 97 237 / 25%); }
+    .assistant-loader-launcher:active { cursor: grabbing; }
+    .assistant-loader-launcher.is-dragging {
+      cursor: grabbing; transform: none; transition: none;
+      box-shadow: 0 12px 32px rgb(18 97 237 / 32%);
+    }
+    .assistant-loader-launcher.is-dragging::before,
+    .assistant-loader-launcher.is-dragging::after { animation: none; opacity: 0; }
+    .assistant-loader-launcher.is-dragging .assistant-loader-name { opacity: 0; visibility: hidden; }
     .assistant-loader-launcher[hidden] { display: none; }
     .assistant-loader-launcher:focus-visible { outline: 3px solid #1261ed; outline-offset: 4px; }
     .assistant-loader-mark {

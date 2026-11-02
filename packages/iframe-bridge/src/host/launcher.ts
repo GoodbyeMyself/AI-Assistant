@@ -7,6 +7,7 @@ export function createAssistantLauncher(channelId: string): HTMLButtonElement {
   launcher.className = "assistant-loader-launcher";
   launcher.setAttribute("aria-label", "打开智能助手");
   launcher.setAttribute("aria-expanded", "false");
+  launcher.title = "点击打开助手，按住拖动位置";
   const mark = document.createElement("span");
   mark.className = "assistant-loader-mark";
   mark.setAttribute("aria-hidden", "true");

@@ -8,6 +8,7 @@ import { ASSISTANT_CONTEXT_EVENT, ASSISTANT_HOST_ACTION_EVENT } from "./constant
 import { canonicalOrigin, createEmbedTicket } from "./embed-ticket.js";
 import { loaderStylesheet } from "./loader-styles.js";
 import { createAssistantLauncher } from "./launcher.js";
+import { attachLauncherDrag } from "./launcher-drag.js";
 import { attachPanelWidthResize } from "./panel-resize.js";
 import type { IframeAssistantHost, IframeAssistantHostOptions } from "./types.js";
 
@@ -109,6 +110,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
   document.body.append(host);
 
   const detachPanelResize = attachPanelWidthResize(panel, resizeHandle);
+  const detachLauncherDrag = attachLauncherDrag(launcher);
 
   const setOpen = (next: boolean) => {
     open = next;
@@ -157,6 +159,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     close: () => setOpen(false),
     updateContext,
     destroy() {
+      detachLauncherDrag();
       detachPanelResize();
       bridge.destroy();
       window.removeEventListener(ASSISTANT_CONTEXT_EVENT, contextListener);
