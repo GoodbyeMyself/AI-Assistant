@@ -26,6 +26,11 @@ export interface ProtectionAuditRecord {
   timestamp: string;
   tool: string;
   policyDigest: string;
+  /** Historical MCP-owned display metadata; never grants permissions. */
+  policySnapshot: {
+    version: string;
+    rules: { target: string; action: string; description: string }[];
+  };
   status: "processed" | "blocked";
   removed: number;
   masked: number;

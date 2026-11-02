@@ -57,6 +57,13 @@ export function createIframeAssistantBridge(options: {
       window.addEventListener("message", listener);
       send({ ...createBridgeEnvelope(options.channelId), type: "assistant.loaded", payload: {} });
     },
+    setOverlayOpen(open: boolean) {
+      send({
+        ...createBridgeEnvelope(options.channelId),
+        type: "assistant.overlay",
+        payload: { open },
+      });
+    },
     requestHostAction(action: HostNavigationAction) {
       send({
         ...createBridgeEnvelope(options.channelId),

@@ -3,11 +3,7 @@ import "@assistant/assistant-ui/styles.css";
 import "@assistant/assistant-sdk/styles.css";
 import "./styles.css";
 
-import {
-  AssistantReact,
-  useAssistant,
-  type AssistantSdkOptions,
-} from "@assistant/assistant-sdk";
+import { AssistantReact, useAssistant, type AssistantSdkOptions } from "@assistant/assistant-sdk";
 import { AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RawHostContext } from "@assistant/context";
 import { createIframeAssistantBridge } from "@assistant/iframe-bridge";
@@ -66,7 +62,25 @@ function EmbedApp() {
     });
     bridgeRef.current = bridge;
     bridge.start();
+    let overlayOpen = false;
+    const syncOverlay = () => {
+      const open = document.querySelector(".assistant-session-drawer.ant-drawer-open") !== null;
+      if (open !== overlayOpen) {
+        overlayOpen = open;
+        bridge.setOverlayOpen(open);
+      }
+    };
+    const observer = new MutationObserver(syncOverlay);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    syncOverlay();
     return () => {
+      observer.disconnect();
+      bridge.setOverlayOpen(false);
       bridge.destroy();
       bridgeRef.current = undefined;
       bootstrapRejectRef.current?.(new Error("Assistant bridge was destroyed."));

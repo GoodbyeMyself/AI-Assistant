@@ -1286,21 +1286,21 @@ body.assistant-evidence-drawer-active #root {
 .assistant-panel-start-actions {
   display: grid;
   width: 100%;
-  max-width: 272px;
+  max-width: 300px;
   margin: 0 auto;
-  gap: 8px;
+  gap: 10px;
 }
 .assistant-panel-start-action {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  min-height: 54px;
-  padding: 8px 12px;
-  border: 1px solid #e8eef8;
-  border-radius: 10px;
-  background: linear-gradient(120deg, #fafcff, #f6f9fe);
-  box-shadow: 0 6px 18px #3c6abd05;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid #dce7ff;
+  border-radius: 12px;
+  background: #f6f9ff;
+  box-shadow: none;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -1323,17 +1323,17 @@ body.assistant-evidence-drawer-active #root {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 9px;
   color: #3077ff;
   background: #eaf2ff;
 }
 .assistant-panel-start-action-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
-.assistant-panel-start-action--task .assistant-panel-start-action-icon {
+.assistant-panel-start-action--guide .assistant-panel-start-action-icon {
   color: #8958ff;
   background: #f0edff;
 }
@@ -1349,7 +1349,7 @@ body.assistant-evidence-drawer-active #root {
   line-height: 1.4;
 }
 .assistant-panel-start-action-copy > span {
-  color: #818793;
+  color: #788eaf;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1359,6 +1359,21 @@ body.assistant-evidence-drawer-active #root {
   height: 16px;
   margin-left: auto;
   color: #9199a5;
+}
+.assistant-panel-start-safety {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: -6px 0 0;
+  color: #8292ac;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.assistant-panel-start-safety svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
 }
 @container (max-width: 340px) {
   .assistant-panel-start-action {
@@ -1450,3 +1465,8 @@ body.assistant-evidence-drawer-active #root {
   .assistant-conversation-map__turn { height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .assistant-conversation-map__tick { transition: none; } }
+
+/* Align the drawer close icon with the conversation action column. */
+.assistant-session-drawer .ant-drawer-header {
+  padding-inline-end: 16px;
+}

@@ -52,7 +52,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       display: grid; place-items: center; width: 36px; height: 36px;
       border-radius: 6px; color: #1f1f1f; text-decoration: none;
     }
-    .assistant-loader-standalone svg { width: 17px; height: 17px; }
+    .assistant-loader-standalone svg, .assistant-loader-close svg { display: block; width: 16px; height: 16px; }
     .assistant-loader-standalone:hover { color: #1f1f1f; background: #f3f3f3; }
     .assistant-loader-standalone:focus-visible { outline: 2px solid #1677ff; outline-offset: -2px; }
     .floating-assistant-panel {
@@ -99,6 +99,10 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       color: #1f1f1f; background: transparent; cursor: pointer;
       font: 400 18px/1 "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
       transition: background 160ms ease, color 160ms ease;
+    }
+    .floating-assistant-panel.has-assistant-overlay .assistant-loader-close,
+    .floating-assistant-panel.has-assistant-overlay .assistant-loader-standalone {
+      visibility: hidden; pointer-events: none;
     }
     .assistant-loader-close:hover { color: #1f1f1f; background: #f3f3f3; }
     .assistant-loader-close:focus-visible {

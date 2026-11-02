@@ -60,6 +60,7 @@ test("audit query requires platform admin and signs a bounded request to the app
   const secret = "test-audit-shared-secret-".repeat(4);
   const delegation = "test-delegation-secret-".repeat(4);
   let calls = 0;
+  let auditItems = [];
   const server = createServer(async (request, response) => {
     calls++;
     const chunks = [];
@@ -71,7 +72,7 @@ test("audit query requires platform admin and signs a bounded request to the app
     assert.equal(claims.tenant, admin.tenantId);
     assert.equal(claims.digest, createHash("sha256").update(body).digest("hex"));
     response.writeHead(200, { "content-type": "application/json" });
-    response.end(JSON.stringify({ items: [] }));
+    response.end(JSON.stringify({ items: auditItems }));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -104,6 +105,41 @@ test("audit query requires platform admin and signs a bounded request to the app
   assert.equal(calls, 0);
   assert.deepEqual(await service.protectionAudit({ limit: 10 }, admin), { items: [] });
   assert.equal(calls, 1);
+  const historical = {
+    event: "data_protection",
+    tool: "test_tool",
+    policyDigest: "a".repeat(64),
+    status: "processed",
+    removed: 0,
+    masked: 1,
+    id: "11111111-1111-4111-8111-111111111111",
+    timestamp: "2026-11-02T00:00:00.000Z",
+    tenantRef: "b".repeat(64),
+    actorRef: "c".repeat(64),
+  };
+  const policySnapshot = {
+    version: "test-policy",
+    rules: [{ target: "name", action: "遮盖", description: "字段值替换为 ***" }],
+  };
+  auditItems = [{ ...historical, policySnapshot }];
+  const result = await service.protectionAudit({ limit: 10 }, admin);
+  assert.deepEqual(result.items[0].policySnapshot, policySnapshot);
+  auditItems = [historical];
+  await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
+    code: "AUDIT_UNAVAILABLE",
+  });
+  auditItems = [
+    {
+      ...historical,
+      policySnapshot: {
+        ...policySnapshot,
+        rules: [{ target: "name", action: "遮盖", description: "x".repeat(4001) }],
+      },
+    },
+  ];
+  await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
+    code: "AUDIT_UNAVAILABLE",
+  });
 });
 
 const skillEnvironment = {

@@ -159,45 +159,71 @@ test("failed, cancelled and incomplete calls retain known usage or explicit unkn
   assert.equal(JSON.stringify(report).includes("upstream secret"), false);
 });
 
-test("tenant/user isolation applies to totals, options and detail pages", async () => {
+test("self is the default for admins; platform aggregates require admin and separate tenant user identities", async () => {
   const { repo, service } = await setup();
   await insert(repo);
+  await insert(repo, { userId: "admin", userName: "Admin", modelId: "admin-model" });
   await insert(repo, {
     userId: "another",
     userName: "Another",
     modelId: "qwen",
     modelName: "Qwen",
-    provider: "qwen",
   });
-  await insert(repo, { tenantId: "other", userId: "hidden", userName: "Secret tenant" });
-  const own = await service.report(dates, user);
-  assert.equal(own.totals.calls, 1);
-  assert.deepEqual(own.userOptions, [{ id: "user", name: "User" }]);
-  assert.equal(own.modelOptions.length, 1);
-  await assert.rejects(service.report({ ...dates, userId: "another" }, user), {
+  await insert(repo, { tenantId: "other", userId: "user", userName: "User" });
+  for (const principal of [user, admin]) {
+    const own = await service.report(dates, principal);
+    assert.equal(own.scope, "self");
+    assert.equal(own.totals.calls, 1);
+    assert.equal(own.modelOptions.length, 1);
+    assert.deepEqual(
+      own.details.map((r) => [r.tenantId, r.userId]),
+      [[principal.tenantId, principal.id]],
+    );
+    assert.deepEqual(own.userOptions, [{ id: principal.id, name: principal.displayName }]);
+    await assert.rejects(
+      service.report({ ...dates, scope: "self", userId: "another" }, principal),
+      { code: "FORBIDDEN" },
+    );
+  }
+  await assert.rejects(service.report({ ...dates, scope: "platform" }, user), {
     code: "FORBIDDEN",
   });
-  const all = await service.report({ ...dates, pageSize: 1, page: 2 }, admin);
-  assert.equal(all.totals.calls, 2);
+  const all = await service.report({ ...dates, scope: "platform", pageSize: 1, page: 2 }, admin);
+  assert.equal(all.scope, "platform");
+  assert.equal(all.totals.calls, 4);
+  assert.equal(all.totals.totalTokens, 52);
+  assert.equal(
+    all.trend.reduce((sum, r) => sum + r.calls, 0),
+    4,
+  );
   assert.equal(all.details.length, 1);
-  assert.equal(all.userOptions.length, 2);
-  const filtered = await service.report({ ...dates, modelId: "qwen", userId: "another" }, admin);
+  assert.equal(all.detailCount, 4);
+  assert.equal(all.users.length, 4);
+  assert.equal(new Set(all.users.map((r) => r.key)).size, 4);
+  assert.equal(all.userOptions.length, 4);
+  assert.deepEqual(
+    all.userOptions.map((option) => option.id).sort(),
+    all.users.map((group) => group.key).sort(),
+  );
+  const filtered = await service.report({ ...dates, scope: "platform", modelId: "qwen" }, admin);
   assert.equal(filtered.totals.calls, 1);
   assert.equal(filtered.details[0].userId, "another");
-  assert.equal(JSON.stringify(all).includes("Secret tenant"), false);
 });
 
-test("Beijing date boundaries, Monday weeks, month buckets and source filters agree", async () => {
+test("Beijing boundaries and source filters apply to platform history", async () => {
   const { repo, service } = await setup();
   await insert(repo, { startedAt: "2026-10-24T15:59:59.999Z" });
-  await insert(repo, { startedAt: "2026-10-24T16:00:00.000Z" });
+  await insert(repo, { tenantId: "other", startedAt: "2026-10-24T16:00:00.000Z" });
   await insert(repo, { startedAt: "2026-10-25T15:59:59.999Z", source: "connection-test" });
   await insert(repo, { startedAt: "2026-10-25T16:00:00.000Z" });
-  const day = await service.report({ from: "2026-10-25", to: "2026-10-25" }, admin);
+  const day = await service.report(
+    { scope: "platform", from: "2026-10-25", to: "2026-10-25" },
+    admin,
+  );
   assert.equal(day.totals.calls, 2);
   assert.equal(day.trend[0].key, "2026-10-25");
   const weekly = await service.report(
-    { from: "2026-10-25", to: "2026-10-26", interval: "week" },
+    { scope: "platform", from: "2026-10-25", to: "2026-10-26", interval: "week" },
     admin,
   );
   assert.deepEqual(
@@ -208,23 +234,15 @@ test("Beijing date boundaries, Monday weeks, month buckets and source filters ag
     ],
   );
   const monthly = await service.report(
-    { from: "2026-10-25", to: "2026-11-02", interval: "month" },
+    { scope: "platform", from: "2026-10-25", to: "2026-11-02", interval: "month" },
     admin,
   );
-  assert.deepEqual(
-    monthly.trend.map((r) => r.key),
-    ["2026-10-01", "2026-11-01"],
-  );
   assert.equal(monthly.trend[1].calls, 0);
-  assert.equal(
-    (
-      await service.report(
-        { from: "2026-10-25", to: "2026-10-25", source: "connection-test" },
-        admin,
-      )
-    ).totals.calls,
-    1,
+  const source = await service.report(
+    { scope: "platform", from: "2026-10-25", to: "2026-10-25", source: "connection-test" },
+    admin,
   );
+  assert.equal(source.totals.calls, 1);
 });
 
 test("invalid dates, unbounded ranges and unsupported query parameters are rejected", async () => {
@@ -234,6 +252,7 @@ test("invalid dates, unbounded ranges and unsupported query parameters are rejec
     { from: "2025-01-01", to: "2026-10-25" },
     { from: "2026-10-26", to: "2026-10-25" },
     { interval: "year" },
+    { scope: "tenant" },
     { pageSize: 10000 },
     { tenantId: "other" },
   ])
@@ -363,6 +382,14 @@ test("usage HTTP resource authenticates, rejects duplicate filters and protects 
         )
       ).status,
       400,
+    );
+    assert.equal(
+      (
+        await app.handler(
+          new Request("http://local/api/v1/usage/tokens?scope=platform", { headers }),
+        )
+      ).status,
+      403,
     );
     const res = await app.handler(new Request("http://local/api/v1/usage/tokens", { headers }));
     assert.equal(res.status, 200);

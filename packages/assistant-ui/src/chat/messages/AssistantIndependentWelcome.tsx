@@ -1,5 +1,5 @@
 import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
-import { ChevronRight, MessageCircleMore, Sparkles } from "lucide-react";
+import { ChevronRight, PencilLine, Search, ShieldCheck } from "lucide-react";
 
 export function AssistantIndependentWelcome({
   title,
@@ -27,32 +27,36 @@ export function AssistantIndependentWelcome({
           <button
             type="button"
             className="assistant-panel-start-action"
-            onClick={() => onPrompt("请介绍当前页面，并告诉我可以向你询问哪些问题。")}
+            onClick={() => onPrompt("请介绍你能为我做什么，以及当前页面有哪些可以向你询问的问题。")}
           >
             <span className="assistant-panel-start-action-icon" aria-hidden="true">
-              <MessageCircleMore />
+              <Search />
             </span>
             <span className="assistant-panel-start-action-copy">
               <strong>智能问答</strong>
-              <span>快速获取答案</span>
+              <span>了解助手能为你做什么</span>
             </span>
             <ChevronRight className="assistant-panel-start-arrow" aria-hidden="true" />
           </button>
           <button
             type="button"
-            className="assistant-panel-start-action assistant-panel-start-action--task"
-            onClick={() => onPrompt("我想完成一项工作，请先询问我的目标，再帮我梳理具体步骤。")}
+            className="assistant-panel-start-action assistant-panel-start-action--guide"
+            onClick={() => onPrompt("请指导我如何把问题说清楚，告诉我需要补充哪些目标、背景和条件，并给一个提问示例。")}
           >
             <span className="assistant-panel-start-action-icon" aria-hidden="true">
-              <Sparkles />
+              <PencilLine />
             </span>
             <span className="assistant-panel-start-action-copy">
-              <strong>任务助手</strong>
-              <span>协助完成工作</span>
+              <strong>提问指南</strong>
+              <span>把问题说清楚，更快得到答案</span>
             </span>
             <ChevronRight className="assistant-panel-start-arrow" aria-hidden="true" />
           </button>
         </div>
+        <p className="assistant-panel-start-safety">
+          <ShieldCheck aria-hidden="true" />
+          <span>涉及数据修改时，会先请你确认</span>
+        </p>
       </section>
     );
   }

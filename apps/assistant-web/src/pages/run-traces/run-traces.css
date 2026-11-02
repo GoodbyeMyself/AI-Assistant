@@ -123,6 +123,15 @@
 .run-traces-page .ant-pro-card-header {
   gap: 12px;
 }
+.run-traces-page .trace-operations-card > .ant-pro-card-header {
+  padding-block: 12px 0;
+}
+.run-traces-page .trace-operations-card > .ant-pro-card-body {
+  padding-top: 0;
+}
+.trace-operations-card .run-traces-header-toolbar {
+  transform: translateX(-4px);
+}
 .run-traces-page .ant-pro-card-title {
   min-width: 0;
   font-weight: 400;

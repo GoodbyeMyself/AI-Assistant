@@ -14,6 +14,7 @@ const date = z
   });
 const schema = z
   .object({
+    scope: z.enum(["self", "platform"]).default("self"),
     from: date.optional(),
     to: date.optional(),
     interval: z.enum(["day", "week", "month"]).default("day"),
@@ -41,7 +42,9 @@ export class UsageService {
       throw new ServiceError("INVALID_INPUT", "请检查统计日期、维度和分页参数。", 400);
     const q = parsed.data,
       isAdmin = principal.permissionScopes.includes("platform:admin");
-    if (!isAdmin && q.userId && q.userId !== principal.id)
+    if (q.scope === "platform" && !isAdmin)
+      throw new ServiceError("FORBIDDEN", "平台用量统计需要管理员权限。", 403);
+    if (q.scope === "self" && q.userId && q.userId !== principal.id)
       throw new ServiceError("FORBIDDEN", "只能查询当前用户的 Token 用量。", 403);
     const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     const to = q.to ?? today,
@@ -59,7 +62,8 @@ export class UsageService {
       );
     const report = await this.repository.query({
       tenantId: principal.tenantId,
-      ...(!isAdmin ? { ownerId: principal.id } : {}),
+      ...(q.scope === "self" ? { ownerId: principal.id } : {}),
+      platform: q.scope === "platform",
       ...q,
       from,
       to,

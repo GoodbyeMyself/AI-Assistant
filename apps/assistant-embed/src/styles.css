@@ -58,7 +58,9 @@ body,
   box-shadow: none;
   font-size: 10px;
 }
-.assistant-embed-page .assistant-header-actions { padding-left: 40px; }
+.assistant-embed-page .assistant-header-actions {
+  padding-left: 40px;
+}
 
 .assistant-embed-page .assistant-chat-scroll {
   min-height: 0;
@@ -92,7 +94,10 @@ body,
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
 }
 
-.assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-prompts .ant-prompts-item {
+.assistant-embed-page
+  .assistant-independent-welcome--panel
+  .assistant-independent-welcome-prompts
+  .ant-prompts-item {
   border-color: #ececec;
   background: #fafafa;
 }
@@ -155,4 +160,16 @@ body,
 
 .assistant-embed-page .assistant-composer > p {
   color: #b0b0b0;
+}
+
+.assistant-embed-page .assistant-chat-header--panel .assistant-header-actions .ant-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.assistant-embed-page .assistant-chat-header--panel .assistant-header-actions .anticon {
+  font-size: 16px;
 }

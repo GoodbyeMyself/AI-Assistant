@@ -3,6 +3,7 @@ import { ProtectionRulesPage } from "../pages/security/ProtectionRulesPage.js";
 import { TraceOperationsPage } from "../pages/run-traces/TraceOperationsPage.js";
 import { RunTracesPage } from "../pages/run-traces/RunTracesPage.js";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { ConfigProvider } from "antd";
 
 import { AppLayout } from "../layout/AppLayout.js";
 import { useAppOutletContext } from "../layout/outlet-context.js";
@@ -62,24 +63,36 @@ function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
 
 export function App({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
   return (
-    <Routes>
-      <Route element={<AppLayout {...(getAccessCredential ? { getAccessCredential } : {})} />}>
-        <Route path="/" element={<Navigate to="/assistant" replace />} />
-        <Route path="/assistant" element={<AssistantRoute />} />
-        <Route path="/sessions" element={<SessionsRoute />} />
-        <Route path="/security" element={<Navigate to="/security/rules" replace />} />
-        <Route path="/security/overview" element={<SecurityRoute page="overview" />} />
-        <Route path="/security/rules" element={<SecurityRoute page="rules" />} />
-        <Route path="/token-usage" element={<TokenUsageRoute />} />
-        <Route path="/trace-operations" element={<TraceOperationsRoute />} />
-        <Route path="/run-traces" element={<RunTracesRoute />} />
-        <Route path="/protection-audit" element={<ProtectionAuditRoute />} />
-        <Route path="/models" element={<DeploymentRoute page="models" />} />
-        <Route path="/mcp" element={<DeploymentRoute page="mcp" />} />
-        <Route path="/platform-extensions" element={<DeploymentRoute page="extensions" />} />
-        <Route path="/runtime" element={<Navigate to="/mcp" replace />} />
-        <Route path="*" element={<Navigate to="/assistant" replace />} />
-      </Route>
-    </Routes>
+    <ConfigProvider
+      theme={{
+        components: {
+          Table: {
+            cellPaddingBlock: 8,
+            cellPaddingBlockMD: 8,
+            cellPaddingBlockSM: 6,
+          },
+        },
+      }}
+    >
+      <Routes>
+        <Route element={<AppLayout {...(getAccessCredential ? { getAccessCredential } : {})} />}>
+          <Route path="/" element={<Navigate to="/assistant" replace />} />
+          <Route path="/assistant" element={<AssistantRoute />} />
+          <Route path="/sessions" element={<SessionsRoute />} />
+          <Route path="/security" element={<Navigate to="/security/rules" replace />} />
+          <Route path="/security/overview" element={<SecurityRoute page="overview" />} />
+          <Route path="/security/rules" element={<SecurityRoute page="rules" />} />
+          <Route path="/token-usage" element={<TokenUsageRoute />} />
+          <Route path="/trace-operations" element={<TraceOperationsRoute />} />
+          <Route path="/run-traces" element={<RunTracesRoute />} />
+          <Route path="/protection-audit" element={<ProtectionAuditRoute />} />
+          <Route path="/models" element={<DeploymentRoute page="models" />} />
+          <Route path="/mcp" element={<DeploymentRoute page="mcp" />} />
+          <Route path="/platform-extensions" element={<DeploymentRoute page="extensions" />} />
+          <Route path="/runtime" element={<Navigate to="/mcp" replace />} />
+          <Route path="*" element={<Navigate to="/assistant" replace />} />
+        </Route>
+      </Routes>
+    </ConfigProvider>
   );
 }

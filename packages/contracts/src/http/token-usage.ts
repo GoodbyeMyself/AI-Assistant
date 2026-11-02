@@ -38,6 +38,8 @@ export interface TokenUsageCall {
   reasoningTokens?: number;
 }
 export interface TokenUsageQuery {
+  /** Defaults to self, including administrators. Platform requires platform:admin. */
+  scope?: "self" | "platform";
   from?: string;
   to?: string;
   interval?: "day" | "week" | "month";
@@ -49,7 +51,7 @@ export interface TokenUsageQuery {
 }
 export interface TokenUsageReport {
   timezone: "Asia/Shanghai";
-  scope: "tenant" | "self";
+  scope: "tenant" | "self" | "platform";
   from: string;
   to: string;
   interval: "day" | "week" | "month";

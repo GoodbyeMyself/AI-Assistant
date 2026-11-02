@@ -206,6 +206,7 @@ export function TraceOperationsPage({
         {error ? <Alert type="error" showIcon title={error} /> : null}
         {notice ? <Alert type="info" showIcon title={notice} /> : null}
         <ProCard
+          className="trace-operations-card"
           title={
             <Space wrap className="run-traces-header-toolbar">
               <Tag color={policy?.evaluation.healthy ? "success" : "warning"}>
@@ -240,7 +241,7 @@ export function TraceOperationsPage({
                 label: "性能聚合",
                 children: (
                   <>
-                    <Space>
+                    <Space style={{ marginBottom: 8 }}>
                       <Typography.Text>最近小时数</Typography.Text>
                       <Input
                         type="number"

@@ -220,16 +220,10 @@ export function RunTracesPage({
                 onSearch={() => {
                   setCursors([undefined]);
                   setFilter(sessionId.trim());
+                  setRefresh((n) => n + 1);
                 }}
               />
             </Space>
-          }
-          extra={
-            <RefreshButton
-              label="刷新运行列表"
-              onClick={() => setRefresh((n) => n + 1)}
-              loading={loading}
-            />
           }
         >
           {error ? <Alert type="error" showIcon title={error} /> : null}

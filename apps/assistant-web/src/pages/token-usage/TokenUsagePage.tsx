@@ -1,7 +1,6 @@
-import { RefreshButton } from "../../components/RefreshButton.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION, PAGE_SIZE } from "../../config/pagination.js";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
@@ -63,20 +62,39 @@ export function TokenUsagePage({
 }) {
   if (!owners.has(transport)) owners.set(transport, ++nextOwner);
   return (
-    <UsagePage
-      key={String(owners.get(transport)) + ":" + isAdmin}
-      transport={transport}
-      isAdmin={isAdmin}
-    />
+    <PageContainer
+      header={{ title: "Token 用量", subTitle: "查看当前用户的实际用量，追溯每次模型调用。" }}
+    >
+      <main id="main-content">
+        <TokenUsageStatistics
+          key={String(owners.get(transport)) + ":" + isAdmin}
+          transport={transport}
+          scope="self"
+        />
+      </main>
+    </PageContainer>
   );
 }
 function Trend({ rows }: { rows: TokenUsageGroup[] }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const hasCalls = rows.some((row) => row.calls > 0);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setContainerWidth(Math.floor(entry.contentRect.width));
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [hasCalls]);
   const maximum = Math.max(1, ...rows.map((r) => r.totalTokens)),
-    width = Math.max(700, rows.length * 24),
+    width = Math.max(700, containerWidth, rows.length * 24),
     bar = (width - 60) / Math.max(rows.length, 1);
-  if (!rows.some((r) => r.calls > 0)) return <Empty description="此时间范围暂无模型调用记录" />;
+  if (!hasCalls) return <Empty description="此时间范围暂无模型调用记录" />;
   return (
     <div
+      ref={containerRef}
       className="token-usage-chart"
       role="region"
       aria-label="输入和输出 Token 时间趋势，可横向滚动"
@@ -170,7 +188,15 @@ function GroupTable({ rows, dimension }: { rows: TokenUsageGroup[]; dimension: s
     />
   );
 }
-function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; isAdmin: boolean }) {
+export function TokenUsageStatistics({
+  transport,
+  scope,
+  overview,
+}: {
+  transport: AssistantApiTransport;
+  scope: "self" | "platform";
+  overview?: ReactNode;
+}) {
   const [form] = Form.useForm<Filters>();
   const [query, setQuery] = useState<TokenUsageQuery>(() => {
     const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -182,14 +208,14 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
       pageSize: PAGE_SIZE,
     };
   });
-  const [request, setRequest] = useState(0);
+  const [range, setRange] = useState(() => ({ from: query.from ?? "", to: query.to ?? "" }));
+  const [rangeError, setRangeError] = useState<string>();
   const [state, setState] = useState<{
     query: TokenUsageQuery;
-    request: number;
     report?: TokenUsageReport;
     error?: string;
   }>();
-  const current = state?.query === query && state.request === request ? state : undefined;
+  const current = state?.query === query ? state : undefined;
   const loading = current === undefined,
     report = current?.report;
   const [options, setOptions] = useState<Pick<TokenUsageReport, "modelOptions" | "userOptions">>({
@@ -199,27 +225,26 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
   useEffect(() => {
     let disposed = false;
     void transport
-      .getTokenUsage(query)
+      .getTokenUsage({ ...query, scope })
       .then((report) => {
         if (!disposed) {
-          setState({ query, request, report });
+          setState({ query, report });
           setOptions({ modelOptions: report.modelOptions, userOptions: report.userOptions });
         }
       })
       .catch((error: unknown) => {
-        if (!disposed) setState({ query, request, error: errorText(error) });
+        if (!disposed) setState({ query, error: errorText(error) });
       });
     return () => {
       disposed = true;
     };
-  }, [transport, query, request]);
+  }, [transport, query, scope]);
   const apply = (filters: Filters) =>
     setQuery({
       from: filters.from,
       to: filters.to,
       interval: filters.interval,
       ...(filters.modelId ? { modelId: filters.modelId } : {}),
-      ...(isAdmin && filters.userId ? { userId: filters.userId } : {}),
       ...(filters.source ? { source: filters.source } : {}),
       page: 1,
       pageSize: PAGE_SIZE,
@@ -250,25 +275,19 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
     },
   ];
   return (
-    <PageContainer
-      header={{
-        title: "Token 用量",
-        subTitle: "按模型、用户与时间查看实际用量，追溯每次模型调用。",
-      }}
+    <section
+      className={`token-usage-page${scope === "platform" ? " token-usage-page--platform" : ""}`}
+      aria-label={scope === "platform" ? "全平台 Token 统计" : "当前用户 Token 统计"}
     >
-      <main id="main-content" className="token-usage-page">
-        <Space vertical size="middle" style={{ width: "100%" }}>
+      <Space vertical size="middle" style={{ width: "100%" }}>
+        {!report && overview}
+        {scope !== "platform" && (
           <ProCard
             title="统计范围"
             className="token-usage-filter-card"
             extra={
               <Space size={8}>
-                <RefreshButton
-                  label="刷新当前统计结果"
-                  loading={loading}
-                  onClick={() => setRequest((n) => n + 1)}
-                />
-                <Tag color="blue">{isAdmin ? "当前租户" : "仅本人"} · 北京时间</Tag>
+                <Tag color="blue">仅本人 · 北京时间</Tag>
                 <Tooltip
                   trigger={["hover", "focus", "click"]}
                   title="仅统计本功能上线后采集的供应商实际用量，不补造历史数据。未返回完整用量的调用单列为未知；缓存与推理 Token 为子集，不重复加到总量。失败、取消或中断可能已产生用量，未知不代表免费。本页不计算费用。配置变更前后的用量保留原模型名称和版本。"
@@ -323,18 +342,6 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
                     options={options.modelOptions.map((m) => ({ value: m.id, label: m.name }))}
                   />
                 </Form.Item>
-                {isAdmin && (
-                  <Form.Item name="userId" label="用户">
-                    <Select
-                      aria-label="筛选用户"
-                      showSearch
-                      optionFilterProp="label"
-                      allowClear
-                      placeholder="全部用户"
-                      options={options.userOptions.map((u) => ({ value: u.id, label: u.name }))}
-                    />
-                  </Form.Item>
-                )}
                 <Form.Item name="source" label="调用来源">
                   <Select
                     aria-label="筛选调用来源"
@@ -359,201 +366,308 @@ function UsagePage({ transport, isAdmin }: { transport: AssistantApiTransport; i
               </div>
             </Form>
           </ProCard>
-          {current?.error && <Alert type="error" showIcon title={current.error} />}
-          {loading ? (
-            <Skeleton active paragraph={{ rows: 6 }} />
-          ) : (
-            report && (
-              <>
+        )}
+        {current?.error && <Alert type="error" showIcon title={current.error} />}
+        {loading ? (
+          <Skeleton active paragraph={{ rows: 6 }} />
+        ) : (
+          report && (
+            <>
+              <div className={scope === "platform" ? "quota-summary-block" : undefined}>
+                {overview}
+                {scope === "platform" && (
+                  <div className="quota-period-heading">
+                    <form
+                      className="quota-date-range"
+                      aria-label="用量统计时间范围"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const days = (Date.parse(range.to) - Date.parse(range.from)) / 86400000 + 1;
+                        if (!Number.isFinite(days) || days < 1 || days > 366) {
+                          setRangeError("请选择 1 至 366 天的有效日期范围。");
+                          return;
+                        }
+                        setRangeError(undefined);
+                        setQuery((value) => ({
+                          ...value,
+                          from: range.from,
+                          to: range.to,
+                          page: 1,
+                        }));
+                      }}
+                    >
+                      <div className="quota-range-shortcuts" aria-label="快捷时间范围">
+                        {([7, 30] as const).map((days) => (
+                          <button
+                            type="button"
+                            key={days}
+                            onClick={() => {
+                              const to = new Date(Date.now() + 8 * 3600000)
+                                .toISOString()
+                                .slice(0, 10);
+                              const from = new Date(
+                                Date.parse(to + "T00:00:00Z") - (days - 1) * 86400000,
+                              )
+                                .toISOString()
+                                .slice(0, 10);
+                              setRange({ from, to });
+                              setRangeError(undefined);
+                              setQuery((value) => ({ ...value, from, to, page: 1 }));
+                            }}
+                          >
+                            近 {days} 天
+                          </button>
+                        ))}
+                      </div>
+                      <span className="quota-range-label">时间范围</span>
+                      <div className="quota-date-range-inputs">
+                        <input
+                          type="date"
+                          aria-label="用量开始日期"
+                          required
+                          value={range.from}
+                          onChange={(event) =>
+                            setRange((value) => ({ ...value, from: event.target.value }))
+                          }
+                        />
+                        <span aria-hidden="true">—</span>
+                        <input
+                          type="date"
+                          aria-label="用量结束日期"
+                          required
+                          value={range.to}
+                          onChange={(event) =>
+                            setRange((value) => ({ ...value, to: event.target.value }))
+                          }
+                        />
+                      </div>
+                      <Button htmlType="submit" type="primary">
+                        查询
+                      </Button>
+                    </form>
+                    {rangeError && <span role="alert">{rangeError}</span>}
+                  </div>
+                )}
                 <Row gutter={[16, 16]}>
-                  {cards.map((card) => (
-                    <Col xs={24} sm={12} xl={8} xxl={4} key={card.label}>
+                  {(scope === "platform"
+                    ? cards.filter((card) =>
+                        ["已知 Token 总量", "模型调用次数", "用量未知调用"].includes(card.label),
+                      )
+                    : cards
+                  ).map((card) => (
+                    <Col
+                      xs={24}
+                      sm={scope === "platform" ? 8 : 12}
+                      xl={8}
+                      xxl={scope === "platform" ? 8 : 4}
+                      key={card.label}
+                    >
                       <ProCard
                         className={`token-usage-metric${card.label === "已知 Token 总量" ? " token-usage-metric-primary" : ""}`}
                       >
-                        <Statistic title={card.label} value={card.value ?? "—"} />
-                        <div className="token-usage-caption">{card.description}</div>
+                        <Statistic
+                          title={
+                            <Space size={6}>
+                              {card.label}
+                              {card.label === "用量未知调用" && (
+                                <Tooltip
+                                  trigger={["hover", "focus", "click"]}
+                                  title={`${totals?.unknownCalls ?? 0} 次调用用量未知，统计仅包含已报告部分。未知用量不代表免费。`}
+                                >
+                                  <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<InfoCircleOutlined />}
+                                    aria-label="未知用量说明"
+                                  />
+                                </Tooltip>
+                              )}
+                            </Space>
+                          }
+                          value={card.value ?? "—"}
+                        />
+                        {scope !== "platform" && (
+                          <div className="token-usage-caption">{card.description}</div>
+                        )}
                       </ProCard>
                     </Col>
                   ))}
                 </Row>
-                {!!totals?.unknownCalls && (
-                  <Alert
-                    showIcon
-                    type="warning"
-                    title={`当前有 ${totals.unknownCalls} 次调用用量未知，总量仅包含已报告部分。`}
-                  />
-                )}
-                <ProCard
-                  title="用量趋势"
-                  extra={
-                    <Space>
-                      <span>
-                        <span className="token-usage-dot token-usage-dot-input" />
-                        输入
-                      </span>
-                      <span>
-                        <span className="token-usage-dot token-usage-dot-output" />
-                        输出
-                      </span>
-                    </Space>
-                  }
-                >
-                  <Trend rows={report.trend} />
-                </ProCard>
-                <ProCard>
-                  <Tabs
-                    items={[
-                      {
-                        key: "models",
-                        label: "按模型统计",
-                        children: <GroupTable dimension="模型" rows={report.models} />,
-                      },
-                      {
-                        key: "users",
-                        label: isAdmin ? "按用户统计" : "我的用量",
-                        children: <GroupTable dimension="用户" rows={report.users} />,
-                      },
-                      {
-                        key: "time",
-                        label: "按时间统计",
-                        children: (
-                          <GroupTable
-                            dimension={
-                              report.interval === "week"
-                                ? "周起始日"
-                                : report.interval === "month"
-                                  ? "月起始日"
-                                  : "日期"
-                            }
-                            rows={report.trend}
-                          />
-                        ),
-                      },
-                      {
-                        key: "details",
-                        label: "调用明细",
-                        children: (
-                          <Table<TokenUsageCall>
-                            rowKey="id"
-                            size="small"
-                            dataSource={report.details}
-                            scroll={{ x: 1550 }}
-                            locale={{ emptyText: "当前筛选条件暂无调用" }}
-                            pagination={{
-                              current: report.page,
-                              pageSize: PAGE_SIZE,
-                              total: report.detailCount,
-                              showSizeChanger: false,
+              </div>
+              <ProCard
+                className={scope === "platform" ? "quota-trend-block" : undefined}
+                title={scope === "platform" ? "Token 趋势" : "用量趋势"}
+                extra={
+                  <Space>
+                    <span>
+                      <span className="token-usage-dot token-usage-dot-input" />
+                      输入
+                    </span>
+                    <span>
+                      <span className="token-usage-dot token-usage-dot-output" />
+                      输出
+                    </span>
+                  </Space>
+                }
+              >
+                <Trend rows={report.trend} />
+              </ProCard>
+              <ProCard className={scope === "platform" ? "quota-detail-block" : undefined}>
+                <Tabs
+                  items={[
+                    {
+                      key: "models",
+                      label: "按模型统计",
+                      children: <GroupTable dimension="模型" rows={report.models} />,
+                    },
+                    ...(scope === "platform"
+                      ? [
+                          {
+                            key: "users",
+                            label: "按用户统计",
+                            children: (
+                              <GroupTable dimension="用户（租户 / 用户标识）" rows={report.users} />
+                            ),
+                          },
+                        ]
+                      : []),
+                    {
+                      key: "time",
+                      label: "按时间统计",
+                      children: (
+                        <GroupTable
+                          dimension={
+                            report.interval === "week"
+                              ? "周起始日"
+                              : report.interval === "month"
+                                ? "月起始日"
+                                : "日期"
+                          }
+                          rows={report.trend}
+                        />
+                      ),
+                    },
+                    {
+                      key: "details",
+                      label: "调用明细",
+                      children: (
+                        <Table<TokenUsageCall>
+                          rowKey="id"
+                          size="small"
+                          dataSource={report.details}
+                          scroll={{ x: 1550 }}
+                          locale={{ emptyText: "当前筛选条件暂无调用" }}
+                          pagination={{
+                            current: report.page,
+                            pageSize: PAGE_SIZE,
+                            total: report.detailCount,
+                            showSizeChanger: false,
 
-                              showTotal: (total) => `共 ${total} 次模型调用`,
-                              onChange: (page) =>
-                                setQuery((q) => ({ ...q, page, pageSize: PAGE_SIZE })),
-                            }}
-                            columns={[
-                              {
-                                title: "调用时间",
-                                render: (_, r) => time(r.startedAt),
-                                width: 180,
-                              },
-                              { title: "用户", dataIndex: "userName", width: 120 },
-                              {
-                                title: "模型",
-                                render: (_, r) => (
-                                  <Space vertical size={0}>
-                                    <span>
-                                      {r.modelName} · {r.model}
-                                    </span>
-                                    <Typography.Text type="secondary">
-                                      {r.modelVersion}
-                                    </Typography.Text>
-                                  </Space>
-                                ),
-                                width: 240,
-                              },
-                              {
-                                title: "来源",
-                                render: (_, r) =>
-                                  r.source === "connection-test"
-                                    ? "模型连接测试"
-                                    : "会话与内部调用",
-                                width: 130,
-                              },
-                              {
-                                title: "状态",
-                                render: (_, r) => (
-                                  <Tag
-                                    color={
-                                      r.outcome === "succeeded"
-                                        ? "green"
-                                        : r.outcome === "failed"
-                                          ? "red"
-                                          : "default"
-                                    }
-                                  >
-                                    {outcome[r.outcome]}
-                                  </Tag>
-                                ),
-                                width: 100,
-                              },
-                              {
-                                title: "输入",
-                                dataIndex: "inputTokens",
-                                render: number,
-                                align: "right",
-                              },
-                              {
-                                title: "输出",
-                                dataIndex: "outputTokens",
-                                render: number,
-                                align: "right",
-                              },
-                              {
-                                title: "总 Token",
-                                dataIndex: "totalTokens",
-                                render: number,
-                                align: "right",
-                              },
-                              {
-                                title: "缓存命中",
-                                dataIndex: "cachedInputTokens",
-                                render: (v: number | undefined) =>
-                                  v === undefined ? "未返回" : number(v),
-                                align: "right",
-                              },
-                              {
-                                title: "推理 Token",
-                                dataIndex: "reasoningTokens",
-                                render: (v: number | undefined) =>
-                                  v === undefined ? "未返回" : number(v),
-                                align: "right",
-                              },
-                              {
-                                title: "会话 / Run",
-                                render: (_, r) => (
-                                  <Space vertical size={0}>
-                                    <Typography.Text copyable={!!r.sessionId}>
-                                      {r.sessionId ?? "—"}
-                                    </Typography.Text>
-                                    <Typography.Text copyable={!!r.runId}>
-                                      {r.runId ?? "—"}
-                                    </Typography.Text>
-                                  </Space>
-                                ),
-                                width: 330,
-                              },
-                            ]}
-                          />
-                        ),
-                      },
-                    ]}
-                  />
-                </ProCard>
-              </>
-            )
-          )}
-        </Space>
-      </main>
-    </PageContainer>
+                            showTotal: (total) => `共 ${total} 次模型调用`,
+                            onChange: (page) =>
+                              setQuery((q) => ({ ...q, page, pageSize: PAGE_SIZE })),
+                          }}
+                          columns={[
+                            {
+                              title: "调用时间",
+                              render: (_, r) => time(r.startedAt),
+                              width: 180,
+                            },
+                            { title: "用户", dataIndex: "userName", width: 120 },
+                            {
+                              title: "模型",
+                              render: (_, r) => (
+                                <Space vertical size={0}>
+                                  <span>
+                                    {r.modelName} · {r.model}
+                                  </span>
+                                  <Typography.Text type="secondary">
+                                    {r.modelVersion}
+                                  </Typography.Text>
+                                </Space>
+                              ),
+                              width: 240,
+                            },
+                            {
+                              title: "来源",
+                              render: (_, r) =>
+                                r.source === "connection-test" ? "模型连接测试" : "会话与内部调用",
+                              width: 130,
+                            },
+                            {
+                              title: "状态",
+                              render: (_, r) => (
+                                <Tag
+                                  color={
+                                    r.outcome === "succeeded"
+                                      ? "green"
+                                      : r.outcome === "failed"
+                                        ? "red"
+                                        : "default"
+                                  }
+                                >
+                                  {outcome[r.outcome]}
+                                </Tag>
+                              ),
+                              width: 100,
+                            },
+                            {
+                              title: "输入",
+                              dataIndex: "inputTokens",
+                              render: number,
+                              align: "right",
+                            },
+                            {
+                              title: "输出",
+                              dataIndex: "outputTokens",
+                              render: number,
+                              align: "right",
+                            },
+                            {
+                              title: "总 Token",
+                              dataIndex: "totalTokens",
+                              render: number,
+                              align: "right",
+                            },
+                            {
+                              title: "缓存命中",
+                              dataIndex: "cachedInputTokens",
+                              render: (v: number | undefined) =>
+                                v === undefined ? "未返回" : number(v),
+                              align: "right",
+                            },
+                            {
+                              title: "推理 Token",
+                              dataIndex: "reasoningTokens",
+                              render: (v: number | undefined) =>
+                                v === undefined ? "未返回" : number(v),
+                              align: "right",
+                            },
+                            {
+                              title: "会话 / Run",
+                              render: (_, r) => (
+                                <Space vertical size={0}>
+                                  <Typography.Text copyable={!!r.sessionId}>
+                                    {r.sessionId ?? "—"}
+                                  </Typography.Text>
+                                  <Typography.Text copyable={!!r.runId}>
+                                    {r.runId ?? "—"}
+                                  </Typography.Text>
+                                </Space>
+                              ),
+                              width: 330,
+                            },
+                          ]}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              </ProCard>
+            </>
+          )
+        )}
+      </Space>
+    </section>
   );
 }

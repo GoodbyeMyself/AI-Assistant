@@ -19,8 +19,8 @@ export function RailSubmenu({ item }: { item: SidebarItem }) {
       // The focus trigger closes on the rail button's blur, before a popup item
       // receives its click. Open on focus explicitly without blur-to-close.
       trigger={["hover", "click"]}
-      mouseEnterDelay={0.1}
-      mouseLeaveDelay={0.2}
+      mouseEnterDelay={0.15}
+      mouseLeaveDelay={0.3}
       arrow={false}
       open={open}
       onOpenChange={setOpen}

@@ -16,6 +16,7 @@ export function createIframeHostBridge(options: {
   getTicket: () => string | Promise<string>;
   getContext: () => RawHostContext | Promise<RawHostContext>;
   onReady?: () => void;
+  onOverlayChange?: (open: boolean) => void;
   onHostAction?: (action: HostNavigationAction) => void;
   onError?: (error: { code: string; message: string }) => void;
 }) {
@@ -55,6 +56,8 @@ export function createIframeHostBridge(options: {
       helloSent = false;
       requestHello();
     }
+    if (message?.type === "assistant.overlay") options.onOverlayChange?.(message.payload.open);
+    if (message?.type === "assistant.loaded") options.onOverlayChange?.(false);
     if (message?.type === "assistant.ready") options.onReady?.();
     if (message?.type === "assistant.host-action") options.onHostAction?.(message.payload);
     if (message?.type === "assistant.error") options.onError?.(message.payload);

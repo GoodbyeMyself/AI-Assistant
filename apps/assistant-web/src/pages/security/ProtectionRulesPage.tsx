@@ -177,7 +177,7 @@ export function ProtectionRulesPage(props: { transport: AssistantApiTransport; i
         type="info"
         showIcon
         title="需要平台管理员权限"
-        description="普通用户可在额度概览查看自己的用量，请联系管理员调整保护规则。"
+        description="个人使用记录请前往 Token 用量，请联系管理员调整保护规则。"
       />
     );
   if (!owners.has(props.transport)) owners.set(props.transport, ++nextOwner);
@@ -309,15 +309,17 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
           >
             <div className="security-pause-control">
               <div>
-                <h3>暂停新的模型调用</h3>
-                <p>保存后生效。暂停后仍可查看历史、取消运行。</p>
+                <h3>模型调用状态</h3>
+                <p>
+                  切换后点击“保存配置”生效。暂停将阻止后续模型请求，已发出的请求不受影响；仍可查看历史和取消运行。
+                </p>
               </div>
               <Form.Item name="paused" valuePropName="checked" noStyle>
                 <Switch
-                  size="small"
-                  aria-label="暂停新的模型调用"
-                  checkedChildren="暂停"
-                  unCheckedChildren="开放"
+                  size="default"
+                  aria-label="暂停模型调用，开启为已暂停，关闭为允许调用"
+                  checkedChildren="已暂停"
+                  unCheckedChildren="允许调用"
                 />
               </Form.Item>
             </div>

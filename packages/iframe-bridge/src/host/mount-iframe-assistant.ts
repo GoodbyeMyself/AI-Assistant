@@ -50,7 +50,17 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
   closeButton.type = "button";
   closeButton.className = "assistant-loader-close";
   closeButton.setAttribute("aria-label", "关闭智能助手");
-  closeButton.textContent = "×";
+  const closeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  closeIcon.setAttribute("viewBox", "0 0 24 24");
+  closeIcon.setAttribute("fill", "none");
+  closeIcon.setAttribute("stroke", "currentColor");
+  closeIcon.setAttribute("stroke-width", "1.8");
+  closeIcon.setAttribute("stroke-linecap", "round");
+  closeIcon.setAttribute("aria-hidden", "true");
+  const closePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  closePath.setAttribute("d", "M6 6l12 12M18 6L6 18");
+  closeIcon.append(closePath);
+  closeButton.append(closeIcon);
 
   const status = document.createElement("div");
   status.className = "assistant-loader-status";
@@ -114,6 +124,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     channelId,
     getTicket: () => createEmbedTicket(options, targetOrigin),
     getContext: () => context,
+    onOverlayChange: (open) => panel.classList.toggle("has-assistant-overlay", open),
     onReady: () => {
       ready = true;
       status.hidden = true;

@@ -375,8 +375,13 @@ select {
   height: 36px;
   flex-shrink: 0;
   border-radius: 10px;
-  color: #929292;
+  color: #626872;
   font-size: 18px;
+  line-height: 1;
+}
+.assistant-desktop-rail-link .anticon,
+.assistant-desktop-rail-link .anticon svg {
+  display: block;
 }
 .assistant-desktop-rail-link:hover {
   color: #373737;

@@ -13,7 +13,7 @@ const axisNumber = (value: number) =>
 export function UsageTrend({ rows }: { rows: TokenUsageGroup[] }) {
   const id = useId().replaceAll(":", "");
   const width = 720,
-    height = 254,
+    height = 200,
     left = 46,
     right = 14,
     top = 20,

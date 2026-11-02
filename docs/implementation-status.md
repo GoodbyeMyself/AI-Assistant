@@ -1,5 +1,160 @@
 # 实施状态
 
+## 性能聚合筛选说明间距（2026-11-02）
+
+- 在审计运维“最近小时数”输入行下方增加 8px 间距，分隔统计说明。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 额度构成内容下移（2026-11-02）
+
+- 桌面双栏布局中环形图与数值图例整体下移约 40px，说明分隔线随内容下移，平衡卡片底部留白；标题、范围切换和窄屏单栏布局保持。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 运行指标数字纵向居中（2026-11-02）
+
+- 底部三组数字及单位跨名称/说明两行纵向居中，保留右对齐和数字/单位水平对齐；说明仅占左列。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 额度概览留白适度放宽（2026-11-02）
+
+- 按用户最新截图保留现有紧凑字号、图表尺寸与布局，页面及图表区块间距改为 20px，摘要/图表卡片内边距改为 20px/24px；增大摘要标题分隔、额度数字上下、范围切换、环形图及图例间距，运行状态栏上下间距 18px。保留窄屏覆盖，不放大图标或数字。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 脱敏规则详情白屏修复（2026-11-02）
+
+- 用户截图报错为读取 undefined.version：调试环境返回的记录缺少新必填 policySnapshot，前端仅依赖 TypeScript 类型直接读取，导致点击时崩溃。
+- 增加列表接收、详情打开及渲染三处运行时结构检查；不满足新格式时拒绝展示并提示检查平台/MCP 版本及新格式记录，不回填或兼容旧规则。渲染检查同时覆盖热更新前已选中的旧状态。
+- 格式化及 git diff --check 通过；未执行 pnpm、lint/typecheck/build，未部署，真实浏览器回归待用户验证。沿用 ADR-072，无权限或契约扩展。
+
+## 脱敏审计规则快照详情（2026-11-02，待用户验证，未部署）
+
+- MCP 在成功/阻止处理记录中保存当时的 policySnapshot，含版本及字段/通用规则的范围、处理方式和说明；仅记录配置元数据，不含实际字段值，普通 stderr 继续仅输出摘要。主平台只对有界通用展示字段做校验和传递，不定义或执行业务字段规则。
+- 审计列表点击策略摘要打开详情抽屉，展示工具、时间、完整可复制摘要、版本、配置字段处理数量及规则表；纯文本呈现，明确规则声明不等于逐条命中。复用原管理员/租户隔离、签名查询和访问审计，不新增权限或 API。
+- 按用户明确要求不兼容旧数据：快照为必填，不回填、不按当前配置猜测旧规则，旧记录不满足新格式时查询失败关闭；未删除或迁移已有记录。两仓需配套验证及部署，旧版本和新版本不能混用。详见 ADR-072。
+- 补充新快照持久化、内容不含原始值/日志不含快照、配置变化不修改已生成快照、阻止结果带快照、缺少快照拒绝、平台透传及超长数据拒绝等回归代码。MJS 语法及 git diff --check 通过，运行测试/类型检查/构建未执行，未调用业务工具/模型、未部署，待用户执行两仓门禁。
+
+## 登录提示按钮主题色修正（2026-11-02）
+
+- 移除 IdentityGate 操作按钮的黑灰色 CSS 覆盖，主登录按钮及次级重新验证按钮的默认、悬停、按下颜色统一继承 Ant Design 主题；键盘聚焦轮廓使用平台主题蓝。保留原按钮尺寸与登录/验证行为。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器各状态视觉验证待用户完成。无身份认证、权限、契约或 ADR 变更。
+
+## 侧栏子菜单浮层紧凑化（2026-11-02）
+
+- 共享子菜单宽度由 208px 缩至 172px，条目行高由 42px 缩至 34px、图标 16px、文字 13px；收紧内边距、圆角与阴影，降低浮层遮挡感，侧栏主图标尺寸不变。
+- 悬停展开延迟 150ms、离开关闭延迟 300ms，减少路过误触并给移入浮层留出时间；保留点击打开、整行导航、焦点打开、Escape 和外部点击关闭，未恢复此前有问题的 blur 关闭机制。
+- 格式化及 git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，鼠标/键盘与视觉验收待用户完成。无权限、契约或 ADR 变更。
+
+## Token 趋势标记区域间距调整（2026-11-02）
+
+- 按用户截图将趋势摘要上/下间距分别从 14px/6px 增至 22px/14px，日期轴与每日数据入口间距从 10px 增至 18px，各增加 8px，其他布局保持。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 额度概览运行指标单位对齐（2026-11-02）
+
+- 将底部三组运行指标的数字与单位设为 inline-flex 水平居中对齐，统一 6px 间距并避免内部换行，解决字号不同造成的视觉高低差。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 额度概览视觉层级重整（2026-11-02）
+
+- 根据用户再次反馈重新组织展示：顶部额度合并为一块白色摘要区，以细分隔线区分平台/租户/本人，移除独立渐变卡片、左侧色条和百分比徽章边框。
+- 趋势与构成面板对齐，右侧采用 132px 环形图与数值图例并排，底部运行指标合并为轻量状态栏；保留全宽、真实数据、范围选择及原有交互。窄屏额度改为纵向分隔，避免挤压。
+- 格式化及 git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器视觉效果待用户确认，不宣称已视觉验收。无权限、契约或 ADR 变更。
+
+## 额度概览紧凑化（2026-11-02）
+
+- 按用户反馈缩小额度卡片内边距至 14px/18px，关键额度及趋势数字至 22px，卡片间距 12–16px、圆角 8px；今日用量与图表标题统一为 14px。保留全宽布局，不恢复两侧额外留白。
+- 趋势图内部画布高度由 254 缩至 200，显示最大高度 240px；环形图宽度由 208 缩至 160px、中心数字 24px，收紧图例/页脚和运行状态卡片。保留数据、范围切换、Tooltip、键盘交互及明细表，多行与窄屏自然布局。
+- 格式化及 git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器真实数据与窄屏视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 侧栏菜单图标清晰度调整（2026-11-02）
+
+- 未选中图标颜色从 #929292 加深至 #626872，统一 line-height 与 SVG 块级展示，改善浅灰细线图标的辨识度；按用户补充要求保留原 18px 图标尺寸，不通过放大图标改善清晰度。保留原按钮区域、选中/悬停状态和导航逻辑。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，实际浏览器及显示缩放下的视觉效果待用户验证。无权限、契约或 ADR 变更。
+
+## 审计运维状态信息位置微调（2026-11-02）
+
+- 按用户标注将审计运维标题区状态标签与最近评估时间整体左移 4px，右侧刷新和下方页签位置不变。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 审计运维状态栏留白收紧（2026-11-02）
+
+- 为审计运维主卡片增加专属样式：标题区顶部间距 12px、底部 0，正文顶部间距 0，消除状态栏与 Tabs 之间叠加的留白；保留横向边距、状态信息、刷新及页签功能，不影响运行追踪其他卡片。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 脱敏审计搜索交互统一（2026-11-02）
+
+- 工具名称输入改为 Input.Search，采用输入框右侧搜索图标、回车提交和清空恢复交互；移除独立查询按钮及右上角刷新按钮，保留处理状态筛选。搜索包括相同条件重新查询，清空/搜索回到第一页。
+- 沿用原有服务端工具名称筛选语义，不增加全文或模糊搜索契约；当前租户、管理员鉴权与 MCP 审计签名不变。调整搜索外层宽度避免旧输入框宽度规则影响组合控件，无 ADR 变更。
+- 格式化及 git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器交互待用户验证。
+
+## 运行追踪移除列表刷新入口（2026-11-02）
+
+- 移除运行追踪列表右上角刷新按钮；搜索提交同时重新请求列表，相同会话 ID 或空条件也可获取最新数据并回到第一页。详情刷新及清理完成后的刷新保持。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器交互待用户验证。无权限、契约或 ADR 变更。
+
+## 安全防护暂停开关尺寸修正（2026-11-02）
+
+- 将“暂停新的模型调用”开关从 small 改为标准 default 尺寸，保留暂停/开放文字及原表单绑定、保存生效行为。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器视觉验证待用户完成。无权限、安全策略、契约或 ADR 变更。
+
+## Token 用量移除重复刷新入口（2026-11-02）
+
+- 按用户要求移除统计范围右上角 RefreshButton 及未使用导入，保留下方查询提交获取最新数据，统计范围和说明入口保持。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器交互待用户验证。无权限、契约或 ADR 变更。
+
+## 会话管理关键词搜索（2026-11-02）
+
+- 会话管理卡片顶部新增搜索框，按会话名称进行不区分大小写的包含匹配，提交时去除首尾空白，支持回车、搜索按钮及清空恢复，提交/清空回到第一页，无匹配时显示明确空状态。
+- 筛选覆盖既有 listSessions 返回的全部授权会话，再按原每页 10 条分页；已核对内存及 PostgreSQL 实现均按可信当前用户/租户过滤且不截断列表。未新增接口、权限、业务契约或 ADR。
+- 格式化及 git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，本地浏览器搜索与分页交互待用户验证。
+
+## dev-host 表格间距配置生效修正（2026-11-02）
+
+- 用户反馈调试页行高未变化：dev-host WebPreview 直接加载 App.tsx，绕过独立 Web main.tsx，原 Table Token 配置未覆盖该入口。
+- 将 Table 组件 Token 移至共享 App 的 ConfigProvider，独立 Web 与 dev-host 共用一处配置，继承各入口原主题。默认/中号上下各 8px，小号各 6px；无路由或权限变化。
+- 格式化及 git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器实际行高待验证，无 ADR 变更。
+
+## 独立 Web 表格行间距统一收紧（2026-11-02）
+
+- 在根 ConfigProvider 使用 Ant Design Table 官方组件 Token：默认及中号单元格上下间距各 8px，小号各 6px，统一覆盖会话、模型、MCP、审计、用量等表格。保留字号、横向间距和操作按钮尺寸，多行内容自然撑高；额度趋势原生明细表已有 8px 间距。
+- 已核对当前安装包 Table Token 类型，git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 额度概览正文宽度修正（2026-11-02）
+
+- 额度概览正文继承 security-page 的 1440px 最大宽度和自动居中，在宽屏产生额外左右留白。使用页面专属选择器取消最大宽度及居中外边距，正文沿用全站 PageContainer 的可用宽度和边距；现有图表响应式布局保持。
+- git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器视觉验证待用户完成。无权限、契约或 ADR 变更。
+
+## 用量中心图标区分（2026-11-02）
+
+- 将左侧“用量中心”图标改为 BarChartOutlined 柱状图，子菜单“额度概览”保留 PieChartOutlined 饼图，避免父子菜单图标重复；沿用现有 Ant Design 图标依赖。
+- 已核对本地图标类型文件，git diff --check 通过；未执行 pnpm、lint/typecheck/build，未打包部署，浏览器视觉验证待用户完成。无路由、权限、契约或 ADR 变更。
+
+## MCP Skills 新包部署完成（2026-11-02）
+
+- 用户确认 MCP 已重新打包，部署独立 Product A MCP 新包；未执行 pnpm，未重启平台或业务服务。先前旧包返回 Method not found 的问题已由本次发行关闭。
+- 新镜像 sha256:23798d93db1121cfd9dcecd132fbb3659c6e45bc486249fdb954e5718b6b355d，running/healthy；恢复点 deploy/backups/before-mcp-skills-20261102-092034，含旧镜像 ID/标签、配置与停止 MCP 写入后的回执/审计卷归档，清单可读取，未演练恢复。
+- 真实发现 metadata-task-diagnosis、platform-capabilities 两项 Skills，全部文档通过平台运行校验，清单摘要与 skills-review.json 一致；两个 MCP 注册模块哈希一致，22 个工具发现成功，签名审计 200/匿名 403，平台 verify-local 通过。
+- 未改工具或 Skills 批准、权限与协议，无新增 ADR；未执行模型或业务工具。登录后页面发现/审批及官方 Deep Agents 实际读取正文仍待用户验证，构建测试完整输出未提供。详见 [部署记录](acceptance/evolution/platform-update-2026-11-02.md)。
+
+## MCP Skills 发现失败定位（2026-11-02）
+
+- 真实只读诊断：工具发现仍成功返回 22 个工具，但 Skills 发现返回 MCP `Method not found`。
+- 当前运行 MCP 的 dist/server.js 未注册 registerProductASkills；MCP 仓本地 deploy/out/product-a-mcp/dist/server.js 同样为旧实现。源码已有 Skills 注册，因此当前问题为 MCP 未构建发布新实现，不是平台发现认证失败。目录环境变量已配置，单独重新启动旧包无效。
+- 未修改或部署 MCP、未批准 Skills、未执行业务工具。按两仓禁止 Codex 执行 pnpm 的要求，待用户在 MCP 仓执行 typecheck、test、skills:review 与 pack:product-a，并提供成功输出后继续部署新 MCP 包。主平台无需再次打包；登录后发现/审核与真实 Run 读取仍待验证。
+
+## MCP 发现与脱敏审计认证修复（2026-11-02）
+
+- 根据用户连接失败截图定位：网络正常，但平台与现有 MCP 的发现/写入证明密钥、独立审计密钥均不匹配。
+- 备份原环境文件后修正主仓两项配置，仅重建平台后端；未改变 MCP、工具审批、风险、权限或业务契约，无新增 ADR。恢复点 deploy/backups/before-mcp-auth-20261102-091359。
+- 真实认证发现 22 个工具；运维诊断主体签名审计请求 200，匿名审计请求 403，平台健康检查通过。不打印审计内容，不执行工具或模型；登录后页面重试与业务端到端验收待用户完成。详见 [部署记录补充](acceptance/evolution/platform-update-2026-11-02.md)。
+
+## 主平台更新部署（2026-11-02）
+
+- 按用户部署授权，使用 packedAt=2026-11-02T01:01:33.872Z 的现有产物更新后端、Web、Embed；未执行 pnpm。部署命令未重启 PostgreSQL、MCP 或业务服务。
+- 旧应用镜像和配置保留；确认无活动 Run 后暂停后端写入，备份数据库、附件及追踪归档卷。恢复点为 deploy/backups/before-update-20261102-090625。
+- 后端健康，双端 HTTP 可访问；verify-local、前端资源/关键后端模块哈希、15 项匿名 API 401 与双端 nginx -t 通过。
+- 未调用真实模型或业务工具；源码 lint/typecheck/build 未提供本次完整通过输出，登录后交互与 Context/Evidence 验证待用户完成。无权限、契约或 ADR 变更。详见 [部署记录](acceptance/evolution/platform-update-2026-11-02.md)。
+
 ## 子菜单焦点修复部署（2026-11-01）
 
 - 延续用户部署授权，使用用户新打包的 2026-11-01T14:20:13.306Z 产物，仅更新 Web 容器；新镜像 sha256:99f51985e696e3fd0207d5213b7c7ed85361599512dbb76bb3ba6e918173ce4d，旧镜像保留为 assistant-web:before-submenu-fix-20261101-2220。
@@ -1890,3 +2045,61 @@ Compose wait、verify-local、线上 Web/Embed HTML/JS/CSS/Loader 哈希检查�
 ### Alert evaluation toolbar spacing (2026-10-31; pending packaging)
 
 Wrapped the alert-center evaluation button in the existing run-traces-toolbar Space, matching the other operations tabs and restoring the existing 20px bottom margin before the table. No behavior, permissions or contracts changed. git diff --check passed; no pnpm, build, browser verification or deployment performed. User validation and packaging pending.
+
+
+## 平台额度概览与独立 Token 菜单（2026-11-02，待用户验证）
+
+侧栏“安全与额度”包含额度概览与安全防护，Token 用量为独立一级菜单。额度概览统一使用 security/status 的 platform 汇总，展示部署内全部租户的今日额度、实际 Token、模型调用、未知调用和当前平台运行数量；移除租户历史趋势、个人运行/拦截及范围切换，不将租户值标为平台值。按安全账本配置时区/日期计量，仅覆盖账本启用后调用，历史 Token 查询保留在独立页面。
+
+保留现有 platform:admin 服务端数据边界，不新增角色体系或菜单可见性配置；普通主体无平台聚合时显示权限说明，告警入口转向个人 Token 页面。无 HTTP 契约、MCP、Context、Evidence 或数据库变更。未运行 pnpm、测试、构建、打包或部署，门禁及浏览器验收待用户执行。
+
+
+## 个人 Token 与全平台统计分离（2026-11-02，待用户验证/未部署）
+
+- Token 用量页固定 scope=self，包括管理员；移除用户筛选及按用户统计页签，按模型/时间/调用明细只统计当前可信主体所属租户内的本人记录。
+- 额度概览复用 Token 统计组件，以 scope=platform 查询本部署全部租户；展示日期/模型/来源筛选、Token 输入输出趋势、实际用量卡片、按模型/用户/时间及调用明细页签。按用户统计只在概览显示，分组采用租户+用户组合键与标识，避免跨租户同名用户合并。今日保护账本与历史供应商用量保持独立口径。
+- GET /usage/tokens 增加 scope=self|platform，默认 self；platform 仅现有 platform:admin 可访问，无此权限直接 403。管理员 self 也不能以 userId 查询其他用户。日期、分页、参数化 SQL、no-store、未知用量原边界保留。平台统计明确允许当前部署管理员读取跨租户调用元数据，不含消息/密钥/原始错误；不影响业务 MCP 权限。
+- 新增/调整内存、HTTP 及可选专用 PostgreSQL 回归代码，覆盖管理员本人默认范围、普通用户平台拒绝、跨租户汇总、同名用户分组、日期/来源和分页。未运行 pnpm、运行测试、类型检查、构建、打包或部署；格式整理及静态检查不代表门禁通过。用户需执行 pnpm lint、pnpm typecheck、pnpm build、pnpm test:usage、pnpm test:postgres（专用 *_test 库）与 pnpm test:transport，并验收两页统计范围。
+
+
+## ADR-073 回归修正（2026-11-02，待用户重跑）
+
+用户执行 test:usage 为 9 通过/1 失败：全平台用户分组选项预期 4 实际 3。内存聚合的用户分组已使用租户+用户组合键，但 userOptions 的 Map 去重仍使用单独 userId，导致不同租户同名用户覆盖。已统一组合键，并补充选项 ID 与统计分组键一致性断言；PostgreSQL 原查询已按 tenant_id/owner_id 分组，不需修改。未执行 pnpm 或运行测试，原失败未关闭，待用户重跑 pnpm test:usage；无新增权限或契约变更，沿用 ADR-073。
+
+## MCP 审计快照更新及旧记录清理（2026-11-02）
+
+用户反馈 MCP typecheck/test/pack 执行通过。独立更新 Product A MCP，新镜像 sha256:051b3e70015f868fc0317f54006957eaaf4879171474aa8075658b5e8482fcce，healthy。发行代码哈希匹配；平台/MCP 审计密钥及 audience 一致，仅输出比较结果。Codex 未运行 pnpm，未调用模型或业务工具，未修改业务、平台或数据库容器生命周期。
+
+更新前平台 queued/running 为零，保留旧镜像和停止 MCP 后的数据复制恢复点 deploy/backups/before-audit-snapshot-20261102-105334（私有目录，9 文件/162841 字节，未恢复演练）。默认签名审计查询起初返回 403：111 条历史处理记录全部缺少 policySnapshot；新时间范围查询 200。
+
+用户明确授权旧数据直接删除。使用 SQLite BEGIN IMMEDIATE 事务，仅删除 protection_events 中缺少 policySnapshot 的 111 条记录，删除前111/删除111/剩余0。未删除写入回执、访问审计或既有私有备份。随后默认短期签名审计查询 200/items=0，匿名 403，健康 200。运维主体 deployment-auth-diagnostic 的签名查询按现有规则记录访问。未展示密钥及审计正文，未降低校验、补造或迁移旧数据。沿用主仓 ADR-072，无新增权限或契约变更；真实登录页面与新业务记录仍待用户刷新验收。
+
+## 额度概览布局整合（2026-11-02，待用户验证）
+
+将今日剩余额度、占用环图与运行指标收敛至同一概要面板；历史查询统一为“用量分析”，筛选区域紧凑排列，六项汇总收为统一指标栏，趋势与统计页签延续同一边框/圆角/间距。平台统计使用独立样式变体，个人 Token 页保持原布局；保留今日保护账本与所选时间历史供应商用量的口径说明，未修改数据范围、权限或接口。适配中窄屏换列。
+
+完成格式整理及 git diff --check；未执行 pnpm、运行测试、类型检查、构建、打包或部署，真实浏览器视觉与交互待用户验证。无新增 ADR，沿用 ADR-073。
+
+## 额度概览与审计界面更新部署（2026-11-02）
+
+用户确认打包后，部署 packedAt=2026-11-02T03:27:18.520Z（北京时间11:27:18）主平台发行包，核对含“未知用量说明”等最新界面。用户提供过 typecheck 失败输出，Codex 修复两处 TS2367 后用户反馈已打包，未提供重跑门禁完整输出，不将打包确认视为全部测试通过。
+
+保留旧镜像标签和私有恢复点 deploy/backups/before-ui-20261102-112938，含原环境/配置、数据库 dump（1945655字节）及后端停止期间复制的附件/追踪归档目录；切换前 queued/running 为0。只构建更新 agent-server/web/embed，未执行 pnpm，未重启数据库/MCP/业务，未改工具批准或业务数据。未执行恢复演练。
+
+实际 verify-local 通过；两端 HTML 和5项入口资源 HTTP SHA256 与发行包匹配；两个前端代理 security/status、usage/tokens?scope=platform、mcp/protection-audit 共6项匿名请求均401。后端 healthy，两个前端HTTP可访问（无容器健康检查，不把Compose文案视为健康证据）。未调用模型或业务工具，真实登录后页面交互待用户验收。
+
+新镜像：server c3cad8f23154cdbf99d3ea4f2f765ea04dcb3ce35984a83df5e496442b815c42；web 317196f4381ca5d3c71bb5077ab4afc0690e9af5ce90b4ee3eae21587be38440；embed 15b3b0e0a44142ab910de95b4e8b52e94a287888dae81decd477dfe8433ec7b1。沿用ADR-072/073，无本轮新增权限或协议。
+
+## 会话列表遮挡宿主按钮（2026-11-02，待用户验证）
+
+移除此前仅增加抽屉内边距的规避。新增受现有 origin/source/channel/schema 校验的 assistant.overlay 布尔展示消息；Embed 观察会话抽屉实际 open 类并去重发送，关闭/卸载恢复，宿主在助手重新加载时重置。宿主只隐藏自身关闭及独立页按钮，不接受样式、URL、身份或授权变更。列表关闭按钮仍在右侧；外层按钮 visibility:hidden 同时退出点击和键盘焦点。无业务/MCP/Context/Evidence变化。Loader 与 Embed 须配套重新打包部署，旧 Loader 忽略新消息时不能宣称修复完成。
+
+格式及差异检查完成；未执行 pnpm、类型检查、运行测试、打包或部署。需验证打开列表遮挡、点击右侧仅关闭列表、Esc/遮罩后恢复外层按钮、重载恢复及错误来源消息拒绝。
+
+## ADR-074 Embed 遮挡修复部署（2026-11-02）
+
+用户确认打包后仅更新 assistant-embed，发行包03:49:02.382Z（北京时间11:49:02）。新镜像76499b6e909c6466630ac28a663f61d2c2d2204f1e30306cf9256a10dc49cc71，旧镜像标签assistant-embed:before-overlay-20261102-114943保留。未运行pnpm或重启后端/Web/MCP/数据库，无数据变更。部署HTML、Loader及3项入口资源HTTP哈希匹配。用户此前反馈typecheck/lint通过；真实浏览器打开列表隐藏宿主按钮、关闭恢复及来源校验交互尚待验收。需刷新整个宿主页面，不能只刷新iframe。
+
+## 安全防护布局与顶栏按钮部署（2026-11-02）
+
+按用户授权更新 Web/Embed，发行包03:57:12.220Z（北京时间11:57:12）。核对Web包含“模型调用状态”及security-page无宽度上限样式。旧镜像保留before-layout-20261102-121123标签。新Web aa1de0f4854486130a421d5896515a46b9ad8cdfbbe1d4e8978bc6096a467548；Embed 5ab396739baf93a5557d3a07f235ce8b7caea9bfc9c32f776fdafd330d17eb39。HTML、5项入口资源与Loader HTTP哈希匹配，verify-local通过。未执行pnpm、未重启后端/MCP/数据库，无数据或权限变更。真实页面布局和按钮对齐待刷新宿主页面验收。

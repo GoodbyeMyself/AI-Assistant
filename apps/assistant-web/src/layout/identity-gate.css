@@ -115,10 +115,7 @@
   min-height: 40px;
   height: auto;
   padding: 9px 12px;
-  border: 1px solid #e4e4e7;
   border-radius: 6px;
-  color: #27272a;
-  background: #fff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
   font-size: 13px;
   font-weight: 500;
@@ -128,23 +125,8 @@
     background-color 150ms ease,
     border-color 150ms ease;
 }
-.identity-gate .identity-gate__actions .ant-btn:not(.ant-btn-primary):hover {
-  color: #18181b;
-  border-color: #d4d4d8;
-  background: #f4f4f5;
-}
-.identity-gate .identity-gate__actions .ant-btn.ant-btn-primary {
-  color: #fafafa;
-  border-color: #18181b;
-  background: #18181b;
-}
-.identity-gate .identity-gate__actions .ant-btn.ant-btn-primary:hover {
-  color: #fff;
-  border-color: #3f3f46;
-  background: #3f3f46;
-}
 .identity-gate .identity-gate__actions .ant-btn:focus-visible {
-  outline: 2px solid #a1a1aa;
+  outline: 2px solid var(--assistant-brand, #1677ff);
   outline-offset: 3px;
 }
 .identity-gate__actions .anticon {

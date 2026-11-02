@@ -5,20 +5,20 @@
   cursor: pointer;
 }
 .rail-submenu-popover .ant-popover-container {
-  padding: 8px;
+  padding: 5px;
   border: 1px solid var(--ant-color-border-secondary, #ededed);
-  border-radius: 16px;
+  border-radius: 9px;
   box-shadow:
-    0 12px 36px rgb(0 0 0 / 10%),
-    0 2px 8px rgb(0 0 0 / 4%);
+    0 6px 20px rgb(0 0 0 / 8%),
+    0 1px 4px rgb(0 0 0 / 3%);
 }
 .rail-submenu-panel {
-  width: 208px;
+  width: 172px;
   max-width: calc(100vw - 96px);
 }
 .rail-submenu-title {
-  padding: 7px 12px 8px;
-  font-size: 12px;
+  padding: 5px 9px 6px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--ant-color-text-tertiary, #8a8a8a);
 }
@@ -29,18 +29,18 @@
 .rail-submenu-menu .ant-menu-item {
   display: flex;
   align-items: center;
-  height: 42px;
-  line-height: 42px;
-  margin: 2px 0;
+  height: 34px;
+  line-height: 34px;
+  margin: 1px 0;
   width: 100%;
-  border-radius: 9px;
-  padding-inline: 12px !important;
+  border-radius: 5px;
+  padding-inline: 9px !important;
 }
 .rail-submenu-menu .ant-menu-item .anticon {
-  font-size: 19px;
+  font-size: 16px;
 }
 .rail-submenu-menu .ant-menu-title-content {
-  font-size: 14px;
+  font-size: 13px;
 }
 .rail-submenu-menu .ant-menu-item-selected {
   color: var(--ant-color-text, #252525);

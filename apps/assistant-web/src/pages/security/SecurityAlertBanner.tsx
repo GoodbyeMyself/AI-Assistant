@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 
 export function SecurityAlertBanner({ transport }: { transport: AssistantApiTransport }) {
+  const [platformAvailable, setPlatformAvailable] = useState(false);
   const [warning, setWarning] = useState<string>();
   useEffect(() => {
     let disposed = false;
@@ -13,8 +14,10 @@ export function SecurityAlertBanner({ transport }: { transport: AssistantApiTran
       pending = true;
       try {
         const status = await transport.getSecurityStatus();
-        if (!disposed)
+        if (!disposed) {
+          setPlatformAvailable(status.platform !== undefined);
           setWarning(status.paused ? "新的模型调用已暂停。" : status.alerts.join(" ") || undefined);
+        }
       } catch {
         if (!disposed) setWarning("安全额度状态暂不可用，请检查安全与额度页面。");
       } finally {
@@ -35,8 +38,8 @@ export function SecurityAlertBanner({ transport }: { transport: AssistantApiTran
       showIcon
       title={warning}
       action={
-        <Link to="/security/overview">
-          <Button size="small">查看额度概览</Button>
+        <Link to={platformAvailable ? "/security/overview" : "/token-usage"}>
+          <Button size="small">{platformAvailable ? "查看额度概览" : "查看 Token 用量"}</Button>
         </Link>
       }
       style={{ margin: "8px 16px" }}

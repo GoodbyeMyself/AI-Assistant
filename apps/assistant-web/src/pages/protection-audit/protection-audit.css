@@ -5,6 +5,10 @@
   gap: 16px;
   padding: 4px 0 24px;
 }
+.protection-audit-policy-link.ant-btn {
+  height: auto;
+  padding: 0;
+}
 .protection-audit-card {
   border: 1px solid #e8edf3;
   box-shadow: 0 8px 24px rgb(27 45 73 / 4%);
@@ -21,8 +25,8 @@
 .protection-audit-filters {
   margin: 24px 0 16px;
 }
-.protection-audit-filters .ant-input {
-  width: 280px;
+.protection-audit-filters .ant-input-search {
+  width: 360px;
   max-width: 100%;
 }
 .protection-audit-filters .ant-select {
@@ -69,4 +73,17 @@
   font-weight: 500;
   color: #475467;
   margin-inline-end: 10px;
+}
+
+.protection-audit-rule-ellipsis {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.protection-audit-rules-table .ant-table-tbody > tr > td,
+.protection-audit-rules-table .ant-table-tbody .ant-typography {
+  color: var(--ant-color-text-secondary, #697586);
+  font-weight: 400;
 }

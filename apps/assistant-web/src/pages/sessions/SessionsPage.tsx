@@ -11,7 +11,7 @@ import {
 import { type AssistantApiTransport, type SessionDto } from "@assistant/assistant-transport";
 import { SessionActionDialog, type SessionAction } from "@assistant/assistant-ui";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Space, Tooltip } from "antd";
+import { Alert, Button, Input, Space, Tooltip } from "antd";
 import { useEffect, useState } from "react";
 
 export function SessionsPage({ transport }: { transport: AssistantApiTransport }) {
@@ -19,12 +19,18 @@ export function SessionsPage({ transport }: { transport: AssistantApiTransport }
   const [sessions, setSessions] = useState<SessionDto[]>([]);
   const [sessionAction, setSessionAction] = useState<SessionAction>();
   const [error, setError] = useState<string>();
+  const [searchText, setSearchText] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(1);
   const load = () =>
     void transport
       .listSessions()
       .then((result) => setSessions(result.items))
       .catch(() => setError("无法加载会话，请稍后重试。"));
   useEffect(load, [transport]);
+  const filteredSessions = sessions.filter((session) =>
+    session.title.toLocaleLowerCase().includes(keyword.toLocaleLowerCase()),
+  );
 
   return (
     <PageContainer
@@ -35,11 +41,33 @@ export function SessionsPage({ transport }: { transport: AssistantApiTransport }
     >
       <main id="main-content">
         {error !== undefined && <Alert type="error" showIcon title={error} />}
-        <ProCard>
+        <ProCard
+          title={
+            <Input.Search
+              aria-label="按会话名称关键词搜索"
+              placeholder="输入会话关键词"
+              style={{ width: 360, maxWidth: "100%" }}
+              value={searchText}
+              allowClear
+              onChange={(event) => {
+                setSearchText(event.target.value);
+                if (!event.target.value) {
+                  setKeyword("");
+                  setPage(1);
+                }
+              }}
+              onSearch={(value) => {
+                setKeyword(value.trim());
+                setPage(1);
+              }}
+            />
+          }
+        >
           <Table
             rowKey="id"
-            dataSource={sessions}
-            pagination={TABLE_PAGINATION}
+            dataSource={filteredSessions}
+            locale={{ emptyText: keyword ? "没有匹配的会话" : "暂无会话" }}
+            pagination={{ ...TABLE_PAGINATION, current: page, onChange: setPage }}
             columns={[
               { title: "名称", dataIndex: "title" },
               { title: "状态", dataIndex: "status" },

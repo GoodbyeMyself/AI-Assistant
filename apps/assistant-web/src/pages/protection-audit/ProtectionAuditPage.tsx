@@ -1,7 +1,18 @@
-import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Empty, Input, Select, Space, Table, Tag, Typography } from "antd";
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Drawer,
+  Empty,
+  Input,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from "antd";
 import { useEffect, useState } from "react";
 import {
   AssistantApiError,
@@ -9,6 +20,25 @@ import {
   type ProtectionAuditRecord,
 } from "@assistant/assistant-transport";
 import "./protection-audit.css";
+
+const snapshotError = "审计记录缺少有效的规则快照，请确认平台后端与 MCP 已更新并使用新格式记录。";
+
+function hasRuleSnapshot(record: ProtectionAuditRecord): boolean {
+  const snapshot = record.policySnapshot;
+  return Boolean(
+    snapshot &&
+    typeof snapshot.version === "string" &&
+    snapshot.version.length > 0 &&
+    Array.isArray(snapshot.rules) &&
+    snapshot.rules.every(
+      (rule) =>
+        rule &&
+        typeof rule.target === "string" &&
+        typeof rule.action === "string" &&
+        typeof rule.description === "string",
+    ),
+  );
+}
 
 export function ProtectionAuditPage({
   transport,
@@ -38,6 +68,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
   const [next, setNext] = useState<string>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<ProtectionAuditRecord>();
   const before = cursors.at(-1);
   useEffect(() => {
     let active = true;
@@ -52,6 +83,13 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
       })
       .then((result) => {
         if (active) {
+          if (!result.items.every(hasRuleSnapshot)) {
+            setRows([]);
+            setNext(undefined);
+            setSelected(undefined);
+            setError(snapshotError);
+            return;
+          }
           setRows(result.items);
           setNext(result.nextCursor);
         }
@@ -92,21 +130,25 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
             <Typography.Title level={4}>处理记录</Typography.Title>
             <Typography.Text type="secondary">仅展示当前租户的安全摘要</Typography.Text>
           </div>
-          <RefreshButton
-            label="刷新处理记录"
-            onClick={() => setVersion((value) => value + 1)}
-            loading={loading}
-          />
         </div>
         <Space wrap className="protection-audit-filters">
-          <Input
+          <Input.Search
             aria-label="工具名称"
             placeholder="工具名称，例如 get_data_source"
             value={toolInput}
-            onChange={(event) => setToolInput(event.target.value)}
-            onPressEnter={() => {
+            allowClear
+            onChange={(event) => {
+              setToolInput(event.target.value);
+              if (!event.target.value) {
+                setCursors([undefined]);
+                setTool("");
+                setVersion((value) => value + 1);
+              }
+            }}
+            onSearch={(value) => {
               setCursors([undefined]);
-              setTool(toolInput.trim());
+              setTool(value.trim());
+              setVersion((current) => current + 1);
             }}
           />
           <Select
@@ -123,15 +165,6 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
               setStatus(value);
             }}
           />
-          <Button
-            type="primary"
-            onClick={() => {
-              setCursors([undefined]);
-              setTool(toolInput.trim());
-            }}
-          >
-            查询
-          </Button>
         </Space>
         {error ? <Alert type="error" showIcon title={error} /> : null}
         <Table<ProtectionAuditRecord>
@@ -166,8 +199,22 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
             {
               title: "策略摘要",
               dataIndex: "policyDigest",
-              render: (value: string) => (
-                <Typography.Text copyable={{ text: value }}>{value.slice(0, 12)}…</Typography.Text>
+              render: (value: string, record: ProtectionAuditRecord) => (
+                <Button
+                  type="link"
+                  className="protection-audit-policy-link"
+                  onClick={() => {
+                    if (!hasRuleSnapshot(record)) {
+                      setSelected(undefined);
+                      setError(snapshotError);
+                      return;
+                    }
+                    setSelected(record);
+                  }}
+                  aria-label={`查看 ${record.tool} 此次处理的脱敏规则`}
+                >
+                  {value.slice(0, 12)}…
+                </Button>
               ),
             },
             {
@@ -188,6 +235,95 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
           }
         />
       </ProCard>
+      <Drawer
+        title="脱敏规则详情"
+        open={selected !== undefined}
+        onClose={() => setSelected(undefined)}
+        size={640}
+        destroyOnHidden
+      >
+        {selected && hasRuleSnapshot(selected) && (
+          <Space vertical size={20} style={{ width: "100%" }}>
+            <Descriptions
+              column={1}
+              size="small"
+              items={[
+                { key: "tool", label: "工具", children: selected.tool },
+                {
+                  key: "time",
+                  label: "处理时间",
+                  children: new Date(selected.timestamp).toLocaleString("zh-CN", { hour12: false }),
+                },
+                {
+                  key: "digest",
+                  label: "策略摘要",
+                  children: (
+                    <Typography.Text
+                      copyable={{ text: selected.policyDigest }}
+                      title={selected.policyDigest}
+                      style={{ overflowWrap: "anywhere" }}
+                    >
+                      {selected.policyDigest.slice(0, Math.ceil(selected.policyDigest.length / 2))}…
+                    </Typography.Text>
+                  ),
+                },
+                {
+                  key: "counts",
+                  label: "处理数量",
+                  children: `遮盖 ${selected.masked} · 移除 ${selected.removed}`,
+                },
+                { key: "version", label: "策略版本", children: selected.policySnapshot.version },
+              ]}
+            />
+            {
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  title={
+                    <>
+                      以下为本次处理时保存的规则快照，不代表每条规则均命中；
+                      <br />
+                      处理数量仅统计配置字段规则，不包含原始字段值。
+                    </>
+                  }
+                />
+                <Table
+                  size="small"
+                  pagination={false}
+                  tableLayout="fixed"
+                  className="protection-audit-rules-table"
+                  rowKey={(row) => row.target}
+                  dataSource={selected.policySnapshot.rules}
+                  locale={{ emptyText: "该策略未声明规则" }}
+                  columns={[
+                    {
+                      title: "字段 / 范围",
+                      dataIndex: "target",
+                      width: 150,
+                      render: (value: string) => (
+                        <Typography.Text style={{ overflowWrap: "anywhere" }}>
+                          {value}
+                        </Typography.Text>
+                      ),
+                    },
+                    { title: "处理方式", dataIndex: "action", width: 90 },
+                    {
+                      title: "规则",
+                      dataIndex: "description",
+                      render: (value: string) => (
+                        <span className="protection-audit-rule-ellipsis" title={value}>
+                          {value}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              </>
+            }
+          </Space>
+        )}
+      </Drawer>
     </main>
   );
 }

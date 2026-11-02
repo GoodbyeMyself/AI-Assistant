@@ -13,37 +13,100 @@ if (!new URL(databaseUrl).pathname.endsWith("_test"))
   throw new Error("Persistence tests require a dedicated database with a name ending in _test.");
 
 test("PostgreSQL restores A2UI forms, rolls back invalid responses and consumes a submission once", async () => {
-  const principal = { id: `form-${randomUUID()}`, tenantId: `test-${randomUUID()}`,
-    displayName: "Form test", permissionScopes: [], authorizedObjectIds: [], authorizationRef: "test" };
+  const principal = {
+    id: `form-${randomUUID()}`,
+    tenantId: `test-${randomUUID()}`,
+    displayName: "Form test",
+    permissionScopes: [],
+    authorizedObjectIds: [],
+    authorizationRef: "test",
+  };
   let storage = await createPostgresStorage(databaseUrl, "test@1");
   let sessionId;
   try {
     const session = await storage.store.createSession(principal, "standalone", "Durable form");
     sessionId = session.id;
     const snapshotId = randomUUID();
-    await storage.store.saveSnapshot({ id: snapshotId, version: 1, ownerId: principal.id,
-      tenantId: principal.tenantId, mode: "standalone", capturedAt: new Date().toISOString(),
-      context: { user: { id: principal.id }, permissions: { scopes: [] } } });
-    const { run } = await storage.store.createRun({ principal, sessionId, contextSnapshotId: snapshotId,
-      message: "Create record", clientRequestId: "start-form" });
-    const form = createA2uiForm(a2uiFormInputSchema.parse({ type: "object", additionalProperties: false,
-      properties: { label: { type: "string", minLength: 1, maxLength: 40 } }, required: ["label"],
-      "x-a2ui-form": { version: 1, title: "Create record" } }),
-    { surfaceId: randomUUID(), serverId: "test-mcp", toolName: "create_record", schemaDigest: "a".repeat(64) }, {});
-    const pending = { id: randomUUID(), reason: "a2ui_form", form,
-      expiresAt: new Date(Date.now() + 60000).toISOString() };
+    await storage.store.saveSnapshot({
+      id: snapshotId,
+      version: 1,
+      ownerId: principal.id,
+      tenantId: principal.tenantId,
+      mode: "standalone",
+      capturedAt: new Date().toISOString(),
+      context: { user: { id: principal.id }, permissions: { scopes: [] } },
+    });
+    const { run } = await storage.store.createRun({
+      principal,
+      sessionId,
+      contextSnapshotId: snapshotId,
+      message: "Create record",
+      clientRequestId: "start-form",
+    });
+    const form = createA2uiForm(
+      a2uiFormInputSchema.parse({
+        type: "object",
+        additionalProperties: false,
+        properties: { label: { type: "string", minLength: 1, maxLength: 40 } },
+        required: ["label"],
+        "x-a2ui-form": { version: 1, title: "Create record" },
+      }),
+      {
+        surfaceId: randomUUID(),
+        serverId: "test-mcp",
+        toolName: "create_record",
+        schemaDigest: "a".repeat(64),
+      },
+      {},
+    );
+    const pending = {
+      id: randomUUID(),
+      reason: "a2ui_form",
+      form,
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    };
     await storage.store.registerInterrupts(run.id, [pending]);
     await storage.store.finishRun(run.id, "interrupted", { interrupts: [pending] });
     await storage.close();
     storage = await createPostgresStorage(databaseUrl, "test@1");
-    assert.deepEqual((await storage.store.listPendingInterrupts(sessionId, principal))[0].form, form);
-    await assert.rejects(storage.store.listPendingInterrupts(sessionId, { ...principal, id: "other" }), { code: "NOT_FOUND" });
-    await assert.rejects(storage.store.createResumeRun({ principal, interruptedRunId: run.id,
-      response: { interruptId: pending.id, status: "resolved", payload: { approved: true }, clientRequestId: "bypass" } }), { code: "INVALID_INPUT" });
+    assert.deepEqual(
+      (await storage.store.listPendingInterrupts(sessionId, principal))[0].form,
+      form,
+    );
+    await assert.rejects(
+      storage.store.listPendingInterrupts(sessionId, { ...principal, id: "other" }),
+      { code: "NOT_FOUND" },
+    );
+    await assert.rejects(
+      storage.store.createResumeRun({
+        principal,
+        interruptedRunId: run.id,
+        response: {
+          interruptId: pending.id,
+          status: "resolved",
+          payload: { approved: true },
+          clientRequestId: "bypass",
+        },
+      }),
+      { code: "INVALID_INPUT" },
+    );
     assert.equal((await storage.store.listPendingInterrupts(sessionId, principal)).length, 1);
-    const response = { interruptId: pending.id, status: "resolved", clientRequestId: "submit-once",
-      payload: { form: { action: { name: "submit", surfaceId: form.surfaceId, sourceComponentId: "submit",
-        timestamp: new Date().toISOString(), context: { values: { label: "Example" } } } } } };
+    const response = {
+      interruptId: pending.id,
+      status: "resolved",
+      clientRequestId: "submit-once",
+      payload: {
+        form: {
+          action: {
+            name: "submit",
+            surfaceId: form.surfaceId,
+            sourceComponentId: "submit",
+            timestamp: new Date().toISOString(),
+            context: { values: { label: "Example" } },
+          },
+        },
+      },
+    };
     const results = await Promise.all([
       storage.store.createResumeRun({ principal, interruptedRunId: run.id, response }),
       storage.store.createResumeRun({ principal, interruptedRunId: run.id, response }),
@@ -55,13 +118,18 @@ test("PostgreSQL restores A2UI forms, rolls back invalid responses and consumes 
   } finally {
     const db = storage.store.pool;
     if (sessionId) {
-      await db.query("DELETE FROM assistant.events WHERE run_id IN (SELECT id FROM assistant.runs WHERE tenant_id=$1)", [principal.tenantId]);
+      await db.query(
+        "DELETE FROM assistant.events WHERE run_id IN (SELECT id FROM assistant.runs WHERE tenant_id=$1)",
+        [principal.tenantId],
+      );
       await db.query("DELETE FROM assistant.messages WHERE session_id=$1", [sessionId]);
       await db.query("DELETE FROM assistant.interrupts WHERE session_id=$1", [sessionId]);
       await db.query("DELETE FROM assistant.runs WHERE tenant_id=$1", [principal.tenantId]);
       await db.query("DELETE FROM assistant.sessions WHERE id=$1", [sessionId]);
     }
-    await db.query("DELETE FROM assistant.context_snapshots WHERE tenant_id=$1", [principal.tenantId]);
+    await db.query("DELETE FROM assistant.context_snapshots WHERE tenant_id=$1", [
+      principal.tenantId,
+    ]);
     await db.query("DELETE FROM assistant.audit_events WHERE tenant_id=$1", [principal.tenantId]);
     await storage.close();
   }
@@ -426,7 +494,7 @@ test("PostgreSQL token aggregates, paging, tenant boundaries and unfinished reco
   const tenantId = "usage-" + randomUUID(),
     otherTenant = "other-" + randomUUID();
   const principal = {
-    id: "admin",
+    id: "user",
     tenantId,
     displayName: "Usage admin",
     permissionScopes: ["platform:admin"],
@@ -445,7 +513,7 @@ test("PostgreSQL token aggregates, paging, tenant boundaries and unfinished reco
       userId: "user",
       userName: "User",
       source: "conversation",
-      modelId: "deepseek",
+      modelId: "usage-" + randomUUID(),
       modelVersion: "deepseek@1",
       modelName: "DeepSeek",
       provider: "deepseek",
@@ -487,6 +555,28 @@ test("PostgreSQL token aggregates, paging, tenant boundaries and unfinished reco
           totalTokens: 250,
         });
       }
+    const platformQuery = {
+      scope: "platform",
+      from: "2026-10-25",
+      to: "2026-10-26",
+      modelId: base.modelId,
+    };
+    const platform = await service.report(platformQuery, principal);
+    const expectedPlatform = await reference.report(platformQuery, principal);
+    assert.equal(platform.scope, "platform");
+    assert.equal(platform.totals.calls, 3);
+    assert.equal(platform.totals.totalTokens, 75);
+    assert.equal(platform.users.length, 2);
+    assert.equal(new Set(platform.users.map((r) => r.key)).size, 2);
+    assert.deepEqual(platform.totals, expectedPlatform.totals);
+    assert.deepEqual(platform.trend, expectedPlatform.trend);
+    assert.deepEqual(
+      [...platform.users].sort((a, b) => a.key.localeCompare(b.key)),
+      [...expectedPlatform.users].sort((a, b) => a.key.localeCompare(b.key)),
+    );
+    await assert.rejects(service.report(platformQuery, { ...principal, permissionScopes: [] }), {
+      code: "FORBIDDEN",
+    });
     const normalize = (r) => ({
       ...r,
       details: r.details.map((d) => ({ ...d })).sort((a, b) => a.id.localeCompare(b.id)),
@@ -503,12 +593,12 @@ test("PostgreSQL token aggregates, paging, tenant boundaries and unfinished reco
       );
     }
     const page = await service.report(
-      { from: "2026-10-25", to: "2026-10-26", pageSize: 1, page: 2 },
+      { from: "2026-10-25", to: "2026-10-26", pageSize: 1, page: 1 },
       principal,
     );
     assert.equal(page.details.length, 1);
-    assert.equal(page.totals.calls, 3);
-    assert.equal(page.totals.totalTokens, 75);
+    assert.equal(page.totals.calls, 2);
+    assert.equal(page.totals.totalTokens, 50);
     const own = await service.report(
       { from: "2026-10-25", to: "2026-10-26" },
       { ...principal, id: "user", permissionScopes: [] },

@@ -31,6 +31,10 @@ export const bridgeMessageSchema = z.discriminatedUnion("type", [
   }),
   envelopeSchema.extend({ type: z.literal("assistant.ready"), payload: z.object({}) }),
   envelopeSchema.extend({
+    type: z.literal("assistant.overlay"),
+    payload: z.object({ open: z.boolean() }).strict(),
+  }),
+  envelopeSchema.extend({
     type: z.literal("assistant.host-action"),
     payload: hostNavigationActionSchema,
   }),

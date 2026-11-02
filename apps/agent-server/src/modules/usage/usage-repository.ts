@@ -9,6 +9,7 @@ import { ServiceError } from "../../shared/errors.js";
 
 export interface UsageFilter {
   tenantId: string;
+  platform?: boolean;
   ownerId?: string;
   userId?: string | undefined;
   modelId?: string | undefined;
@@ -27,6 +28,8 @@ export interface UsageRepository {
   finish(record: TokenUsageCall): Promise<void>;
   query(filter: UsageFilter): Promise<TokenUsageReport>;
 }
+const userKey = (r: TokenUsageCall) =>
+  `[${JSON.stringify(r.tenantId)}, ${JSON.stringify(r.userId)}]`;
 const zero = (): TokenUsageTotals => ({
   calls: 0,
   knownCalls: 0,
@@ -64,7 +67,7 @@ function bucket(iso: string, interval: UsageFilter["interval"]): string {
 export function aggregateUsage(all: TokenUsageCall[], f: UsageFilter): TokenUsageReport {
   const base = all.filter(
     (r) =>
-      r.tenantId === f.tenantId &&
+      (f.platform === true || r.tenantId === f.tenantId) &&
       (!f.ownerId || r.userId === f.ownerId) &&
       r.startedAt >= f.start &&
       r.startedAt < f.end &&
@@ -86,7 +89,7 @@ export function aggregateUsage(all: TokenUsageCall[], f: UsageFilter): TokenUsag
   };
   return {
     timezone: "Asia/Shanghai",
-    scope: f.ownerId ? "self" : "tenant",
+    scope: f.platform ? "platform" : f.ownerId ? "self" : "tenant",
     from: f.from,
     to: f.to,
     interval: f.interval,
@@ -100,14 +103,22 @@ export function aggregateUsage(all: TokenUsageCall[], f: UsageFilter): TokenUsag
       (r) => `${r.modelName} · ${r.model}`,
     ).sort((a, b) => b.totalTokens - a.totalTokens),
     users: group(
-      (r) => r.userId,
-      (r) => r.userName,
+      (r) => (f.platform ? userKey(r) : r.userId),
+      (r) => (f.platform ? `${r.userName} · ${r.tenantId} / ${r.userId}` : r.userName),
     ).sort((a, b) => b.totalTokens - a.totalTokens),
     modelOptions: [
       ...new Map(base.map((r) => [r.modelId, { id: r.modelId, name: r.modelName }])).values(),
     ],
     userOptions: [
-      ...new Map(base.map((r) => [r.userId, { id: r.userId, name: r.userName }])).values(),
+      ...new Map(
+        base.map((r) => [
+          f.platform ? userKey(r) : r.userId,
+          {
+            id: f.platform ? userKey(r) : r.userId,
+            name: f.platform ? `${r.userName} · ${r.tenantId} / ${r.userId}` : r.userName,
+          },
+        ]),
+      ).values(),
     ],
     details: rows
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))
@@ -202,17 +213,19 @@ export class PostgresUsageRepository implements UsageRepository {
   }
   async query(f: UsageFilter): Promise<TokenUsageReport> {
     const sql = `WITH base AS MATERIALIZED (
-      SELECT * FROM assistant.token_usage WHERE tenant_id=$1 AND ($2::text IS NULL OR owner_id=$2)
+      SELECT * FROM assistant.token_usage WHERE ($11::boolean OR tenant_id=$1) AND ($2::text IS NULL OR owner_id=$2)
       AND started_at >= $3::timestamptz AND started_at < $4::timestamptz AND ($5::text IS NULL OR source=$5)),
       selected AS MATERIALIZED(SELECT * FROM base WHERE ($6::text IS NULL OR owner_id=$6) AND ($7::text IS NULL OR model_id=$7)),
       totals AS(SELECT ${metrics} FROM selected),
       trend AS(SELECT to_char(date_trunc($8::text,started_at AT TIME ZONE 'Asia/Shanghai'),'YYYY-MM-DD') AS key,
         to_char(date_trunc($8::text,started_at AT TIME ZONE 'Asia/Shanghai'),'YYYY-MM-DD') AS label,${metrics} FROM selected GROUP BY 1,2),
       models AS(SELECT model_id || ':' || (record->>'model') AS key,max(record->>'modelName') || ' · ' || (record->>'model') AS label,${metrics} FROM selected GROUP BY model_id,record->>'model'),
-      users AS(SELECT owner_id AS key,max(record->>'userName') AS label,${metrics} FROM selected GROUP BY owner_id),
+      users AS(SELECT CASE WHEN $11::boolean THEN jsonb_build_array(tenant_id,owner_id)::text ELSE owner_id END AS key,
+        max(record->>'userName') || CASE WHEN $11::boolean THEN ' · ' || tenant_id || ' / ' || owner_id ELSE '' END AS label,
+        ${metrics} FROM selected GROUP BY tenant_id,owner_id),
       details AS(SELECT record FROM selected ORDER BY started_at DESC,id DESC LIMIT $9 OFFSET $10),
       model_options AS(SELECT model_id AS id,max(record->>'modelName') AS name FROM base GROUP BY model_id),
-      user_options AS(SELECT owner_id AS id,max(record->>'userName') AS name FROM base GROUP BY owner_id)
+      user_options AS(SELECT CASE WHEN $11::boolean THEN jsonb_build_array(tenant_id,owner_id)::text ELSE owner_id END AS id, max(record->>'userName') || CASE WHEN $11::boolean THEN ' · ' || tenant_id || ' / ' || owner_id ELSE '' END AS name FROM base GROUP BY tenant_id,owner_id)
       SELECT jsonb_build_object('totals',(SELECT to_jsonb(t) FROM totals t),
       'trend',coalesce((SELECT jsonb_agg(to_jsonb(t) ORDER BY key) FROM trend t),'[]'::jsonb),
       'models',coalesce((SELECT jsonb_agg(to_jsonb(t) ORDER BY "totalTokens" DESC) FROM models t),'[]'::jsonb),
@@ -236,12 +249,13 @@ export class PostgresUsageRepository implements UsageRepository {
       f.interval,
       f.pageSize,
       (f.page - 1) * f.pageSize,
+      f.platform === true,
     ]);
     const report = result.rows[0]!.report;
     return {
       ...report,
       timezone: "Asia/Shanghai",
-      scope: f.ownerId ? "self" : "tenant",
+      scope: f.platform ? "platform" : f.ownerId ? "self" : "tenant",
       from: f.from,
       to: f.to,
       interval: f.interval,
