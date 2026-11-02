@@ -112,3 +112,11 @@ Product A 独占业务 Skill 内容与依赖声明，使用标准 Resources 承�
 ## 工具内容目录简化（2026-10-31，待验证）
 
 Product A 的 config/tools 已迁移为项目根 tools，与 skills 同级；下级微服务分组和全部 YAML 字节保持不变。测试、审核脚本、发行文件清单、打包复制与 Compose 的 PRODUCT_A_MCP_TOOLS_DIR 同步使用新目录。无工具 Schema、风险、授权或 Skill 协议变更；历史发行产物未手动修改，需用户重新验证并打包。
+
+## MCP 审计快照更新及旧记录清理（2026-11-02）
+
+用户反馈 MCP typecheck/test/pack 执行通过。独立更新 Product A MCP，新镜像 sha256:051b3e70015f868fc0317f54006957eaaf4879171474aa8075658b5e8482fcce，healthy。发行代码哈希匹配；平台/MCP 审计密钥及 audience 一致，仅输出比较结果。Codex 未运行 pnpm，未调用模型或业务工具，未修改业务、平台或数据库容器生命周期。
+
+更新前平台 queued/running 为零，保留旧镜像和停止 MCP 后的数据复制恢复点 deploy/backups/before-audit-snapshot-20261102-105334（私有目录，9 文件/162841 字节，未恢复演练）。默认签名审计查询起初返回 403：111 条历史处理记录全部缺少 policySnapshot；新时间范围查询 200。
+
+用户明确授权旧数据直接删除。使用 SQLite BEGIN IMMEDIATE 事务，仅删除 protection_events 中缺少 policySnapshot 的 111 条记录，删除前111/删除111/剩余0。未删除写入回执、访问审计或既有私有备份。随后默认短期签名审计查询 200/items=0，匿名 403，健康 200。运维主体 deployment-auth-diagnostic 的签名查询按现有规则记录访问。未展示密钥及审计正文，未降低校验、补造或迁移旧数据。沿用主仓 ADR-072，无新增权限或契约变更；真实登录页面与新业务记录仍待用户刷新验收。
