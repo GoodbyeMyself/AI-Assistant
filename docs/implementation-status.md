@@ -1,5 +1,9 @@
 # 实施状态
 
+## 2026-11-03：Python OCR 已开发部署（真实双端/模型待验收）
+
+2026-11-03 北京时间 22:12 左右，使用用户 14:10:04Z 发行包更新 assistant-agents 的 agent-server/Web/Embed 并启动 document-parser。按 ADR-079 未备份；数据库、业务系统和 MCP 容器未重建。后端/OCR 健康、Web/Embed/OpenAPI、匿名会话及附件 policy 拒绝、发行资源哈希、内部网络隔离和真实内部中英文合成图片识别通过。保留原账号/数据库/模型/MCP 密钥与数据卷，私有活动环境文件可重现配置；未创建测试平台身份、未调用模型，真实账号的双端上传/问答/来源定位待验收。详情见 docs/acceptance/evolution/python-ocr-deployment-2026-11-03.md。
+
 ## 2026-11-03：OCR 编码阶段与统一自动化门禁完成（用户确认，未部署）
 
 用户确认 pnpm typecheck、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:document-parser、pnpm test:attachments:postgres、pnpm test 全部通过；按用户真实执行反馈记录，Codex 未自行运行 pnpm。未收到本轮详细测试计数或跳过明细，不推断中文字体项或其他条件用例全部实际执行。开发与自动化门禁通过，发行打包、正式部署、真实业务样本、双端和模型问答验收仍待完成。
