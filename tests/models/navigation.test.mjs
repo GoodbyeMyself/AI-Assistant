@@ -31,4 +31,10 @@ test("Web navigation exposes personal models and own traces while hiding adminis
   assert.ok(!exports.ADMIN_PAGE_PATHS.has("/run-traces"));
   assert.ok(!exports.ADMIN_PAGE_PATHS.has("/models"));
   assert.ok(exports.visibleNavigation(true, true).some((item) => item.path === "/audit"));
+  const adminItems = exports.visibleNavigation(true, true);
+  assert.ok(!adminItems.some((item) => item.path === "/token-usage"));
+  for (const path of ["/security/overview", "/security/rules"]) {
+    assert.ok(adminItems.some((item) => item.path === path && !item.children));
+    assert.ok(!paths.includes(path));
+  }
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { Alert, Form, Popconfirm, Space, Spin } from "antd";
 import {
   ArrowRightOutlined,
@@ -61,6 +62,7 @@ export function PlatformAccountGate({
   getAccessCredential?: () => string;
   children: (user: PlatformUser | undefined) => ReactNode;
 }) {
+  const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "legacy" | "login" | "ready" | "error" | "choice">(
     enabled ? "loading" : "legacy",
   );
@@ -257,12 +259,28 @@ export function PlatformAccountGate({
             </div>
           ) : state === "choice" && handoff ? (
             <Space vertical style={{ width: "100%" }}>
-              <Alert
-                type="info"
-                showIcon
-                title={`宿主账号：${handoff.displayName}`}
-                description={`此浏览器已登录平台账号“${handoff.currentDisplayName ?? "当前账号"}”，请选择继续使用的身份。`}
-              />
+              <div className="platform-login-identities" aria-label="可用登录身份">
+                <div className="platform-login-identity-row">
+                  <span className="platform-login-identity-avatar is-host" aria-hidden="true">
+                    {handoff.displayName.trim().slice(0, 1).toUpperCase() || "U"}
+                  </span>
+                  <div className="platform-login-identity-detail">
+                    <span>业务系统账号</span>
+                    <strong>{handoff.displayName}</strong>
+                  </div>
+                  <span className="platform-login-identity-badge">本次访问</span>
+                </div>
+                <div className="platform-login-identity-row">
+                  <span className="platform-login-identity-avatar" aria-hidden="true">
+                    {(handoff.currentDisplayName ?? "当前账号").trim().slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className="platform-login-identity-detail">
+                    <span>平台账号</span>
+                    <strong>{handoff.currentDisplayName ?? "当前账号"}</strong>
+                  </div>
+                  <span className="platform-login-identity-status">已登录</span>
+                </div>
+              </div>
               <AssistantButton
                 className="platform-login-submit"
                 size="lg"
@@ -270,7 +288,7 @@ export function PlatformAccountGate({
                 onClick={() => finishHandoff("switch")}
               >
                 {busy && <LoadingOutlined spin data-icon="inline-start" aria-hidden="true" />}
-                使用宿主身份进入
+                使用业务账号进入
               </AssistantButton>
               <AssistantButton
                 className="platform-login-submit"
@@ -334,6 +352,7 @@ export function PlatformAccountGate({
                     .then(() => accountRequest<PlatformUser>("session"))
                     .then((value) => {
                       form.resetFields();
+                      navigate("/assistant", { replace: true });
                       setUser(value);
                       setState("ready");
                     })

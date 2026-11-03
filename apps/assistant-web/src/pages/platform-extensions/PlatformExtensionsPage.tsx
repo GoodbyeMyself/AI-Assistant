@@ -23,7 +23,6 @@ export function PlatformExtensionsPage({
       <main id="main-content">
         <ResourcePanel
           key={`extensions:${isAdmin}`}
-          title="平台扩展列表"
           resource="extensions"
           transport={transport}
           allowed={isAdmin}

@@ -503,10 +503,11 @@ function McpManager({
             </Form.Item>
           )}
           <Alert
+            className="mcp-connection-guidance"
             type="info"
             showIcon
             title="新连接不会自动启用"
-            description="保存后测试连接，检查工具及风险，再批准需要开放的工具。更换服务地址或认证配置会清空工具和 Skill 批准并停用连接。"
+            description="保存后测试连接，检查工具及风险，再批准需要开放的工具。更换服务地址或认证配置会清空工具和 Skills 批准并停用连接。"
           />
         </Form>
       </Modal>

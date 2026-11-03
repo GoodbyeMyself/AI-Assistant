@@ -54,15 +54,8 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
     { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
     { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
     { path: "/token-usage", name: "Token 用量", icon: <BarChartOutlined /> },
-    {
-      path: "/security",
-      name: "安全与额度",
-      icon: <SecurityScanOutlined />,
-      children: [
-        { path: "/security/overview", name: "额度概览", icon: <PieChartOutlined /> },
-        { path: "/security/rules", name: "安全防护", icon: <SecurityScanOutlined /> },
-      ],
-    },
+    { path: "/security/overview", name: "额度概览", icon: <PieChartOutlined /> },
+    { path: "/security/rules", name: "安全防护", icon: <SecurityScanOutlined /> },
     {
       path: "/audit",
       name: "审计中心",
@@ -77,9 +70,9 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
 };
 
 export function visibleNavigation(isAdmin: boolean, platformAccount: boolean): SidebarItem[] {
-  if (isAdmin) return shellRoute.routes;
+  if (isAdmin) return shellRoute.routes.filter((item) => item.path !== "/token-usage");
   return shellRoute.routes.flatMap<SidebarItem>((item) => {
-    if (["/platform-extensions", "/security"].includes(item.path)) return [];
+    if (["/platform-extensions", "/security/overview", "/security/rules"].includes(item.path)) return [];
     if (item.path === "/audit")
       return [{ path: "/run-traces", name: "运行追踪", icon: <NodeIndexOutlined /> }];
     if (item.path === "/mcp")

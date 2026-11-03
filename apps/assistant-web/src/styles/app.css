@@ -407,18 +407,22 @@ select {
   min-height: 30px;
   border-radius: 50%;
   border: none;
+  box-shadow: none;
   background: #d8dfe8;
   color: #343b46;
   flex-shrink: 0;
 }
 .assistant-desktop-account.ant-btn:not(:disabled):hover,
 .assistant-desktop-account.ant-btn[aria-expanded="true"] {
+  border: none;
+  box-shadow: none;
+  outline: none;
   background: #d2dae5;
   color: #343b46;
 }
 .assistant-desktop-account.ant-btn:focus-visible {
-  outline: 2px solid var(--assistant-brand, #1677ff);
-  outline-offset: 3px;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--assistant-brand, #1677ff);
 }
 .assistant-desktop-frame {
   display: flex;

@@ -63,13 +63,18 @@ export function TokenUsagePage({
   if (!owners.has(transport)) owners.set(transport, ++nextOwner);
   return (
     <PageContainer
-      header={{ title: "Token 用量", subTitle: "查看当前用户的实际用量，追溯每次模型调用。" }}
+      header={{
+        title: "Token 用量",
+        subTitle: isAdmin
+          ? "查看平台实际用量，按用户与模型追溯每次调用。"
+          : "查看当前用户的实际用量，追溯每次模型调用。",
+      }}
     >
       <main id="main-content">
         <TokenUsageStatistics
           key={String(owners.get(transport)) + ":" + isAdmin}
           transport={transport}
-          scope="self"
+          scope={isAdmin ? "platform" : "self"}
         />
       </main>
     </PageContainer>

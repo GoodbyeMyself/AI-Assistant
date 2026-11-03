@@ -37,6 +37,14 @@ export function ModelsPage({
   isAdmin: boolean;
 }) {
   if (!owners.has(transport)) owners.set(transport, ++ownerId);
+  if (isAdmin)
+    return (
+      <ModelManager
+        key={`${owners.get(transport)}:platform`}
+        transport={transport}
+        personal={false}
+      />
+    );
   return (
     <Tabs
       className="model-scope-tabs"
@@ -57,15 +65,7 @@ export function ModelsPage({
         {
           key: "platform",
           label: "平台共享模型",
-          children: isAdmin ? (
-            <ModelManager
-              key={`${owners.get(transport)}:platform`}
-              transport={transport}
-              personal={false}
-            />
-          ) : (
-            <SharedModels transport={transport} />
-          ),
+          children: <SharedModels transport={transport} />,
         },
       ]}
     />

@@ -278,14 +278,19 @@
 .assistant-account-popover .ant-popover-inner {
   padding: 6px;
   border: 1px solid #e5e7eb;
-  border-radius: 16px;
+  border-radius: 12px;
   background: #fff;
   box-shadow:
-    0 10px 32px rgb(15 23 42 / 10%),
-    0 2px 6px rgb(15 23 42 / 4%);
+    0 6px 20px rgb(15 23 42 / 8%),
+    0 1px 4px rgb(15 23 42 / 4%);
+}
+.assistant-account-popover .ant-popover-container .ant-popover-inner {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
 }
 .platform-account-menu {
-  width: 244px;
+  width: 224px;
   max-width: calc(100vw - 40px);
   color: #30343b;
 }
@@ -293,7 +298,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 10px 14px;
+  padding: 10px 10px 12px;
   margin-bottom: 4px;
   border-bottom: 1px solid #eef0f3;
 }
@@ -337,8 +342,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 36px;
-  padding: 8px 10px;
+  min-height: 34px;
+  padding: 7px 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -396,6 +401,67 @@
 
 .platform-login-help {
   margin: 20px 0 0;
+}
+
+.platform-login-identities {
+  margin: 4px 0 8px;
+  overflow: hidden;
+  border: 1px solid #e5e9ef;
+  border-radius: 12px;
+  background: #fff;
+}
+.platform-login-identity-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+}
+.platform-login-identity-row + .platform-login-identity-row {
+  border-top: 1px solid #edf0f4;
+}
+.platform-login-identity-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f0f2f5;
+  color: #606b7a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.platform-login-identity-avatar.is-host {
+  background: #eaf2ff;
+  color: var(--assistant-brand, #1677ff);
+}
+.platform-login-identity-detail {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.platform-login-identity-detail > span,
+.platform-login-identity-status {
+  color: #818b99;
+  font-size: 11px;
+}
+.platform-login-identity-detail strong {
+  overflow-wrap: anywhere;
+  color: #283342;
+  font-size: 13px;
+  font-weight: 500;
+}
+.platform-login-identity-badge,
+.platform-login-identity-status {
+  flex: none;
+}
+.platform-login-identity-badge {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #edf4ff;
+  color: var(--assistant-brand, #1677ff);
+  font-size: 10px;
 }
 
 .platform-login-host-hint {

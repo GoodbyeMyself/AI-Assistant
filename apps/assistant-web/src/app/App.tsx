@@ -40,6 +40,7 @@ function SecurityRoute({ page }: { page: "overview" | "rules" }) {
 
 function TokenUsageRoute() {
   const { transport, isAdmin } = useAppOutletContext();
+  if (isAdmin) return <Navigate to="/security/overview" replace />;
   return <TokenUsagePage transport={transport} isAdmin={isAdmin} />;
 }
 

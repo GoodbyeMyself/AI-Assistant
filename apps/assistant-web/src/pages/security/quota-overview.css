@@ -976,6 +976,7 @@
 }
 
 /* Keep summary, trend and detail as three separate blocks. */
+.token-usage-page--platform > .ant-space,
 .quota-overview-page .token-usage-page--platform > .ant-space {
   border: 0;
   border-radius: 0;
