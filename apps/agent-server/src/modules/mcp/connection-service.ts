@@ -1,4 +1,3 @@
-import { isPlatformAccount } from "../identity/accounts/service.js";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { VerifiedPrincipal } from "@assistant/context";
@@ -245,8 +244,6 @@ export class McpConnectionService {
   ) => Promise<{ id: string; tenantId: string }>;
   async protectionAudit(input: Record<string, unknown>, principal: VerifiedPrincipal) {
     this.admin(principal);
-    if (isPlatformAccount(principal) && !this.auditIdentityFor)
-      throw new ServiceError("MCP_AUTH_REQUIRED", "尚未授权访问该业务 MCP 的审计记录。", 403);
     const parsed = auditQuerySchema.safeParse(input);
     if (
       !parsed.success ||
@@ -266,9 +263,9 @@ export class McpConnectionService {
       (entry) => entry.serverId === serverId && entry.enabled,
     );
     if (!server) throw new ServiceError("AUDIT_UNAVAILABLE", "审计来源未启用。", 503);
-    const auditIdentity = isPlatformAccount(principal)
-      ? await this.auditIdentityFor!(principal, serverId)
-      : principal;
+    // Administrative audit reads use the dedicated server-to-server signature,
+    // not a user's business credential. The source still enforces tenant scope.
+    const auditIdentity = principal;
     await this.repository.auditProtectionRead(principal, serverId);
     const body = JSON.stringify(parsed.data);
     const now = Math.floor(Date.now() / 1000);

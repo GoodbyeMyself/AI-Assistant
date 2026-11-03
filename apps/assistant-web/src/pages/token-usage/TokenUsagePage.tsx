@@ -292,7 +292,7 @@ export function TokenUsageStatistics({
             className="token-usage-filter-card"
             extra={
               <Space size={8}>
-                <Tag color="blue">仅本人 · 北京时间</Tag>
+                <Tag color="blue">北京时间</Tag>
                 <Tooltip
                   trigger={["hover", "focus", "click"]}
                   title="仅统计本功能上线后采集的供应商实际用量，不补造历史数据。未返回完整用量的调用单列为未知；缓存与推理 Token 为子集，不重复加到总量。失败、取消或中断可能已产生用量，未知不代表免费。本页不计算费用。配置变更前后的用量保留原模型名称和版本。"

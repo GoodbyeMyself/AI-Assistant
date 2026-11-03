@@ -317,12 +317,12 @@ export function RunTracesPage({
           size="large"
           destroyOnHidden
         >
-          {selected ? (
+          {selected && isAdmin ? (
             <Card size="small" title="导出与运维">
               <Link to={`/trace-operations?runId=${encodeURIComponent(selected)}`}>
                 性能、告警与托管归档
               </Link>
-              {isAdmin && <TraceGovernancePanel transport={transport} runId={selected} />}
+              <TraceGovernancePanel transport={transport} runId={selected} />
             </Card>
           ) : null}
           {detailError ? <Alert type="error" showIcon title={detailError} /> : null}
