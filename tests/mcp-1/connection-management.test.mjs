@@ -62,6 +62,7 @@ test("audit query requires platform admin and signs a bounded request to the app
   const delegation = "test-delegation-secret-".repeat(4);
   let calls = 0;
   let auditItems = [];
+  const signedClaims = [];
   const server = createServer(async (request, response) => {
     calls++;
     const chunks = [];
@@ -70,6 +71,11 @@ test("audit query requires platform admin and signs a bounded request to the app
     const [payload, signature] = request.headers.authorization.slice("Bearer ".length).split(".");
     assert.equal(signature, createHmac("sha256", secret).update(payload).digest("base64url"));
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+    signedClaims.push(claims);
+    assert.equal(claims.iss, "assistant-audit");
+    assert.equal(claims.aud, "business-mcp");
+    assert.equal(claims.exp - claims.iat, 30);
+    assert.ok(claims.jti);
     assert.equal(claims.tenant, admin.tenantId);
     assert.equal(claims.digest, createHash("sha256").update(body).digest("hex"));
     response.writeHead(200, { "content-type": "application/json" });
@@ -101,15 +107,27 @@ test("audit query requires platform admin and signs a bounded request to the app
       ],
     }),
   });
+  // ADR-089: business binding is not a prerequisite for an administrative audit read.
+  service.auditIdentityFor = () => Promise.reject(new Error("Business binding must not be used"));
   await assert.rejects(service.protectionAudit({}, user), { code: "FORBIDDEN" });
   await assert.rejects(
-    service.protectionAudit({}, { ...admin, authorizationRef: "platform-account:test" }),
-    { code: "MCP_AUTH_REQUIRED" },
+    service.protectionAudit({}, { ...user, authorizationRef: "platform-account:test" }),
+    { code: "FORBIDDEN" },
   );
   await assert.rejects(service.protectionAudit({ limit: 101 }, admin), { code: "INVALID_INPUT" });
   assert.equal(calls, 0);
   assert.deepEqual(await service.protectionAudit({ limit: 10 }, admin), { items: [] });
   assert.equal(calls, 1);
+  assert.equal(signedClaims[0].sub, admin.id);
+  const platformAdmin = {
+    ...admin,
+    id: "platform-admin-without-binding",
+    authorizationRef: "platform-account:test",
+  };
+  assert.deepEqual(await service.protectionAudit({ limit: 10 }, platformAdmin), { items: [] });
+  assert.equal(calls, 2);
+  assert.equal(signedClaims[1].sub, platformAdmin.id);
+  assert.notEqual(signedClaims[0].jti, signedClaims[1].jti);
   const historical = {
     event: "data_protection",
     tool: "test_tool",

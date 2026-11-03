@@ -90,6 +90,13 @@ export function MessageAttachments({
         }
       >
         <Alert type="info" showIcon title="用户上传资料，内容未经业务系统核验。" />
+        {sections.some((section) => section.method === "ocr") && (
+          <Alert
+            type="warning"
+            showIcon
+            title="包含 OCR 识别内容，可能存在错字或遗漏，请核对原文件；识别置信度不代表内容真实。"
+          />
+        )}
         {error && <Alert type="error" title={error} />}
         {busy ? (
           <Spin />

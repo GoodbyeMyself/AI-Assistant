@@ -5,6 +5,13 @@ import { attachmentPolicySchema } from "@assistant/contracts";
 
 export const attachmentConfigurationSchema = attachmentPolicySchema
   .extend({
+    ocr: z
+      .object({
+        // Exact internal destinations only. Remote OCR requires a separate network/security design.
+        endpoint: z.enum(["http://document-parser:8090", "http://127.0.0.1:8090"]),
+      })
+      .strict()
+      .optional(),
     storageDirectory: z.string().min(1),
     processingTimeoutSeconds: z.number().int().min(1).max(120),
     maxExtractedCharacters: z.number().int().min(1000).max(200000),
@@ -41,5 +48,13 @@ export function readAttachmentConfiguration(
         maxUserFiles: 500,
         draftRetentionHours: 24,
       };
-  return attachmentConfigurationSchema.parse(raw);
+  const config = attachmentConfigurationSchema.parse(raw);
+  if (
+    config.allowedExtensions.some((extension) => ["png", "jpg", "jpeg"].includes(extension)) &&
+    !config.ocr
+  )
+    throw new Error("Image attachments require configured OCR");
+  if (config.ocr && !/^[\x21-\x7e]{32,}$/.test(environment["DOCUMENT_PARSER_TOKEN"] ?? ""))
+    throw new Error("Configure DOCUMENT_PARSER_TOKEN before enabling OCR");
+  return config;
 }

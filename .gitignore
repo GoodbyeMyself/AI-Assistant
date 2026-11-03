@@ -48,3 +48,8 @@ auto-imports.d.ts
 
 # Private platform account bootstrap configuration
 /deploy/platform-accounts/
+
+# Python parser local environments and caches
+__pycache__/
+*.pyc
+.venv/

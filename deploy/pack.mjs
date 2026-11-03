@@ -1,3 +1,4 @@
+import { stageDocumentParser } from "./document-parser-artifacts.mjs";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -36,7 +37,7 @@ run([
 
 if (bundleDir === outDir) {
   // Preserve bound local approval files; replace only generated application artifacts.
-  for (const service of ["server", "web", "embed"]) {
+  for (const service of ["server", "web", "embed", "document-parser"]) {
     const generatedDir = resolve(outDir, service);
     if (!generatedDir.startsWith(`${outDir}/`) && !generatedDir.startsWith(`${outDir}\\`))
       throw new Error("Generated artifact escaped the output directory.");
@@ -58,6 +59,8 @@ cpSync(resolve(repoRoot, "apps/assistant-web/dist"), resolve(bundleDir, "web"), 
 cpSync(resolve(repoRoot, "apps/assistant-embed/dist"), resolve(bundleDir, "embed"), {
   recursive: true,
 });
+stageDocumentParser(repoRoot, bundleDir);
+requireFile(resolve(bundleDir, "document-parser/engine.py"));
 requireFile(resolve(bundleDir, "server/dist/server-main.js"));
 requireFile(
   resolve(bundleDir, "server/node_modules/@assistant/mcp-client-runtime/dist/query-evidence.js"),
@@ -77,6 +80,7 @@ writeFileSync(
     {
       packedAt: new Date().toISOString(),
       services: ["server", "web", "embed"],
+      optionalServices: ["document-parser"],
       businessCapabilitySource: "external-mcp",
     },
     null,

@@ -352,7 +352,7 @@ export function PlatformAccountGate({
                     .then(() => accountRequest<PlatformUser>("session"))
                     .then((value) => {
                       form.resetFields();
-                      navigate("/assistant", { replace: true });
+                      void navigate("/assistant", { replace: true });
                       setUser(value);
                       setState("ready");
                     })

@@ -23,10 +23,16 @@ const user = {
   id: "trace-user",
   tenantId: "trace-tenant",
   displayName: "Trace user",
+  authorizationRef: "test-auth:trace-user",
   permissionScopes: [],
   authorizedObjectIds: [],
 };
-const admin = { ...user, id: "trace-admin", permissionScopes: ["platform:admin"] };
+const admin = {
+  ...user,
+  id: "trace-admin",
+  authorizationRef: "test-auth:trace-admin",
+  permissionScopes: ["platform:admin"],
+};
 const auditor = { ...admin, permissionScopes: ["platform:admin", "platform:trace-content"] };
 const serialized = { lc: 1, type: "not_implemented", id: ["test"], name: "technical_test" };
 
@@ -520,6 +526,37 @@ test("official Deep Agents callbacks and HTTP expose actual Mock model/tool call
       }),
     ],
   });
+  // Test-only diagnostics: capture the original exception before the runner applies
+  // the production-safe error classification. Never add raw errors to HTTP/SSE.
+  const originalAgentForRun = app.runner.agentForRun;
+  let executionError;
+  app.runner.agentForRun = async (...args) => {
+    try {
+      const runtime = await originalAgentForRun(...args);
+      return {
+        ...runtime,
+        stream: async function* (...streamArgs) {
+          try {
+            yield* await runtime.stream(...streamArgs);
+          } catch (error) {
+            executionError = error;
+            throw error;
+          }
+        },
+      };
+    } catch (error) {
+      executionError = error;
+      throw error;
+    }
+  };
+  function diagnostic(error, depth = 0) {
+    if (!(error instanceof Error)) return error === undefined ? undefined : String(error);
+    return {
+      name: error.name,
+      stack: error.stack,
+      cause: depth < 3 ? diagnostic(error.cause, depth + 1) : undefined,
+    };
+  }
   try {
     const session = await app.store.createSession(user, "standalone"),
       snapshotId = randomUUID();
@@ -541,7 +578,19 @@ test("official Deep Agents callbacks and HTTP expose actual Mock model/tool call
       user,
     );
     await app.runner.wait(run.id);
-    assert.equal((await app.store.requireRun(run.id, user)).status, "completed");
+    const finished = await app.store.requireRun(run.id, user);
+    const failures = (await app.store.listEvents(run.id, user))
+      .filter((event) => event.type === "run.failed")
+      .map((event) => event.data);
+    assert.equal(
+      finished.status,
+      "completed",
+      JSON.stringify({
+        errorCode: finished.errorCode,
+        failures,
+        exception: diagnostic(executionError),
+      }),
+    );
     const headers = { authorization: "Bearer auditor" };
     const response = await app.handler(
       new Request(`http://local/api/v1/run-traces/${run.id}`, { headers }),
@@ -560,16 +609,20 @@ test("official Deep Agents callbacks and HTTP expose actual Mock model/tool call
     assert.ok(JSON.stringify(await body.json()).includes("execute test"));
     const events = await app.store.listEvents(run.id, user);
     assert.equal(JSON.stringify(events).includes("technical-result"), false);
-    assert.equal(
-      (
-        await app.handler(
-          new Request(`http://local/api/v1/run-traces/${run.id}`, {
-            headers: { authorization: "Bearer user" },
-          }),
-        )
-      ).status,
-      403,
+    // ADR-080 permits the owner to read metadata, while raw content stays privileged.
+    const ownDetail = await app.handler(
+      new Request(`http://local/api/v1/run-traces/${run.id}`, {
+        headers: { authorization: "Bearer user" },
+      }),
     );
+    assert.equal(ownDetail.status, 200);
+    assert.equal((await ownDetail.json()).canReadContent, false);
+    const ownContent = await app.handler(
+      new Request(`http://local/api/v1/run-traces/${run.id}/spans/${model.id}/input`, {
+        headers: { authorization: "Bearer user" },
+      }),
+    );
+    assert.equal(ownContent.status, 403);
   } finally {
     await app.dispose();
   }

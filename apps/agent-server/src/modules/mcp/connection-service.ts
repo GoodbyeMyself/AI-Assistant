@@ -376,21 +376,25 @@ export class McpConnectionService {
       configuration.secret = hash([owner.tenantId, owner.userId, state.revision]);
       return {
         ...configuration,
-        readCredential: async (id, identity) => {
+        readCredential: (id, identity) => {
           if (
             identity &&
             (identity.principalId !== owner.userId || identity.tenantId !== owner.tenantId)
           )
-            throw new ServiceError("FORBIDDEN", "Personal MCP owner mismatch.", 403);
+            return Promise.reject(
+              new ServiceError("FORBIDDEN", "Personal MCP owner mismatch.", 403),
+            );
           const raw = id.startsWith(owner.prefix) ? id.slice(owner.prefix.length) : id;
           const token = state.tokens?.[raw];
           if (!token || state !== this.state)
-            throw new ServiceError(
-              "MCP_AUTH_REQUIRED",
-              "Personal MCP credential changed or missing.",
-              403,
+            return Promise.reject(
+              new ServiceError(
+                "MCP_AUTH_REQUIRED",
+                "Personal MCP credential changed or missing.",
+                403,
+              ),
             );
-          return token;
+          return Promise.resolve(token);
         },
       };
     }

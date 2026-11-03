@@ -82,8 +82,10 @@ class PersonalRepository implements McpConnectionRepository {
       db.release();
     }
   }
-  async auditProtectionRead(): Promise<void> {
-    throw new ServiceError("FORBIDDEN", "Personal MCP does not expose platform audit.", 403);
+  auditProtectionRead(): Promise<void> {
+    return Promise.reject(
+      new ServiceError("FORBIDDEN", "Personal MCP does not expose platform audit.", 403),
+    );
   }
 }
 

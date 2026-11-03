@@ -273,3 +273,15 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 ## 可选：平台独立账号登录（待用户验证，未部署）
 
 通过可选 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用。管理员创建平台账号，独立 Web 不再依赖 Product A 登录；旧业务嵌入身份保留，不自动合并历史账号。平台账号通过“我的 MCP 连接”逐个绑定业务身份后，才加载对应的已批准工具/Skills，见 [业务账号绑定](../docs/mcp-account-bindings.md)。检查、初始化及启用步骤见 [平台独立账号](../docs/platform-accounts.md)，不要在未验证时直接切换现有部署。
+
+## 可选 Python OCR 服务（ADR-090）
+
+编码已完成，平台 pnpm 门禁、真实双端和模型验收待用户统一执行。开启后支持中英文 PNG/JPG/JPEG、扫描 PDF 与混合 PDF；保留原附件鉴权和来源链路。首版空白或低质量页面使整份解析失败，详细限制见 [Python OCR 说明](../docs/python-document-parser.md)。
+
+用户执行 `pnpm pack:deploy` / `pnpm pack:local` 会将已批准的 Python 构建输入复制到 `out/document-parser`。不要直接运行 pack 脚本绕过用户 pnpm 执行要求。Compose OCR 覆盖文件构建该目录，运行时单独使用内部网络，不发布解析端口。
+
+在原私有环境文件或秘密管理系统设置 `DOCUMENT_PARSER_TOKEN`（至少 32 个可见 ASCII 字符），两端共用；不要提交实际值。原平台账号、模型和数据库密钥保持。
+
+Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参数；账号模式仍需原账号覆盖配置。直接 Compose 部署时，在原文件列表最后追加 `-f deploy/docker-compose.ocr.yml`，保留当前项目名、环境文件与其他覆盖文件。macOS 的 docker-compose.macos.json 也可叠加该文件。第一次启动前先完成用户门禁和打包；本轮没有部署。
+
+增加 `pnpm test:document-parser`：构建独立测试镜像，在无外网、无宿主端口、只读根文件系统的临时容器运行 Python 边界测试及真实 OCR 合成样本测试。若设置 `OCR_TEST_CHINESE_FONT` 为 Docker 可读取的本地中文字体文件，则包含中文真实识别；未设置会明确跳过中文项，不得宣称中文验收通过。字体不进入发行包。

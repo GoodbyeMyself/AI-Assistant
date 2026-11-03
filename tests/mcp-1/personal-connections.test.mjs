@@ -76,7 +76,8 @@ test("Mock: owner manages, tests and approves personal MCP; token never reaches 
     runtime.readCredential("p_alice_my-mcp", { principalId: bob.id, tenantId: bob.tenantId }),
     { code: "FORBIDDEN" },
   );
-  const { token, ...edit } = input(2);
+  const edit = input(2);
+  delete edit.token;
   const renamed = await service.save({ ...edit, name: "Renamed" }, alice, "my-mcp");
   assert.equal(renamed.connections[0].enabled, true);
   await assert.rejects(
@@ -175,7 +176,8 @@ test("Mock SQL: personal credentials persist encrypted, enforce revisions and re
     assert.equal((await second.forUser(alice)).list(alice).connections[0].tokenConfigured, true);
     const stale = await first.forUser(alice);
     const fresh = await second.forUser(alice);
-    const { token, ...edit } = input(1);
+    const edit = input(1);
+    delete edit.token;
     await fresh.save({ ...edit, name: "Changed" }, alice, "my-mcp");
     await assert.rejects(stale.save({ ...edit, name: "Stale" }, alice, "my-mcp"), {
       code: "MCP_CONFIGURATION_CONFLICT",

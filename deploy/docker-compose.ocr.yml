@@ -1,0 +1,33 @@
+# Optional overlay; invoke together with the normal deployment compose files.
+services:
+  agent-server:
+    networks: [default, document-processing]
+    environment:
+      DOCUMENT_PARSER_TOKEN: ${DOCUMENT_PARSER_TOKEN:?Set a dedicated random service token}
+    volumes:
+      - ./attachments.ocr.example.json:/opt/assistant/attachments.json:ro
+    depends_on:
+      document-parser:
+        condition: service_healthy
+  document-parser:
+    image: assistant-document-parser:${IMAGE_TAG:-local}
+    build:
+      context: ./out/document-parser
+    environment:
+      DOCUMENT_PARSER_TOKEN: ${DOCUMENT_PARSER_TOKEN:?Set a dedicated random service token}
+    networks:
+      - document-processing
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+
+networks:
+  document-processing:
+    internal: true

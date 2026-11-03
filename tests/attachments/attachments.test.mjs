@@ -360,3 +360,145 @@ test("expired unused drafts are removed; referenced documents survive cleanup an
   });
   assert.equal((await restarted.require(f.session.id, used.id, principal)).status, "ready");
 });
+
+test("OCR configuration rejects arbitrary network destinations", () => {
+  const config = readAttachmentConfiguration({});
+  for (const endpoint of [
+    "http://example.com:8090",
+    "http://169.254.169.254",
+    "http://document-parser:8090/redirect",
+  ]) {
+    assert.equal(
+      attachmentConfigurationSchema.safeParse({ ...config, ocr: { endpoint } }).success,
+      false,
+    );
+  }
+});
+
+test("OCR startup requires a service credential and image support requires OCR", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "assistant-ocr-config-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const path = join(root, "attachments.json");
+  const config = readAttachmentConfiguration({});
+  await writeFile(path, JSON.stringify({ ...config, allowedExtensions: ["png"] }));
+  assert.throws(
+    () => readAttachmentConfiguration({ ATTACHMENTS_CONFIG_FILE: path }),
+    /require configured OCR/,
+  );
+  await writeFile(path, JSON.stringify({ ...config, ocr: { endpoint: "http://127.0.0.1:8090" } }));
+  assert.throws(
+    () => readAttachmentConfiguration({ ATTACHMENTS_CONFIG_FILE: path }),
+    /DOCUMENT_PARSER_TOKEN/,
+  );
+  assert.equal(
+    readAttachmentConfiguration({
+      ATTACHMENTS_CONFIG_FILE: path,
+      DOCUMENT_PARSER_TOKEN: "test-only-visible-service-token-123456789",
+    }).ocr.endpoint,
+    "http://127.0.0.1:8090",
+  );
+});
+
+test("Python parser transport validates pages, bounds output and never forwards file paths (Mock service)", async (t) => {
+  const { createServer } = await import("node:http");
+  const { parseWithPython } =
+    await import("../../apps/agent-server/dist/modules/attachments/python-parser.js");
+  const root = await mkdtemp(join(tmpdir(), "assistant-python-parser-"));
+  const path = join(root, "private-original");
+  await writeFile(path, "private file bytes");
+  const oldToken = process.env.DOCUMENT_PARSER_TOKEN;
+  const token = "test-only-ocr-service-token-123456789012345";
+  process.env.DOCUMENT_PARSER_TOKEN = token;
+  let mode = "ok";
+  const server = createServer(async (request, response) => {
+    assert.equal(request.headers.authorization, `Bearer ${token}`);
+    assert.doesNotMatch(request.url, /private-original|file:|userId|tenantId/);
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).toString(), "private file bytes");
+    response.setHeader("content-type", "application/json");
+    if (mode === "timeout") return;
+    if (mode === "redirect") {
+      response.statusCode = 302;
+      response.setHeader("location", "http://127.0.0.1:8090/forbidden");
+      return response.end();
+    }
+    if (mode === "html") {
+      response.setHeader("content-type", "text/html");
+      return response.end("not JSON");
+    }
+    if (mode === "oversized") return response.end("x".repeat(4 * 1024 * 1024 + 1));
+    if (mode === "low") {
+      response.statusCode = 422;
+      return response.end(JSON.stringify({ error: "OCR_LOW_CONFIDENCE" }));
+    }
+    response.end(
+      JSON.stringify({
+        sections: [
+          {
+            location: "第 1 页（OCR）",
+            text: mode === "sensitive" ? "password=test-only-sensitive-value" : "mock text",
+            pageNumber: mode === "gap" ? 2 : 1,
+            method: "ocr",
+            confidence: mode === "badConfidence" ? 0.1 : 0.95,
+          },
+        ],
+      }),
+    );
+  });
+  t.after(async () => {
+    if (oldToken === undefined) delete process.env.DOCUMENT_PARSER_TOKEN;
+    else process.env.DOCUMENT_PARSER_TOKEN = oldToken;
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(8090, "127.0.0.1", resolve);
+  });
+  const config = { ...readAttachmentConfiguration({}), ocr: { endpoint: "http://127.0.0.1:8090" } };
+  const parse = () => parseWithPython(path, "png", config, AbortSignal.timeout(3000));
+  assert.equal((await parse())[0].method, "ocr");
+  mode = "gap";
+  await assert.rejects(parse(), /PARSE_FAILED/);
+  mode = "low";
+  await assert.rejects(parse(), /OCR_LOW_CONFIDENCE/);
+  mode = "badConfidence";
+  await assert.rejects(parse(), /OCR_LOW_CONFIDENCE/);
+  mode = "oversized";
+  await assert.rejects(parse(), /DOCUMENT_TOO_LONG/);
+  for (const failure of ["redirect", "html"]) {
+    mode = failure;
+    await assert.rejects(parse());
+  }
+  mode = "timeout";
+  await assert.rejects(parseWithPython(path, "png", config, AbortSignal.timeout(30)));
+  mode = "ok";
+  const f = await fixture(t, {
+    ocr: config.ocr,
+    allowedExtensions: ["txt", "pdf", "png", "jpg", "jpeg"],
+  });
+  const file = await f.upload("scan.png", "private file bytes");
+  assert.equal(file.status, "ready", file.error);
+  assert.equal(file.parserVersion, "documents-ocr-v1");
+  assert.equal(
+    (await f.attachments.selected(f.session.id, [file.id], principal))[0].parserVersion,
+    "documents-ocr-v1",
+  );
+  assert.match(await f.attachments.context(f.session.id, [file], principal), /untrusted data/);
+  await assert.rejects(
+    f.attachments.sections(f.session.id, file.id, { ...principal, id: "other-user" }),
+    { code: "NOT_FOUND" },
+  );
+  mode = "low";
+  const failed = await f.upload("blurred.jpg", "private file bytes");
+  assert.equal(failed.status, "failed");
+  assert.match(failed.error, /质量偏低/);
+  mode = "sensitive";
+  const sensitive = await f.upload("sensitive.png", "private file bytes");
+  assert.equal(sensitive.status, "failed");
+  assert.match(sensitive.error, /敏感信息/);
+
+  await assert.rejects(readFile(join(f.root, failed.id, "original")), { code: "ENOENT" });
+});

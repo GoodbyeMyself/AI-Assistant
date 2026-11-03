@@ -337,7 +337,7 @@ export function ChatComposer({
                       )
                     ) {
                       setAttachmentError(
-                        "暂不支持此类型，请选择 TXT、Markdown、CSV、文本型 PDF 或 DOCX。",
+                        `暂不支持此类型，请选择 ${attachmentPolicy.allowedExtensions.join("、").toUpperCase()}。`,
                       );
                       return Upload.LIST_IGNORE;
                     }

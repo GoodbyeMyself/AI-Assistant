@@ -7,6 +7,7 @@ try {
 } catch (error) {
   const known = [
     "DOCUMENT_TOO_LONG",
+    "OCR_NOT_CONFIGURED",
     "INVALID_FILE_TYPE",
     "INVALID_ARCHIVE",
     "NO_EXTRACTABLE_TEXT",

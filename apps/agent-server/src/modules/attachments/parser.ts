@@ -38,6 +38,8 @@ export async function parseDocument(input: ParseDocumentInput): Promise<Attachme
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
         const page = await document.getPage(pageNumber);
         const content = await page.getTextContent();
+        if (!content.items.some((item) => "str" in item && item.str.trim()))
+          throw new Error("OCR_NOT_CONFIGURED");
         append(
           `第 ${pageNumber} 页`,
           content.items

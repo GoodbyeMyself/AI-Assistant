@@ -16,6 +16,7 @@ import type { AgentStore } from "../session/persistence/agent-store.js";
 import { ServiceError, notFound } from "../../shared/errors.js";
 import type { AttachmentConfiguration } from "./config.js";
 import type { AttachmentRepository, AttachmentRecord } from "./repository.js";
+import { parseWithPython } from "./python-parser.js";
 
 const MB = 1024 * 1024;
 const safeErrors: Record<string, string> = {
@@ -23,7 +24,12 @@ const safeErrors: Record<string, string> = {
   DOCUMENT_TOO_LONG: "文档超过解析长度或页数上限，请拆分后上传。",
   INVALID_FILE_TYPE: "文件内容与支持的格式不符。",
   INVALID_ARCHIVE: "文档压缩结构不受支持或超过安全限制。",
-  NO_EXTRACTABLE_TEXT: "未提取到文字，暂不支持扫描文档或纯图片。",
+  OCR_UNAVAILABLE: "OCR 服务暂不可用或繁忙，请稍后重试；管理员可检查服务与认证配置。",
+  OCR_NOT_CONFIGURED: "OCR 服务未配置，无法识别图片或扫描页面。",
+  OCR_NO_TEXT: "存在未识别出文字的页面（可能为空白或模糊页），请检查并拆分后上传。",
+  OCR_LOW_CONFIDENCE: "部分页面识别质量偏低，请提供更清晰的文件。",
+  IMAGE_TOO_LARGE: "图片或渲染页面像素超过安全限制，请缩小后上传。",
+  NO_EXTRACTABLE_TEXT: "未提取到文字，请检查文档或配置 OCR 服务。",
   PARSE_FAILED: "文件解析失败，请检查文件是否损坏或加密。",
   PROCESSING_TIMEOUT: "文件处理超时，请拆分后重试。",
   SENSITIVE_INPUT_BLOCKED: "附件包含敏感信息，请处理后重新上传。",
@@ -33,6 +39,7 @@ export class AttachmentService {
   private readonly locks = new Map<string, Promise<unknown>>();
   private activeUploads = 0;
   private timer?: ReturnType<typeof setInterval>;
+  private readonly pythonRequests = new Set<AbortController>();
   private readonly workers = new Set<Worker>();
   private readonly cancelUploads = new Set<() => void>();
   private closed = false;
@@ -70,6 +77,7 @@ export class AttachmentService {
   async close() {
     this.closed = true;
     if (this.timer) clearInterval(this.timer);
+    this.pythonRequests.forEach((controller) => controller.abort());
     this.cancelUploads.forEach((cancel) => cancel());
     await Promise.all([...this.workers].map((worker) => worker.terminate()));
     await Promise.allSettled([...this.locks.values()]);
@@ -173,7 +181,10 @@ export class AttachmentService {
           name,
           size: 0,
           digest: "0".repeat(64),
-          parserVersion: "documents-v1",
+          parserVersion:
+            this.config.ocr && ["pdf", "png", "jpg", "jpeg"].includes(extension)
+              ? "documents-ocr-v1"
+              : "documents-v1",
           status: "processing",
           createdAt: new Date().toISOString(),
           sessionId,
@@ -274,6 +285,23 @@ export class AttachmentService {
   }
   private parse(path: string, extension: string): Promise<AttachmentSection[]> {
     if (this.closed) throw new ServiceError("UPLOAD_BUSY", "服务正在停止。", 503);
+    if (["png", "jpg", "jpeg"].includes(extension) || (extension === "pdf" && this.config.ocr)) {
+      const controller = new AbortController();
+      this.pythonRequests.add(controller);
+      const timer = setTimeout(
+        () => controller.abort(),
+        this.config.processingTimeoutSeconds * 1000,
+      );
+      return parseWithPython(path, extension, this.config, controller.signal)
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) throw new Error("PROCESSING_TIMEOUT");
+          throw error;
+        })
+        .finally(() => {
+          clearTimeout(timer);
+          this.pythonRequests.delete(controller);
+        });
+    }
     return new Promise((resolveResult, reject) => {
       // TS development uses the same loader; production loads the compiled JS worker.
       const worker = new Worker(

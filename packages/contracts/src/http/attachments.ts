@@ -4,7 +4,9 @@ export const attachmentPolicySchema = z.object({
   maxFiles: z.number().int().min(1).max(20),
   maxFileSizeMB: z.number().positive().max(50),
   maxTotalSizeMB: z.number().positive().max(100),
-  allowedExtensions: z.array(z.enum(["txt", "md", "csv", "pdf", "docx"])).min(1),
+  allowedExtensions: z
+    .array(z.enum(["txt", "md", "csv", "pdf", "docx", "png", "jpg", "jpeg"]))
+    .min(1),
 });
 export type AttachmentPolicy = z.infer<typeof attachmentPolicySchema>;
 
@@ -13,7 +15,7 @@ export const attachmentSummarySchema = z.object({
   name: z.string().min(1).max(200),
   size: z.number().int().nonnegative(),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
-  parserVersion: z.literal("documents-v1"),
+  parserVersion: z.enum(["documents-v1", "documents-ocr-v1"]),
 });
 export type AttachmentSummary = z.infer<typeof attachmentSummarySchema>;
 export const attachmentDtoSchema = attachmentSummarySchema.extend({
@@ -24,5 +26,8 @@ export const attachmentDtoSchema = attachmentSummarySchema.extend({
 export type AttachmentDto = z.infer<typeof attachmentDtoSchema>;
 export interface AttachmentSection {
   location: string;
+  pageNumber?: number;
+  method?: "text" | "ocr";
+  confidence?: number;
   text: string;
 }

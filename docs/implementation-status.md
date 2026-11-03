@@ -1,8 +1,32 @@
 # 实施状态
 
+## 2026-11-03：OCR 编码阶段与统一自动化门禁完成（用户确认，未部署）
+
+用户确认 pnpm typecheck、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:document-parser、pnpm test:attachments:postgres、pnpm test 全部通过；按用户真实执行反馈记录，Codex 未自行运行 pnpm。未收到本轮详细测试计数或跳过明细，不推断中文字体项或其他条件用例全部实际执行。开发与自动化门禁通过，发行打包、正式部署、真实业务样本、双端和模型问答验收仍待完成。
+
+## 运行追踪 Mock 身份契约修复（2026-11-03，待用户复验）
+
+用户原始堆栈确认测试主体缺少 VerifiedPrincipal 必填 authorizationRef，导致 isPlatformAccount 调用 startsWith 抛 TypeError，尚未进入模型执行。已为 tests/run-traces 中用户与管理员分别补显式 test-auth 引用，审计主体继承管理员测试引用。仅修正 tests 的显式注入身份，不添加生产 Mock 回退、不放宽身份或业务权限；保持 completed 和实际模型/工具调用断言。未执行 pnpm，待用户重跑专项。
+
+## 运行追踪专项诊断补记（2026-11-03，待用户复验）
+
+用户输出 43 项中 35 通过、1 失败、7 跳过；Deep Agents Mock 集成 Run 提前失败，目前日志只展示状态断言，尚不能确定运行失败原因。已补断言诊断，输出平台安全 errorCode 和 run.failed 事件；用户复验仍只得到通用 AGENT_EXECUTION_FAILED，进一步在该 Mock 测试内包装 agentForRun/stream，捕获原始异常堆栈与 cause（不修改生产 Runner、HTTP 或 SSE）；同时修正后续与 ADR-080 冲突的旧断言，验证本人可读元数据、仍不可读原始输入正文。未改运行实现或放宽权限，未执行 pnpm，待用户重跑专项提供具体失败码。
+
+## 2026-11-03：Python OCR 附件接入（ADR-090，待用户门禁/未部署）
+
+新增内部 Python PDFium/Tesseract 服务与可选 Compose 覆盖配置，TS 附件模块发送受控原始字节；PDF/PNG/JPG/JPEG 保留页级来源与 OCR 标记，历史 documents-v1 兼容。复用原附件鉴权、敏感检查、Run 版本及摘要；空白/未识别/低置信度页整份失败，不伪造完整解析。不开启 OCR 保留原类型白名单。编码补齐发行包白名单复制、可选内部网络/启动器、连接/子进程/输出限制、透明图片白底、断连终止进程组、上传总时限与失败清理；真实执行 1 项发行输入测试、12 项 Python 边界/引擎测试及 7 项容器真实合成样本 OCR（含中英文）均通过。详细边界见 docs/python-document-parser.md；TS pnpm 门禁、业务样本、双端/模型与部署待用户统一验证。无业务权限、Context/Evidence 授权或 Agent Loop 改动。
+
+用户门禁补记：首次 pnpm typecheck 在 Python 解析结果的可选 confidence 类型处失败（TS2322）；已改为返回时省略未定义字段，保持严格可选属性与现有契约。待用户重跑，未宣称构建或类型检查通过。
+
+用户门禁补记：后续构建在 PlatformExtensionsPage 调用 ResourcePanel 时缺少必填 title（TS2741）；已补充“已批准的平台扩展”，同时用于卡片标题、刷新按钮和加载提示。未改变管理员鉴权；待用户重跑 typecheck。
+
+用户 lint 补记：收到 7 项错误，已增加 Python 响应分块 Uint8Array 运行时校验；个人 MCP 凭证/审计拒绝改为显式 Promise，保留异步拒绝语义；登录跳转显式忽略返回 Promise；测试改为删除更新参数中的 token，消除未使用变量。权限判断不变，未运行 pnpm，待用户复验。
+
 ## 2026-11-03：平台管理员脱敏审计不依赖个人业务绑定（ADR-089，待验证）
 
 脱敏审计在 platform:admin 校验后直接使用可信管理员主体签发既有独立审计凭证，不再调用个人 MCP 绑定身份解析。保留独立密钥、批准的审计目标、短时签名/请求摘要、防重放、来源租户校验和双方访问审计；只读取当前租户安全摘要，不开放业务数据接口。未执行 pnpm、真实 MCP 查询或部署，需验证平台与来源租户配置一致。
+
+用户测试补记：MCP 专项用户输出为 50 通过/1 失败，失败断言仍要求平台账号管理员具备个人业务绑定，与 ADR-089 冲突。已更新测试：无绑定管理员可读、普通用户仍拒绝、签名主体保留真实平台管理员，并检查 audience/issuer/30 秒有效期及独立 nonce；显式令业务身份解析器失败以验证不依赖绑定。实现权限未修改，专项待用户重跑，不能据此宣称全量通过。
 
 ## 2026-11-03：管理员 Token 页统计范围对齐（ADR-088，待验证）
 

@@ -16,6 +16,7 @@
 | extensions | 受治理的具体平台扩展，不放产品业务能力 |
 | tests | 跨包集成、安全与回归验证 |
 | deploy | 部署配置及打包工具；out 为发行产物 |
+| services/document-parser | 独立 Python 通用附件 PDF/OCR 服务，不放业务工具或 Agent Loop |
 
 ## Packages
 

@@ -1,7 +1,8 @@
 # Platform Docker lifecycle only. External business/MCP repositories are never inspected or started.
 [CmdletBinding()]
 param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status',
-      [ValidateSet('agents')][string]$Group = 'agents')
+      [ValidateSet('agents')][string]$Group = 'agents',
+      [switch]$Ocr)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 function Invoke-CheckedDocker([string[]]$Arguments) {
@@ -21,6 +22,8 @@ if ($Action -eq 'start') {
 $arguments = @('compose', '--project-name', 'assistant-agents', '--env-file', (Join-Path $PSScriptRoot '.env.local'))
 if (Test-Path -LiteralPath (Join-Path $root '.env')) { $arguments += @('--env-file', (Join-Path $root '.env')) }
 $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.postgres.yml'), '-f', (Join-Path $PSScriptRoot 'docker-compose.yml'), '-f', (Join-Path $PSScriptRoot 'docker-compose.local.yml'))
+# Use the same switch for start/status/logs/stop so the optional service stays in scope.
+if ($Ocr) { $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.ocr.yml')) }
 switch ($Action) {
     'start' { $arguments += @('up', '-d', '--build', '--wait', '--wait-timeout', '300') }
     'stop' { $arguments += @('stop') }
