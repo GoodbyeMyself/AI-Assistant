@@ -1,5 +1,7 @@
 # Business MCP Development Root
 
+开发部署约定（2026-11-03）：按用户要求，主仓、Demo、MCP 均直接部署，不自动创建数据、配置或镜像备份；现有备份不动。完整约束见 [AGENTS.md](./AGENTS.md) 和 [部署说明](./deploy/README.md)。
+
 本目录用于开发多个彼此独立的业务系统 MCP。架构原则是：**一个业务系统，一个完整 MCP**。
 
 当前仅维护 Product A MCP；未来其他系统按需新增独立项目，不通过共享 Domain、标准 Capability 或 Adapter 层归一化。
