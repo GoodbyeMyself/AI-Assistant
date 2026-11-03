@@ -1,3 +1,4 @@
+import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -308,7 +309,11 @@ test("approved platform profile succeeds without pretending to be business Evide
       });
     }
   }
-  const app = await createAgentApplication({ model: new ProfileModel({}), tools: runtime.tools });
+  const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
+    model: new ProfileModel({}),
+    tools: runtime.tools,
+  });
   const principal = {
     id: "viewer",
     tenantId: "tenant",

@@ -113,12 +113,14 @@ export class TraceRepository {
     tenant: string,
     cursor: [string, string] | undefined,
     sessionId?: string,
+    ownerId?: string,
   ): Promise<TraceRoot[]> {
     if (!this.pool)
       return [...this.roots.values()]
         .filter(
           ({ run }) =>
             run.tenantId === tenant &&
+            (ownerId === undefined || run.ownerId === ownerId) &&
             (!sessionId || run.sessionId === sessionId) &&
             (!cursor ||
               run.createdAt < cursor[0] ||
@@ -130,11 +132,13 @@ export class TraceRepository {
         )
         .slice(0, 11);
     const result = await this.pool.query<{ record: TraceRoot }>(
-      `SELECT t.record FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id
-       JOIN assistant.sessions s ON s.id=r.session_id WHERE t.tenant_id=$1 AND s.record->>'status'<>'deleted'
+      `SELECT t.record FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
+       JOIN assistant.sessions s ON s.id=r.session_id AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
+       WHERE t.tenant_id=$1 AND ($5::text IS NULL OR s.record->>'status'<>'deleted')
        AND ($2::text IS NULL OR (t.created_at,t.run_id)<($2,$3::uuid))
-       AND ($4::uuid IS NULL OR r.session_id=$4) ORDER BY t.created_at DESC,t.run_id DESC LIMIT 11`,
-      [tenant, cursor?.[0] ?? null, cursor?.[1] ?? null, sessionId ?? null],
+       AND ($4::uuid IS NULL OR r.session_id=$4) AND ($5::text IS NULL OR r.owner_id=$5)
+       ORDER BY t.created_at DESC,t.run_id DESC LIMIT 11`,
+      [tenant, cursor?.[0] ?? null, cursor?.[1] ?? null, sessionId ?? null, ownerId ?? null],
     );
     return result.rows.map((row) => row.record);
   }

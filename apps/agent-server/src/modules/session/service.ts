@@ -11,6 +11,7 @@ import {
 } from "@assistant/contracts";
 
 import type { ModelService } from "../model/model-service.js";
+import type { ScopedModelService } from "../model/scoped-model-service.js";
 import type { ContextService } from "../context/context-service.js";
 import { ServiceError } from "../../shared/errors.js";
 import type { AgentRunner } from "./execution/runner.js";
@@ -46,14 +47,16 @@ export class AgentService {
   admission:
     | ((
         principal: VerifiedPrincipal,
+        modelVersion?: string,
       ) => Promise<{ release: () => void; started: (runId: string) => void }>)
     | undefined;
   private async admitted<T extends { run: { id: string }; created: boolean }>(
     principal: VerifiedPrincipal,
     create: () => T | Promise<T>,
     start: (result: T) => void,
+    modelVersion?: string,
   ): Promise<T> {
-    const admission = await this.admission?.(principal);
+    const admission = await this.admission?.(principal, modelVersion);
     let running = false;
     try {
       const result = await create();
@@ -86,7 +89,7 @@ export class AgentService {
       query: McpEvidenceQuery,
       principal: VerifiedPrincipal,
     ) => Promise<Record<string, unknown>>,
-    readonly models?: ModelService,
+    readonly models?: ModelService | ScopedModelService,
     readonly attachments?: AttachmentService,
   ) {}
 
@@ -141,19 +144,21 @@ export class AgentService {
     return snapshot;
   }
 
-  createSession(body: unknown, principal: VerifiedPrincipal) {
+  async createSession(body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(createSessionRequestSchema, body);
     if (input.title !== undefined) requireSafeInput(input.title);
+    await this.models?.prepare(principal);
     const modelId =
       input.modelId ?? this.models?.list(principal).items.find((m) => m.isDefault)?.id;
-    if (modelId) this.models?.select(modelId);
+    if (modelId) this.models?.select(modelId, principal);
     return this.store.createSession(principal, input.mode, input.title, modelId);
   }
 
-  patchSession(id: string, body: unknown, principal: VerifiedPrincipal) {
+  async patchSession(id: string, body: unknown, principal: VerifiedPrincipal) {
     const input = parseOrThrow(patchSessionRequestSchema, body);
     if (input.title !== undefined) requireSafeInput(input.title);
-    if (input.modelId) this.models?.select(input.modelId);
+    await this.models?.prepare(principal);
+    if (input.modelId) this.models?.select(input.modelId, principal);
     return this.store.patchSession(id, principal, {
       ...(input.modelId === undefined ? {} : { modelId: input.modelId }),
       ...(input.title === undefined ? {} : { title: input.title }),
@@ -167,10 +172,11 @@ export class AgentService {
       throw new ServiceError("ATTACHMENTS_UNAVAILABLE", "附件服务不可用。", 503);
     const create = async () => {
       const session = await this.store.requireSession(sessionId, principal);
+      await this.models?.prepare(principal);
       requireSafeInput(input.message);
       const binding = this.models
         ? {
-            modelConfigVersion: this.models.version(session.modelId),
+            modelConfigVersion: this.models.version(session.modelId, principal),
             expectedModelId: session.modelId ?? "",
           }
         : {};
@@ -192,6 +198,7 @@ export class AgentService {
           return created;
         },
         (result) => this.runner.start(result.run, principal),
+        binding.modelConfigVersion,
       );
       // Idempotency keys cannot silently change the referenced documents or question.
       if (
@@ -210,7 +217,8 @@ export class AgentService {
     const previous = await this.store.requireRun(runId, principal);
     if (input.status === "resolved" && "form" in input.payload)
       requireSafeInput(input.payload.form.action.context.values);
-    this.models?.modelForVersion(previous.modelConfigVersion);
+    await this.models?.prepare(principal);
+    this.models?.modelForVersion(previous.modelConfigVersion, principal);
     const result = await this.admitted(
       principal,
       () =>
@@ -220,6 +228,7 @@ export class AgentService {
           response: input,
         }),
       (result) => this.runner.resume(result.run, principal, input),
+      previous.modelConfigVersion,
     );
     return result.run;
   }

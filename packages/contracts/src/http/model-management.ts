@@ -1,4 +1,5 @@
 export interface ModelDto {
+  scope?: "platform" | "personal";
   id: string;
   name: string;
   provider: "deepseek" | "qwen";

@@ -347,8 +347,6 @@ export class PostgresAgentStore implements AgentStore {
   }
 
   async getRunTraceSummary(id: string, principal: VerifiedPrincipal) {
-    if (!principal.permissionScopes.includes("platform:admin"))
-      throw new ServiceError("FORBIDDEN", "Trace metadata permission required.", 403);
     const result = await this.pool.query<{
       run: Parameters<typeof traceSummary>[0];
       title: string;
@@ -362,8 +360,8 @@ export class PostgresAgentStore implements AgentStore {
        )) AS run, s.record->>'title' AS title, s.record->>'status' AS session_status
        FROM assistant.runs r JOIN assistant.sessions s ON s.id=r.session_id
          AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
-       WHERE r.id=$1 AND r.tenant_id=$2`,
-      [id, principal.tenantId],
+       WHERE r.id=$1 AND r.tenant_id=$2 AND ($3::boolean OR (r.owner_id=$4 AND s.record->>'status'<>'deleted'))`,
+      [id, principal.tenantId, principal.permissionScopes.includes("platform:admin"), principal.id],
     );
     const row = result.rows[0];
     if (!row) throw notFound();

@@ -122,7 +122,12 @@ function tokenFor(
   return `${header}.${payload}.${signature}`;
 }
 
-export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDeploymentConfig>>;
+export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDeploymentConfig>> & {
+  readCredential?: (
+    serverId: string,
+    identity?: { principalId: string; tenantId: string },
+  ) => Promise<string>;
+};
 export type HttpMcpServer = HttpMcpConfiguration["servers"][number];
 
 /** Discovery only: never invokes a business tool or exposes credential values. */
@@ -143,7 +148,10 @@ async function withDiscoveryConnection<T>(
     : server.authentication === "none"
       ? undefined
       : server.authentication === "bearer"
-        ? () => environmentToken(server.bearerTokenEnv!)
+        ? () =>
+            config.readCredential
+              ? config.readCredential(server.serverId)
+              : environmentToken(server.bearerTokenEnv!)
         : () =>
             Promise.resolve(
               tokenFor(config.secret, server.serverId, "platform-discovery", "platform", true),
@@ -183,7 +191,7 @@ export async function discoverHttpMcpSkills(config: HttpMcpConfiguration) {
 
 /** Each invocation owns an authenticated connection; credentials never cross principals. */
 export async function connectApprovedHttpMcps(
-  config: NonNullable<ReturnType<typeof readHttpMcpDeploymentConfig>>,
+  config: HttpMcpConfiguration,
   credentialFor?: (context: {
     principalId: string;
     tenantId: string;
@@ -223,7 +231,10 @@ export async function connectApprovedHttpMcps(
       server.authentication === "none"
         ? undefined
         : server.authentication === "bearer"
-          ? () => environmentToken(server.bearerTokenEnv!)
+          ? () =>
+              config.readCredential
+                ? config.readCredential(server.serverId, identity)
+                : environmentToken(server.bearerTokenEnv!)
           : server.authentication === "current-user"
             ? () => credentialFor!({ ...identity, serverId: server.serverId })
             : () =>
@@ -256,7 +267,10 @@ export async function connectApprovedHttpMcps(
         : server.authentication === "none"
           ? undefined
           : server.authentication === "bearer"
-            ? () => environmentToken(server.bearerTokenEnv!)
+            ? () =>
+                config.readCredential
+                  ? config.readCredential(server.serverId)
+                  : environmentToken(server.bearerTokenEnv!)
             : () =>
                 Promise.resolve(
                   tokenFor(config.secret, server.serverId, "platform-discovery", "platform", true),

@@ -51,7 +51,9 @@ export class ModelService {
   private state!: ModelState;
   outputTokenLimit: (() => number) | undefined;
   acquireTest: ((principal: VerifiedPrincipal) => Promise<() => void>) | undefined;
-  usageForTest?: (model: ModelDto, principal: VerifiedPrincipal) => UsageCollector;
+  usageForTest:
+    | ((model: ModelDto, principal: VerifiedPrincipal) => UsageCollector)
+    | undefined;
   isInUse: (id: string) => boolean | Promise<boolean> = () => false;
   private readonly key: Buffer;
   private readonly testing = new Set<string>();
@@ -85,6 +87,7 @@ export class ModelService {
       )
         throw new Error("Tool calling unavailable");
     },
+    private readonly owner?: { tenantId: string; userId: string },
   ) {
     const value = environment["MODEL_ENCRYPTION_KEY"] ?? "";
     if (!/^[a-fA-F0-9]{64}$/.test(value))
@@ -93,10 +96,32 @@ export class ModelService {
       );
     this.key = Buffer.from(value, "hex");
   }
+  private authorize(principal?: VerifiedPrincipal, management = false) {
+    if (this.owner) {
+      if (
+        !principal ||
+        principal.tenantId !== this.owner.tenantId ||
+        principal.id !== this.owner.userId
+      )
+        throw new ServiceError("FORBIDDEN", "只能访问本人的个人模型。", 403);
+    } else if (management) {
+      if (!principal) throw new ServiceError("FORBIDDEN", "需要已认证的平台管理员。", 403);
+      admin(principal);
+    }
+  }
+  prepare(principal: VerifiedPrincipal): Promise<void> {
+    this.authorize(principal);
+    return Promise.resolve();
+  }
+  private credentialScope(id: string) {
+    return this.owner
+      ? JSON.stringify(["personal-model", this.owner.tenantId, this.owner.userId, id])
+      : id;
+  }
   private encrypt(id: string, value: string): string {
     const iv = randomBytes(12),
       cipher = createCipheriv("aes-256-gcm", this.key, iv);
-    cipher.setAAD(Buffer.from(id));
+    cipher.setAAD(Buffer.from(this.credentialScope(id)));
     const data = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
     return [iv, cipher.getAuthTag(), data].map((v) => v.toString("base64")).join(".");
   }
@@ -105,7 +130,7 @@ export class ModelService {
       const [iv, tag, data] = record.encryptedKey.split(".").map((v) => Buffer.from(v, "base64"));
       if (!iv || !tag || !data) throw new Error("Invalid encrypted key");
       const decipher = createDecipheriv("aes-256-gcm", this.key, iv);
-      decipher.setAAD(Buffer.from(record.id));
+      decipher.setAAD(Buffer.from(this.credentialScope(record.id)));
       decipher.setAuthTag(tag);
       return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
     } catch {
@@ -118,7 +143,7 @@ export class ModelService {
   }
   async initialize(): Promise<void> {
     this.state = await this.repository.initialize(() => {
-      const apiKey = this.environment["DEEPSEEK_API_KEY"]?.trim();
+      const apiKey = this.owner ? undefined : this.environment["DEEPSEEK_API_KEY"]?.trim();
       if (!apiKey) return { revision: 0, items: [] };
       const base = this.environment["DEEPSEEK_BASE_URL"]?.replace(/\/$/, "");
       if (base && !["https://api.deepseek.com", "https://api.deepseek.com/v1"].includes(base))
@@ -146,13 +171,14 @@ export class ModelService {
     for (const item of this.state.items) this.decrypt(item);
   }
   list(principal: VerifiedPrincipal, management = false): ModelConfigurationDto {
-    if (management) admin(principal);
+    this.authorize(principal, management);
     return {
       revision: this.state.revision,
       items: this.state.items.filter((m) => management || m.enabled).map(safe),
     };
   }
-  select(id?: string): ModelRecord {
+  select(id?: string, principal?: VerifiedPrincipal): ModelRecord {
+    this.authorize(principal);
     const record = id
       ? this.state.items.find((m) => m.id === id)
       : this.state.items.find((m) => m.isDefault && m.enabled);
@@ -164,16 +190,18 @@ export class ModelService {
       );
     return record;
   }
-  version(id?: string): string {
-    const m = this.select(id);
+  version(id?: string, principal?: VerifiedPrincipal): string {
+    const m = this.select(id, principal);
     return `${m.id}@${m.version}`;
   }
-  describeVersion(version: string): ModelDto {
+  describeVersion(version: string, principal?: VerifiedPrincipal): ModelDto {
+    this.authorize(principal);
     const record = this.state.items.find((m) => m.id + "@" + m.version === version);
     if (!record) throw new ServiceError("MODEL_CONFIGURATION_CHANGED", "模型配置版本已变化。", 409);
     return safe(record);
   }
-  modelForVersion(version: string): ChatOpenAI {
+  modelForVersion(version: string, principal?: VerifiedPrincipal): ChatOpenAI {
+    this.authorize(principal);
     const record = this.state.items.find((m) => `${m.id}@${m.version}` === version);
     if (!record?.enabled)
       throw new ServiceError(
@@ -212,10 +240,11 @@ export class ModelService {
     principal: VerifiedPrincipal,
     editId?: string,
   ): Promise<ModelConfigurationDto> {
-    admin(principal);
+    this.authorize(principal, true);
     const parsed = schema.safeParse(body);
     if (!parsed.success) throw invalid("请检查模型名称、密钥和调用参数。");
     const { revision, apiKey, ...input } = parsed.data;
+    if (this.owner && input.id.length > 37) throw invalid("个人模型标识最多 37 个字符。");
     if (revision !== this.state.revision) throw modelConflict();
     const old = this.state.items.find((m) => m.id === input.id);
     if (old && (await this.isInUse(input.id)))
@@ -254,17 +283,17 @@ export class ModelService {
     body: unknown,
     principal: VerifiedPrincipal,
   ): Promise<{ ok: boolean; message: string }> {
-    admin(principal);
+    this.authorize(principal, true);
     const parsed = z.object({ revision: z.number().int().nonnegative() }).strict().safeParse(body);
     if (!parsed.success) throw invalid("测试参数无效。");
     if (parsed.data.revision !== this.state.revision) throw modelConflict();
     const record = this.state.items.find((m) => m.id === id);
     if (!record) throw invalid("模型不存在。");
-    if (this.testing.has(id) || Date.now() - (this.testedAt.get(id) ?? 0) < 3000)
+    if (!this.owner && (this.testing.has(id) || Date.now() - (this.testedAt.get(id) ?? 0) < 3000))
       throw new ServiceError("RATE_LIMITED", "请稍后再测试。", 429);
     const release = await this.acquireTest?.(principal);
     // Admission is asynchronous; another administrator may have started this probe meanwhile.
-    if (this.testing.has(id) || Date.now() - (this.testedAt.get(id) ?? 0) < 3000) {
+    if (!this.owner && (this.testing.has(id) || Date.now() - (this.testedAt.get(id) ?? 0) < 3000)) {
       release?.();
       throw new ServiceError("RATE_LIMITED", "请稍后再测试。", 429);
     }

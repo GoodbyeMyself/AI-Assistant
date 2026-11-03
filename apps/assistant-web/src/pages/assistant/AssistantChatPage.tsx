@@ -3,14 +3,13 @@ import { ChatWorkspace } from "@assistant/assistant-ui";
 import { useMemo } from "react";
 
 import { assistantAppName } from "../../config/brand.js";
-import type { Profile } from "../../config/identity.js";
 
 export function AssistantChatPage({
   transport,
   profileKey,
 }: {
   transport: AssistantApiTransport;
-  profileKey: Profile;
+  profileKey: string;
 }) {
   const chatTransport = useMemo(() => new AgUiChatAgentPort(transport), [transport]);
   return (

@@ -6,6 +6,7 @@ import {
   BarChartOutlined,
   HomeOutlined,
   MessageOutlined,
+  NodeIndexOutlined,
   SecurityScanOutlined,
   SettingOutlined,
   PieChartOutlined,
@@ -67,10 +68,32 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
       name: "审计中心",
       icon: <AuditOutlined />,
       children: [
-        { path: "/run-traces", name: "运行追踪", icon: <ApiOutlined /> },
+        { path: "/run-traces", name: "运行追踪", icon: <NodeIndexOutlined /> },
         { path: "/protection-audit", name: "脱敏审计", icon: <SecurityScanOutlined /> },
         { path: "/trace-operations", name: "审计运维", icon: <SettingOutlined /> },
       ],
     },
   ],
 };
+
+export function visibleNavigation(isAdmin: boolean, platformAccount: boolean): SidebarItem[] {
+  if (isAdmin) return shellRoute.routes;
+  return shellRoute.routes.flatMap<SidebarItem>((item) => {
+    if (["/platform-extensions", "/security"].includes(item.path)) return [];
+    if (item.path === "/audit")
+      return [{ path: "/run-traces", name: "运行追踪", icon: <NodeIndexOutlined /> }];
+    if (item.path === "/mcp")
+      return platformAccount ? [{ ...item, path: "/my-connections", name: "我的 MCP 连接" }] : [];
+    return [item];
+  });
+}
+
+export const ADMIN_PAGE_PATHS = new Set([
+  "/accounts",
+  "/platform-extensions",
+  "/security",
+  "/security/overview",
+  "/security/rules",
+  "/protection-audit",
+  "/trace-operations",
+]);

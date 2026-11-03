@@ -42,6 +42,7 @@ const payloadSchema = z
     subjectId: z.string().min(1).max(200),
     tenantId: z.string().min(1).max(100),
     displayName: z.string().min(1).max(200),
+    source: z.literal("host").optional(),
   })
   .strict();
 const inputSchema = z.discriminatedUnion("mode", [
@@ -73,6 +74,7 @@ export class McpAccountBindings {
   private readonly browserOrigins: string[];
   private readonly configuring = new Set<string>();
   private readonly legacyTarget?: { serverId: string; fingerprint: string };
+  private fallbackServerId?: string;
   constructor(
     private readonly pool: Pool,
     private readonly cipher: McpCredentialCipher,
@@ -91,6 +93,7 @@ export class McpAccountBindings {
     },
     private readonly legacyProfile?: HttpProfileIdentityProvider["config"],
   ) {
+    this.configuredTenantId = config.tenantId;
     this.browserOrigins = config.browserOrigins;
     for (const origin of config.mcpIdentityOrigins) this.allowedLocalOrigins.add(origin);
     const legacyTargets = targets().filter(
@@ -106,6 +109,17 @@ export class McpAccountBindings {
         this.allowedLocalOrigins.add(provider.identity.allowedOrigin);
     if (legacyProfile?.localHttp) this.allowedLocalOrigins.add(legacyProfile.allowedOrigin);
     for (const provider of config.mcpAccounts) this.setProvider(provider);
+    // Preserve the existing single-target legacy approval, pinned to its exact connection.
+    if (this.legacyTarget && legacyProfile && !this.providers.has(this.legacyTarget.serverId)) {
+      this.fallbackServerId = this.legacyTarget.serverId;
+      this.setProvider(
+        {
+          serverId: this.legacyTarget.serverId,
+          ...providerSchema.parse({ identity: legacyProfile, bindingHours: 8 }),
+        },
+        this.legacyTarget.fingerprint,
+      );
+    }
   }
   private provider(target: Target) {
     const value = this.providers.get(target.server.serverId);
@@ -113,6 +127,117 @@ export class McpAccountBindings {
       ? value
       : undefined;
   }
+  private sameHostProvider(provider: Provider) {
+    if (!this.legacyProfile) return false;
+    const normalize = (identity: Provider["identity"]) =>
+      httpProfileConfigSchema.parse({ ...identity, browserOrigins: [] });
+    return hash(normalize(provider.identity)) === hash(normalize(this.legacyProfile));
+  }
+
+  /** Only the server composition can supply this verified host actor and its original credential. */
+  async prepareHostGrants(business: VerifiedPrincipal, readCredential: () => Promise<string>) {
+    const candidates = this.targets().filter((target) => {
+      const provider = this.provider(target);
+      return (
+        target.server.enabled &&
+        target.server.authentication === "current-user" &&
+        provider &&
+        this.sameHostProvider(provider.config)
+      );
+    });
+    const grants: {
+      target: Target;
+      fingerprint: string;
+      hours: number;
+      payload: z.infer<typeof payloadSchema>;
+    }[] = [];
+    if (candidates.length) {
+      const token = await readCredential();
+      for (const target of candidates) {
+        const provider = this.provider(target)!;
+        const verified = await provider.identity.authenticate(`Bearer ${token}`);
+        if (verified.id !== business.id || verified.tenantId !== business.tenantId)
+          throw required();
+        grants.push({
+          target,
+          fingerprint: this.fingerprint(target),
+          hours: provider.config.bindingHours,
+          payload: payloadSchema.parse({
+            token,
+            subjectId: business.id,
+            tenantId: business.tenantId,
+            displayName: verified.displayName,
+            source: "host",
+          }),
+        });
+      }
+    }
+    return async (client: PoolClient, accountId: string) => {
+      // The caller holds the account lock; revoke/disconnect uses the same per-target epoch lock.
+      for (const grant of grants) {
+        const currentTarget = this.target(grant.target.server.serverId);
+        if (!currentTarget.server.enabled || this.fingerprint(currentTarget) !== grant.fingerprint)
+          throw required();
+        const row = {
+          tenant_id: this.configuredTenantId,
+          user_id: accountId,
+          server_id: grant.target.server.serverId,
+          id: randomUUID(),
+          fingerprint: grant.fingerprint,
+        };
+        await client.query(
+          "INSERT INTO assistant.mcp_binding_epochs(tenant_id,user_id,server_id,version) VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,user_id,server_id) DO UPDATE SET version=EXCLUDED.version",
+          [row.tenant_id, row.user_id, row.server_id, randomUUID()],
+        );
+        const existing = (
+          await client.query<BindingRow>(
+            "SELECT * FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3 FOR UPDATE",
+            [row.tenant_id, row.user_id, row.server_id],
+          )
+        ).rows[0];
+        // An explicit manual account choice must never be silently overwritten by host login.
+        if (existing && this.read(existing).source !== "host") continue;
+        await client.query(
+          "INSERT INTO assistant.mcp_user_bindings(tenant_id,user_id,server_id,id,fingerprint,credential,expires_at,status) VALUES($1,$2,$3,$4,$5,$6,NOW()+$7*INTERVAL '1 hour','bound') ON CONFLICT(tenant_id,user_id,server_id) DO UPDATE SET id=EXCLUDED.id,fingerprint=EXCLUDED.fingerprint,credential=EXCLUDED.credential,expires_at=EXCLUDED.expires_at,status='bound'",
+          [
+            row.tenant_id,
+            row.user_id,
+            row.server_id,
+            row.id,
+            row.fingerprint,
+            this.cipher.encrypt(bindingScope(row), JSON.stringify(grant.payload)),
+            grant.hours,
+          ],
+        );
+        await client.query(
+          "INSERT INTO assistant.mcp_binding_audit(id,tenant_id,user_id,server_id,action) VALUES($1,$2,$3,$4,'host-bind')",
+          [randomUUID(), row.tenant_id, row.user_id, row.server_id],
+        );
+      }
+    };
+  }
+  async revokeHostGrants(client: PoolClient, accountId: string) {
+    const rows = await client.query<BindingRow>(
+      "SELECT * FROM assistant.mcp_user_bindings WHERE user_id=$1",
+      [accountId],
+    );
+    for (const row of rows.rows) {
+      if (this.read(row).source !== "host") continue;
+      await client.query(
+        "INSERT INTO assistant.mcp_binding_epochs(tenant_id,user_id,server_id,version) VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,user_id,server_id) DO UPDATE SET version=EXCLUDED.version",
+        [row.tenant_id, row.user_id, row.server_id, randomUUID()],
+      );
+      await client.query(
+        "DELETE FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3 AND id=$4",
+        [row.tenant_id, row.user_id, row.server_id, row.id],
+      );
+      await client.query(
+        "INSERT INTO assistant.mcp_binding_audit(id,tenant_id,user_id,server_id,action) VALUES($1,$2,$3,$4,'host-unlink')",
+        [randomUUID(), row.tenant_id, row.user_id, row.server_id],
+      );
+    }
+  }
+  private readonly configuredTenantId: string;
   private setProvider(config: Provider, targetFingerprint?: string) {
     const identityUrl = new URL(config.identity.endpoint);
     if (config.identity.localHttp && !this.allowedLocalOrigins.has(identityUrl.origin))
@@ -170,11 +295,28 @@ export class McpAccountBindings {
       CREATE TABLE IF NOT EXISTS assistant.mcp_binding_audit (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, server_id TEXT NOT NULL, action TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());`);
+    // Remember the original single-target approval so adding a second MCP and restarting
+    // cannot accidentally move the fallback to another server or lose the original mapping.
+    if (this.legacyTarget) {
+      const fallback = this.providers.get(this.legacyTarget.serverId);
+      if (fallback?.targetFingerprint === this.legacyTarget.fingerprint) {
+        const { serverId, ...record } = fallback.config;
+        await this.pool.query(
+          "INSERT INTO assistant.mcp_account_providers(server_id,target_fingerprint,record) SELECT $1,$2,$3 WHERE NOT EXISTS (SELECT 1 FROM assistant.mcp_account_providers) ON CONFLICT(server_id) DO NOTHING",
+          [serverId, fallback.targetFingerprint, JSON.stringify(record)],
+        );
+      }
+    }
     const providers = await this.pool.query<{
       server_id: string;
       target_fingerprint: string;
       record: unknown;
     }>("SELECT * FROM assistant.mcp_account_providers");
+    if (
+      this.fallbackServerId &&
+      !providers.rows.some((row) => row.server_id === this.fallbackServerId)
+    )
+      this.providers.delete(this.fallbackServerId);
     for (const row of providers.rows) {
       if (
         !this.targets().some(
@@ -182,8 +324,10 @@ export class McpAccountBindings {
             target.server.serverId === row.server_id &&
             target.fingerprint === row.target_fingerprint,
         )
-      )
+      ) {
+        if (row.server_id === this.fallbackServerId) this.providers.delete(row.server_id);
         continue;
+      }
       const parsed = providerSchema.parse(row.record);
       this.setProvider({ ...parsed, serverId: row.server_id }, row.target_fingerprint);
     }
@@ -310,12 +454,15 @@ export class McpAccountBindings {
         row.fingerprint === this.fingerprint(target) &&
         row.expires_at.getTime() > Date.now();
       const payload = valid ? this.read(row) : undefined;
+      const hostGrant =
+        row && row.fingerprint === this.fingerprint(target) && this.read(row).source === "host";
       return {
         serverId: target.server.serverId,
         name: target.server.name ?? target.server.serverId,
         enabled: target.server.enabled,
         authentication: target.server.authentication,
         canBind: Boolean(provider) && target.server.authentication === "current-user",
+        ...(hostGrant ? { authorizationSource: "host" as const } : {}),
         ...(provider?.config.loginUrl ? { loginUrl: provider.config.loginUrl } : {}),
         status: !target.server.enabled
           ? "disabled"
@@ -327,7 +474,10 @@ export class McpAccountBindings {
                 ? "expired"
                 : "unbound",
         ...(payload && row
-          ? { accountName: payload.displayName, expiresAt: row.expires_at.toISOString() }
+          ? {
+              accountName: payload.displayName,
+              expiresAt: row.expires_at.toISOString(),
+            }
           : {}),
         hasBinding: Boolean(row),
       };
@@ -525,21 +675,8 @@ export class McpAccountBindings {
     const target = this.target(serverId);
     const provider = this.provider(target);
     const profile = this.legacyProfile;
-    const sameIssuer =
-      profile &&
-      provider &&
-      hash([profile.endpoint, profile.allowedOrigin, profile.tenantId, profile.idPath]) ===
-        hash([
-          provider.config.identity.endpoint,
-          provider.config.identity.allowedOrigin,
-          provider.config.identity.tenantId,
-          provider.config.identity.idPath,
-        ]);
-    const original =
-      !provider &&
-      this.legacyTarget?.serverId === serverId &&
-      this.legacyTarget.fingerprint === target.fingerprint;
-    if (!target.server.enabled || (!sameIssuer && !original))
+    const sameIssuer = profile && provider && this.sameHostProvider(provider.config);
+    if (!target.server.enabled || !sameIssuer)
       throw new ServiceError(
         "MCP_AUTH_REQUIRED",
         "此业务身份未授权访问该 MCP，请在独立平台中绑定对应账号。",

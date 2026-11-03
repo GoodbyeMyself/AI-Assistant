@@ -1,9 +1,9 @@
 import { parseMcpSkillApprovals } from "@assistant/mcp-client-runtime";
 import { createHash } from "node:crypto";
-import { connectApprovedHttpMcps, type readHttpMcpDeploymentConfig } from "./http-mcp-bootstrap.js";
+import { connectApprovedHttpMcps, type HttpMcpConfiguration } from "./http-mcp-bootstrap.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
 
-type Config = NonNullable<ReturnType<typeof readHttpMcpDeploymentConfig>>;
+type Config = HttpMcpConfiguration;
 type CredentialFor = Parameters<typeof connectApprovedHttpMcps>[1];
 type Hooks = NonNullable<Parameters<typeof connectApprovedHttpMcps>[2]>;
 type Connector = (

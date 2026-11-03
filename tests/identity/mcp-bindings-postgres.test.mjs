@@ -272,6 +272,59 @@ test(
         admin,
         request("", "POST"),
       );
+      // Actual PostgreSQL transaction with a Mock identity endpoint: host A must not grant B.
+      const hostBindings = new McpAccountBindings(
+        pool,
+        cipher,
+        () => targets,
+        config,
+        probe,
+        identity("a"),
+      );
+      await hostBindings.setup();
+      const persistHost = await hostBindings.prepareHostGrants(
+        { ...user, id: "business-a-user", tenantId: "business-a" },
+        async () => "test-a-token",
+      );
+      const transaction = await pool.connect();
+      try {
+        await transaction.query("BEGIN");
+        await persistHost(transaction, user.id);
+        await transaction.query("ROLLBACK");
+        assert.equal(
+          (await hostBindings.list(user)).items.find((r) => r.serverId === "mcp-a").status,
+          "unbound",
+        );
+        await transaction.query("BEGIN");
+        await persistHost(transaction, user.id);
+        await transaction.query("COMMIT");
+        assert.equal(
+          (await hostBindings.list(user)).items.find((r) => r.serverId === "mcp-a")
+            .authorizationSource,
+          "host",
+        );
+        assert.equal(
+          (await hostBindings.list(user)).items.find((r) => r.serverId === "mcp-b").status,
+          "unbound",
+        );
+        assert.equal(
+          await hostBindings.credentialFor({
+            principalId: user.id,
+            tenantId: user.tenantId,
+            authorizationRef: user.authorizationRef,
+            serverId: "mcp-a",
+          }),
+          "test-a-token",
+        );
+        await transaction.query("BEGIN");
+        await hostBindings.revokeHostGrants(transaction, user.id);
+        await transaction.query("COMMIT");
+      } catch (error) {
+        await transaction.query("ROLLBACK");
+        throw error;
+      } finally {
+        transaction.release();
+      }
       rejectA = true;
       const eligible = await bindings.forRun(admin, randomUUID());
       assert.deepEqual(eligible.serverIds, ["mcp-b"]);

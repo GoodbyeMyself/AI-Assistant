@@ -143,6 +143,7 @@ export class McpConnectionService {
     private readonly discoverSkills: (
       config: HttpMcpConfiguration,
     ) => Promise<McpSkillReview> = discoverHttpMcpSkills,
+    private readonly owner?: { tenantId: string; userId: string; prefix: string },
   ) {
     this.deploymentProfiles = z
       .array(profileSchema)
@@ -159,6 +160,15 @@ export class McpConnectionService {
     }
   }
   async initialize() {
+    if (this.owner) {
+      this.state = await this.repository.initialize(() => ({
+        revision: 0,
+        connections: [],
+        profiles: [],
+      }));
+      this.runtimeConfiguration();
+      return;
+    }
     this.state = await this.repository.initialize(() => {
       let initial: HttpMcpConfiguration | undefined;
       try {
@@ -221,6 +231,11 @@ export class McpConnectionService {
     return [...profiles.values()];
   }
   private admin(principal: VerifiedPrincipal) {
+    if (this.owner) {
+      if (principal.id !== this.owner.userId || principal.tenantId !== this.owner.tenantId)
+        throw new ServiceError("FORBIDDEN", "Personal MCP owner mismatch.", 403);
+      return;
+    }
     if (!principal.permissionScopes.includes("platform:admin"))
       throw new ServiceError("FORBIDDEN", "需要平台管理员权限。", 403);
   }
@@ -300,7 +315,9 @@ export class McpConnectionService {
   }
   private effective(config: HttpMcpServer, profileId: string): HttpMcpServer {
     const url = new URL(config.endpoint);
-    if (profileId === "public") {
+    if (this.owner && !["public", "personal-token"].includes(profileId))
+      throw invalid("Unsupported personal authentication.");
+    if (profileId === "public" || (this.owner && profileId === "personal-token")) {
       if (url.protocol !== "https:") throw invalid("公开连接必须使用 HTTPS。");
       return {
         serverId: config.serverId,
@@ -308,7 +325,8 @@ export class McpConnectionService {
         endpoint: config.endpoint,
         allowedHosts: [url.host],
         enabled: config.enabled,
-        authentication: "none",
+        authentication: profileId === "personal-token" ? "bearer" : "none",
+        ...(profileId === "personal-token" ? { bearerTokenEnv: "PERSONAL_MCP_CREDENTIAL" } : {}),
         localDemoHttp: false,
         approvals: config.approvals,
         skillApproval: config.skillApproval ?? null,
@@ -351,12 +369,43 @@ export class McpConnectionService {
       };
     });
   }
-  runtimeConfiguration(): HttpMcpConfiguration {
-    const servers = this.state.connections.map((c) => this.effective(c.config, c.authProfileId));
-    return readHttpMcpDeploymentConfig({
+  private configuration(servers: HttpMcpServer[], state = this.state): HttpMcpConfiguration {
+    const configuration = readHttpMcpDeploymentConfig({
       ...this.environment,
       MCP_HTTP_SERVERS: JSON.stringify(servers),
     })!;
+    if (this.owner) {
+      const owner = this.owner;
+      configuration.secret = hash([owner.tenantId, owner.userId, state.revision]);
+      return {
+        ...configuration,
+        readCredential: async (id, identity) => {
+          if (
+            identity &&
+            (identity.principalId !== owner.userId || identity.tenantId !== owner.tenantId)
+          )
+            throw new ServiceError("FORBIDDEN", "Personal MCP owner mismatch.", 403);
+          const raw = id.startsWith(owner.prefix) ? id.slice(owner.prefix.length) : id;
+          const token = state.tokens?.[raw];
+          if (!token || state !== this.state)
+            throw new ServiceError(
+              "MCP_AUTH_REQUIRED",
+              "Personal MCP credential changed or missing.",
+              403,
+            );
+          return token;
+        },
+      };
+    }
+    return configuration;
+  }
+  runtimeConfiguration(): HttpMcpConfiguration {
+    const servers = this.state.connections.map((c) => this.effective(c.config, c.authProfileId));
+    return this.configuration(
+      this.owner
+        ? servers.map((server) => ({ ...server, serverId: this.owner!.prefix + server.serverId }))
+        : servers,
+    );
   }
   list(principal: VerifiedPrincipal): McpConfigurationDto {
     this.admin(principal);
@@ -375,6 +424,16 @@ export class McpConnectionService {
           origin: "公网 HTTPS",
           authentication: "none",
         },
+        ...(this.owner
+          ? [
+              {
+                id: "personal-token",
+                label: "个人访问票证",
+                origin: "HTTPS",
+                authentication: "bearer",
+              },
+            ]
+          : []),
         ...this.profiles().map(({ id, label, origin, authentication }) => ({
           id,
           label,
@@ -384,6 +443,7 @@ export class McpConnectionService {
       ],
       connections: this.state.connections.map(({ config, authProfileId }) => ({
         serverId: config.serverId,
+        ...(this.owner ? { tokenConfigured: Boolean(this.state.tokens?.[config.serverId]) } : {}),
         name: config.name ?? config.serverId,
         endpoint: config.endpoint,
         authProfileId,
@@ -414,10 +474,11 @@ export class McpConnectionService {
     const toolNames = new Set<string>();
     for (const entry of next.connections.filter((c) => c.config.enabled)) {
       for (const approval of entry.config.approvals) {
-        const name = `mcp_${entry.config.serverId}_${approval.toolName}`.replaceAll(
-          /[^a-zA-Z0-9_-]/g,
-          "_",
-        );
+        const name =
+          `mcp_${this.owner?.prefix ?? ""}${entry.config.serverId}_${approval.toolName}`.replaceAll(
+            /[^a-zA-Z0-9_-]/g,
+            "_",
+          );
         if (name.length > 128 || toolNames.has(name))
           throw invalid("工具标识过长或发生冲突，请调整连接标识或批准清单。");
         toolNames.add(name);
@@ -439,15 +500,39 @@ export class McpConnectionService {
   }
   async save(input: unknown, principal: VerifiedPrincipal, existingId?: string) {
     this.admin(principal);
-    const value = this.parse(inputSchema, input);
+    const value = this.parse(
+      this.owner
+        ? inputSchema.extend({
+            token: z
+              .string()
+              .trim()
+              .min(1)
+              .max(8192)
+              .regex(/^[^\r\n]+$/)
+              .optional(),
+          })
+        : inputSchema,
+      input,
+    );
+    if (this.owner && value.serverId.length > 37)
+      throw invalid("Personal server ID is limited to 37 characters.");
     this.version(value.revision);
     if (existingId && existingId !== value.serverId) throw invalid("连接标识不能修改。");
     const old = existingId ? this.entry(existingId) : undefined;
     if (!existingId && this.state.connections.some((c) => c.config.serverId === value.serverId))
       throw invalid("连接标识已存在。");
     if (!existingId && this.state.connections.length >= 50) throw invalid("最多配置 50 个连接。");
+    const token = "token" in value && typeof value.token === "string" ? value.token : undefined;
+    const previousToken =
+      old?.config.endpoint === value.endpoint && old.authProfileId === value.authProfileId
+        ? this.state.tokens?.[value.serverId]
+        : undefined;
+    if (this.owner && value.authProfileId === "personal-token" && !token && !previousToken)
+      throw invalid("Access token is required.");
     const sameTarget =
-      old?.config.endpoint === value.endpoint && old.authProfileId === value.authProfileId;
+      old?.config.endpoint === value.endpoint &&
+      old.authProfileId === value.authProfileId &&
+      (!token || token === previousToken);
     const config = this.effective(
       {
         serverId: value.serverId,
@@ -463,6 +548,12 @@ export class McpConnectionService {
       value.authProfileId,
     );
     const next = structuredClone(this.state);
+    if (this.owner) {
+      next.tokens ??= {};
+      if (value.authProfileId === "personal-token") {
+        if (token) next.tokens[value.serverId] = token;
+      } else delete next.tokens[value.serverId];
+    }
     next.connections = next.connections.filter((c) => c.config.serverId !== value.serverId);
     next.connections.push({
       config,
@@ -503,6 +594,7 @@ export class McpConnectionService {
     this.entry(id);
     const next = structuredClone(this.state);
     next.connections = next.connections.filter((c) => c.config.serverId !== id);
+    if (this.owner && next.tokens) delete next.tokens[id];
     return this.commit(next, principal, "mcp.connection.removed", id);
   }
   async test(id: string, input: unknown, principal: VerifiedPrincipal): Promise<McpDiscoveryDto> {
@@ -516,10 +608,7 @@ export class McpConnectionService {
     this.testedAt.set(id, this.now());
     try {
       const config = this.effective({ ...entry.config, enabled: true }, entry.authProfileId);
-      const configuration = readHttpMcpDeploymentConfig({
-        ...this.environment,
-        MCP_HTTP_SERVERS: JSON.stringify([config]),
-      })!;
+      const configuration = this.configuration([config]);
       const tools = await this.discover(configuration);
       this.version(value.revision);
       if (tools.length > 200 || new Set(tools.map((t) => t.name)).size !== tools.length)

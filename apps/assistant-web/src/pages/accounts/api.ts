@@ -2,6 +2,7 @@ export interface PlatformUser {
   id: string;
   displayName: string;
   isAdmin: boolean;
+  accountType: "local" | "host";
 }
 export interface AccountRow {
   id: string;
@@ -10,6 +11,7 @@ export interface AccountRow {
   role: "user" | "admin";
   disabled: boolean;
   createdAt: string;
+  accountType: "local" | "host";
 }
 export async function accountRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api/v1/auth/${path}`, {
@@ -19,7 +21,7 @@ export async function accountRequest<T>(path: string, init: RequestInit = {}): P
     cache: "no-store",
     headers: { "content-type": "application/json", "x-platform-request": "1", ...init.headers },
   });
-  if (response.status === 401 && !["login", "config", "password"].includes(path))
+  if (response.status === 401 && !["login", "config", "password", "host-handoff"].includes(path))
     window.dispatchEvent(new Event(sessionExpiredEvent));
   const data = (await response.json()) as { message?: unknown };
   if (!response.ok)

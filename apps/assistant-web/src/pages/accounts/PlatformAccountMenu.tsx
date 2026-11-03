@@ -1,30 +1,92 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, Form, Input, Modal, Space, Typography } from "antd";
+import { Alert, Form, Input, Modal, Typography } from "antd";
+import {
+  ApiOutlined,
+  TeamOutlined,
+  LockOutlined,
+  LogoutOutlined,
+  LoadingOutlined,
+  RightOutlined,
+} from "@ant-design/icons";
 import { accountRequest, sessionExpiredEvent, type PlatformUser } from "./api.js";
 
-export function PlatformAccountMenu({ user }: { user: PlatformUser }) {
+export function PlatformAccountMenu({
+  user,
+  onAction,
+}: {
+  user: PlatformUser;
+  onAction?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [form] = Form.useForm<{ currentPassword: string; password: string }>();
   return (
     <>
-      <Space vertical>
-        <Typography.Text strong>{user.displayName}</Typography.Text>
-        <Link to="/my-connections">我的 MCP 连接</Link>
-        {user.isAdmin && <Link to="/accounts">账号管理</Link>}
-        <Button
-          type="text"
-          onClick={() => {
-            setError(undefined);
-            setOpen(true);
-          }}
-        >
-          修改密码
-        </Button>
-        <Button
-          loading={busy}
+      <div className="platform-account-menu">
+        <div className="platform-account-menu-header">
+          <span className="platform-account-menu-avatar" aria-hidden="true">
+            {user.displayName
+              .trim()
+              .split(/\s+/)
+              .map((part) => part[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase() || "U"}
+          </span>
+          <div className="platform-account-menu-identity">
+            <strong>{user.displayName}</strong>
+            <span>
+              {user.isAdmin
+                ? "平台管理员"
+                : user.accountType === "host"
+                  ? "业务账号登录"
+                  : "平台账号"}
+            </span>
+          </div>
+        </div>
+        <nav className="platform-account-menu-links" aria-label="账户选项">
+          <Link
+            className="platform-account-menu-item"
+            to={user.isAdmin ? "/mcp" : "/my-connections"}
+            onClick={onAction}
+          >
+            <ApiOutlined />
+            <span>{user.isAdmin ? "MCP 管理" : "MCP 连接"}</span>
+            <RightOutlined className="platform-account-menu-chevron" />
+          </Link>
+          {user.isAdmin && (
+            <Link className="platform-account-menu-item" to="/accounts" onClick={onAction}>
+              <TeamOutlined />
+              <span>账号管理</span>
+              <RightOutlined className="platform-account-menu-chevron" />
+            </Link>
+          )}
+          {user.accountType !== "host" && (
+            <button
+              className="platform-account-menu-item"
+              type="button"
+              onClick={() => {
+                setError(undefined);
+                setOpen(true);
+                onAction?.();
+              }}
+            >
+              <LockOutlined />
+              <span>修改密码</span>
+            </button>
+          )}
+        </nav>
+        {user.accountType === "host" && (
+          <div className="platform-account-menu-note">密码与登录由业务系统管理</div>
+        )}
+        <div className="platform-account-menu-divider" />
+        <button
+          className="platform-account-menu-item"
+          type="button"
+          disabled={busy}
+          aria-busy={busy}
           onClick={() => {
             setBusy(true);
             void accountRequest("logout", { method: "POST" })
@@ -35,10 +97,15 @@ export function PlatformAccountMenu({ user }: { user: PlatformUser }) {
               .finally(() => setBusy(false));
           }}
         >
-          退出登录
-        </Button>
-        {!open && error && <Typography.Text type="danger">{error}</Typography.Text>}
-      </Space>
+          {busy ? <LoadingOutlined /> : <LogoutOutlined />}
+          <span>{busy ? "正在退出…" : "退出登录"}</span>
+        </button>
+        {!open && error && (
+          <p className="platform-account-menu-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
       <Modal
         title="修改密码"
         open={open}

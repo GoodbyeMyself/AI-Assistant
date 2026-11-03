@@ -16,13 +16,29 @@ export function DevHost() {
   const [mode, setMode] = useState<"assistant" | "web">(() =>
     new URLSearchParams(location.search).get("view") === "web" ? "web" : "assistant",
   );
+  const navigateMode = (next: "assistant" | "web") => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("view") !== next) {
+      url.searchParams.set("view", next);
+      window.history.pushState(window.history.state, "", url);
+    }
+    setMode(next);
+  };
+  useEffect(() => {
+    const restoreMode = () =>
+      setMode(
+        new URLSearchParams(window.location.search).get("view") === "web" ? "web" : "assistant",
+      );
+    window.addEventListener("popstate", restoreMode);
+    return () => window.removeEventListener("popstate", restoreMode);
+  }, []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [contextText, setContextText] = useState(JSON.stringify(initialContext, null, 2));
   const [context, setContext] = useState(initialContext);
   const [events, setEvents] = useState<string[]>([]);
   const [mountRevision, setMountRevision] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [tokenInput, setTokenInput] = useState("");
   const requestRef = useRef<AbortController | undefined>(undefined);
   const hostRef = useRef<IframeAssistantHost | undefined>(undefined);
   const webFrameRef = useRef<HTMLIFrameElement>(null);
@@ -46,7 +62,7 @@ export function DevHost() {
       setPending(true);
       try {
         const token = normalizeToken(value);
-        if (inputRef.current) inputRef.current.value = "";
+        setTokenInput(token);
         const response = await fetch("/api/v1/identity", {
           headers: { authorization: `Bearer ${token}` },
           credentials: "omit",
@@ -109,6 +125,7 @@ export function DevHost() {
       if (event.newValue === null) {
         requestRef.current?.abort();
         setConnection(undefined);
+        setTokenInput("");
         setPending(false);
         setError("");
         log("本地 Token 已在其他标签页清除，当前视图已卸载");
@@ -130,7 +147,7 @@ export function DevHost() {
     } catch {
       setError("浏览器拒绝删除本地 Token，请在站点设置中清除存储。");
     }
-    if (inputRef.current) inputRef.current.value = "";
+    setTokenInput("");
     log("已清除当前凭证并卸载视图；服务端会话未删除");
   }
 
@@ -200,76 +217,65 @@ export function DevHost() {
     }
   }
 
-  if (!import.meta.env.DEV) return <p>dev-host 仅供本地开发，请使用 pnpm dev:host 启动。</p>;
-
-  return (
-    <div className="dev-host">
-      <header className="dev-topbar">
-        <a href="/" className="dev-brand">
-          <span>D</span>助手调试台 <small>LOCAL</small>
-        </a>
-        <nav aria-label="调试模式">
+  const controls = (
+    <section className="dev-inline-settings" aria-label="调试设置">
+      <div className="dev-workspace-toolbar">
+        <div className="dev-connection-summary">
+          <span className={`dev-status-dot${connection ? "" : " is-offline"}`} aria-hidden="true" />
+          <strong>{pending ? "正在连接…" : connection ? "已连接真实后端" : "连接你的后端"}</strong>
+          <span className="dev-backend-address">
+            {String(import.meta.env["VITE_DEV_HOST_BACKEND"])}
+          </span>
+        </div>
+        <div className="dev-toolbar-actions">
           <button
             type="button"
-            aria-pressed={mode === "assistant"}
-            onClick={() => setMode("assistant")}
+            disabled={!connection}
+            onClick={() => setMountRevision((value) => value + 1)}
           >
-            悬浮助手
+            重新挂载
           </button>
-          <button type="button" aria-pressed={mode === "web"} onClick={() => setMode("web")}>
-            独立 Web
-          </button>
-        </nav>
-        <span className="dev-identity">
-          {connection
-            ? `${connection.name} · ${connection.isAdmin ? "管理员" : "普通用户"}`
-            : "尚未连接"}
-        </span>
-      </header>
-      <div className="dev-layout">
-        <aside className="dev-controls" aria-label="连接与上下文设置">
-          <span className="dev-eyebrow">CONNECTION</span>
-          <h1>连接真实后端</h1>
-          <p className="dev-hint">{String(import.meta.env["VITE_DEV_HOST_BACKEND"])}</p>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void connect(inputRef.current?.value ?? "");
-            }}
-          >
-            <label htmlFor="dev-token">访问 Token</label>
+        </div>
+      </div>
+      <div className="dev-settings-panel">
+        <form
+          className="dev-token-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void connect(tokenInput);
+          }}
+        >
+          <label htmlFor="dev-token">访问 Token</label>
+          <div className="dev-token-controls">
             <input
-              ref={inputRef}
+              value={tokenInput}
+              onChange={(event) => setTokenInput(event.target.value)}
               id="dev-token"
               type="password"
               autoComplete="off"
               spellCheck={false}
               maxLength={16400}
-              placeholder="粘贴 Token 或 Bearer Token"
+              placeholder={connection ? "填写新 Token 以更换账号" : "粘贴 Token 或 Bearer Token"}
               aria-describedby="token-note"
             />
-            <p id="token-note" className="dev-hint">
-              保存到当前浏览器的本地存储，刷新或打开独立助手后自动验证。仅用于本地调试；点击“清除”删除。
-            </p>
-            <div className="dev-buttons">
-              <button className="dev-primary" disabled={pending} type="submit">
-                {pending ? "验证中…" : "验证并连接"}
-              </button>
-              <button type="button" onClick={clear}>
-                清除
-              </button>
-            </div>
-          </form>
-          {error ? (
-            <p className="dev-error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className="dev-divider" />
-          <label htmlFor="dev-context">页面 Context</label>
-          <p className="dev-hint">
-            用于悬浮助手的页面背景，不授予业务权限。不要填写 Token 或敏感数据。
+            <button className="dev-primary" disabled={pending} type="submit">
+              {pending ? "验证中…" : connection ? "更新连接" : "验证并连接"}
+            </button>
+            <button type="button" onClick={clear}>
+              清除
+            </button>
+          </div>
+          <p id="token-note" className="dev-hint">
+            仅保存在当前浏览器；清除后删除。
           </p>
+        </form>
+        <section className="dev-context-settings">
+          <h3>
+            页面上下文 <span>仅用于悬浮助手</span>
+          </h3>
+          <label htmlFor="dev-context" className="dev-hint">
+            不要填写 Token 或敏感数据。
+          </label>
           <textarea
             id="dev-context"
             value={contextText}
@@ -280,23 +286,48 @@ export function DevHost() {
             <button type="button" onClick={applyContext}>
               应用上下文
             </button>
-            <button
-              type="button"
-              disabled={!connection}
-              onClick={() => setMountRevision((value) => value + 1)}
-            >
-              重新挂载
-            </button>
           </div>
-          <details className="dev-events">
-            <summary>交互记录</summary>
-            {events.length ? (
-              events.map((item, index) => <p key={index}>{item}</p>)
-            ) : (
-              <p>等待操作</p>
-            )}
-          </details>
-        </aside>
+        </section>
+        <section className="dev-events">
+          <h3>交互记录{events.length ? ` · ${events.length}` : ""}</h3>
+          {events.length ? events.map((item, index) => <p key={index}>{item}</p>) : <p>暂无记录</p>}
+        </section>
+      </div>
+      {error ? (
+        <p className="dev-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+
+  if (!import.meta.env.DEV) return <p>dev-host 仅供本地开发，请使用 pnpm dev:host 启动。</p>;
+
+  return (
+    <div className="dev-host">
+      <header className="dev-topbar">
+        <a href="/" className="dev-brand">
+          <span>D</span>助手调试台
+        </a>
+        <nav aria-label="调试模式">
+          <button
+            type="button"
+            aria-pressed={mode === "assistant"}
+            onClick={() => navigateMode("assistant")}
+          >
+            悬浮助手
+          </button>
+          <button type="button" aria-pressed={mode === "web"} onClick={() => navigateMode("web")}>
+            独立 Web
+          </button>
+        </nav>
+        <span className="dev-identity">
+          {connection
+            ? `${connection.name} · ${connection.isAdmin ? "管理员" : "普通用户"}`
+            : "尚未连接"}
+        </span>
+      </header>
+      <div className={`dev-layout${mode === "web" && connection ? " dev-layout--web" : ""}`}>
         <main className={mode === "web" ? "dev-main dev-chat" : "dev-main"}>
           {mode === "web" && connection ? (
             <iframe
@@ -305,30 +336,30 @@ export function DevHost() {
               className="dev-web-frame"
               title="独立 Web 本地调试"
               src={"/web.html?channel=" + encodeURIComponent(channel)}
-              sandbox="allow-scripts allow-same-origin allow-downloads"
+              sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
             />
           ) : (
             <div className="dev-preview">
               <span className="dev-eyebrow">
                 LIVE PREVIEW / {mode === "assistant" ? "IFRAME" : "WEB CHAT"}
               </span>
-              <h2>{connection ? "在真实会话中打磨每个细节" : "粘贴 Token，开始本地调试"}</h2>
+              <h2>{connection ? "本地调试工作台" : "连接后开始预览"}</h2>
               <p>
                 {connection
                   ? "助手使用本地源码和真实后端。修改聊天组件与样式，保存即可热更新。"
-                  : "无需启动业务系统、模拟登录或重复部署。先在左侧验证身份，再打开会话。"}
+                  : "在下方填写 Token 并连接，即可预览最新前端。"}
               </p>
-              <section className="dev-preview-card">
-                <span className="dev-status-dot" />
-                <strong>{connection ? "真实后端已连接" : "等待身份验证"}</strong>
-                <p>当前页面：{context.page?.title ?? "未设置"}</p>
-                <code>{context.page?.route ?? "/"}</code>
-              </section>
-              <div className="dev-preview-notes">
-                <p>01 / 本地壳只模拟页面布局与上下文</p>
-                <p>02 / 会话、模型、工具调用均来自实际后端</p>
-                <p>03 / 写操作沿用平台审批与原业务权限</p>
-              </div>
+              {mode === "assistant" ? (
+                controls
+              ) : (
+                <button
+                  className="dev-primary"
+                  type="button"
+                  onClick={() => navigateMode("assistant")}
+                >
+                  前往助手页配置连接
+                </button>
+              )}
             </div>
           )}
         </main>

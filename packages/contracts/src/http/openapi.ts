@@ -8,6 +8,24 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: { title: "Enterprise AI Assistant API", version: "1.0.0-m3" },
   paths: {
+    "/api/v1/models/personal/configuration": {
+      get: { summary: "Read own personal model configuration" },
+      post: { summary: "Create own personal model" },
+    },
+    "/api/v1/models/personal/configuration/{id}": { put: { summary: "Update own personal model" } },
+    "/api/v1/models/personal/configuration/{id}/test": {
+      post: { summary: "Test own model under existing admission and budget controls" },
+    },
+    "/api/v1/embed/web-tickets": {
+      post: { summary: "Create an approved-origin host login handoff" },
+    },
+    "/api/v1/auth/host-handoff": {
+      post: {
+        summary:
+          "Direct host login; inspect conflicts, explicitly switch or optionally link an existing local account",
+      },
+    },
+    "/api/v1/auth/host-identity": { get: {}, delete: {} },
     "/api/v1/security/configuration": { get: {}, put: {} },
     "/api/v1/security/status": { get: {} },
     "/api/v1/trace-operations/policy": { get: {} },
@@ -166,6 +184,23 @@ export const openApiDocument = {
     "/api/v1/mcp/connections": {
       get: { summary: "Administrator connection registry" },
       post: { summary: "Save a disabled MCP connection" },
+    },
+    "/api/v1/mcp/personal/connections": {
+      get: { summary: "List current user's personal MCP connections" },
+      post: { summary: "Create an owner-isolated personal MCP connection" },
+    },
+    "/api/v1/mcp/personal/connections/{id}": {
+      put: { summary: "Edit personal connection or replace its encrypted access token" },
+      delete: { summary: "Remove own personal MCP connection" },
+    },
+    "/api/v1/mcp/personal/connections/{id}/test": {
+      post: { summary: "Discover personal MCP tools without executing business operations" },
+    },
+    "/api/v1/mcp/personal/connections/{id}/approval": {
+      post: { summary: "Approve discovered tools for the current user" },
+    },
+    "/api/v1/mcp/personal/connections/{id}/state": {
+      post: { summary: "Enable or disable own personal connection" },
     },
     "/api/v1/mcp/connections/{id}": {
       put: { summary: "Edit MCP connection" },

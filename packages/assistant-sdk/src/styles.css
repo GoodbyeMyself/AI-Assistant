@@ -59,7 +59,9 @@
   z-index: var(--assistant-sdk-layer);
   overflow: hidden;
   background: #fbfaf6;
-  box-shadow: 0 24px 70px rgb(9 30 32 / 28%);
+  box-shadow:
+    0 8px 24px rgb(15 23 42 / 8%),
+    0 2px 6px rgb(15 23 42 / 4%);
 }
 
 .assistant-sdk-panel--floating {

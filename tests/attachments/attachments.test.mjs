@@ -1,3 +1,4 @@
+import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -17,7 +18,6 @@ import {
   ContextService,
   MockContextAuthorizer,
   createApiHandler,
-  MockIdentityProvider,
   createNodeHttpServer,
 } from "../../apps/agent-server/dist/index.js";
 import { AssistantApiTransport } from "../../packages/assistant-transport/dist/index.js";

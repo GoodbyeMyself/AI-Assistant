@@ -33,7 +33,7 @@
     "test:a2ui": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/a2ui/forms.test.mjs",
     "test:postgres": "pnpm --filter @assistant/agent-server... build && node --env-file=deploy/.env.local --test tests/postgres/persistence.test.mjs",
     "test:privacy": "pnpm --filter @assistant/agent-server... build && node --test tests/privacy/sensitive-data.test.mjs",
-    "test:mcp-1": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/client-runtime.test.mjs tests/mcp-1/agent-server-mcp-config.test.mjs tests/mcp-1/write-approval.test.mjs tests/mcp-1/query-evidence.test.mjs tests/mcp-1/dynamic-runtime.test.mjs tests/mcp-1/connection-management.test.mjs",
+    "test:mcp-1": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/client-runtime.test.mjs tests/mcp-1/agent-server-mcp-config.test.mjs tests/mcp-1/write-approval.test.mjs tests/mcp-1/query-evidence.test.mjs tests/mcp-1/dynamic-runtime.test.mjs tests/mcp-1/connection-management.test.mjs tests/mcp-1/personal-connections.test.mjs",
     "test:mcp-http": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/http-runtime.test.mjs",
     "test:mcp-1:stdio": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/stdio-integration.test.mjs",
     "test:mcp-1:stdio:multi": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/multi-stdio-integration.test.mjs",
@@ -50,7 +50,7 @@
     "test:ag-ui-chat-core": "pnpm --filter @assistant/assistant-ui... build && node --experimental-strip-types --test tests/ag-ui-chat-core/chat-store.test.mjs tests/ag-ui-chat-core/citations.test.mjs tests/ag-ui-chat-core/execution-presentation.test.mjs tests/ag-ui-chat-core/tool-presentation.test.mjs tests/ag-ui-chat-core/conversation-map.test.mjs",
     "test:copilotkit-spike": "pnpm --filter @assistant/agent-server... --filter @assistant/copilotkit-shell-spike build && node --test apps/copilotkit-shell-spike/tests/http-agent.test.mjs",
     "typecheck": "pnpm build && pnpm -r --if-present typecheck",
-    "test:models": "pnpm --filter @assistant/agent-server... build && node --test tests/models/model-management.test.mjs",
+    "test:models": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/models/model-management.test.mjs tests/models/scoped-models.test.mjs tests/models/navigation.test.mjs tests/models/personal-models-postgres.test.mjs",
     "test:usage": "pnpm --filter @assistant/agent-server... build && node --test tests/usage/token-usage.test.mjs",
     "test:trace-operations": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/run-traces/operations.test.mjs",
     "test:transport": "pnpm --filter @assistant/assistant-transport... build && node --test tests/transport/transport.test.mjs",
@@ -58,7 +58,7 @@
     "test:mcp-skills": "pnpm --filter @assistant/agent-server... build && node --test tests/mcp-1/skills.test.mjs",
     "test:charts": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/charts/charts.test.mjs tests/charts/message-layout.test.mjs",
     "test:security": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-transport... build && node --test tests/security/security.test.mjs tests/security/postgres.test.mjs",
-    "test:platform-accounts": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/identity/platform-accounts.test.mjs tests/mcp-1/user-bindings.test.mjs tests/identity/platform-accounts-postgres.test.mjs tests/identity/mcp-bindings-postgres.test.mjs"
+    "test:platform-accounts": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/identity/platform-accounts.test.mjs tests/identity/host-handoff.test.mjs tests/identity/host-handoff-browser.test.mjs tests/mcp-1/user-bindings.test.mjs tests/identity/platform-accounts-postgres.test.mjs tests/identity/mcp-bindings-postgres.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.2",

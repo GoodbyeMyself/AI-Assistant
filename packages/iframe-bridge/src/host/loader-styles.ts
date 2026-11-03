@@ -69,7 +69,8 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       --assistant-panel-width: ${ASSISTANT_PANEL_DEFAULT_WIDTH}px;
       width: min(var(--assistant-panel-width), calc(100vw - 32px)); height: min(740px, calc(100vh - 44px));
       overflow: visible; border: 1px solid rgb(20 87 70 / 18%); border-radius: 14px;
-      background: #f8fbfa; box-shadow: 0 28px 80px rgb(6 31 25 / 30%);
+      background: #f8fbfa;
+      box-shadow: 0 8px 24px rgb(15 23 42 / 8%), 0 2px 6px rgb(15 23 42 / 4%);
       opacity: 0; visibility: hidden; pointer-events: none;
       transform: translateY(18px) scale(.975); transform-origin: right bottom;
       transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1), visibility 180ms ease;

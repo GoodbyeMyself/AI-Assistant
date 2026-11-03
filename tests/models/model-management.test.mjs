@@ -1,3 +1,4 @@
+import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ModelService } from "../../apps/agent-server/dist/modules/model/model-service.js";
@@ -120,7 +121,10 @@ test("probe executes no business tools and hides upstream credentials/errors", a
 });
 
 test("empty registry platform starts; authenticated model management routes are guarded", async () => {
-  const app = await createAgentApplication({ managedModels: { environment: environment() } });
+  const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
+    managedModels: { environment: environment() },
+  });
   try {
     const get = await app.handler(
       new Request("http://local/api/v1/models", {
@@ -150,7 +154,10 @@ test("empty registry platform starts; authenticated model management routes are 
 });
 
 test("session switch persists and active runs cannot change model; run records retain exact version", async () => {
-  const app = await createAgentApplication({ managedModels: { environment: environment() } });
+  const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
+    managedModels: { environment: environment() },
+  });
   try {
     await app.models.save(input(), admin);
     await app.models.save(
@@ -225,7 +232,10 @@ test("session switch persists and active runs cannot change model; run records r
 });
 
 test("official Deep Agents uses the selected model per run and keeps the same conversation thread (Mock providers)", async () => {
-  const app = await createAgentApplication({ managedModels: { environment: environment() } });
+  const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
+    managedModels: { environment: environment() },
+  });
   try {
     await app.models.save(input(), admin);
     await app.models.save(

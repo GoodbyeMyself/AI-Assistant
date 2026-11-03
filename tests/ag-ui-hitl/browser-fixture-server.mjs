@@ -1,9 +1,9 @@
+import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import {
   AgentService,
   ContextService,
   InMemoryAgentStore,
   MockContextAuthorizer,
-  MockIdentityProvider,
   createApiHandler,
   createNodeHttpServer,
 } from "../../apps/agent-server/dist/index.js";
@@ -57,11 +57,7 @@ const runner = {
   cancel() {},
 };
 
-const service = new AgentService(
-  store,
-  new ContextService(new MockContextAuthorizer()),
-  runner,
-);
+const service = new AgentService(store, new ContextService(new MockContextAuthorizer()), runner);
 const server = createNodeHttpServer(
   createApiHandler({ identity: new MockIdentityProvider(), service }),
 );

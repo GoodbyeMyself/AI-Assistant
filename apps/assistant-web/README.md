@@ -16,12 +16,10 @@ assistant-web/
 │   │   └── PaginatedTable.tsx
 │   ├── config/  # 应用配置
 │   │   ├── brand.ts
-│   │   ├── identity.ts
 │   │   ├── navigation.tsx
 │   │   └── pagination.ts
 │   ├── layout/  # 身份与页面壳布局
 │   │   ├── AppLayout.tsx
-│   │   ├── HeaderIdentity.tsx
 │   │   └── outlet-context.ts
 │   ├── pages/  # 聊天与管理功能页面
 │   │   ├── assistant/
@@ -87,17 +85,15 @@ Vite 读取仓库根 `.env`，进程环境变量优先；参考本目录 `.env.e
 | --- | --- |
 | `ASSISTANT_WEB_PORT` | 5173，只监听 127.0.0.1 |
 | `ASSISTANT_API_TARGET` | http://127.0.0.1:3411，开发 `/api` 代理目标 |
-| `VITE_IDENTITY_MODE` | 目标含 :3411 时默认 external；其他目标默认 Mock 配置 |
-| `VITE_IDENTITY_LOGIN_URL` | http://127.0.0.1:19001/user/login，仅 external 模式使用 |
+| `VITE_IDENTITY_LOGIN_URL` | http://127.0.0.1:19001/user/login，真实身份认证失败时的登录入口 |
 | `VITE_ASSISTANT_APP_NAME` | Copilot AI · 业务智能助手 |
 
-Docker 平台 API 为 3411、发布 Web 为 8080；Vite 为 5173。external 模式按实际业务身份流程登录，后端 HTTP 身份配置的 browserOrigins 需包含访问源。修改后端身份配置需重启服务，修改 Vite 环境需重启开发进程。
+Docker 平台 API 为 3411、发布 Web 为 8080；Vite 为 5173。所有模式均使用真实平台会话或业务身份；无本地模拟用户选择器，也不使用内置 Mock Token。旧 VITE_IDENTITY_MODE 不再切换认证模式。后端 HTTP 身份配置的 browserOrigins 需包含访问源。修改后端身份配置需重启服务，修改 Vite 环境需重启开发进程。
 
 源码服务默认 3000，需显式对齐：
 
 ```powershell
 $env:ASSISTANT_API_TARGET="http://127.0.0.1:3000"
-$env:VITE_IDENTITY_MODE="mock"
 pnpm dev:web
 ```
 

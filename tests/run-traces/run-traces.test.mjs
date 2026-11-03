@@ -29,6 +29,39 @@ const user = {
 const admin = { ...user, id: "trace-admin", permissionScopes: ["platform:admin"] };
 const auditor = { ...admin, permissionScopes: ["platform:admin", "platform:trace-content"] };
 const serialized = { lc: 1, type: "not_implemented", id: ["test"], name: "technical_test" };
+
+test("own trace filtering happens before pagination; other users, tenants and privileged bodies remain isolated", async () => {
+  const store = new InMemoryAgentStore("test@1"),
+    repo = new TraceRepository();
+  await repo.initialize();
+  const service = new TraceService(repo, new TracePayloadCodec(key), store);
+  const own = await makeRun(store, user);
+  await service.begin(own.run);
+  for (let index = 0; index < 12; index++) {
+    const other = await makeRun(store, { ...user, id: `other-${index}` });
+    await service.begin(other.run);
+    await assert.rejects(service.detail(other.run.id, null, user), { code: "NOT_FOUND" });
+  }
+  const foreign = await makeRun(store, { ...user, tenantId: "other-tenant" });
+  await service.begin(foreign.run);
+  const page = await service.list(new URLSearchParams(), user);
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0].id, own.run.id);
+  assert.equal(page.nextCursor, undefined);
+  assert.equal((await service.detail(own.run.id, null, user)).canReadContent, false);
+  await assert.rejects(service.detail(foreign.run.id, null, user), { code: "NOT_FOUND" });
+  const policy = await service.governancePolicy(user);
+  assert.equal(policy.canReadContent, false);
+  assert.equal(policy.canExport, false);
+  assert.equal(policy.canCleanup, false);
+  await assert.rejects(
+    service.content(own.run.id, randomUUID(), "input", {
+      ...user,
+      permissionScopes: ["platform:trace-content"],
+    }),
+    { code: "FORBIDDEN" },
+  );
+});
 async function makeRun(store, principal = user) {
   const session = await store.createSession(principal, "standalone");
   const snapshotId = randomUUID();
@@ -141,7 +174,13 @@ for (const backend of ["memory", "postgres"]) {
         assert.deepEqual((await service.content(run.id, callId, "output", auditor)).value, {
           content: "safe result",
         });
-        await assert.rejects(service.detail(run.id, null, user), { code: "FORBIDDEN" });
+        assert.equal((await service.detail(run.id, null, user)).run.id, run.id);
+        await assert.rejects(service.detail(run.id, null, { ...user, id: "other-owner" }), {
+          code: "NOT_FOUND",
+        });
+        await assert.rejects(service.content(run.id, modelId, "input", user), {
+          code: "FORBIDDEN",
+        });
         await assert.rejects(
           service.content(run.id, modelId, "input", { ...auditor, tenantId: "other" }),
           { code: "NOT_FOUND" },
@@ -170,9 +209,20 @@ for (const backend of ["memory", "postgres"]) {
           (await service.detail(run.id, null, admin)).run.sessionTitle,
           "Updated audit session",
         );
-        await assert.rejects(async () => store.getRunTraceSummary(run.id, user), {
-          code: "FORBIDDEN",
-        });
+        assert.equal((await store.getRunTraceSummary(run.id, user)).id, run.id);
+        await assert.rejects(
+          async () => store.getRunTraceSummary(run.id, { ...user, id: "other-owner" }),
+          { code: "NOT_FOUND" },
+        );
+        const ownList = await service.list(new URLSearchParams(), user);
+        assert.equal(
+          ownList.items.some((item) => item.id === run.id),
+          true,
+        );
+        assert.equal(
+          (await service.list(new URLSearchParams(), { ...user, id: "other-owner" })).items.length,
+          0,
+        );
         await assert.rejects(
           async () => store.getRunTraceSummary(run.id, { ...admin, tenantId: "other" }),
           { code: "NOT_FOUND" },
@@ -211,7 +261,8 @@ for (const backend of ["memory", "postgres"]) {
           ),
           { code: "NOT_FOUND" },
         );
-        await assert.rejects(service.list(new URLSearchParams(), user), { code: "FORBIDDEN" });
+        assert.equal((await service.list(new URLSearchParams(), user)).items.length, 0);
+        await assert.rejects(service.detail(run.id, null, user), { code: "NOT_FOUND" });
         assert.equal(
           (await service.list(new URLSearchParams(), { ...admin, tenantId: "other" })).items.length,
           0,

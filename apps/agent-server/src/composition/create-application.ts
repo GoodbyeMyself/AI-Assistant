@@ -1,4 +1,7 @@
+import { PersonalMcpConnections } from "../modules/mcp/personal-connections.js";
 import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
+import { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
+import { createHash } from "node:crypto";
 import { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import { McpCredentialCipher } from "../modules/mcp/accounts/crypto.js";
 import {
@@ -35,6 +38,7 @@ import {
 } from "../modules/usage/usage-repository.js";
 import { ChatOpenAI } from "@langchain/openai";
 import { ModelService } from "../modules/model/model-service.js";
+import { ScopedModelService } from "../modules/model/scoped-model-service.js";
 import {
   MemoryModelRepository,
   PostgresModelRepository,
@@ -48,7 +52,10 @@ import type { FilesystemPermission } from "deepagents";
 import { createApiHandler } from "../http/api.js";
 import { ContextService, MockContextAuthorizer } from "../modules/context/context-service.js";
 import { EmbedTicketService } from "../modules/embed/embed-ticket.js";
-import { MockIdentityProvider, type EmbedIdentityProvider } from "../modules/identity/identity.js";
+import {
+  UnauthenticatedIdentityProvider,
+  type EmbedIdentityProvider,
+} from "../modules/identity/identity.js";
 import { AgentRunner, type StreamingAgent } from "../modules/session/execution/runner.js";
 import { AgentService } from "../modules/session/service.js";
 import { InMemoryAgentStore } from "../modules/session/persistence/store.js";
@@ -124,6 +131,7 @@ export async function createAgentApplication(options: {
   const checkpointer = storage?.checkpointer ?? new MemorySaver();
   let managedRuntime: DynamicMcpRuntime | undefined;
   let mcpAccounts: McpAccountBindings | undefined;
+  let personalMcp: PersonalMcpConnections | undefined;
   let traceOperations: TraceOperationsService | undefined;
   const attachments = options.attachments
     ? new AttachmentService(
@@ -194,9 +202,13 @@ export async function createAgentApplication(options: {
       };
     };
     const models = options.managedModels
-      ? new ModelService(
-          storage ? new PostgresModelRepository(storage.store.pool) : new MemoryModelRepository(),
+      ? new ScopedModelService(
+          new ModelService(
+            storage ? new PostgresModelRepository(storage.store.pool) : new MemoryModelRepository(),
+            options.managedModels.environment,
+          ),
           options.managedModels.environment,
+          storage?.store.pool,
         )
       : undefined;
     await models?.initialize();
@@ -217,7 +229,7 @@ export async function createAgentApplication(options: {
             provider: model.provider,
             model: model.model,
           },
-          budgetFor(principal, 1),
+          model.id.startsWith("u:") ? undefined : budgetFor(principal, 1),
         );
     }
     if (!models && !options.model)
@@ -273,7 +285,7 @@ export async function createAgentApplication(options: {
       store,
       boot.runtimePolicy,
       async (run, principal) => {
-        const model = models?.modelForVersion(run.modelConfigVersion) ?? bootstrapModel;
+        const model = models?.modelForVersion(run.modelConfigVersion, principal) ?? bootstrapModel;
         const grants =
           isPlatformAccount(principal) && mcpAccounts
             ? await mcpAccounts.forRun(principal, run.id)
@@ -292,6 +304,11 @@ export async function createAgentApplication(options: {
               ? await dynamicMcp.snapshot(grants?.serverIds)
               : { tools: [], version: "none" };
         if (grants) snapshot.version += ":" + grants.version;
+        if (isPlatformAccount(principal) && personalMcp) {
+          const personalSnapshot = await personalMcp.snapshot(principal);
+          snapshot.tools = [...snapshot.tools, ...personalSnapshot.tools];
+          snapshot.version += ":" + personalSnapshot.version;
+        }
         if (run.resumedFromRunId) {
           const previous = await store.requireRun(run.resumedFromRunId, principal);
           if (previous.mcpConfigVersion !== snapshot.version)
@@ -341,7 +358,7 @@ export async function createAgentApplication(options: {
         }
       },
       (run, principal) => {
-        const model = models?.describeVersion(run.modelConfigVersion);
+        const model = models?.describeVersion(run.modelConfigVersion, principal);
         return usage.collector(
           {
             tenantId: principal.tenantId,
@@ -356,7 +373,9 @@ export async function createAgentApplication(options: {
             provider: model?.provider ?? modelConfig.provider,
             model: model?.model ?? modelConfig.model,
           },
-          budgetFor(principal, policyFor(run.id).limits.maxModelCallsPerRun),
+          model?.scope === "personal"
+            ? undefined
+            : budgetFor(principal, policyFor(run.id).limits.maxModelCallsPerRun),
         );
       },
     );
@@ -386,11 +405,21 @@ export async function createAgentApplication(options: {
         },
         platformExtensions: options.platformExtensions ?? [],
       },
-      managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence,
+      async (query, principal) => {
+        if (personalMcp?.ownsServer(query.serverId, principal))
+          return personalMcp.resolveEvidence(query, principal);
+        const resolve = managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence;
+        if (!resolve)
+          throw new ServiceError("EVIDENCE_UNAVAILABLE", "MCP evidence source unavailable.", 403);
+        return resolve(query, principal);
+      },
       models,
       attachments,
     );
-    service.admission = async (principal) => {
+    service.admission = async (principal, modelVersion) => {
+      // Resolve scope through the owner-checked registry, never a client-provided flag.
+      if (modelVersion && models?.describeVersion(modelVersion, principal).scope === "personal")
+        return { started: () => undefined, release: () => undefined };
       const lease = await security.acquire(principal);
       let runId: string | undefined;
       return {
@@ -423,16 +452,7 @@ export async function createAgentApplication(options: {
       };
     };
     const legacyIdentity: EmbedIdentityProvider =
-      options.identity ??
-      (options.platformAccounts
-        ? {
-            authenticate: () =>
-              Promise.reject(new ServiceError("UNAUTHENTICATED", "Authentication required.", 401)),
-            issueTemporaryCredential: () => {
-              throw new ServiceError("FORBIDDEN", "Business identity is not configured.", 403);
-            },
-          }
-        : new MockIdentityProvider());
+      options.identity ?? new UnauthenticatedIdentityProvider();
     let accounts: PlatformAccountService | undefined;
     if (options.platformAccounts) {
       if (!storage) throw new Error("Platform accounts require PostgreSQL persistence.");
@@ -459,12 +479,63 @@ export async function createAgentApplication(options: {
       mcpManagement.auditIdentityFor = (principal, serverId) =>
         bindings.auditIdentityFor(principal, serverId);
     }
+    if (accounts && options.managedMcp) {
+      personalMcp = new PersonalMcpConnections(
+        {
+          ...options.managedMcp.environment,
+          MODEL_ENCRYPTION_KEY:
+            options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
+            options.managedMcp.environment["MODEL_ENCRYPTION_KEY"] ??
+            "",
+        },
+        storage?.store.pool,
+      );
+      await personalMcp.initialize();
+    }
     const identity = accounts ? withPlatformAccounts(legacyIdentity, accounts) : legacyIdentity;
+    let hostHandoff: HostHandoffService | undefined;
+    if (accounts && storage && legacyIdentity instanceof HttpProfileIdentityProvider) {
+      const profile = legacyIdentity.config;
+      const issuer = createHash("sha256")
+        .update(
+          JSON.stringify([
+            profile.endpoint,
+            profile.allowedOrigin,
+            profile.tenantId,
+            profile.idPath,
+          ]),
+        )
+        .digest("hex");
+      hostHandoff = new HostHandoffService(
+        storage.store.pool,
+        accounts,
+        legacyIdentity,
+        issuer,
+        new URL(profile.endpoint).host,
+      );
+      if (mcpAccounts) {
+        const bindings = mcpAccounts;
+        const hostIdentity = legacyIdentity;
+        hostHandoff.prepareMcpGrants = (principal) =>
+          bindings.prepareHostGrants(principal, () =>
+            hostIdentity.credentialFor({
+              principalId: principal.id,
+              tenantId: principal.tenantId,
+              authorizationRef: principal.authorizationRef,
+            }),
+          );
+        hostHandoff.revokeHostMcpGrants = (client, accountId) =>
+          bindings.revokeHostGrants(client, accountId);
+      }
+      await hostHandoff.setup();
+    }
     const embedTickets = new EmbedTicketService(identity);
     const handler = createApiHandler({
       identity,
       ...(accounts ? { accounts } : {}),
+      ...(hostHandoff ? { hostHandoff } : {}),
       ...(mcpAccounts ? { mcpAccounts } : {}),
+      ...(personalMcp ? { personalMcp } : {}),
       service,
       embedTickets,
       usage,
@@ -481,6 +552,7 @@ export async function createAgentApplication(options: {
         await runner.close();
         await operations.close();
         await attachments?.close();
+        await personalMcp?.close();
         await managedRuntime?.close();
         await storage?.close();
       },
@@ -500,6 +572,7 @@ export async function createAgentApplication(options: {
   } catch (error) {
     await traceOperations?.close();
     await attachments?.close();
+    await personalMcp?.close();
     await managedRuntime?.close();
     await storage?.close();
     throw error;

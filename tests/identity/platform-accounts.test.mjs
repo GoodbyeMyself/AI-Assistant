@@ -96,6 +96,12 @@ test("invalid platform cookie cannot downgrade to a legacy business session", as
     "business-user",
   );
   assert.equal(legacyCalls, 1);
+  assert.equal(
+    (await provider.authenticate(null, new Request("http://localhost/api/v1/embed/web-tickets")))
+      .id,
+    "business-user",
+  );
+  assert.equal(legacyCalls, 2);
   assert.equal((await provider.authenticate("Bearer trusted-business-token")).id, "business-user");
   assert.deepEqual(
     (await provider.authenticate("Bearer trusted-business-token")).permissionScopes,
@@ -132,7 +138,7 @@ test("auth account endpoints never accept legacy admin identity", async () => {
   const disabled = createApiHandler({ identity: {}, service: {} });
   assert.deepEqual(
     await (await disabled(new Request("http://localhost/api/v1/auth/config"))).json(),
-    { platformAccounts: false },
+    { platformAccounts: false, hostHandoff: false },
   );
 });
 

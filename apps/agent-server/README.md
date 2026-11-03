@@ -124,7 +124,7 @@ agent-server/
 
 - `SERVER_HOST` / `SERVER_PORT` 默认 `127.0.0.1:3000`。
 - 根目录 `pnpm dev:server` 使用 serve 脚本读取根 `.env`，该文件需预先存在；直接运行构建产物由部署方注入环境。
-- `IDENTITY_HTTP_CONFIG_FILE` 配置实际 HTTP 身份接口；未提供时使用开发用 MockIdentityProvider。Context 归一化仍不是原业务授权，最终对象/行/列权限由 MCP 与业务 API 执行。
+- `IDENTITY_HTTP_CONFIG_FILE` 配置实际 HTTP 身份接口；未提供时默认拒绝业务身份认证，不提供内置用户或 Mock Token。平台账号模式可独立登录。MockIdentityProvider 仅存在 tests/helpers，由测试显式注入。Context 归一化仍不是原业务授权，最终对象/行/列权限由 MCP 与业务 API 执行。
 - `DATABASE_URL` 启用 PostgreSQL Store 与官方 PostgresSaver，并持有单实例 Runner 租约；未配置时使用内存 Store/MemorySaver 及内存管理配置，重启丢失。
 - `MODEL_ENCRYPTION_KEY` 为 32 随机字节编码的 64 位十六进制，用于模型配置加密，必须长期保留。管理员在 `/models` 配置模型，旧模型环境变量只作首次导入；无模型时平台可启动，但请求前需配置启用模型。
 - `ATTACHMENTS_CONFIG_FILE` 提供附件策略及私有存储路径；默认开发存储为进程工作目录下 `.data/attachments`。完整备份同时包含数据库、私有文件、配置与模型主密钥。

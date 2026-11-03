@@ -69,6 +69,10 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
             { title: "账号", dataIndex: "username" },
             { title: "显示名称", dataIndex: "displayName" },
             {
+              title: "登录方式",
+              render: (_, row) => (row.accountType === "host" ? "宿主登录" : "本地账号"),
+            },
+            {
               title: "平台角色",
               render: (_, row) => (row.role === "admin" ? "管理员" : "普通用户"),
             },
@@ -86,7 +90,7 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                 <Space>
                   <Button
                     type="link"
-                    disabled={busy || row.id === user.id}
+                    disabled={busy || row.id === user.id || row.accountType === "host"}
                     onClick={() => {
                       setError(undefined);
                       setResetUser(row);

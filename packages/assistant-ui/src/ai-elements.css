@@ -19,13 +19,13 @@
   --muted: #f4f4f5;
   --muted-foreground: #71717a;
   --border: #e4e4e7;
-  --ring: #a1a1aa;
+  --ring: var(--assistant-brand, #1677ff);
   --destructive: #dc2626;
   --popover: #fff;
   --popover-foreground: #18181b;
   --accent: #f4f4f5;
   --accent-foreground: #18181b;
-  --primary: #18181b;
+  --primary: var(--assistant-brand, #1677ff);
   --primary-foreground: #fff;
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
@@ -41,14 +41,14 @@
   --muted: #27272a;
   --muted-foreground: #a1a1aa;
   --border: #3f3f46;
-  --ring: #71717a;
+  --ring: var(--assistant-brand, #1677ff);
   --destructive: #f87171;
   --popover: #18181b;
   --popover-foreground: #fafafa;
   --accent: #27272a;
   --accent-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #18181b;
+  --primary: var(--assistant-brand, #1677ff);
+  --primary-foreground: #fff;
   --secondary: #27272a;
   --secondary-foreground: #fafafa;
   --input: #3f3f46;
@@ -195,6 +195,15 @@
 .assistant-ai-elements button:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
+}
+
+.assistant-ai-elements [data-slot="button"][data-variant="default"] {
+  color: var(--primary-foreground);
+  background-color: var(--primary);
+}
+.assistant-ai-elements
+  [data-slot="button"][data-variant="default"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: color-mix(in srgb, var(--primary) 88%, var(--background));
 }
 @media (prefers-reduced-motion: reduce) {
   .assistant-ai-elements *,

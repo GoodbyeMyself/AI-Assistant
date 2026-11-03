@@ -100,13 +100,12 @@ pnpm dev:host
 | `pnpm dev:embed` | Vite `5315`，默认代理 API `3310`、宿主 Origin `5314`，需按实际服务显式对齐 |
 | `pnpm dev:copilotkit-spike` | Vite `5176`，代理 API `3000`，仅 Mock 身份实验 |
 
-源码服务启动前准备根 `.env`，配置持久的 `MODEL_ENCRYPTION_KEY`；`DATABASE_URL` 启用 PostgreSQL，`IDENTITY_HTTP_CONFIG_FILE` 启用实际 HTTP 身份接口。不配置身份接口或数据库时分别使用 Mock 身份或内存存储，不能视为生产集成。模型在 `/models` 页面配置；无可用模型时可启动平台，但不能完成模型请求。
+源码服务启动前准备根 `.env`，配置持久的 `MODEL_ENCRYPTION_KEY`；`DATABASE_URL` 启用 PostgreSQL，`IDENTITY_HTTP_CONFIG_FILE` 启用实际 HTTP 身份接口。未配置业务身份接口时不提供默认或模拟用户，业务认证直接拒绝；平台账号模式仍可独立登录。未配置数据库时使用内存存储。模型在 `/models` 页面配置；无可用模型时可启动平台，但不能完成模型请求。
 
 直接连接源码服务的 Web 示例：
 
 ```powershell
 $env:ASSISTANT_API_TARGET="http://127.0.0.1:3000"
-$env:VITE_IDENTITY_MODE="mock"
 pnpm dev:web
 ```
 

@@ -6,6 +6,22 @@
 }
 .mcp-management-layout > * {
   min-width: 0;
+  min-height: clamp(360px, 55vh, 640px);
+}
+.mcp-directory > .ant-pro-card-body {
+  display: flex;
+  flex-direction: column;
+}
+.mcp-directory > .ant-pro-card-body > .ant-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.mcp-content-card > .ant-pro-card-body:has(> .ant-empty) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .mcp-connection-list .mcp-list-row {
   padding: 4px;

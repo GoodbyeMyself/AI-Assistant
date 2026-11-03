@@ -2,11 +2,9 @@ import type { AssistantApiTransport } from "@assistant/assistant-transport";
 import type { SelectedBusinessObject } from "@assistant/assistant-ui";
 import { useOutletContext } from "react-router-dom";
 
-import type { Profile } from "../config/identity.js";
-
 export type AppOutletContext = {
   transport: AssistantApiTransport;
-  profile: Profile;
+  profile: string;
   isAdmin: boolean;
   platformAccount?: boolean;
   selectedObject: SelectedBusinessObject | undefined;

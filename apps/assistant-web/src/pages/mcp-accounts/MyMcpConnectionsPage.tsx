@@ -1,18 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { useAppOutletContext } from "../../layout/outlet-context.js";
+import { PersonalMcpManager } from "../mcp/McpPage.js";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { PageContainer, ProCard } from "@ant-design/pro-components";
+import {
+  ApiOutlined,
+  KeyOutlined,
+  LoginOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons";
+import { PageContainer } from "@ant-design/pro-components";
 import {
   Alert,
   Button,
   Empty,
+  Descriptions,
   Form,
   Input,
   Modal,
   Popconfirm,
-  Segmented,
+  Radio,
   Space,
   Tag,
   Tooltip,
+  Tabs,
   Typography,
 } from "antd";
 import { accountRequest } from "../accounts/api.js";
@@ -29,18 +39,22 @@ export interface MyMcpConnection {
   loginUrl?: string;
   status: "disabled" | "service" | "bound" | "expired" | "unbound" | "removed";
   accountName?: string;
+  authorizationSource?: "host";
   expiresAt?: string;
   hasBinding: boolean;
 }
 const labels = {
   disabled: "连接已停用",
   service: "服务授权",
-  bound: "已绑定",
-  expired: "需重新绑定",
-  unbound: "未绑定",
+  bound: "已授权",
+  expired: "授权已过期",
+  unbound: "未授权",
   removed: "连接已移除",
 };
 export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
+  const { transport } = useAppOutletContext();
+  const personalTransport = useMemo(() => transport.forPersonalMcp(), [transport]);
+  const [tab, setTab] = useState("personal");
   const [rows, setRows] = useState<MyMcpConnection[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -65,129 +79,208 @@ export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
   return (
     <PageContainer
       header={{
-        title: "我的 MCP 连接",
-        subTitle: "分别绑定业务账号，授权仅供你在对应连接中使用",
+        title: "MCP 连接",
+        subTitle: "配置自定义服务，管理平台服务的访问授权",
         extra: isAdmin ? <Link to="/mcp">管理 MCP 服务</Link> : undefined,
       }}
     >
       {error && <Alert type="error" showIcon title={error} />}
-      <ProCard
-        title="业务账号与服务"
-        extra={
-          <RefreshButton label="刷新我的 MCP 连接" loading={busy} onClick={() => void load()} />
+      <Tabs
+        activeKey={tab}
+        onChange={setTab}
+        tabBarExtraContent={
+          tab === "platform" ? (
+            <RefreshButton label="刷新业务服务授权" loading={busy} onClick={() => void load()} />
+          ) : undefined
         }
-      >
-        {!rows.length ? (
-          <Empty description="暂无管理员配置的 MCP 连接" />
-        ) : (
-          <div className="mcp-accounts-list">
-            {rows.map((row) => (
-              <section className="mcp-account-row" key={row.serverId} aria-label={row.name}>
-                <div className="mcp-account-copy">
-                  <Space wrap size={8}>
-                    <Typography.Text strong>{row.name}</Typography.Text>
-                    <Tag
-                      color={
-                        row.status === "bound" || row.status === "service"
-                          ? "blue"
-                          : row.status === "expired"
-                            ? "orange"
-                            : "default"
-                      }
-                    >
-                      {labels[row.status]}
-                    </Tag>
-                  </Space>
-                  <Typography.Text type="secondary">
-                    {row.accountName
-                      ? `业务账号：${row.accountName}`
-                      : row.status === "service"
-                        ? "使用管理员批准的服务凭证，无需绑定个人账号。"
-                        : !row.canBind &&
-                            row.authentication === "current-user" &&
-                            row.status !== "removed"
-                          ? "管理员尚未配置此连接的业务认证方式。"
-                          : "业务权限由对应系统校验，平台登录不会自动授予业务权限。"}
-                  </Typography.Text>
-                  {row.expiresAt && (
-                    <Typography.Text type="secondary">
-                      平台授权保留至{" "}
-                      {new Date(row.expiresAt).toLocaleString("zh-CN", { hour12: false })}
-                      ；业务登录过期后需重新绑定。
-                    </Typography.Text>
-                  )}
-                </div>
-                <Space wrap className="mcp-account-actions">
-                  {isAdmin && row.authentication === "current-user" && row.status !== "removed" && (
-                    <Button size="small" disabled={busy} onClick={() => setProvider(row)}>
-                      业务认证设置
-                    </Button>
-                  )}
-                  {row.loginUrl && (
-                    <Button
-                      size="small"
-                      href={row.loginUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      登录业务系统
-                    </Button>
-                  )}
-                  {row.authentication === "current-user" && row.status !== "removed" && (
-                    <Tooltip
-                      title={!row.canBind ? "请联系管理员配置业务身份验证方式。" : undefined}
-                    >
-                      <span>
+        items={[
+          { key: "personal", label: "自定义服务" },
+          { key: "platform", label: "平台服务" },
+        ]}
+      />
+      {tab === "personal" ? (
+        <PersonalMcpManager transport={personalTransport} />
+      ) : (
+        <div className="mcp-authorization-panels">
+          <div className="mcp-business-services">
+            {!rows.length ? (
+              <Empty description="暂无可授权的业务服务，请联系管理员配置 MCP 连接。" />
+            ) : (
+              <div className="mcp-accounts-list">
+                {rows.map((row) => (
+                  <section className="mcp-account-row" key={row.serverId} aria-label={row.name}>
+                    <div className="mcp-account-copy">
+                      <Space wrap size={8}>
+                        <Typography.Text strong>{row.name}</Typography.Text>
+                        <Tag
+                          color={
+                            row.status === "bound" || row.status === "service"
+                              ? "blue"
+                              : row.status === "expired"
+                                ? "orange"
+                                : "default"
+                          }
+                        >
+                          {row.status === "bound" && row.authorizationSource === "host"
+                            ? "已授权 · 来自业务系统"
+                            : row.status === "service" && row.authentication === "none"
+                              ? "无需认证"
+                              : labels[row.status]}
+                        </Tag>
+                      </Space>
+                      <Descriptions
+                        size="small"
+                        column={{ xs: 1, sm: 2, lg: 3 }}
+                        layout="vertical"
+                        colon={false}
+                        className="mcp-authorization-details"
+                        items={[
+                          {
+                            key: "account",
+                            label: "授权账号",
+                            children:
+                              row.accountName ??
+                              (row.status === "service"
+                                ? row.authentication === "none"
+                                  ? "无需业务账号"
+                                  : "使用服务凭证"
+                                : row.hasBinding
+                                  ? "未提供账号名称"
+                                  : "尚未授权"),
+                          },
+                          {
+                            key: "source",
+                            label: "授权方式",
+                            children:
+                              row.authorizationSource === "host"
+                                ? "从业务系统助手获取"
+                                : row.status === "service"
+                                  ? row.authentication === "none"
+                                    ? "无需认证"
+                                    : "管理员配置"
+                                  : "个人账号授权",
+                          },
+                          ...(row.expiresAt
+                            ? [
+                                {
+                                  key: "expires",
+                                  label: "有效期至",
+                                  children: new Date(row.expiresAt).toLocaleString("zh-CN", {
+                                    hour12: false,
+                                  }),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                      <Typography.Text type="secondary">
+                        {row.status === "expired" && row.authorizationSource === "host"
+                          ? "授权已过期，请回到原业务系统，从助手入口重新打开此页面。"
+                          : row.authorizationSource === "host"
+                            ? "授权失效后，请从原业务系统的助手入口重新打开。"
+                            : row.status === "service"
+                              ? "此服务无需再绑定个人账号。"
+                              : !row.canBind &&
+                                  row.authentication === "current-user" &&
+                                  row.status !== "removed"
+                                ? "此服务尚未配置账号授权方式，请联系管理员。"
+                                : "授权仅用于此服务，业务数据权限仍由对应系统校验。"}
+                      </Typography.Text>
+                    </div>
+                    <Space wrap className="mcp-account-actions">
+                      {isAdmin &&
+                        row.authentication === "current-user" &&
+                        row.status !== "removed" && (
+                          <Button size="small" disabled={busy} onClick={() => setProvider(row)}>
+                            业务认证设置
+                          </Button>
+                        )}
+                      {row.loginUrl && (
                         <Button
                           size="small"
-                          type={row.status === "bound" ? "default" : "primary"}
-                          disabled={busy || !row.enabled || !row.canBind}
-                          onClick={() => {
-                            setError(undefined);
-                            setSelected(row);
-                            setMode("session");
-                            form.resetFields();
+                          href={row.loginUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          登录业务系统
+                        </Button>
+                      )}
+                      {row.authentication === "current-user" && row.status !== "removed" && (
+                        <Tooltip
+                          title={!row.canBind ? "请联系管理员配置业务身份验证方式。" : undefined}
+                        >
+                          <span>
+                            <Button
+                              size="small"
+                              type={row.status === "bound" ? "default" : "primary"}
+                              disabled={busy || !row.enabled || !row.canBind}
+                              onClick={() => {
+                                setError(undefined);
+                                setSelected(row);
+                                setMode("session");
+                                form.resetFields();
+                              }}
+                            >
+                              {row.status === "bound" ? "更换授权账号" : "授权访问"}
+                            </Button>
+                          </span>
+                        </Tooltip>
+                      )}
+                      {row.hasBinding && (
+                        <Popconfirm
+                          title="断开后将阻止后续工具调用，已发出的业务请求无法撤回。"
+                          onConfirm={() => {
+                            void (async () => {
+                              setBusy(true);
+                              setError(undefined);
+                              try {
+                                await accountRequest(`mcp-connections/${row.serverId}`, {
+                                  method: "DELETE",
+                                });
+                                await load();
+                              } catch (reason) {
+                                setError(reason instanceof Error ? reason.message : "断开失败。");
+                              } finally {
+                                setBusy(false);
+                              }
+                            })();
                           }}
                         >
-                          {row.status === "bound" ? "更换账号" : "绑定账号"}
-                        </Button>
-                      </span>
-                    </Tooltip>
-                  )}
-                  {row.hasBinding && (
-                    <Popconfirm
-                      title="断开后将阻止后续工具调用，已发出的业务请求无法撤回。"
-                      onConfirm={() => {
-                        void (async () => {
-                          setBusy(true);
-                          setError(undefined);
-                          try {
-                            await accountRequest(`mcp-connections/${row.serverId}`, {
-                              method: "DELETE",
-                            });
-                            await load();
-                          } catch (reason) {
-                            setError(reason instanceof Error ? reason.message : "断开失败。");
-                          } finally {
-                            setBusy(false);
-                          }
-                        })();
-                      }}
-                    >
-                      <Button size="small" danger disabled={busy}>
-                        断开
-                      </Button>
-                    </Popconfirm>
-                  )}
-                </Space>
-              </section>
-            ))}
+                          <Button size="small" danger disabled={busy}>
+                            撤销授权
+                          </Button>
+                        </Popconfirm>
+                      )}
+                    </Space>
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </ProCard>
+        </div>
+      )}
       <Modal
-        title={`绑定业务账号 · ${selected?.name ?? ""}`}
+        className="mcp-access-modal"
+        centered
+        width={520}
+        title={
+          <div className="mcp-access-heading">
+            <span className="mcp-access-symbol">
+              <ApiOutlined />
+            </span>
+            <div>
+              <span className="mcp-access-title">授权访问</span>
+              <span className="mcp-access-subtitle">连接业务账号，让助手访问此服务</span>
+            </div>
+          </div>
+        }
         open={Boolean(selected)}
+        okText="确认授权"
+        cancelText="取消"
+        maskClosable={!busy}
+        closable={!busy}
+        keyboard={!busy}
+        cancelButtonProps={{ disabled: busy }}
         confirmLoading={busy}
         onOk={() => form.submit()}
         onCancel={() => {
@@ -198,19 +291,40 @@ export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
         }}
         destroyOnHidden
       >
-        <Typography.Paragraph type="secondary">
-          请先登录对应业务系统。此授权仅绑定当前 MCP，不会将其他系统账号或平台管理员权限带入。
-        </Typography.Paragraph>
+        <div className="mcp-access-target">
+          <span>授权服务</span>
+          <strong>{selected?.name}</strong>
+        </div>
         {error && <Alert type="error" showIcon title={error} />}
-        <Segmented
-          block
+        <div className="mcp-access-label">选择授权方式</div>
+        <Radio.Group
+          className="mcp-access-methods"
+          disabled={busy}
           value={mode}
-          onChange={(value) => setMode(value as "session" | "token")}
-          options={[
-            { value: "session", label: "使用业务登录态" },
-            { value: "token", label: "访问令牌" },
-          ]}
-        />
+          onChange={(event) => {
+            setMode(event.target.value as "session" | "token");
+            setError(undefined);
+          }}
+        >
+          <Radio value="session">
+            <span className="mcp-access-method">
+              <LoginOutlined />
+              <span>
+                <strong>使用当前登录</strong>
+                <small>通过浏览器中的业务登录状态授权</small>
+              </span>
+            </span>
+          </Radio>
+          <Radio value="token">
+            <span className="mcp-access-method">
+              <KeyOutlined />
+              <span>
+                <strong>使用访问令牌</strong>
+                <small>手动填写业务系统签发的 Token</small>
+              </span>
+            </span>
+          </Radio>
+        </Radio.Group>
         <Form
           form={form}
           layout="vertical"
@@ -238,20 +352,29 @@ export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
         >
           {mode === "session" ? (
             <Typography.Paragraph className="mcp-binding-note" type="secondary">
-              适用于当前站点可使用的业务登录态。若业务系统位于其他域名或绑定失败，请切换到访问令牌；平台不会读取其他网站的
-              Cookie。
+              请先登录对应业务系统。若业务系统不在当前站点，或无法识别登录状态，请选择“使用访问令牌”。
             </Typography.Paragraph>
           ) : (
             <Form.Item
               name="token"
-              label="业务访问令牌"
-              extra="填写该业务系统签发的访问令牌，不是账号密码，也不是平台登录凭证。令牌加密保存在服务端，不回显。"
+              className="mcp-access-token"
+              label="访问令牌"
+              extra="使用业务系统签发的令牌；加密保存，不回显。"
               rules={[{ required: true, message: "请输入业务访问令牌" }]}
             >
-              <Input.Password autoComplete="off" maxLength={8192} />
+              <Input.Password
+                autoComplete="off"
+                disabled={busy}
+                maxLength={8192}
+                placeholder="粘贴此业务系统的访问令牌"
+              />
             </Form.Item>
           )}
         </Form>
+        <div className="mcp-access-security">
+          <SafetyCertificateOutlined />
+          <span>仅授权当前服务，访问范围由业务系统校验。</span>
+        </div>
       </Modal>
       <McpProviderModal
         connection={provider}

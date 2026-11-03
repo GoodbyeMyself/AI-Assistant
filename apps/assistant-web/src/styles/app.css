@@ -189,7 +189,12 @@ select {
 
 .codex-workspace .assistant-conversations .ant-conversations-item,
 .codex-workspace .assistant-conversations .ant-conversations-label {
-  color: #374151 !important;
+  color: #666666 !important;
+}
+
+.codex-workspace .assistant-conversations .ant-conversations-item-active,
+.codex-workspace .assistant-conversations .ant-conversations-item-active .ant-conversations-label {
+  color: #525252 !important;
 }
 
 .codex-workspace .assistant-conversations .ant-conversations-item-active {
@@ -229,7 +234,9 @@ select {
   background: #fff;
 }
 
-.codex-workspace .assistant-conversation-map { left: 12px; }
+.codex-workspace .assistant-conversation-map {
+  left: 12px;
+}
 
 /* Keep the scroll viewport full-width so the conversation map stays at the edge. */
 .codex-workspace .assistant-message-list .ant-bubble-list-scroll-content {
@@ -337,12 +344,13 @@ select {
 
 /* Desktop-inspired shell; identity and all actions retain their existing APIs. */
 .assistant-desktop-shell {
+  --desktop-edge: #d8dde5;
   display: flex;
   height: 100dvh;
   min-height: 0;
   padding: 8px 8px 8px 0;
   box-sizing: border-box;
-  background: #f2f2f2;
+  background: #e9edf2;
   color: #27272a;
 }
 .assistant-desktop-rail {
@@ -353,6 +361,8 @@ select {
   flex-direction: column;
   gap: 14px;
   padding: 14px 0 8px;
+  box-sizing: border-box;
+  background: transparent;
 }
 .assistant-desktop-brand {
   display: block;
@@ -374,8 +384,8 @@ select {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
-  border-radius: 10px;
-  color: #626872;
+  border-radius: 8px;
+  color: #737373;
   font-size: 18px;
   line-height: 1;
 }
@@ -384,21 +394,31 @@ select {
   display: block;
 }
 .assistant-desktop-rail-link:hover {
-  color: #373737;
-  background: #e9e9e9;
+  color: #262626;
+  background: #dfe4eb;
 }
 .assistant-desktop-rail-link.is-active {
-  color: #252525;
-  background: #e5e5e5;
+  color: #18181b;
+  background: #d8dfe8;
 }
 .assistant-desktop-account.ant-btn {
   width: 30px;
   height: 30px;
   min-height: 30px;
   border-radius: 50%;
-  background: #e7e3ed;
-  color: #746287;
+  border: none;
+  background: #d8dfe8;
+  color: #343b46;
   flex-shrink: 0;
+}
+.assistant-desktop-account.ant-btn:not(:disabled):hover,
+.assistant-desktop-account.ant-btn[aria-expanded="true"] {
+  background: #d2dae5;
+  color: #343b46;
+}
+.assistant-desktop-account.ant-btn:focus-visible {
+  outline: 2px solid var(--assistant-brand, #1677ff);
+  outline-offset: 3px;
 }
 .assistant-desktop-frame {
   display: flex;
@@ -406,9 +426,10 @@ select {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--desktop-edge);
   border-radius: 14px;
   background: #fff;
+  box-shadow: none;
 }
 .assistant-desktop-main {
   flex: 1;
@@ -428,8 +449,8 @@ select {
 }
 .codex-workspace .assistant-conversations {
   padding: 20px 10px 12px;
-  background: #fafafa;
-  border-right-color: #ededed;
+  background: #fafbfc;
+  border-right-color: #e9ecf0;
 }
 .codex-workspace .assistant-sidebar-brand {
   padding: 0 12px 22px;
@@ -462,7 +483,7 @@ select {
   font-size: 13px;
 }
 .codex-workspace .assistant-conversations .ant-conversations-item-active {
-  background: #ececec !important;
+  background: #e5e5e5 !important;
 }
 .codex-workspace .assistant-chat-header--session {
   height: 48px;
@@ -535,7 +556,13 @@ select {
   }
 }
 
-.assistant-ops-alert-banner { position: fixed; top: 12px; right: 20px; z-index: 40; max-width: min(520px, calc(100vw - 90px)); }
+.assistant-ops-alert-banner {
+  position: fixed;
+  top: 12px;
+  right: 20px;
+  z-index: 40;
+  max-width: min(520px, calc(100vw - 90px));
+}
 
 .assistant-list-pagination {
   display: flex;

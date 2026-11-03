@@ -1,6 +1,39 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { HttpProfileIdentityProvider } from "../../apps/agent-server/dist/modules/identity/http-profile-identity.js";
+import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
+import { FakeStreamingChatModel } from "@langchain/core/utils/testing";
+
+test("missing identity configuration rejects anonymous and former built-in Mock tokens", async () => {
+  const app = await createAgentApplication({
+    model: new FakeStreamingChatModel({ responses: [] }),
+  });
+  try {
+    for (const token of [
+      undefined,
+      "mock-token-user-a",
+      "mock-token-user-b",
+      "mock-token-admin",
+      "untrusted-token",
+    ]) {
+      for (const path of ["identity", "sessions"]) {
+        const response = await app.handler(
+          new Request(`http://localhost/api/v1/${path}`, {
+            headers: token ? { authorization: `Bearer ${token}` } : {},
+          }),
+        );
+        assert.equal(response.status, 401, `${path} must not accept ${token ?? "anonymous"}`);
+      }
+    }
+    assert.equal(
+      (await app.handler(new Request("http://localhost/api/v1/openapi.json"))).status,
+      200,
+    );
+    assert.throws(() => app.identity.issueTemporaryCredential({ id: "invented" }));
+  } finally {
+    await app.dispose();
+  }
+});
 
 const config = {
   endpoint: "http://127.0.0.1:8080/profile",

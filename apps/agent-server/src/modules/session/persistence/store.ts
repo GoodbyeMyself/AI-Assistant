@@ -264,8 +264,7 @@ export class InMemoryAgentStore {
   }
 
   getRunTraceSummary(id: string, principal: VerifiedPrincipal) {
-    if (!principal.permissionScopes.includes("platform:admin"))
-      throw new ServiceError("FORBIDDEN", "Trace metadata permission required.", 403);
+    const administrator = principal.permissionScopes.includes("platform:admin");
     const run = this.#runs.get(id);
     const session = run ? this.#sessions.get(run.sessionId) : undefined;
     if (
@@ -273,7 +272,8 @@ export class InMemoryAgentStore {
       !session ||
       run.tenantId !== principal.tenantId ||
       session.tenantId !== run.tenantId ||
-      session.ownerId !== run.ownerId
+      session.ownerId !== run.ownerId ||
+      (!administrator && (run.ownerId !== principal.id || session.status === "deleted"))
     )
       throw notFound();
     return traceSummary(run, session.title, session.status);

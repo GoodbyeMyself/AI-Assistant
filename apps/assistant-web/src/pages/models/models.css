@@ -16,3 +16,7 @@
 .models-help li + li {
   margin-top: 4px;
 }
+.model-scope-tabs > .ant-tabs-nav {
+  padding-inline: 24px;
+  margin-bottom: 0;
+}

@@ -8,22 +8,40 @@ export function createModelsClient(http: HttpClient) {
       return http.request("/models");
     },
 
-    getModelConfiguration(): Promise<ModelConfigurationDto> {
-      return http.request("/models/configuration");
+    getModelConfiguration(
+      scope: "platform" | "personal" = "platform",
+    ): Promise<ModelConfigurationDto> {
+      return http.request(
+        scope === "personal" ? "/models/personal/configuration" : "/models/configuration",
+      );
     },
 
-    saveModel(input: ModelInput, edit = false): Promise<ModelConfigurationDto> {
+    saveModel(
+      input: ModelInput,
+      edit = false,
+      scope: "platform" | "personal" = "platform",
+    ): Promise<ModelConfigurationDto> {
       return http.request(
-        "/models/configuration" + (edit ? "/" + encodeURIComponent(input.id) : ""),
+        (scope === "personal" ? "/models/personal/configuration" : "/models/configuration") +
+          (edit ? "/" + encodeURIComponent(input.id) : ""),
         { method: edit ? "PUT" : "POST", body: JSON.stringify(input) },
       );
     },
 
-    testModel(id: string, revision: number): Promise<{ ok: boolean; message: string }> {
-      return http.request("/models/configuration/" + encodeURIComponent(id) + "/test", {
-        method: "POST",
-        body: JSON.stringify({ revision }),
-      });
+    testModel(
+      id: string,
+      revision: number,
+      scope: "platform" | "personal" = "platform",
+    ): Promise<{ ok: boolean; message: string }> {
+      return http.request(
+        (scope === "personal" ? "/models/personal/configuration/" : "/models/configuration/") +
+          encodeURIComponent(id) +
+          "/test",
+        {
+          method: "POST",
+          body: JSON.stringify({ revision }),
+        },
+      );
     },
   };
 }

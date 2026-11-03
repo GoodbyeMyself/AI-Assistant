@@ -8,28 +8,31 @@ import { AssistantBrandIcon } from "@assistant/assistant-ui";
 import { UserOutlined } from "@ant-design/icons";
 import { Button, Popover, Tooltip } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { assistantAppName } from "../config/brand.js";
-import { externalIdentity, profileConfig, type Profile } from "../config/identity.js";
-import { normalizePathname, shellRoute } from "../config/navigation.js";
+import { normalizePathname, visibleNavigation, ADMIN_PAGE_PATHS } from "../config/navigation.js";
 import type { AppOutletContext } from "./outlet-context.js";
-import { HeaderIdentity } from "./HeaderIdentity.js";
 import { IdentityGate } from "./IdentityGate.js";
 
 export function AppLayout({
   getAccessCredential,
   platformUser,
 }: { getAccessCredential?: () => string; platformUser?: PlatformUser } = {}) {
-  const authenticatedExternally =
-    Boolean(platformUser) || externalIdentity || getAccessCredential !== undefined;
   const location = useLocation();
-  const [profile, setProfile] = useState<Profile>("user-a");
-  const [legacyIdentity, setIdentity] = useState<{ displayName: string; isAdmin: boolean }>();
-  const identity = platformUser ?? legacyIdentity;
+  const [legacyIdentity, setIdentity] = useState<{
+    id: string;
+    displayName: string;
+    isAdmin: boolean;
+    source: typeof getAccessCredential;
+  }>();
+  const identity =
+    platformUser ?? (legacyIdentity?.source === getAccessCredential ? legacyIdentity : undefined);
   const [identityError, setIdentityError] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   useEffect(() => {
-    if (!authenticatedExternally || platformUser) return;
+    if (platformUser) return;
+    setIdentityError(false);
     const abort = new AbortController();
     void fetch("/api/v1/identity", {
       credentials: getAccessCredential ? "omit" : "same-origin",
@@ -42,22 +45,34 @@ export function AppLayout({
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("Authentication required.");
-        const value = (await response.json()) as { displayName?: unknown; isAdmin?: unknown };
-        if (typeof value.displayName !== "string" || typeof value.isAdmin !== "boolean")
+        const value = (await response.json()) as {
+          id?: unknown;
+          displayName?: unknown;
+          isAdmin?: unknown;
+        };
+        if (
+          typeof value.id !== "string" ||
+          typeof value.displayName !== "string" ||
+          typeof value.isAdmin !== "boolean"
+        )
           throw new Error("Invalid identity.");
-        setIdentity({ displayName: value.displayName, isAdmin: value.isAdmin });
+        if (!abort.signal.aborted)
+          setIdentity({
+            id: value.id,
+            displayName: value.displayName,
+            isAdmin: value.isAdmin,
+            source: getAccessCredential,
+          });
       })
       .catch(() => {
         if (!abort.signal.aborted) setIdentityError(true);
       });
     return () => abort.abort();
-  }, [authenticatedExternally, getAccessCredential, platformUser]);
-  const current = profileConfig[profile];
+  }, [getAccessCredential, platformUser]);
   const transport = useMemo(
     () =>
       new AssistantApiTransport({
-        getAccessCredential: () =>
-          getAccessCredential?.() ?? (platformUser || externalIdentity ? "" : current.token),
+        getAccessCredential: () => getAccessCredential?.() ?? "",
         ...(platformUser
           ? {
               fetchImpl: async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -77,22 +92,24 @@ export function AppLayout({
             }
           : {}),
       }),
-    [current.token, getAccessCredential, platformUser],
+    [getAccessCredential, platformUser],
   );
   const pathname = normalizePathname(location.pathname);
   const isChatPage = pathname === "/assistant";
   const outletContext = useMemo<AppOutletContext>(
     () => ({
       transport,
-      profile,
-      isAdmin: authenticatedExternally ? identity?.isAdmin === true : profile === "admin",
-      selectedObject: authenticatedExternally ? undefined : current.object,
+      profile: platformUser?.id ?? legacyIdentity?.id ?? "authenticated",
+      isAdmin: identity?.isAdmin === true,
+      selectedObject: undefined,
       platformAccount: Boolean(platformUser),
     }),
-    [transport, profile, current.object, identity, authenticatedExternally, platformUser],
+    [transport, identity, platformUser, legacyIdentity?.id],
   );
 
-  if (authenticatedExternally && !identity) return <IdentityGate failed={identityError} />;
+  if (!identity) return <IdentityGate failed={identityError} />;
+  if (!outletContext.isAdmin && ADMIN_PAGE_PATHS.has(pathname))
+    return <Navigate to="/assistant" replace />;
 
   return (
     <div className="assistant-desktop-shell">
@@ -101,7 +118,7 @@ export function AppLayout({
           <AssistantBrandIcon />
         </Link>
         <div className="assistant-desktop-rail-links">
-          {shellRoute.routes.map((item) =>
+          {visibleNavigation(outletContext.isAdmin, Boolean(platformUser)).map((item) =>
             item.children?.length ? (
               <RailSubmenu key={item.path} item={item} />
             ) : (
@@ -120,18 +137,17 @@ export function AppLayout({
           )}
         </div>
         <Popover
+          rootClassName="assistant-account-popover"
+          arrow={false}
+          open={accountMenuOpen}
+          onOpenChange={setAccountMenuOpen}
           trigger="click"
           placement="rightBottom"
           content={
             platformUser ? (
-              <PlatformAccountMenu user={platformUser} />
+              <PlatformAccountMenu user={platformUser} onAction={() => setAccountMenuOpen(false)} />
             ) : (
-              <HeaderIdentity
-                externalIdentity={authenticatedExternally}
-                identityDisplayName={identity?.displayName}
-                profile={profile}
-                onProfileChange={setProfile}
-              />
+              <span className="assistant-web-header-user">{identity?.displayName}</span>
             )
           }
         >
@@ -139,6 +155,7 @@ export function AppLayout({
             className="assistant-desktop-account"
             type="text"
             aria-label="当前用户"
+            aria-expanded={accountMenuOpen}
             icon={<UserOutlined />}
           />
         </Popover>
@@ -147,8 +164,10 @@ export function AppLayout({
         className={`assistant-desktop-frame${isChatPage ? " assistant-desktop-frame--chat" : ""}`}
       >
         <div className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}>
-          {outletContext.isAdmin ? <TraceAlertBanner key={profile} transport={transport} /> : null}
-          <SecurityAlertBanner key={profile} transport={transport} />
+          {outletContext.isAdmin ? (
+            <TraceAlertBanner key={outletContext.profile} transport={transport} />
+          ) : null}
+          <SecurityAlertBanner key={outletContext.profile} transport={transport} />
           <Outlet context={outletContext} />
         </div>
       </div>

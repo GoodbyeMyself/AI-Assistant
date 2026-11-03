@@ -44,7 +44,10 @@ export function ChatModelSelect({
   const blocked = disabled || modelBusy || !modelsLoaded || models.length === 0;
   const options = models.map((model) => ({
     id: model.id,
-    name: model.name + (model.isDefault ? "（默认）" : ""),
+    name:
+      model.name +
+      (model.scope === "personal" ? " · 个人" : model.scope === "platform" ? " · 平台" : "") +
+      (model.isDefault ? "（默认）" : ""),
     description: model.model,
     icon: <ModelBrandIcon provider={model.provider} />,
     keywords: [model.provider, model.model],

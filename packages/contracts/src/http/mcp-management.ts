@@ -17,9 +17,12 @@ export interface McpConnectionInput {
   name: string;
   endpoint: string;
   authProfileId: string;
+  /** Personal connection token; never returned in configuration DTOs. */
+  token?: string;
 }
 
 export interface McpConnectionDto {
+  tokenConfigured?: boolean;
   serverId: string;
   name: string;
   endpoint: string;

@@ -5,7 +5,7 @@ import { rawHostContextSchema, type RawHostContext } from "@assistant/context";
 
 import { createIframeHostBridge } from "../bridge/host-bridge.js";
 import { ASSISTANT_CONTEXT_EVENT, ASSISTANT_HOST_ACTION_EVENT } from "./constants.js";
-import { canonicalOrigin, createEmbedTicket } from "./embed-ticket.js";
+import { canonicalOrigin, createEmbedTicket, createWebHandoff } from "./embed-ticket.js";
 import { loaderStylesheet } from "./loader-styles.js";
 import { createAssistantLauncher } from "./launcher.js";
 import { attachLauncherDrag } from "./launcher-drag.js";
@@ -89,6 +89,39 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     standaloneButton.rel = "noopener noreferrer";
     standaloneButton.setAttribute("aria-label", "打开独立助手（新标签页）");
     standaloneButton.title = "打开独立助手";
+    let opening = false;
+    standaloneButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (opening) return;
+      const popup = window.open("about:blank", "_blank");
+      if (!popup) {
+        status.hidden = false;
+        status.textContent = "请允许打开新标签页后重试。";
+        return;
+      }
+      popup.opener = null;
+      opening = true;
+      void createWebHandoff(options, standaloneUrl.origin)
+        .then((ticket) => {
+          const destination = new URL(standaloneUrl.href);
+          if (ticket) destination.hash = `assistant-handoff=${ticket}`;
+          const navigation = popup.document.createElement("a");
+          navigation.href = destination.href;
+          navigation.rel = "noreferrer";
+          navigation.referrerPolicy = "no-referrer";
+          popup.document.body.append(navigation);
+          navigation.click();
+        })
+        .catch((error: unknown) => {
+          popup.close();
+          status.hidden = false;
+          status.textContent =
+            error instanceof Error ? error.message : "打开独立助手失败，请重试。";
+        })
+        .finally(() => {
+          opening = false;
+        });
+    });
     const externalIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     externalIcon.setAttribute("fill", "none");
     externalIcon.setAttribute("stroke", "currentColor");

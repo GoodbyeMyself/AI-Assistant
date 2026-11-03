@@ -14,6 +14,7 @@ import {
   Space,
   Switch,
   Tag,
+  Tabs,
   Tooltip,
 } from "antd";
 import { ApiOutlined, EditOutlined, InfoCircleOutlined } from "@ant-design/icons";
@@ -35,20 +36,85 @@ export function ModelsPage({
   transport: AssistantApiTransport;
   isAdmin: boolean;
 }) {
-  if (!isAdmin)
-    return (
-      <Alert
-        showIcon
-        type="info"
-        title="需要平台管理员权限"
-        description="请联系管理员配置可供会话选择的模型。"
-      />
-    );
   if (!owners.has(transport)) owners.set(transport, ++ownerId);
-  return <ModelManager key={owners.get(transport)} transport={transport} />;
+  return (
+    <Tabs
+      className="model-scope-tabs"
+      defaultActiveKey="personal"
+      destroyOnHidden
+      items={[
+        {
+          key: "personal",
+          label: "我的模型",
+          children: (
+            <ModelManager
+              key={`${owners.get(transport)}:personal`}
+              transport={transport}
+              personal
+            />
+          ),
+        },
+        {
+          key: "platform",
+          label: "平台共享模型",
+          children: isAdmin ? (
+            <ModelManager
+              key={`${owners.get(transport)}:platform`}
+              transport={transport}
+              personal={false}
+            />
+          ) : (
+            <SharedModels transport={transport} />
+          ),
+        },
+      ]}
+    />
+  );
 }
 
-function ModelManager({ transport }: { transport: AssistantApiTransport }) {
+function SharedModels({ transport }: { transport: AssistantApiTransport }) {
+  const [items, setItems] = useState<ModelDto[]>([]);
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    void transport
+      .listModels()
+      .then((result) => {
+        if (active) setItems(result.items.filter((model) => model.scope !== "personal"));
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(errorMessage(reason));
+      });
+    return () => {
+      active = false;
+    };
+  }, [transport]);
+  return (
+    <PageContainer
+      header={{ title: false, subTitle: "可在聊天中使用；配置和密钥由平台管理员维护。" }}
+    >
+      {error && <Alert type="error" title={error} />}
+      <Table<ModelDto>
+        rowKey="id"
+        dataSource={items}
+        columns={[
+          { title: "模型", dataIndex: "name" },
+          { title: "供应商模型名称", dataIndex: "model" },
+          { title: "来源", render: () => <Tag color="blue">平台共享</Tag> },
+        ]}
+      />
+    </PageContainer>
+  );
+}
+
+function ModelManager({
+  transport,
+  personal,
+}: {
+  transport: AssistantApiTransport;
+  personal: boolean;
+}) {
+  const scope = personal ? "personal" : "platform";
   const [configuration, setConfiguration] = useState<ModelConfigurationDto>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<{ ok: boolean; message: string }>();
@@ -59,7 +125,7 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
   useEffect(() => {
     let disposed = false;
     void transport
-      .getModelConfiguration()
+      .getModelConfiguration(scope)
       .then((data) => {
         if (!disposed) setConfiguration(data);
       })
@@ -69,12 +135,12 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
     return () => {
       disposed = true;
     };
-  }, [transport]);
+  }, [transport, scope]);
   const refresh = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      setConfiguration(await transport.getModelConfiguration());
+      setConfiguration(await transport.getModelConfiguration(scope));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -110,7 +176,7 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
         ...(values.apiKey?.trim() ? { apiKey: values.apiKey.trim() } : {}),
       };
       if (!values.apiKey?.trim()) delete input.apiKey;
-      setConfiguration(await transport.saveModel(input, editing !== "new"));
+      setConfiguration(await transport.saveModel(input, editing !== "new", scope));
       form.resetFields();
       setEditing(undefined);
       setNotice({ ok: true, message: "模型配置已保存，后续请求即时生效。" });
@@ -126,7 +192,7 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
     setError(undefined);
     setNotice(undefined);
     try {
-      setNotice(await transport.testModel(model.id, configuration.revision));
+      setNotice(await transport.testModel(model.id, configuration.revision, scope));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -136,8 +202,10 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
   return (
     <PageContainer
       header={{
-        title: "模型配置",
-        subTitle: "管理 DeepSeek 和阿里通义千问；保存后无需重新部署，在对话输入框上方选择模型。",
+        title: false,
+        subTitle: personal
+          ? "使用你自己的 API Key，配置仅本人可见。个人默认只影响自己的新会话，平台额度限制仍然生效。"
+          : "由管理员维护，已启用模型供平台用户选择使用。",
       }}
     >
       <main id="main-content">
@@ -295,12 +363,17 @@ function ModelManager({ transport }: { transport: AssistantApiTransport }) {
               rules={[
                 {
                   required: true,
+                  max: personal ? 37 : 64,
                   pattern: /^[a-z0-9][a-z0-9._-]{0,63}$/,
                   message: "使用小写字母、数字、点、横线或下划线",
                 },
               ]}
             >
-              <Input disabled={editing !== "new"} maxLength={64} placeholder="例如 deepseek-main" />
+              <Input
+                disabled={editing !== "new"}
+                maxLength={personal ? 37 : 64}
+                placeholder="例如 deepseek-main"
+              />
             </Form.Item>
             <Form.Item name="name" label="显示名称" rules={[{ required: true, whitespace: true }]}>
               <Input maxLength={80} placeholder="例如 DeepSeek 业务助手" />

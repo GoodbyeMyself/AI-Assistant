@@ -110,7 +110,6 @@ export function RunTracesPage({
   const generation = useRef(0);
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    if (!isAdmin) return;
     let disposed = false;
     setLoading(true);
     setError(undefined);
@@ -139,7 +138,7 @@ export function RunTracesPage({
     setDetail(undefined);
     setDetailError(undefined);
     setSelectedSpan(undefined);
-    if (!selected || !isAdmin) return;
+    if (!selected) return;
     let disposed = false;
     setDetailLoading(true);
     void transport
@@ -199,15 +198,23 @@ export function RunTracesPage({
       if (version === generation.current) setDetailLoading(false);
     }
   };
-  if (!isAdmin) return <Alert type="warning" showIcon title="需要平台管理员权限。" />;
   const focusedSpan =
     detail?.spans.find((span) => span.id === selectedSpan) ??
     detail?.spans.find((span) => span.kind === "model") ??
     detail?.spans[0];
   return (
-    <PageContainer header={{ title: "运行追踪", subTitle: "沿调用关系检查模型、工具与执行异常" }}>
+    <PageContainer
+      header={{
+        title: "运行追踪",
+        subTitle: isAdmin
+          ? "查看本租户运行，沿调用关系检查执行异常"
+          : "仅展示你的运行记录、调用步骤与执行状态",
+      }}
+    >
       <main id="main-content" className="run-traces-page">
-        <TraceGovernancePanel transport={transport} onCleaned={() => setRefresh((n) => n + 1)} />
+        {isAdmin && (
+          <TraceGovernancePanel transport={transport} onCleaned={() => setRefresh((n) => n + 1)} />
+        )}
         <ProCard
           title={
             <Space wrap className="run-traces-header-toolbar">
@@ -315,7 +322,7 @@ export function RunTracesPage({
               <Link to={`/trace-operations?runId=${encodeURIComponent(selected)}`}>
                 性能、告警与托管归档
               </Link>
-              <TraceGovernancePanel transport={transport} runId={selected} />
+              {isAdmin && <TraceGovernancePanel transport={transport} runId={selected} />}
             </Card>
           ) : null}
           {detailError ? <Alert type="error" showIcon title={detailError} /> : null}

@@ -65,14 +65,22 @@ function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
     return platformAccount && !isAdmin ? (
       <MyMcpConnectionsPage isAdmin={false} />
     ) : (
-      <McpPage transport={transport} isAdmin={isAdmin} accountsEnabled={Boolean(platformAccount)} />
+      <McpPage transport={transport} isAdmin={isAdmin} />
     );
   return <PlatformExtensionsPage transport={transport} isAdmin={isAdmin} />;
 }
 
+const credentialKeys = new WeakMap<() => string, number>();
+let nextCredentialKey = 0;
 export function App({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
+  if (getAccessCredential && !credentialKeys.has(getAccessCredential))
+    credentialKeys.set(getAccessCredential, ++nextCredentialKey);
   return (
-    <PlatformAccountGate enabled={!getAccessCredential}>
+    <PlatformAccountGate
+      key={getAccessCredential ? credentialKeys.get(getAccessCredential) : "platform"}
+      enabled
+      {...(getAccessCredential ? { getAccessCredential } : {})}
+    >
       {(user) => (
         <AppRoutes
           key={user?.id ?? "legacy"}

@@ -1,3 +1,4 @@
+import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
@@ -310,6 +311,7 @@ class ReportedUsageModel extends FakeStreamingChatModel {
 }
 async function runFixture(message = "tools") {
   const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
     model: new ReportedUsageModel({}),
     modelConfig: { id: "test-model", provider: "mock", model: "usage-test", version: "1" },
     tools: [
@@ -366,7 +368,10 @@ test("inherited official callbacks include subagent model calls (Mock provider)"
   }
 });
 test("usage HTTP resource authenticates, rejects duplicate filters and protects other users", async () => {
-  const app = await createAgentApplication({ model: new ReportedUsageModel({}) });
+  const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
+    model: new ReportedUsageModel({}),
+  });
   try {
     assert.equal((await app.handler(new Request("http://local/api/v1/usage/tokens"))).status, 401);
     const headers = { authorization: "Bearer mock-token-user-a" };
@@ -417,6 +422,7 @@ test("official summarization calls are included in run usage (Mock provider)", a
     }
   }
   const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
     model: new SummaryModel({}),
     runtimePolicy: {
       contextCompression: { triggerTokens: 1, keepRecentMessages: 1, trimTokensToSummarize: 10000 },

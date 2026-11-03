@@ -35,6 +35,11 @@ export default defineConfig(({ mode }) => {
         },
         { find: "@dev-host/web-app", replacement: repoPath("apps/assistant-web/src/app/App.tsx") },
         {
+          find: "@assistant/assistant-transport",
+          replacement: repoPath("packages/assistant-transport/src/index.ts"),
+        },
+        { find: "@assistant/contracts", replacement: repoPath("packages/contracts/src/index.ts") },
+        {
           find: "@dev-host/web-styles",
           replacement: repoPath("apps/assistant-web/src/styles/app.css"),
         },

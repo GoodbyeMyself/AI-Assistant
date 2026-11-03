@@ -1,3 +1,4 @@
+import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
@@ -321,6 +322,7 @@ test("Skill discovery sanitizes errors, rejects unsupported auth and cannot publ
 test("Skill HTTP review, approval and revoke are admin-only, no-store and revision-bound", async () => {
   const service = await skillFixture();
   const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
     model: new FakeStreamingChatModel({ responses: [] }),
   });
   const handler = createApiHandler({
@@ -624,6 +626,7 @@ test("late discovery cannot grant tools after removal, failures are sanitized, a
 test("HTTP management endpoints enforce auth, reject malformed input, persist edits and honor revision conflicts", async () => {
   const service = await fixture();
   const app = await createAgentApplication({
+    identity: new MockIdentityProvider(),
     model: new FakeStreamingChatModel({ responses: [] }),
   });
   const handler = createApiHandler({

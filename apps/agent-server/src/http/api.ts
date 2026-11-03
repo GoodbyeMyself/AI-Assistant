@@ -1,5 +1,9 @@
+import { isPlatformAccount } from "../modules/identity/accounts/service.js";
+import type { PersonalMcpConnections } from "../modules/mcp/personal-connections.js";
 import type { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import type { PlatformAccountService } from "../modules/identity/accounts/service.js";
+import type { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
+import { ScopedModelService } from "../modules/model/scoped-model-service.js";
 import type { SecurityService } from "../modules/security/service.js";
 import { handleTraceOperations } from "./trace-operations.js";
 import type { TraceOperationsService } from "../modules/traces/operations/service.js";
@@ -128,8 +132,10 @@ export function createApiHandler(options: {
   traceOperations?: TraceOperationsService;
   usage?: UsageService;
   mcpManagement?: McpConnectionService;
+  personalMcp?: PersonalMcpConnections;
   identity: IdentityProvider;
   accounts?: PlatformAccountService;
+  hostHandoff?: HostHandoffService;
   mcpAccounts?: McpAccountBindings;
   service: AgentService;
   embedTickets?: EmbedTicketService;
@@ -146,9 +152,42 @@ export function createApiHandler(options: {
       if (!url.pathname.startsWith("/api/v1/"))
         throw new ServiceError("NOT_FOUND", "Resource not found.", 404);
       if (url.pathname === "/api/v1/auth/config" && request.method === "GET")
-        return json({ platformAccounts: Boolean(options.accounts) });
+        return json({
+          platformAccounts: Boolean(options.accounts),
+          hostHandoff: Boolean(options.hostHandoff),
+        });
       if (url.pathname.startsWith("/api/v1/auth/") && options.accounts) {
         const accounts = options.accounts;
+        if (
+          url.pathname === "/api/v1/auth/host-handoff" &&
+          request.method === "POST" &&
+          options.hostHandoff
+        ) {
+          accounts.assertOrigin(request, true);
+          if (!limiter.check("host-handoff"))
+            throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
+          const input = await body(request);
+          if (
+            !input ||
+            typeof input !== "object" ||
+            !("ticket" in input) ||
+            !("action" in input) ||
+            Object.keys(input).some((key) => !["ticket", "action"].includes(key))
+          )
+            throw new ServiceError("INVALID_INPUT", "Invalid handoff request.", 400);
+          if (input.action === "inspect")
+            return json(await options.hostHandoff.inspect(input.ticket, request));
+          if (input.action === "exchange" || input.action === "link" || input.action === "switch")
+            return json({ ok: true }, 200, {
+              "set-cookie": await options.hostHandoff.exchange(
+                input.ticket,
+                request,
+                input.action === "link",
+                input.action === "switch",
+              ),
+            });
+          throw new ServiceError("INVALID_INPUT", "Invalid handoff action.", 400);
+        }
         if (url.pathname === "/api/v1/auth/login" && request.method === "POST")
           return json({ ok: true }, 200, {
             "set-cookie": await accounts.login(await body(request), request),
@@ -158,11 +197,19 @@ export function createApiHandler(options: {
         const account = await accounts.authenticate(request);
         if (!limiter.check(JSON.stringify([account.tenantId, account.id])))
           throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
+        if (url.pathname === "/api/v1/auth/host-identity" && options.hostHandoff) {
+          if (request.method === "GET") return json(await options.hostHandoff.list(account));
+          if (request.method === "DELETE")
+            return json(await options.hostHandoff.unlink(account), 200, {
+              "set-cookie": accounts.cookie("", true),
+            });
+        }
         if (url.pathname === "/api/v1/auth/session" && request.method === "GET")
           return json({
             id: account.id,
             displayName: account.displayName,
             isAdmin: account.permissionScopes.includes("platform:admin"),
+            accountType: await accounts.accountType(account),
           });
         if (url.pathname === "/api/v1/auth/mcp-connections" && request.method === "GET")
           return json(
@@ -399,48 +446,51 @@ export function createApiHandler(options: {
           { "cache-control": "no-store" },
         );
       }
-      if (url.pathname === "/api/v1/mcp/connections" && options.mcpManagement) {
+      const personalMcpRequest = url.pathname.startsWith("/api/v1/mcp/personal/connections");
+      if (personalMcpRequest && !isPlatformAccount(principal))
+        throw new ServiceError("FORBIDDEN", "Platform account required.", 403);
+      const mcpManagement = personalMcpRequest
+        ? await options.personalMcp?.forUser(principal)
+        : options.mcpManagement;
+      const mcpPath = personalMcpRequest
+        ? url.pathname.replace("/mcp/personal/connections", "/mcp/connections")
+        : url.pathname;
+      if (mcpPath === "/api/v1/mcp/connections" && mcpManagement) {
         if (request.method === "GET")
-          return json(options.mcpManagement.list(principal), 200, { "cache-control": "no-store" });
+          return json(mcpManagement.list(principal), 200, { "cache-control": "no-store" });
         if (request.method === "POST")
-          return json(await options.mcpManagement.save(await body(request), principal), 201);
+          return json(await mcpManagement.save(await body(request), principal), 201);
       }
-      const mcpConnectionMatch = url.pathname.match(
+      const mcpConnectionMatch = mcpPath.match(
         /^\/api\/v1\/mcp\/connections\/([a-z0-9._-]+)(?:\/(test|approval|state|skills-test|skills-approval))?$/,
       );
-      if (mcpConnectionMatch && options.mcpManagement) {
+      if (mcpConnectionMatch && mcpManagement) {
         const id = mcpConnectionMatch[1]!;
         const action = mcpConnectionMatch[2];
         if (action === "skills-test" && request.method === "POST")
-          return json(
-            await options.mcpManagement.testSkills(id, await body(request), principal),
-            200,
-            { "cache-control": "no-store" },
-          );
+          return json(await mcpManagement.testSkills(id, await body(request), principal), 200, {
+            "cache-control": "no-store",
+          });
         if (action === "skills-approval" && request.method === "POST")
-          return json(
-            await options.mcpManagement.approveSkills(id, await body(request), principal),
-            200,
-            { "cache-control": "no-store" },
-          );
+          return json(await mcpManagement.approveSkills(id, await body(request), principal), 200, {
+            "cache-control": "no-store",
+          });
         if (action === "skills-approval" && request.method === "DELETE")
-          return json(
-            await options.mcpManagement.revokeSkills(id, await body(request), principal),
-            200,
-            { "cache-control": "no-store" },
-          );
+          return json(await mcpManagement.revokeSkills(id, await body(request), principal), 200, {
+            "cache-control": "no-store",
+          });
         if (!action && request.method === "PUT")
-          return json(await options.mcpManagement.save(await body(request), principal, id));
+          return json(await mcpManagement.save(await body(request), principal, id));
         if (!action && request.method === "DELETE")
-          return json(await options.mcpManagement.remove(id, await body(request), principal));
+          return json(await mcpManagement.remove(id, await body(request), principal));
         if (action === "test" && request.method === "POST")
-          return json(await options.mcpManagement.test(id, await body(request), principal), 200, {
+          return json(await mcpManagement.test(id, await body(request), principal), 200, {
             "cache-control": "no-store",
           });
         if (action === "approval" && request.method === "POST")
-          return json(await options.mcpManagement.approve(id, await body(request), principal));
+          return json(await mcpManagement.approve(id, await body(request), principal));
         if (action === "state" && request.method === "POST")
-          return json(await options.mcpManagement.setEnabled(id, await body(request), principal));
+          return json(await mcpManagement.setEnabled(id, await body(request), principal));
       }
 
       if (url.pathname === "/api/v1/identity" && request.method === "GET")
@@ -485,6 +535,21 @@ export function createApiHandler(options: {
           "cache-control": "no-store",
         });
       }
+      if (
+        url.pathname === "/api/v1/embed/web-tickets" &&
+        request.method === "POST" &&
+        options.hostHandoff
+      ) {
+        const input = await body(request);
+        if (
+          !input ||
+          typeof input !== "object" ||
+          !("targetOrigin" in input) ||
+          Object.keys(input).length !== 1
+        )
+          throw new ServiceError("INVALID_INPUT", "Target origin is required.", 400);
+        return json(await options.hostHandoff.create(request, input.targetOrigin), 201);
+      }
       if (url.pathname === "/api/v1/sessions" && request.method === "POST")
         return json(await options.service.createSession(await body(request), principal), 201);
       if (url.pathname === "/api/v1/sessions" && request.method === "GET")
@@ -504,12 +569,29 @@ export function createApiHandler(options: {
           }),
         );
       }
-      if (url.pathname === "/api/v1/models" && request.method === "GET")
+      if (url.pathname === "/api/v1/models" && request.method === "GET") {
+        await options.service.models?.prepare(principal);
         return json(
           options.service.models?.list(principal) ?? { items: options.service.runtimeInfo.models },
           200,
           { "cache-control": "no-store" },
         );
+      }
+      const personalMatch = url.pathname.match(
+        /^\/api\/v1\/models\/personal\/configuration(?:\/([a-z0-9._-]+)(?:\/(test))?)?$/,
+      );
+      if (personalMatch && options.service.models instanceof ScopedModelService) {
+        const models = await options.service.models.personalFor(principal);
+        if (!personalMatch[1] && request.method === "GET")
+          return json(models.list(principal, true));
+        if (!personalMatch[1] && request.method === "POST")
+          return json(await models.save(await body(request), principal), 201);
+        if (personalMatch[1] && request.method === "PUT" && !personalMatch[2])
+          return json(await models.save(await body(request), principal, personalMatch[1]));
+        if (personalMatch[1] && personalMatch[2] === "test" && request.method === "POST")
+          return json(await models.test(personalMatch[1], await body(request), principal));
+        throw new ServiceError("NOT_FOUND", "Resource not found.", 404);
+      }
       if (url.pathname === "/api/v1/models/configuration" && options.service.models) {
         if (request.method === "GET")
           return json(options.service.models.list(principal, true), 200, {

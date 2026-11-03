@@ -6,6 +6,7 @@ import type { EmbedIdentityProvider } from "../identity.js";
 import { ServiceError } from "../../../shared/errors.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import type { PlatformAccountsConfig } from "./config.js";
+import { addHostAccountType } from "./migrations/20261103-host-direct-login.js";
 
 const usernameSchema = z
   .string()
@@ -34,6 +35,7 @@ interface PublicUserRow {
   role: "user" | "admin";
   disabled: boolean;
   createdAt: Date;
+  accountType: "local" | "host";
 }
 interface UserRow {
   id: string;
@@ -42,6 +44,7 @@ interface UserRow {
   password_hash: string;
   role: "user" | "admin";
   disabled: boolean;
+  account_type: "local" | "host";
 }
 const denied = () => new ServiceError("UNAUTHENTICATED", "账号、密码不正确或账号不可用。", 401);
 export const isPlatformAccount = (principal: VerifiedPrincipal) =>
@@ -69,6 +72,7 @@ export class PlatformAccountService {
       CREATE INDEX IF NOT EXISTS platform_login_attempts_expiry ON assistant.platform_login_attempts(expires_at);
       CREATE TABLE IF NOT EXISTS assistant.platform_account_audit (
         id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, target_id TEXT NOT NULL, action TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());`);
+    await addHostAccountType(this.pool);
     this.dummyHash = await hashPassword(randomBytes(32).toString("hex"));
     const client = await this.pool.connect();
     try {
@@ -187,9 +191,12 @@ export class PlatformAccountService {
     );
     const user = users.rows[0];
     const valid = await this.hash(() =>
-      verifyPassword(password, user?.password_hash ?? this.dummyHash),
+      verifyPassword(
+        password,
+        user?.account_type === "host" ? this.dummyHash : (user?.password_hash ?? this.dummyHash),
+      ),
     );
-    if (!valid || !user || user.disabled) throw denied();
+    if (!valid || !user || user.disabled || user.account_type === "host") throw denied();
     const token = randomBytes(32).toString("hex");
     const client = await this.pool.connect();
     try {
@@ -243,10 +250,19 @@ export class PlatformAccountService {
     if (!isPlatformAccount(principal) || !principal.permissionScopes.includes("platform:admin"))
       throw new ServiceError("FORBIDDEN", "需要平台账号管理员权限。", 403);
   }
+  async accountType(principal: VerifiedPrincipal): Promise<"local" | "host"> {
+    const result = await this.pool.query<{ account_type: "local" | "host" }>(
+      "SELECT account_type FROM assistant.platform_accounts WHERE id=$1 AND NOT disabled",
+      [principal.id],
+    );
+    const account = result.rows[0];
+    if (!account) throw denied();
+    return account.account_type;
+  }
   async list(principal: VerifiedPrincipal) {
     this.admin(principal);
     const result = await this.pool.query<PublicUserRow>(
-      'SELECT id,username,display_name AS "displayName",role,disabled,created_at AS "createdAt" FROM assistant.platform_accounts ORDER BY created_at,id LIMIT 500',
+      'SELECT id,username,display_name AS "displayName",role,disabled,created_at AS "createdAt",account_type AS "accountType" FROM assistant.platform_accounts ORDER BY created_at,id LIMIT 500',
     );
     return { items: result.rows };
   }
@@ -326,6 +342,13 @@ export class PlatformAccountService {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      const target = await client.query<{ account_type: string }>(
+        "SELECT account_type FROM assistant.platform_accounts WHERE id=$1 FOR UPDATE",
+        [id],
+      );
+      if (!target.rowCount) throw new ServiceError("NOT_FOUND", "账号不存在。", 404);
+      if (target.rows[0]?.account_type === "host")
+        throw new ServiceError("INVALID_INPUT", "宿主账号通过原系统登录，不能设置本地密码。", 400);
       const result = await client.query(
         "UPDATE assistant.platform_accounts SET password_hash=$2 WHERE id=$1 RETURNING id",
         [id, hash],
@@ -359,6 +382,8 @@ export class PlatformAccountService {
         principal.id,
       ])
     ).rows[0];
+    if (user?.account_type === "host")
+      throw new ServiceError("INVALID_INPUT", "宿主账号密码由原系统管理。", 400);
     if (
       !user ||
       !(await this.hash(() => verifyPassword(input.data.currentPassword, user.password_hash)))
@@ -410,7 +435,12 @@ export function withPlatformAccounts(
     authenticate: (authorization, request) => {
       // Host embedding continues to authenticate with the host's trusted identity.
       // A platform cookie from another tab must not replace the business actor.
-      if (request && new URL(request.url).pathname === "/api/v1/embed/tickets")
+      if (
+        request &&
+        ["/api/v1/embed/tickets", "/api/v1/embed/web-tickets"].includes(
+          new URL(request.url).pathname,
+        )
+      )
         return businessIdentity(authorization, request);
       if (!authorization && request && accounts.hasSessionCookie(request))
         return accounts.authenticate(request);

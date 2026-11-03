@@ -15,6 +15,8 @@ export interface McpAuthProfile {
   requireWriteProof?: boolean | undefined;
 }
 export interface McpRegistryState {
+  /** Personal registries only; their complete records are encrypted at rest. */
+  tokens?: Record<string, string>;
   revision: number;
   connections: { config: HttpMcpServer; authProfileId: string; bindingId?: string }[];
   profiles: McpAuthProfile[];

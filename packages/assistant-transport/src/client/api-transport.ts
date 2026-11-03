@@ -57,6 +57,10 @@ type JsonObject = Record<string, unknown>;
 
 export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
   readonly #http: HttpClient;
+  readonly #options: AssistantTransportOptions;
+  forPersonalMcp(): AssistantApiTransport {
+    return new AssistantApiTransport({ ...this.#options, mcpScope: "personal" });
+  }
   readonly #attachments: ReturnType<typeof createAttachmentsClient>;
   readonly #sessions: ReturnType<typeof createSessionsClient>;
   readonly #runs: ReturnType<typeof createRunsClient>;
@@ -68,13 +72,14 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
   readonly #streaming: ReturnType<typeof createStreamingClient>;
 
   constructor(options: AssistantTransportOptions) {
+    this.#options = options;
     const http = new HttpClient(options);
     this.#http = http;
     this.#attachments = createAttachmentsClient(http);
     this.#sessions = createSessionsClient(http);
     this.#runs = createRunsClient(http);
     this.#models = createModelsClient(http);
-    this.#mcp = createMcpClient(http);
+    this.#mcp = createMcpClient(http, options.mcpScope);
     this.#traces = createTracesClient(http);
     this.#usage = createUsageClient(http);
     this.#embed = createEmbedClient(http);
@@ -188,16 +193,26 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     return this.#models.listModels();
   }
 
-  getModelConfiguration(): Promise<ModelConfigurationDto> {
-    return this.#models.getModelConfiguration();
+  getModelConfiguration(
+    scope: "platform" | "personal" = "platform",
+  ): Promise<ModelConfigurationDto> {
+    return this.#models.getModelConfiguration(scope);
   }
 
-  saveModel(input: ModelInput, edit = false): Promise<ModelConfigurationDto> {
-    return this.#models.saveModel(input, edit);
+  saveModel(
+    input: ModelInput,
+    edit = false,
+    scope: "platform" | "personal" = "platform",
+  ): Promise<ModelConfigurationDto> {
+    return this.#models.saveModel(input, edit, scope);
   }
 
-  testModel(id: string, revision: number): Promise<{ ok: boolean; message: string }> {
-    return this.#models.testModel(id, revision);
+  testModel(
+    id: string,
+    revision: number,
+    scope: "platform" | "personal" = "platform",
+  ): Promise<{ ok: boolean; message: string }> {
+    return this.#models.testModel(id, revision, scope);
   }
 
   listMcpServers(): Promise<{ items: JsonObject[] }> {

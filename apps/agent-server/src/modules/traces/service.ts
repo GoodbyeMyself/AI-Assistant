@@ -55,7 +55,10 @@ export class TraceService {
     // Record attempts before reading. An audit write failure prevents disclosure.
     await this.repository.access(principal.tenantId, principal.id, action, resource);
     if (
-      !principal.permissionScopes.includes("platform:admin") ||
+      ((!["trace.list", "trace.detail", "trace.policy"].includes(action) ||
+        body ||
+        permission !== undefined) &&
+        !principal.permissionScopes.includes("platform:admin")) ||
       (body && !principal.permissionScopes.includes("platform:trace-content")) ||
       (permission !== undefined && !principal.permissionScopes.includes(permission))
     )
@@ -64,6 +67,8 @@ export class TraceService {
   private async current(id: string, principal: VerifiedPrincipal): Promise<RunRecord> {
     const root = await this.repository.root(id);
     if (!root || root.run.tenantId !== principal.tenantId) throw notFound();
+    if (!principal.permissionScopes.includes("platform:admin") && root.run.ownerId !== principal.id)
+      throw notFound();
     // Explicit tenant audit authorization above; still enforce the owner's session deletion boundary.
     const owner = { ...principal, id: root.run.ownerId };
     await this.store.requireSession(root.run.sessionId, owner);
@@ -92,6 +97,7 @@ export class TraceService {
       principal.tenantId,
       cursor,
       params.get("sessionId") ?? undefined,
+      principal.permissionScopes.includes("platform:admin") ? undefined : principal.id,
     );
     const items: RunTraceSummary[] = [];
     for (const row of rows.slice(0, 10)) {
@@ -143,7 +149,9 @@ export class TraceService {
     return {
       run: runSummary,
       spans,
-      canReadContent: principal.permissionScopes.includes("platform:trace-content"),
+      canReadContent:
+        principal.permissionScopes.includes("platform:admin") &&
+        principal.permissionScopes.includes("platform:trace-content"),
       ...(rows.length > 100 ? { nextCursor: String(offset + 100) } : {}),
     };
   }
@@ -183,9 +191,15 @@ export class TraceService {
     return {
       payloadRetentionDays: this.retentionDays,
       cleanupBatchSize: TRACE_CLEANUP_BATCH,
-      canExport: principal.permissionScopes.includes("platform:trace-export"),
-      canReadContent: principal.permissionScopes.includes("platform:trace-content"),
-      canCleanup: principal.permissionScopes.includes("platform:trace-retention"),
+      canExport:
+        principal.permissionScopes.includes("platform:admin") &&
+        principal.permissionScopes.includes("platform:trace-export"),
+      canReadContent:
+        principal.permissionScopes.includes("platform:admin") &&
+        principal.permissionScopes.includes("platform:trace-content"),
+      canCleanup:
+        principal.permissionScopes.includes("platform:admin") &&
+        principal.permissionScopes.includes("platform:trace-retention"),
     };
   }
 

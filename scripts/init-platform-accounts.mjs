@@ -10,7 +10,14 @@ if (password.length < 12 || password.length > 128 || Buffer.byteLength(password)
   throw new Error("Password must contain 12–128 characters and at most 256 UTF-8 bytes.");
 const config = {
   tenantId: "platform:local",
-  browserOrigins: ["http://127.0.0.1:8080", "http://localhost:8080"],
+  browserOrigins: [
+    "http://127.0.0.1:8080",
+    "http://localhost:8080",
+    "http://127.0.0.1:5314",
+    "http://localhost:5314",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+  ],
   localHttp: true,
   sessionHours: 8,
   bootstrapAdmin: {

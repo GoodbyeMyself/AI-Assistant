@@ -1,6 +1,5 @@
-import { Link } from "react-router-dom";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { MoreOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   Alert,
   Button,
@@ -65,11 +64,9 @@ const errorMessage = (error: unknown) =>
 export function McpPage({
   transport,
   isAdmin,
-  accountsEnabled = false,
 }: {
   transport: AssistantApiTransport;
   isAdmin: boolean;
-  accountsEnabled?: boolean;
 }) {
   if (!transportKeys.has(transport)) transportKeys.set(transport, ++nextTransportKey);
   return (
@@ -77,11 +74,6 @@ export function McpPage({
       header={{
         title: "MCP 管理",
         subTitle: "按 MCP 管理连接，分别审核工具与 Skills。批准后新请求自动使用。",
-        extra: accountsEnabled ? (
-          <Link to="/my-connections">
-            <Button>我的 MCP 连接与业务认证</Button>
-          </Link>
-        ) : undefined,
       }}
     >
       {!isAdmin ? (
@@ -93,7 +85,18 @@ export function McpPage({
   );
 }
 
-function McpManager({ transport }: { transport: AssistantApiTransport }) {
+export function PersonalMcpManager({ transport }: { transport: AssistantApiTransport }) {
+  if (!transportKeys.has(transport)) transportKeys.set(transport, ++nextTransportKey);
+  return <McpManager key={transportKeys.get(transport)} transport={transport} personal />;
+}
+
+function McpManager({
+  transport,
+  personal = false,
+}: {
+  transport: AssistantApiTransport;
+  personal?: boolean;
+}) {
   const [configuration, setConfiguration] = useState<McpConfigurationDto>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -102,6 +105,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
   const [editor, setEditor] = useState<{ row?: McpConnectionDto }>();
   const [activeServer, setActiveServer] = useState<string>();
   const [form] = Form.useForm<Omit<McpConnectionInput, "revision">>();
+  const authProfile = Form.useWatch("authProfileId", form);
   const [modal, modalContext] = Modal.useModal();
   const [messageApi, messageContext] = message.useMessage();
   useEffect(() => {
@@ -117,12 +121,17 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         }
       })
       .catch((failure) => {
-        if (!disposed) setError(errorMessage(failure));
+        if (!disposed)
+          setError(
+            personal && failure instanceof AssistantApiError && failure.status === 404
+              ? "当前后端尚未部署个人 MCP 管理接口。最新页面已加载，请更新后端后再管理个人连接。"
+              : errorMessage(failure),
+          );
       });
     return () => {
       disposed = true;
     };
-  }, [transport, revision]);
+  }, [transport, revision, personal]);
 
   const update = async (
     key: string,
@@ -239,20 +248,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         />
       )}
       <div className="mcp-management-layout">
-        <ProCard
-          title="MCP 列表"
-          className="mcp-directory"
-          extra={
-            <Button
-              aria-label="刷新 MCP 配置"
-              icon={<ReloadOutlined />}
-              disabled={!!working}
-              onClick={() => {
-                setRevision((n) => n + 1);
-              }}
-            />
-          }
-        >
+        <ProCard className="mcp-directory">
           <Button
             block
             type="primary"
@@ -350,7 +346,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                     编辑连接
                   </Button>
                   <Button
-                    color="orange"
+                    color={personal ? "primary" : "orange"}
                     variant="solid"
                     loading={working === `test:${connection.serverId}`}
                     disabled={!!working}
@@ -399,7 +395,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                       />
                     ),
                   },
-                ]}
+                ].filter((item) => !personal || item.key !== "skills")}
               />
             </>
           ) : (
@@ -437,6 +433,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             ).then((ok) => {
               if (ok) {
                 setActiveServer(values.serverId);
+                form.resetFields();
                 setEditor(undefined);
               }
             });
@@ -448,12 +445,16 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             rules={[
               { required: true },
               {
-                pattern: /^[a-z0-9][a-z0-9._-]{1,63}$/,
-                message: "使用 2–64 位小写字母、数字、点、下划线或连字符",
+                pattern: personal ? /^[a-z0-9][a-z0-9._-]{1,36}$/ : /^[a-z0-9][a-z0-9._-]{1,63}$/,
+                message: `使用 2–${personal ? 37 : 64} 位小写字母、数字、点、下划线或连字符`,
               },
             ]}
           >
-            <Input disabled={!!editor?.row} placeholder="例如 business-mcp" maxLength={64} />
+            <Input
+              disabled={!!editor?.row}
+              placeholder="例如 business-mcp"
+              maxLength={personal ? 37 : 64}
+            />
           </Form.Item>
           <Form.Item name="name" label="连接名称" rules={[{ required: true, whitespace: true }]}>
             <Input placeholder="填写便于识别的名称" maxLength={100} />
@@ -469,7 +470,11 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             name="authProfileId"
             label="认证配置"
             rules={[{ required: true }]}
-            extra="凭证只在服务端使用。私有服务请选择已批准且与地址匹配的认证配置。"
+            extra={
+              personal
+                ? "个人连接仅供本人使用，支持 HTTPS 无认证或个人访问票证。"
+                : "凭证只在服务端使用。私有服务请选择已批准且与地址匹配的认证配置。"
+            }
           >
             <Select
               options={
@@ -480,6 +485,23 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
               }
             />
           </Form.Item>
+          {personal && authProfile === "personal-token" && (
+            <Form.Item
+              name="token"
+              label="访问票证"
+              extra={
+                editor?.row?.tokenConfigured
+                  ? "已加密保存；原地址留空保留票证，更换地址需重新填写；更新票证后需重新授权。"
+                  : "仅发送至当前连接，保存后不回显。"
+              }
+            >
+              <Input.Password
+                autoComplete="new-password"
+                maxLength={8192}
+                placeholder={editor?.row?.tokenConfigured ? "留空保留已有票证" : "输入访问票证"}
+              />
+            </Form.Item>
+          )}
           <Alert
             type="info"
             showIcon

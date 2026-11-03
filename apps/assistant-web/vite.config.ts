@@ -18,18 +18,16 @@ function logApiProxyTarget(apiTarget: string, devOrigin: string): Plugin {
 export default defineConfig(({ mode }) => {
   const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
   const rootEnv = loadEnv(mode, repoRoot, "");
-  const appName = (process.env["VITE_ASSISTANT_APP_NAME"] ?? rootEnv["VITE_ASSISTANT_APP_NAME"])?.trim().slice(0, 80) || "Copilot AI · 业务智能助手";
+  const appName =
+    (process.env["VITE_ASSISTANT_APP_NAME"] ?? rootEnv["VITE_ASSISTANT_APP_NAME"])
+      ?.trim()
+      .slice(0, 80) || "Copilot AI · 业务智能助手";
   const apiTarget =
     process.env["ASSISTANT_API_TARGET"] ??
     rootEnv["ASSISTANT_API_TARGET"] ??
     "http://127.0.0.1:3411";
   const port = Number(process.env["ASSISTANT_WEB_PORT"] ?? rootEnv["ASSISTANT_WEB_PORT"] ?? "5173");
   const devOrigin = `http://127.0.0.1:${port}`;
-  const identityMode = (
-    process.env["VITE_IDENTITY_MODE"] ??
-    rootEnv["VITE_IDENTITY_MODE"] ??
-    (apiTarget.includes(":3411") ? "external" : "")
-  ).trim();
   const identityLoginUrl = (
     process.env["VITE_IDENTITY_LOGIN_URL"] ??
     rootEnv["VITE_IDENTITY_LOGIN_URL"] ??
@@ -38,7 +36,9 @@ export default defineConfig(({ mode }) => {
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error("ASSISTANT_WEB_PORT must be a valid TCP port.");
   }
-  const assistantUiSrc = fileURLToPath(new URL("../../packages/assistant-ui/src/index.ts", import.meta.url));
+  const assistantUiSrc = fileURLToPath(
+    new URL("../../packages/assistant-ui/src/index.ts", import.meta.url),
+  );
   const assistantUiStyles = fileURLToPath(
     new URL("../../packages/assistant-ui/src/styles.css", import.meta.url),
   );
@@ -48,6 +48,18 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), logApiProxyTarget(apiTarget, devOrigin)],
     resolve: {
       alias: [
+        {
+          find: "@assistant/assistant-transport",
+          replacement: fileURLToPath(
+            new URL("../../packages/assistant-transport/src/index.ts", import.meta.url),
+          ),
+        },
+        {
+          find: "@assistant/contracts",
+          replacement: fileURLToPath(
+            new URL("../../packages/contracts/src/index.ts", import.meta.url),
+          ),
+        },
         // 须先于包根别名，否则 styles 会被解析成 index.ts/styles.css
         { find: "@assistant/assistant-ui/styles.css", replacement: assistantUiStyles },
         {
@@ -59,12 +71,7 @@ export default defineConfig(({ mode }) => {
     define: {
       "import.meta.env.VITE_BUILD_INFO": JSON.stringify(createBuildInfo()),
       "import.meta.env.VITE_ASSISTANT_APP_NAME": JSON.stringify(appName),
-      ...(identityMode.length > 0
-        ? { "import.meta.env.VITE_IDENTITY_MODE": JSON.stringify(identityMode) }
-        : {}),
-      ...(identityMode === "external"
-        ? { "import.meta.env.VITE_IDENTITY_LOGIN_URL": JSON.stringify(identityLoginUrl) }
-        : {}),
+      "import.meta.env.VITE_IDENTITY_LOGIN_URL": JSON.stringify(identityLoginUrl),
     },
     optimizeDeps: {
       include: [

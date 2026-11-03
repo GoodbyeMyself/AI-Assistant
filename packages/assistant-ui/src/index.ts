@@ -1,5 +1,13 @@
 export { AssistantViewRenderer } from "./view/AssistantViewRenderer.js";
 export { AssistantBrandIcon } from "./AssistantBrandIcon.js";
+export { Button as AssistantButton } from "./components/ui/button.js";
+export { Input as AssistantInput } from "./components/ui/input.js";
+export {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "./components/ui/input-group.js";
 export { ChatComposer } from "./chat/composer/ChatComposer.js";
 export { ChatWorkspace, type SelectedBusinessObject } from "./chat/ChatWorkspace.js";
 export { SessionActionDialog, type SessionAction } from "./chat/sessions/SessionActionDialog.js";
