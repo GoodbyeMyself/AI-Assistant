@@ -1,3 +1,5 @@
+/** AppLayout模块，负责 src/layout 下的实现。 */
+
 import { PlatformAccountMenu } from "../pages/accounts/PlatformAccountMenu.js";
 import { sessionExpiredEvent, type PlatformUser } from "../pages/accounts/api.js";
 import { RailSubmenu } from "./RailSubmenu.js";
@@ -15,162 +17,178 @@ import { normalizePathname, visibleNavigation, ADMIN_PAGE_PATHS } from "../confi
 import type { AppOutletContext } from "./outlet-context.js";
 import { IdentityGate } from "./IdentityGate.js";
 
+/** 渲染AppLayout组件。 */
 export function AppLayout({
-  getAccessCredential,
-  platformUser,
+    getAccessCredential,
+    platformUser,
 }: { getAccessCredential?: () => string; platformUser?: PlatformUser } = {}) {
-  const location = useLocation();
-  const [legacyIdentity, setIdentity] = useState<{
-    id: string;
-    displayName: string;
-    isAdmin: boolean;
-    source: typeof getAccessCredential;
-  }>();
-  const identity =
-    platformUser ?? (legacyIdentity?.source === getAccessCredential ? legacyIdentity : undefined);
-  const [identityError, setIdentityError] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  useEffect(() => {
-    if (platformUser) return;
-    setIdentityError(false);
-    const abort = new AbortController();
-    void fetch("/api/v1/identity", {
-      credentials: getAccessCredential ? "omit" : "same-origin",
-      ...(getAccessCredential
-        ? { headers: { authorization: `Bearer ${getAccessCredential()}` } }
-        : {}),
-      cache: "no-store",
-      redirect: "error",
-      signal: abort.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Authentication required.");
-        const value = (await response.json()) as {
-          id?: unknown;
-          displayName?: unknown;
-          isAdmin?: unknown;
-        };
-        if (
-          typeof value.id !== "string" ||
-          typeof value.displayName !== "string" ||
-          typeof value.isAdmin !== "boolean"
-        )
-          throw new Error("Invalid identity.");
-        if (!abort.signal.aborted)
-          setIdentity({
-            id: value.id,
-            displayName: value.displayName,
-            isAdmin: value.isAdmin,
-            source: getAccessCredential,
-          });
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setIdentityError(true);
-      });
-    return () => abort.abort();
-  }, [getAccessCredential, platformUser]);
-  const transport = useMemo(
-    () =>
-      new AssistantApiTransport({
-        getAccessCredential: () => getAccessCredential?.() ?? "",
-        ...(platformUser
-          ? {
-              fetchImpl: async (input: RequestInfo | URL, init?: RequestInit) => {
-                const request = new Request(
-                  input instanceof Request ? input : new URL(String(input), window.location.origin),
-                  init,
-                );
-                request.headers.delete("authorization");
-                request.headers.set("x-platform-request", "1");
-                const response = await fetch(request, {
-                  credentials: "same-origin",
-                  redirect: "error",
-                });
-                if (response.status === 401) window.dispatchEvent(new Event(sessionExpiredEvent));
-                return response;
-              },
-            }
-          : {}),
-      }),
-    [getAccessCredential, platformUser],
-  );
-  const pathname = normalizePathname(location.pathname);
-  const isChatPage = pathname === "/assistant";
-  const outletContext = useMemo<AppOutletContext>(
-    () => ({
-      transport,
-      profile: platformUser?.id ?? legacyIdentity?.id ?? "authenticated",
-      isAdmin: identity?.isAdmin === true,
-      selectedObject: undefined,
-      platformAccount: Boolean(platformUser),
-    }),
-    [transport, identity, platformUser, legacyIdentity?.id],
-  );
+    const location = useLocation();
+    const [legacyIdentity, setIdentity] = useState<{
+        id: string;
+        displayName: string;
+        isAdmin: boolean;
+        source: typeof getAccessCredential;
+    }>();
+    const identity =
+        platformUser ??
+        (legacyIdentity?.source === getAccessCredential ? legacyIdentity : undefined);
+    const [identityError, setIdentityError] = useState(false);
+    const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+    useEffect(() => {
+        if (platformUser) return;
+        setIdentityError(false);
+        const abort = new AbortController();
+        void fetch("/api/v1/identity", {
+            credentials: getAccessCredential ? "omit" : "same-origin",
+            ...(getAccessCredential
+                ? { headers: { authorization: `Bearer ${getAccessCredential()}` } }
+                : {}),
+            cache: "no-store",
+            redirect: "error",
+            signal: abort.signal,
+        })
+            .then(async (response) => {
+                if (!response.ok) throw new Error("Authentication required.");
+                const value = (await response.json()) as {
+                    id?: unknown;
+                    displayName?: unknown;
+                    isAdmin?: unknown;
+                };
+                if (
+                    typeof value.id !== "string" ||
+                    typeof value.displayName !== "string" ||
+                    typeof value.isAdmin !== "boolean"
+                )
+                    throw new Error("Invalid identity.");
+                if (!abort.signal.aborted)
+                    setIdentity({
+                        id: value.id,
+                        displayName: value.displayName,
+                        isAdmin: value.isAdmin,
+                        source: getAccessCredential,
+                    });
+            })
+            .catch(() => {
+                if (!abort.signal.aborted) setIdentityError(true);
+            });
+        return () => abort.abort();
+    }, [getAccessCredential, platformUser]);
+    const transport = useMemo(
+        () =>
+            new AssistantApiTransport({
+                getAccessCredential: () => getAccessCredential?.() ?? "",
+                ...(platformUser
+                    ? {
+                          fetchImpl: async (input: RequestInfo | URL, init?: RequestInit) => {
+                              const request = new Request(
+                                  input instanceof Request
+                                      ? input
+                                      : new URL(String(input), window.location.origin),
+                                  init,
+                              );
+                              request.headers.delete("authorization");
+                              request.headers.set("x-platform-request", "1");
+                              const response = await fetch(request, {
+                                  credentials: "same-origin",
+                                  redirect: "error",
+                              });
+                              if (response.status === 401)
+                                  window.dispatchEvent(new Event(sessionExpiredEvent));
+                              return response;
+                          },
+                      }
+                    : {}),
+            }),
+        [getAccessCredential, platformUser],
+    );
+    const pathname = normalizePathname(location.pathname);
+    const isChatPage = pathname === "/assistant";
+    const outletContext = useMemo<AppOutletContext>(
+        () => ({
+            transport,
+            profile: platformUser?.id ?? legacyIdentity?.id ?? "authenticated",
+            isAdmin: identity?.isAdmin === true,
+            selectedObject: undefined,
+            platformAccount: Boolean(platformUser),
+        }),
+        [transport, identity, platformUser, legacyIdentity?.id],
+    );
 
-  if (!identity) return <IdentityGate failed={identityError} />;
-  if (!outletContext.isAdmin && ADMIN_PAGE_PATHS.has(pathname))
-    return <Navigate to="/assistant" replace />;
+    if (!identity) return <IdentityGate failed={identityError} />;
+    if (!outletContext.isAdmin && ADMIN_PAGE_PATHS.has(pathname))
+        return <Navigate to="/assistant" replace />;
 
-  return (
-    <div className="assistant-desktop-shell">
-      <nav className="assistant-desktop-rail" aria-label="主导航">
-        <Link className="assistant-desktop-brand" to="/assistant" aria-label={assistantAppName}>
-          <AssistantBrandIcon />
-        </Link>
-        <div className="assistant-desktop-rail-links">
-          {visibleNavigation(outletContext.isAdmin, Boolean(platformUser)).map((item) =>
-            item.children?.length ? (
-              <RailSubmenu key={item.path} item={item} />
-            ) : (
-              <Tooltip title={item.name} placement="right" key={item.path}>
-                <NavLink
-                  to={item.path}
-                  className={({ isActive }) =>
-                    `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
-                  }
-                  aria-label={item.name}
+    return (
+        <div className="assistant-desktop-shell">
+            <nav className="assistant-desktop-rail" aria-label="主导航">
+                <Link
+                    className="assistant-desktop-brand"
+                    to="/assistant"
+                    aria-label={assistantAppName}
                 >
-                  {item.icon}
-                </NavLink>
-              </Tooltip>
-            ),
-          )}
+                    <AssistantBrandIcon />
+                </Link>
+                <div className="assistant-desktop-rail-links">
+                    {visibleNavigation(outletContext.isAdmin, Boolean(platformUser)).map((item) =>
+                        item.children?.length ? (
+                            <RailSubmenu key={item.path} item={item} />
+                        ) : (
+                            <Tooltip title={item.name} placement="right" key={item.path}>
+                                <NavLink
+                                    to={item.path}
+                                    className={({ isActive }) =>
+                                        `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
+                                    }
+                                    aria-label={item.name}
+                                >
+                                    {item.icon}
+                                </NavLink>
+                            </Tooltip>
+                        ),
+                    )}
+                </div>
+                <Popover
+                    rootClassName="assistant-account-popover"
+                    arrow={false}
+                    open={accountMenuOpen}
+                    onOpenChange={setAccountMenuOpen}
+                    trigger="click"
+                    placement="rightBottom"
+                    content={
+                        platformUser ? (
+                            <PlatformAccountMenu
+                                user={platformUser}
+                                onAction={() => setAccountMenuOpen(false)}
+                            />
+                        ) : (
+                            <span className="assistant-web-header-user">
+                                {identity?.displayName}
+                            </span>
+                        )
+                    }
+                >
+                    <Button
+                        className="assistant-desktop-account"
+                        type="text"
+                        aria-label="当前用户"
+                        aria-expanded={accountMenuOpen}
+                        icon={<UserOutlined />}
+                    />
+                </Popover>
+            </nav>
+            <div
+                className={`assistant-desktop-frame${isChatPage ? " assistant-desktop-frame--chat" : ""}`}
+            >
+                <div
+                    className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}
+                >
+                    {outletContext.isAdmin ? (
+                        <TraceAlertBanner key={outletContext.profile} transport={transport} />
+                    ) : null}
+                    <SecurityAlertBanner key={outletContext.profile} transport={transport} />
+                    <Outlet context={outletContext} />
+                </div>
+            </div>
         </div>
-        <Popover
-          rootClassName="assistant-account-popover"
-          arrow={false}
-          open={accountMenuOpen}
-          onOpenChange={setAccountMenuOpen}
-          trigger="click"
-          placement="rightBottom"
-          content={
-            platformUser ? (
-              <PlatformAccountMenu user={platformUser} onAction={() => setAccountMenuOpen(false)} />
-            ) : (
-              <span className="assistant-web-header-user">{identity?.displayName}</span>
-            )
-          }
-        >
-          <Button
-            className="assistant-desktop-account"
-            type="text"
-            aria-label="当前用户"
-            aria-expanded={accountMenuOpen}
-            icon={<UserOutlined />}
-          />
-        </Popover>
-      </nav>
-      <div
-        className={`assistant-desktop-frame${isChatPage ? " assistant-desktop-frame--chat" : ""}`}
-      >
-        <div className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}>
-          {outletContext.isAdmin ? (
-            <TraceAlertBanner key={outletContext.profile} transport={transport} />
-          ) : null}
-          <SecurityAlertBanner key={outletContext.profile} transport={transport} />
-          <Outlet context={outletContext} />
-        </div>
-      </div>
-    </div>
-  );
+    );
 }

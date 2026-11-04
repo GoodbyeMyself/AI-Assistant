@@ -1,3 +1,5 @@
+/** 验证连接management的行为与边界。 */
+
 import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -12,690 +14,733 @@ import { createApiHandler } from "../../apps/agent-server/dist/http/api.js";
 import { FakeStreamingChatModel } from "@langchain/core/utils/testing";
 
 const admin = {
-  id: "admin",
-  tenantId: "tenant",
-  displayName: "Admin",
-  authorizationRef: "test",
-  permissionScopes: ["platform:admin"],
-  authorizedObjectIds: [],
+    id: "admin",
+    tenantId: "tenant",
+    displayName: "Admin",
+    authorizationRef: "test",
+    permissionScopes: ["platform:admin"],
+    authorizedObjectIds: [],
 };
 const user = { ...admin, id: "user", permissionScopes: [] };
+
+/** 提供输入。 */
 const input = (revision = 0) => ({
-  revision,
-  serverId: "business-mcp",
-  name: "业务测试连接",
-  endpoint: "https://mcp.example.com/mcp",
-  authProfileId: "public",
+    revision,
+    serverId: "business-mcp",
+    name: "业务测试连接",
+    endpoint: "https://mcp.example.com/mcp",
+    authProfileId: "public",
 });
 const definitions = ["read_item", "delete_item"].map((name, index) => ({
-  name,
-  description: name,
-  inputSchema: { type: "object", properties: {} },
-  outputSchema: { type: "object", properties: {} },
-  annotations: { readOnlyHint: index === 0, destructiveHint: index === 1 },
-  _meta: {
-    "com.deep-agents.platform/governance": {
-      protocolVersion: "1",
-      riskLevel: index === 0 ? "read" : "destructive",
+    name,
+    description: name,
+    inputSchema: { type: "object", properties: {} },
+    outputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: index === 0, destructiveHint: index === 1 },
+    _meta: {
+        "com.deep-agents.platform/governance": {
+            protocolVersion: "1",
+            riskLevel: index === 0 ? "read" : "destructive",
+        },
     },
-  },
 }));
 const candidates = await discoverMcpTools(
-  { listTools: async () => ({ tools: definitions }) },
-  { serverId: "business-mcp" },
+    { listTools: async () => ({ tools: definitions }) },
+    { serverId: "business-mcp" },
 );
+
+/** 提供fixture。 */
 async function fixture(options = {}) {
-  const service = new McpConnectionService(
-    options.repository ?? new MemoryMcpConnectionRepository(),
-    options.environment ?? {},
-    options.seed ?? (() => undefined),
-    options.discover ?? (async () => candidates),
-    options.now,
-    options.discoverSkills,
-  );
-  await service.initialize();
-  return service;
+    const service = new McpConnectionService(
+        options.repository ?? new MemoryMcpConnectionRepository(),
+        options.environment ?? {},
+        options.seed ?? (() => undefined),
+        options.discover ?? (async () => candidates),
+        options.now,
+        options.discoverSkills,
+    );
+    await service.initialize();
+    return service;
 }
 
 test("audit query requires platform admin and signs a bounded request to the approved MCP", async (t) => {
-  const secret = "test-audit-shared-secret-".repeat(4);
-  const delegation = "test-delegation-secret-".repeat(4);
-  let calls = 0;
-  let auditItems = [];
-  const signedClaims = [];
-  const server = createServer(async (request, response) => {
-    calls++;
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const body = Buffer.concat(chunks).toString("utf8");
-    const [payload, signature] = request.headers.authorization.slice("Bearer ".length).split(".");
-    assert.equal(signature, createHmac("sha256", secret).update(payload).digest("base64url"));
-    const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
-    signedClaims.push(claims);
-    assert.equal(claims.iss, "assistant-audit");
-    assert.equal(claims.aud, "business-mcp");
-    assert.equal(claims.exp - claims.iat, 30);
-    assert.ok(claims.jti);
-    assert.equal(claims.tenant, admin.tenantId);
-    assert.equal(claims.digest, createHash("sha256").update(body).digest("hex"));
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(JSON.stringify({ items: auditItems }));
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const port = server.address().port;
-  const environment = {
-    ASSISTANT_LOCAL_DEMO: "true",
-    MCP_AUDIT_SERVER_ID: "business-mcp",
-    MCP_AUDIT_SHARED_SECRET: secret,
-    MCP_DELEGATION_SECRET: delegation,
-  };
-  const service = await fixture({
-    environment,
-    seed: () => ({
-      secret: delegation,
-      servers: [
+    const secret = "test-audit-shared-secret-".repeat(4);
+    const delegation = "test-delegation-secret-".repeat(4);
+    let calls = 0;
+    let auditItems = [];
+    const signedClaims = [];
+    const server = createServer(async (request, response) => {
+        calls++;
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const body = Buffer.concat(chunks).toString("utf8");
+        const [payload, signature] = request.headers.authorization
+            .slice("Bearer ".length)
+            .split(".");
+        assert.equal(signature, createHmac("sha256", secret).update(payload).digest("base64url"));
+        const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+        signedClaims.push(claims);
+        assert.equal(claims.iss, "assistant-audit");
+        assert.equal(claims.aud, "business-mcp");
+        assert.equal(claims.exp - claims.iat, 30);
+        assert.ok(claims.jti);
+        assert.equal(claims.tenant, admin.tenantId);
+        assert.equal(claims.digest, createHash("sha256").update(body).digest("hex"));
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ items: auditItems }));
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    t.after(() => new Promise((resolve) => server.close(resolve)));
+    const port = server.address().port;
+    const environment = {
+        ASSISTANT_LOCAL_DEMO: "true",
+        MCP_AUDIT_SERVER_ID: "business-mcp",
+        MCP_AUDIT_SHARED_SECRET: secret,
+        MCP_DELEGATION_SECRET: delegation,
+    };
+    const service = await fixture({
+        environment,
+        seed: () => ({
+            secret: delegation,
+            servers: [
+                {
+                    serverId: "business-mcp",
+                    endpoint: `http://127.0.0.1:${port}/mcp`,
+                    allowedHosts: [`127.0.0.1:${port}`],
+                    localDemoHttp: true,
+                    enabled: true,
+                    authentication: "current-user",
+                    approvals: [],
+                },
+            ],
+        }),
+    });
+    // ADR-089: business binding is not a prerequisite for an administrative audit read.
+    service.auditIdentityFor = () => Promise.reject(new Error("Business binding must not be used"));
+    await assert.rejects(service.protectionAudit({}, user), { code: "FORBIDDEN" });
+    await assert.rejects(
+        service.protectionAudit({}, { ...user, authorizationRef: "platform-account:test" }),
+        { code: "FORBIDDEN" },
+    );
+    await assert.rejects(service.protectionAudit({ limit: 101 }, admin), { code: "INVALID_INPUT" });
+    assert.equal(calls, 0);
+    assert.deepEqual(await service.protectionAudit({ limit: 10 }, admin), { items: [] });
+    assert.equal(calls, 1);
+    assert.equal(signedClaims[0].sub, admin.id);
+    const platformAdmin = {
+        ...admin,
+        id: "platform-admin-without-binding",
+        authorizationRef: "platform-account:test",
+    };
+    assert.deepEqual(await service.protectionAudit({ limit: 10 }, platformAdmin), { items: [] });
+    assert.equal(calls, 2);
+    assert.equal(signedClaims[1].sub, platformAdmin.id);
+    assert.notEqual(signedClaims[0].jti, signedClaims[1].jti);
+    const historical = {
+        event: "data_protection",
+        tool: "test_tool",
+        policyDigest: "a".repeat(64),
+        status: "processed",
+        removed: 0,
+        masked: 1,
+        id: "11111111-1111-4111-8111-111111111111",
+        timestamp: "2026-11-02T00:00:00.000Z",
+        tenantRef: "b".repeat(64),
+        actorRef: "c".repeat(64),
+    };
+    const policySnapshot = {
+        version: "test-policy",
+        rules: [{ target: "name", action: "遮盖", description: "字段值替换为 ***" }],
+    };
+    auditItems = [{ ...historical, policySnapshot }];
+    const result = await service.protectionAudit({ limit: 10 }, admin);
+    assert.deepEqual(result.items[0].policySnapshot, policySnapshot);
+    auditItems = [historical];
+    await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
+        code: "AUDIT_UNAVAILABLE",
+    });
+    auditItems = [
         {
-          serverId: "business-mcp",
-          endpoint: `http://127.0.0.1:${port}/mcp`,
-          allowedHosts: [`127.0.0.1:${port}`],
-          localDemoHttp: true,
-          enabled: true,
-          authentication: "current-user",
-          approvals: [],
+            ...historical,
+            policySnapshot: {
+                ...policySnapshot,
+                rules: [{ target: "name", action: "遮盖", description: "x".repeat(4001) }],
+            },
         },
-      ],
-    }),
-  });
-  // ADR-089: business binding is not a prerequisite for an administrative audit read.
-  service.auditIdentityFor = () => Promise.reject(new Error("Business binding must not be used"));
-  await assert.rejects(service.protectionAudit({}, user), { code: "FORBIDDEN" });
-  await assert.rejects(
-    service.protectionAudit({}, { ...user, authorizationRef: "platform-account:test" }),
-    { code: "FORBIDDEN" },
-  );
-  await assert.rejects(service.protectionAudit({ limit: 101 }, admin), { code: "INVALID_INPUT" });
-  assert.equal(calls, 0);
-  assert.deepEqual(await service.protectionAudit({ limit: 10 }, admin), { items: [] });
-  assert.equal(calls, 1);
-  assert.equal(signedClaims[0].sub, admin.id);
-  const platformAdmin = {
-    ...admin,
-    id: "platform-admin-without-binding",
-    authorizationRef: "platform-account:test",
-  };
-  assert.deepEqual(await service.protectionAudit({ limit: 10 }, platformAdmin), { items: [] });
-  assert.equal(calls, 2);
-  assert.equal(signedClaims[1].sub, platformAdmin.id);
-  assert.notEqual(signedClaims[0].jti, signedClaims[1].jti);
-  const historical = {
-    event: "data_protection",
-    tool: "test_tool",
-    policyDigest: "a".repeat(64),
-    status: "processed",
-    removed: 0,
-    masked: 1,
-    id: "11111111-1111-4111-8111-111111111111",
-    timestamp: "2026-11-02T00:00:00.000Z",
-    tenantRef: "b".repeat(64),
-    actorRef: "c".repeat(64),
-  };
-  const policySnapshot = {
-    version: "test-policy",
-    rules: [{ target: "name", action: "遮盖", description: "字段值替换为 ***" }],
-  };
-  auditItems = [{ ...historical, policySnapshot }];
-  const result = await service.protectionAudit({ limit: 10 }, admin);
-  assert.deepEqual(result.items[0].policySnapshot, policySnapshot);
-  auditItems = [historical];
-  await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
-    code: "AUDIT_UNAVAILABLE",
-  });
-  auditItems = [
-    {
-      ...historical,
-      policySnapshot: {
-        ...policySnapshot,
-        rules: [{ target: "name", action: "遮盖", description: "x".repeat(4001) }],
-      },
-    },
-  ];
-  await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
-    code: "AUDIT_UNAVAILABLE",
-  });
+    ];
+    await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
+        code: "AUDIT_UNAVAILABLE",
+    });
 });
 
 const skillEnvironment = {
-  ASSISTANT_LOCAL_DEMO: "true",
-  MCP_DELEGATION_SECRET: "test-only-delegation-".repeat(4),
+    ASSISTANT_LOCAL_DEMO: "true",
+    MCP_DELEGATION_SECRET: "test-only-delegation-".repeat(4),
 };
+
+/** 提供技能Seed。 */
 const skillSeed = () => ({
-  secret: skillEnvironment.MCP_DELEGATION_SECRET,
-  servers: [
-    {
-      serverId: "business-mcp",
-      endpoint: "https://mcp.example.com/mcp",
-      allowedHosts: ["mcp.example.com"],
-      enabled: true,
-      authentication: "current-user",
-      localDemoHttp: false,
-      approvals: [
-        { toolName: "read_item", schemaDigest: candidates[0].schemaDigest, riskLevel: "read" },
-      ],
-    },
-  ],
+    secret: skillEnvironment.MCP_DELEGATION_SECRET,
+    servers: [
+        {
+            serverId: "business-mcp",
+            endpoint: "https://mcp.example.com/mcp",
+            allowedHosts: ["mcp.example.com"],
+            enabled: true,
+            authentication: "current-user",
+            localDemoHttp: false,
+            approvals: [
+                {
+                    toolName: "read_item",
+                    schemaDigest: candidates[0].schemaDigest,
+                    riskLevel: "read",
+                },
+            ],
+        },
+    ],
 });
+
+/** 提供技能Review。 */
 const skillReview = () => ({
-  catalogDigest: "a".repeat(64),
-  skills: [
-    {
-      name: "read-guide",
-      description: "Read-only workflow",
-      tools: ["read_item"],
-      files: [{ path: "SKILL.md", digest: "b".repeat(64), text: "Reviewed read workflow" }],
-    },
-    {
-      name: "introduction",
-      description: "Introduction",
-      tools: [],
-      files: [{ path: "SKILL.md", digest: "c".repeat(64), text: "Reviewed introduction" }],
-    },
-    {
-      name: "blocked-guide",
-      description: "Missing approved dependency",
-      tools: ["missing_read"],
-      files: [{ path: "SKILL.md", digest: "d".repeat(64), text: "Blocked workflow" }],
-    },
-  ],
+    catalogDigest: "a".repeat(64),
+    skills: [
+        {
+            name: "read-guide",
+            description: "Read-only workflow",
+            tools: ["read_item"],
+            files: [{ path: "SKILL.md", digest: "b".repeat(64), text: "Reviewed read workflow" }],
+        },
+        {
+            name: "introduction",
+            description: "Introduction",
+            tools: [],
+            files: [{ path: "SKILL.md", digest: "c".repeat(64), text: "Reviewed introduction" }],
+        },
+        {
+            name: "blocked-guide",
+            description: "Missing approved dependency",
+            tools: ["missing_read"],
+            files: [{ path: "SKILL.md", digest: "d".repeat(64), text: "Blocked workflow" }],
+        },
+    ],
 });
+
+/** 提供技能Fixture。 */
 const skillFixture = (options) =>
-  fixture({
-    environment: skillEnvironment,
-    seed: skillSeed,
-    discoverSkills: async () => skillReview(),
-    ...options,
-  });
+    fixture({
+        environment: skillEnvironment,
+        seed: skillSeed,
+        discoverSkills: async () => skillReview(),
+        ...options,
+    });
 
 test("Skill review grants nothing; explicit subset persists, revocation survives legacy environment and endpoint changes clear approval", async () => {
-  const repository = new MemoryMcpConnectionRepository();
-  const service = await skillFixture({ repository });
-  const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
-  assert.equal(service.runtimeConfiguration().servers[0].skillApproval, null);
-  assert.deepEqual(found.blockedNames, ["blocked-guide"]);
-  const approved = await service.approveSkills(
-    "business-mcp",
-    { revision: 0, discoveryId: found.discoveryId, skillNames: ["read-guide"] },
-    admin,
-  );
-  assert.deepEqual(approved.connections[0].skillApproval, {
-    catalogDigest: found.catalogDigest,
-    skillNames: ["read-guide"],
-  });
-  const reopened = await skillFixture({ repository });
-  assert.deepEqual(reopened.runtimeConfiguration().servers[0].skillApproval.skillNames, [
-    "read-guide",
-  ]);
-  await reopened.revokeSkills("business-mcp", { revision: 1 }, admin);
-  const legacyEnvironment = {
-    ...skillEnvironment,
-    MCP_SKILL_APPROVALS: JSON.stringify([
-      {
-        serverId: "business-mcp",
-        endpoint: "https://mcp.example.com/mcp",
+    const repository = new MemoryMcpConnectionRepository();
+    const service = await skillFixture({ repository });
+    const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
+    assert.equal(service.runtimeConfiguration().servers[0].skillApproval, null);
+    assert.deepEqual(found.blockedNames, ["blocked-guide"]);
+    const approved = await service.approveSkills(
+        "business-mcp",
+        { revision: 0, discoveryId: found.discoveryId, skillNames: ["read-guide"] },
+        admin,
+    );
+    assert.deepEqual(approved.connections[0].skillApproval, {
         catalogDigest: found.catalogDigest,
-      },
-    ]),
-  };
-  const revoked = await skillFixture({ repository, environment: legacyEnvironment });
-  assert.equal(revoked.runtimeConfiguration().servers[0].skillApproval, null);
-  const again = await revoked.testSkills("business-mcp", { revision: 2 }, admin);
-  await revoked.approveSkills(
-    "business-mcp",
-    { revision: 2, discoveryId: again.discoveryId, skillNames: ["introduction"] },
-    admin,
-  );
-  await revoked.save(
-    { ...input(3), endpoint: "https://changed.example.com/mcp" },
-    admin,
-    "business-mcp",
-  );
-  assert.equal(revoked.list(admin).connections[0].skillApproval, null);
-  assert.equal(revoked.list(admin).connections[0].enabled, false);
+        skillNames: ["read-guide"],
+    });
+    const reopened = await skillFixture({ repository });
+    assert.deepEqual(reopened.runtimeConfiguration().servers[0].skillApproval.skillNames, [
+        "read-guide",
+    ]);
+    await reopened.revokeSkills("business-mcp", { revision: 1 }, admin);
+    const legacyEnvironment = {
+        ...skillEnvironment,
+        MCP_SKILL_APPROVALS: JSON.stringify([
+            {
+                serverId: "business-mcp",
+                endpoint: "https://mcp.example.com/mcp",
+                catalogDigest: found.catalogDigest,
+            },
+        ]),
+    };
+    const revoked = await skillFixture({ repository, environment: legacyEnvironment });
+    assert.equal(revoked.runtimeConfiguration().servers[0].skillApproval, null);
+    const again = await revoked.testSkills("business-mcp", { revision: 2 }, admin);
+    await revoked.approveSkills(
+        "business-mcp",
+        { revision: 2, discoveryId: again.discoveryId, skillNames: ["introduction"] },
+        admin,
+    );
+    await revoked.save(
+        { ...input(3), endpoint: "https://changed.example.com/mcp" },
+        admin,
+        "business-mcp",
+    );
+    assert.equal(revoked.list(admin).connections[0].skillApproval, null);
+    assert.equal(revoked.list(admin).connections[0].enabled, false);
 });
 
 test("Skill approvals bind administrator, tenant, revision, selected dependencies, expiry and freshly reviewed bytes", async () => {
-  let now = 100000;
-  let review = skillReview();
-  const service = await skillFixture({
-    now: () => now,
-    discoverSkills: async () => structuredClone(review),
-  });
-  await assert.rejects(service.testSkills("business-mcp", { revision: 0 }, user), {
-    code: "FORBIDDEN",
-  });
-  await assert.rejects(service.approveSkills("business-mcp", {}, user), { code: "FORBIDDEN" });
-  await assert.rejects(service.revokeSkills("business-mcp", {}, user), { code: "FORBIDDEN" });
-  const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
-  const payload = { revision: 0, discoveryId: found.discoveryId, skillNames: ["read-guide"] };
-  await assert.rejects(service.approveSkills("business-mcp", payload, { ...admin, id: "other" }));
-  await assert.rejects(
-    service.approveSkills("business-mcp", payload, { ...admin, tenantId: "other" }),
-  );
-  for (const skillNames of [["invented"], ["blocked-guide"], ["read-guide", "read-guide"]])
-    await assert.rejects(service.approveSkills("business-mcp", { ...payload, skillNames }, admin));
-  review.skills[0].files[0].text = "Unreviewed changed bytes";
-  await assert.rejects(service.approveSkills("business-mcp", payload, admin), /变化/);
-  assert.equal(service.list(admin).connections[0].skillApproval, null);
-  now += 600001;
-  await assert.rejects(service.approveSkills("business-mcp", payload, admin), /失效/);
-  const fresh = await service.testSkills("business-mcp", { revision: 0 }, admin);
-  await service.setEnabled("business-mcp", { revision: 0, enabled: false }, admin);
-  await assert.rejects(
-    service.approveSkills("business-mcp", { ...payload, discoveryId: fresh.discoveryId }, admin),
-    { code: "MCP_CONFIGURATION_CONFLICT" },
-  );
+    let now = 100000;
+    let review = skillReview();
+    const service = await skillFixture({
+        now: () => now,
+        discoverSkills: async () => structuredClone(review),
+    });
+    await assert.rejects(service.testSkills("business-mcp", { revision: 0 }, user), {
+        code: "FORBIDDEN",
+    });
+    await assert.rejects(service.approveSkills("business-mcp", {}, user), { code: "FORBIDDEN" });
+    await assert.rejects(service.revokeSkills("business-mcp", {}, user), { code: "FORBIDDEN" });
+    const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
+    const payload = { revision: 0, discoveryId: found.discoveryId, skillNames: ["read-guide"] };
+    await assert.rejects(service.approveSkills("business-mcp", payload, { ...admin, id: "other" }));
+    await assert.rejects(
+        service.approveSkills("business-mcp", payload, { ...admin, tenantId: "other" }),
+    );
+    for (const skillNames of [["invented"], ["blocked-guide"], ["read-guide", "read-guide"]])
+        await assert.rejects(
+            service.approveSkills("business-mcp", { ...payload, skillNames }, admin),
+        );
+    review.skills[0].files[0].text = "Unreviewed changed bytes";
+    await assert.rejects(service.approveSkills("business-mcp", payload, admin), /变化/);
+    assert.equal(service.list(admin).connections[0].skillApproval, null);
+    now += 600001;
+    await assert.rejects(service.approveSkills("business-mcp", payload, admin), /失效/);
+    const fresh = await service.testSkills("business-mcp", { revision: 0 }, admin);
+    await service.setEnabled("business-mcp", { revision: 0, enabled: false }, admin);
+    await assert.rejects(
+        service.approveSkills(
+            "business-mcp",
+            { ...payload, discoveryId: fresh.discoveryId },
+            admin,
+        ),
+        { code: "MCP_CONFIGURATION_CONFLICT" },
+    );
 });
 
 test("Skill discovery sanitizes errors, rejects unsupported auth and cannot publish after removal or failed persistence", async () => {
-  const unsupported = await fixture();
-  await unsupported.save(input(), admin);
-  await assert.rejects(unsupported.testSkills("business-mcp", { revision: 1 }, admin), /当前用户/);
-  const broken = await skillFixture({
-    discoverSkills: async () => {
-      throw Error("private-token-internal-error");
-    },
-  });
-  await assert.rejects(
-    broken.testSkills("business-mcp", { revision: 0 }, admin),
-    (error) =>
-      error.code === "MCP_SKILL_DISCOVERY_FAILED" && !error.message.includes("private-token"),
-  );
-  let finish;
-  const late = await skillFixture({
-    discoverSkills: () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  });
-  const pending = late.testSkills("business-mcp", { revision: 0 }, admin);
-  await late.remove("business-mcp", { revision: 0 }, admin);
-  finish(skillReview());
-  await assert.rejects(pending, { code: "MCP_CONFIGURATION_CONFLICT" });
-  const repository = new MemoryMcpConnectionRepository();
-  const durable = await skillFixture({ repository });
-  const found = await durable.testSkills("business-mcp", { revision: 0 }, admin);
-  repository.save = async () => {
-    throw Error("storage unavailable");
-  };
-  await assert.rejects(
-    durable.approveSkills(
-      "business-mcp",
-      { revision: 0, discoveryId: found.discoveryId, skillNames: ["introduction"] },
-      admin,
-    ),
-  );
-  assert.equal(durable.list(admin).connections[0].skillApproval, null);
+    const unsupported = await fixture();
+    await unsupported.save(input(), admin);
+    await assert.rejects(
+        unsupported.testSkills("business-mcp", { revision: 1 }, admin),
+        /当前用户/,
+    );
+    const broken = await skillFixture({
+        discoverSkills: async () => {
+            throw Error("private-token-internal-error");
+        },
+    });
+    await assert.rejects(
+        broken.testSkills("business-mcp", { revision: 0 }, admin),
+        (error) =>
+            error.code === "MCP_SKILL_DISCOVERY_FAILED" && !error.message.includes("private-token"),
+    );
+    let finish;
+    const late = await skillFixture({
+        discoverSkills: () =>
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+    });
+    const pending = late.testSkills("business-mcp", { revision: 0 }, admin);
+    await late.remove("business-mcp", { revision: 0 }, admin);
+    finish(skillReview());
+    await assert.rejects(pending, { code: "MCP_CONFIGURATION_CONFLICT" });
+    const repository = new MemoryMcpConnectionRepository();
+    const durable = await skillFixture({ repository });
+    const found = await durable.testSkills("business-mcp", { revision: 0 }, admin);
+    repository.save = async () => {
+        throw Error("storage unavailable");
+    };
+    await assert.rejects(
+        durable.approveSkills(
+            "business-mcp",
+            { revision: 0, discoveryId: found.discoveryId, skillNames: ["introduction"] },
+            admin,
+        ),
+    );
+    assert.equal(durable.list(admin).connections[0].skillApproval, null);
 });
 
 test("Skill HTTP review, approval and revoke are admin-only, no-store and revision-bound", async () => {
-  const service = await skillFixture();
-  const app = await createAgentApplication({
-    identity: new MockIdentityProvider(),
-    model: new FakeStreamingChatModel({ responses: [] }),
-  });
-  const handler = createApiHandler({
-    identity: app.identity,
-    service: app.service,
-    mcpManagement: service,
-  });
-  const request = (action, method, payload, token = "mock-token-admin") =>
-    handler(
-      new Request(`http://localhost/api/v1/mcp/connections/business-mcp/${action}`, {
-        method,
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify(payload),
-      }),
-    );
-  try {
-    for (const [action, method] of [
-      ["skills-test", "POST"],
-      ["skills-approval", "POST"],
-      ["skills-approval", "DELETE"],
-    ]) {
-      assert.equal((await request(action, method, {}, "invalid")).status, 401);
-      assert.equal((await request(action, method, {}, "mock-token-user-a")).status, 403);
-    }
-    const response = await request("skills-test", "POST", { revision: 0 });
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("cache-control"), "no-store");
-    const found = await response.json();
-    const approved = await request("skills-approval", "POST", {
-      revision: 0,
-      discoveryId: found.discoveryId,
-      skillNames: ["introduction"],
+    const service = await skillFixture();
+    const app = await createAgentApplication({
+        identity: new MockIdentityProvider(),
+        model: new FakeStreamingChatModel({ responses: [] }),
     });
-    assert.equal(approved.status, 200);
-    assert.deepEqual((await approved.json()).connections[0].skillApproval.skillNames, [
-      "introduction",
-    ]);
-    assert.equal((await request("skills-approval", "DELETE", { revision: 0 })).status, 409);
-    assert.equal((await request("skills-approval", "DELETE", { revision: 1 })).status, 200);
-  } finally {
-    await app.dispose();
-  }
+    const handler = createApiHandler({
+        identity: app.identity,
+        service: app.service,
+        mcpManagement: service,
+    });
+
+    /** 请求当前状态。 */
+    const request = (action, method, payload, token = "mock-token-admin") =>
+        handler(
+            new Request(`http://localhost/api/v1/mcp/connections/business-mcp/${action}`, {
+                method,
+                headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+                body: JSON.stringify(payload),
+            }),
+        );
+    try {
+        for (const [action, method] of [
+            ["skills-test", "POST"],
+            ["skills-approval", "POST"],
+            ["skills-approval", "DELETE"],
+        ]) {
+            assert.equal((await request(action, method, {}, "invalid")).status, 401);
+            assert.equal((await request(action, method, {}, "mock-token-user-a")).status, 403);
+        }
+        const response = await request("skills-test", "POST", { revision: 0 });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        const found = await response.json();
+        const approved = await request("skills-approval", "POST", {
+            revision: 0,
+            discoveryId: found.discoveryId,
+            skillNames: ["introduction"],
+        });
+        assert.equal(approved.status, 200);
+        assert.deepEqual((await approved.json()).connections[0].skillApproval.skillNames, [
+            "introduction",
+        ]);
+        assert.equal((await request("skills-approval", "DELETE", { revision: 0 })).status, 409);
+        assert.equal((await request("skills-approval", "DELETE", { revision: 1 })).status, 200);
+    } finally {
+        await app.dispose();
+    }
 });
 
 test("Skill discovery cannot approve another connection and late approval cannot undo revocation", async () => {
-  const original = skillSeed();
-  const service = await skillFixture({
-    seed: () => ({
-      ...original,
-      servers: [original.servers[0], { ...original.servers[0], serverId: "other-mcp" }],
-    }),
-  });
-  const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
-  await assert.rejects(
-    service.approveSkills(
-      "other-mcp",
-      { revision: 0, discoveryId: found.discoveryId, skillNames: ["introduction"] },
-      admin,
-    ),
-    /失效/,
-  );
-  let calls = 0;
-  let finish;
-  const late = await skillFixture({
-    discoverSkills: async () => {
-      if (++calls === 1) return skillReview();
-      return new Promise((resolve) => {
-        finish = resolve;
-      });
-    },
-  });
-  const pendingReview = await late.testSkills("business-mcp", { revision: 0 }, admin);
-  const approval = late.approveSkills(
-    "business-mcp",
-    { revision: 0, discoveryId: pendingReview.discoveryId, skillNames: ["introduction"] },
-    admin,
-  );
-  await late.revokeSkills("business-mcp", { revision: 0 }, admin);
-  finish(skillReview());
-  await assert.rejects(approval, { code: "MCP_CONFIGURATION_CONFLICT" });
-  assert.equal(late.runtimeConfiguration().servers[0].skillApproval, null);
+    const original = skillSeed();
+    const service = await skillFixture({
+        seed: () => ({
+            ...original,
+            servers: [original.servers[0], { ...original.servers[0], serverId: "other-mcp" }],
+        }),
+    });
+    const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
+    await assert.rejects(
+        service.approveSkills(
+            "other-mcp",
+            { revision: 0, discoveryId: found.discoveryId, skillNames: ["introduction"] },
+            admin,
+        ),
+        /失效/,
+    );
+    let calls = 0;
+    let finish;
+    const late = await skillFixture({
+        discoverSkills: async () => {
+            if (++calls === 1) return skillReview();
+            return new Promise((resolve) => {
+                finish = resolve;
+            });
+        },
+    });
+    const pendingReview = await late.testSkills("business-mcp", { revision: 0 }, admin);
+    const approval = late.approveSkills(
+        "business-mcp",
+        { revision: 0, discoveryId: pendingReview.discoveryId, skillNames: ["introduction"] },
+        admin,
+    );
+    await late.revokeSkills("business-mcp", { revision: 0 }, admin);
+    finish(skillReview());
+    await assert.rejects(approval, { code: "MCP_CONFIGURATION_CONFLICT" });
+    assert.equal(late.runtimeConfiguration().servers[0].skillApproval, null);
 });
 
 test("document-only MCP can enable an approved introduction without granting any tools", async () => {
-  const initial = skillSeed();
-  const service = await skillFixture({
-    seed: () => ({
-      ...initial,
-      servers: [{ ...initial.servers[0], enabled: false, approvals: [] }],
-    }),
-  });
-  const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
-  assert.ok(found.blockedNames.includes("read-guide"));
-  const approved = await service.approveSkills(
-    "business-mcp",
-    { revision: 0, discoveryId: found.discoveryId, skillNames: ["introduction"] },
-    admin,
-  );
-  assert.equal(approved.connections[0].enabled, true);
-  assert.deepEqual(approved.connections[0].approvals, []);
-  await service.setEnabled("business-mcp", { revision: 1, enabled: false }, admin);
-  await service.setEnabled("business-mcp", { revision: 2, enabled: true }, admin);
+    const initial = skillSeed();
+    const service = await skillFixture({
+        seed: () => ({
+            ...initial,
+            servers: [{ ...initial.servers[0], enabled: false, approvals: [] }],
+        }),
+    });
+    const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
+    assert.ok(found.blockedNames.includes("read-guide"));
+    const approved = await service.approveSkills(
+        "business-mcp",
+        { revision: 0, discoveryId: found.discoveryId, skillNames: ["introduction"] },
+        admin,
+    );
+    assert.equal(approved.connections[0].enabled, true);
+    assert.deepEqual(approved.connections[0].approvals, []);
+    await service.setEnabled("business-mcp", { revision: 1, enabled: false }, admin);
+    await service.setEnabled("business-mcp", { revision: 2, enabled: true }, admin);
 });
 
 test("administrator saves disabled connection, discovers without granting tools, approves subset and manages lifecycle", async () => {
-  let discoveries = 0;
-  const service = await fixture({
-    discover: async () => {
-      discoveries++;
-      return candidates;
-    },
-  });
-  assert.equal((await service.save(input(), admin)).connections[0].enabled, false);
-  assert.equal(service.runtimeConfiguration().servers[0].approvals.length, 0);
-  await assert.rejects(service.setEnabled("business-mcp", { revision: 1, enabled: true }, admin), {
-    code: "MCP_CONFIGURATION_INVALID",
-  });
-  const found = await service.test("business-mcp", { revision: 1 }, admin);
-  assert.equal(discoveries, 1);
-  assert.ok(found.tools.every((t) => !t.approved));
-  assert.equal(service.runtimeConfiguration().servers[0].enabled, false);
-  const approved = await service.approve(
-    "business-mcp",
-    { revision: 1, discoveryId: found.discoveryId, toolNames: ["read_item"] },
-    admin,
-  );
-  assert.equal(approved.connections[0].enabled, true);
-  assert.deepEqual(
-    approved.connections[0].approvals.map((t) => t.toolName),
-    ["read_item"],
-  );
-  await assert.rejects(
-    service.approve(
-      "business-mcp",
-      { revision: 2, discoveryId: found.discoveryId, toolNames: ["delete_item"] },
-      admin,
-    ),
-  );
-  await service.setEnabled("business-mcp", { revision: 2, enabled: false }, admin);
-  await service.setEnabled("business-mcp", { revision: 3, enabled: true }, admin);
-  await service.save(
-    { ...input(4), endpoint: "https://different.example.com/mcp" },
-    admin,
-    "business-mcp",
-  );
-  assert.equal(service.list(admin).connections[0].enabled, false);
-  assert.equal(service.list(admin).connections[0].approvals.length, 0);
-  await service.remove("business-mcp", { revision: 5 }, admin);
-  assert.deepEqual(service.runtimeConfiguration().servers, []);
+    let discoveries = 0;
+    const service = await fixture({
+        discover: async () => {
+            discoveries++;
+            return candidates;
+        },
+    });
+    assert.equal((await service.save(input(), admin)).connections[0].enabled, false);
+    assert.equal(service.runtimeConfiguration().servers[0].approvals.length, 0);
+    await assert.rejects(
+        service.setEnabled("business-mcp", { revision: 1, enabled: true }, admin),
+        {
+            code: "MCP_CONFIGURATION_INVALID",
+        },
+    );
+    const found = await service.test("business-mcp", { revision: 1 }, admin);
+    assert.equal(discoveries, 1);
+    assert.ok(found.tools.every((t) => !t.approved));
+    assert.equal(service.runtimeConfiguration().servers[0].enabled, false);
+    const approved = await service.approve(
+        "business-mcp",
+        { revision: 1, discoveryId: found.discoveryId, toolNames: ["read_item"] },
+        admin,
+    );
+    assert.equal(approved.connections[0].enabled, true);
+    assert.deepEqual(
+        approved.connections[0].approvals.map((t) => t.toolName),
+        ["read_item"],
+    );
+    await assert.rejects(
+        service.approve(
+            "business-mcp",
+            { revision: 2, discoveryId: found.discoveryId, toolNames: ["delete_item"] },
+            admin,
+        ),
+    );
+    await service.setEnabled("business-mcp", { revision: 2, enabled: false }, admin);
+    await service.setEnabled("business-mcp", { revision: 3, enabled: true }, admin);
+    await service.save(
+        { ...input(4), endpoint: "https://different.example.com/mcp" },
+        admin,
+        "business-mcp",
+    );
+    assert.equal(service.list(admin).connections[0].enabled, false);
+    assert.equal(service.list(admin).connections[0].approvals.length, 0);
+    await service.remove("business-mcp", { revision: 5 }, admin);
+    assert.deepEqual(service.runtimeConfiguration().servers, []);
 });
 
 test("all control-plane operations enforce administrator permissions", async () => {
-  let calls = 0;
-  const service = await fixture({
-    discover: async () => {
-      calls++;
-      return candidates;
-    },
-  });
-  assert.throws(() => service.list(user), { code: "FORBIDDEN" });
-  for (const operation of [
-    () => service.save(input(), user),
-    () => service.test("missing", { revision: 0 }, user),
-    () => service.approve("missing", {}, user),
-    () => service.setEnabled("missing", {}, user),
-    () => service.remove("missing", {}, user),
-  ])
-    await assert.rejects(operation, { code: "FORBIDDEN" });
-  assert.equal(calls, 0);
+    let calls = 0;
+    const service = await fixture({
+        discover: async () => {
+            calls++;
+            return candidates;
+        },
+    });
+    assert.throws(() => service.list(user), { code: "FORBIDDEN" });
+    for (const operation of [
+        () => service.save(input(), user),
+        () => service.test("missing", { revision: 0 }, user),
+        () => service.approve("missing", {}, user),
+        () => service.setEnabled("missing", {}, user),
+        () => service.remove("missing", {}, user),
+    ])
+        await assert.rejects(operation, { code: "FORBIDDEN" });
+    assert.equal(calls, 0);
 });
 
 test("credential profiles bind destination and hide environment references; public targets cannot request credentials", async () => {
-  const environment = {
-    MCP_AUTH_PROFILES: JSON.stringify([
-      {
-        id: "service-auth",
-        label: "受控服务凭证",
-        origin: "https://trusted.example.com",
-        authentication: "bearer",
-        bearerTokenEnv: "PRIVATE_SERVICE_SECRET",
-      },
-    ]),
-    PRIVATE_SERVICE_SECRET: "never-expose-this",
-  };
-  const service = await fixture({ environment });
-  await assert.rejects(service.save({ ...input(), bearerTokenEnv: "DEEPSEEK_API_KEY" }, admin), {
-    code: "MCP_CONFIGURATION_INVALID",
-  });
-  await assert.rejects(service.save({ ...input(), endpoint: "http://127.0.0.1:8080/mcp" }, admin));
-  await assert.rejects(service.save({ ...input(), authProfileId: "service-auth" }, admin), {
-    code: "MCP_CONFIGURATION_INVALID",
-  });
-  await assert.rejects(
-    service.save(
-      {
-        ...input(),
-        endpoint: "https://user:password@trusted.example.com/mcp",
-        authProfileId: "service-auth",
-      },
-      admin,
-    ),
-  );
-  await service.save(
-    { ...input(), endpoint: "https://trusted.example.com/mcp", authProfileId: "service-auth" },
-    admin,
-  );
-  assert.equal(service.runtimeConfiguration().servers[0].bearerTokenEnv, "PRIVATE_SERVICE_SECRET");
-  const serialized = JSON.stringify(service.list(admin));
-  assert.equal(serialized.includes("PRIVATE_SERVICE_SECRET"), false);
-  assert.equal(serialized.includes("never-expose-this"), false);
+    const environment = {
+        MCP_AUTH_PROFILES: JSON.stringify([
+            {
+                id: "service-auth",
+                label: "受控服务凭证",
+                origin: "https://trusted.example.com",
+                authentication: "bearer",
+                bearerTokenEnv: "PRIVATE_SERVICE_SECRET",
+            },
+        ]),
+        PRIVATE_SERVICE_SECRET: "never-expose-this",
+    };
+    const service = await fixture({ environment });
+    await assert.rejects(service.save({ ...input(), bearerTokenEnv: "DEEPSEEK_API_KEY" }, admin), {
+        code: "MCP_CONFIGURATION_INVALID",
+    });
+    await assert.rejects(
+        service.save({ ...input(), endpoint: "http://127.0.0.1:8080/mcp" }, admin),
+    );
+    await assert.rejects(service.save({ ...input(), authProfileId: "service-auth" }, admin), {
+        code: "MCP_CONFIGURATION_INVALID",
+    });
+    await assert.rejects(
+        service.save(
+            {
+                ...input(),
+                endpoint: "https://user:password@trusted.example.com/mcp",
+                authProfileId: "service-auth",
+            },
+            admin,
+        ),
+    );
+    await service.save(
+        { ...input(), endpoint: "https://trusted.example.com/mcp", authProfileId: "service-auth" },
+        admin,
+    );
+    assert.equal(
+        service.runtimeConfiguration().servers[0].bearerTokenEnv,
+        "PRIVATE_SERVICE_SECRET",
+    );
+    const serialized = JSON.stringify(service.list(admin));
+    assert.equal(serialized.includes("PRIVATE_SERVICE_SECRET"), false);
+    assert.equal(serialized.includes("never-expose-this"), false);
 });
 
 test("existing approved config is imported once and survives reopening; deleted connections are not reimported", async () => {
-  const repository = new MemoryMcpConnectionRepository();
-  const seed = () =>
-    readHttpMcpDeploymentConfig({
-      MCP_HTTP_SERVERS: JSON.stringify([
-        {
-          serverId: input().serverId,
-          endpoint: input().endpoint,
-          name: "原有连接",
-          enabled: true,
-          authentication: "none",
-          allowedHosts: ["mcp.example.com"],
-          approvals: [
-            {
-              toolName: "read_item",
-              schemaDigest: candidates[0].schemaDigest,
-              riskLevel: "read",
-            },
-          ],
+    const repository = new MemoryMcpConnectionRepository();
+
+    /** 提供seed。 */
+    const seed = () =>
+        readHttpMcpDeploymentConfig({
+            MCP_HTTP_SERVERS: JSON.stringify([
+                {
+                    serverId: input().serverId,
+                    endpoint: input().endpoint,
+                    name: "原有连接",
+                    enabled: true,
+                    authentication: "none",
+                    allowedHosts: ["mcp.example.com"],
+                    approvals: [
+                        {
+                            toolName: "read_item",
+                            schemaDigest: candidates[0].schemaDigest,
+                            riskLevel: "read",
+                        },
+                    ],
+                },
+            ]),
+        });
+    const service = await fixture({ repository, seed });
+    assert.equal(service.runtimeConfiguration().servers[0].approvals.length, 1);
+    await service.remove("business-mcp", { revision: 0 }, admin);
+    const reopened = await fixture({
+        repository,
+        seed: () => {
+            throw Error("Must not read bootstrap again");
         },
-      ]),
     });
-  const service = await fixture({ repository, seed });
-  assert.equal(service.runtimeConfiguration().servers[0].approvals.length, 1);
-  await service.remove("business-mcp", { revision: 0 }, admin);
-  const reopened = await fixture({
-    repository,
-    seed: () => {
-      throw Error("Must not read bootstrap again");
-    },
-  });
-  assert.deepEqual(reopened.list(admin).connections, []);
-  assert.equal(reopened.list(admin).revision, 1);
+    assert.deepEqual(reopened.list(admin).connections, []);
+    assert.equal(reopened.list(admin).revision, 1);
 });
 
 test("discovery approval is bound to principal, exact configuration, current revision and expiry", async () => {
-  let now = 100000;
-  const service = await fixture({ now: () => now });
-  await service.save(input(), admin);
-  const found = await service.test("business-mcp", { revision: 1 }, admin);
-  const approval = { revision: 1, discoveryId: found.discoveryId, toolNames: ["delete_item"] };
-  await assert.rejects(service.approve("business-mcp", approval, { ...admin, id: "other" }));
-  await assert.rejects(
-    service.approve("business-mcp", { ...approval, toolNames: ["invented"] }, admin),
-  );
-  now += 600001;
-  await assert.rejects(service.approve("business-mcp", approval, admin));
-  const fresh = await service.test("business-mcp", { revision: 1 }, admin);
-  await service.save({ ...input(1), name: "已修改" }, admin, "business-mcp");
-  await assert.rejects(
-    service.approve("business-mcp", { ...approval, discoveryId: fresh.discoveryId }, admin),
-    { code: "MCP_CONFIGURATION_CONFLICT" },
-  );
+    let now = 100000;
+    const service = await fixture({ now: () => now });
+    await service.save(input(), admin);
+    const found = await service.test("business-mcp", { revision: 1 }, admin);
+    const approval = { revision: 1, discoveryId: found.discoveryId, toolNames: ["delete_item"] };
+    await assert.rejects(service.approve("business-mcp", approval, { ...admin, id: "other" }));
+    await assert.rejects(
+        service.approve("business-mcp", { ...approval, toolNames: ["invented"] }, admin),
+    );
+    now += 600001;
+    await assert.rejects(service.approve("business-mcp", approval, admin));
+    const fresh = await service.test("business-mcp", { revision: 1 }, admin);
+    await service.save({ ...input(1), name: "已修改" }, admin, "business-mcp");
+    await assert.rejects(
+        service.approve("business-mcp", { ...approval, discoveryId: fresh.discoveryId }, admin),
+        { code: "MCP_CONFIGURATION_CONFLICT" },
+    );
 });
 
 test("late discovery cannot grant tools after removal, failures are sanitized, and failed persistence never publishes", async () => {
-  let finish;
-  const service = await fixture({
-    discover: () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  });
-  await service.save(input(), admin);
-  const pending = service.test("business-mcp", { revision: 1 }, admin);
-  await service.remove("business-mcp", { revision: 1 }, admin);
-  finish(candidates);
-  await assert.rejects(pending, { code: "MCP_CONFIGURATION_CONFLICT" });
-  const broken = await fixture({
-    discover: async () => {
-      throw Error("secret-token-and-internal-address");
-    },
-  });
-  await broken.save(input(), admin);
-  await assert.rejects(
-    broken.test("business-mcp", { revision: 1 }, admin),
-    (error) => error.code === "MCP_CONNECTION_FAILED" && !error.message.includes("secret-token"),
-  );
-  const repository = new MemoryMcpConnectionRepository();
-  const durable = await fixture({ repository });
-  repository.save = async () => {
-    throw Error("Database unavailable");
-  };
-  await assert.rejects(durable.save(input(), admin));
-  assert.equal(durable.list(admin).revision, 0);
-  assert.deepEqual(durable.runtimeConfiguration().servers, []);
+    let finish;
+    const service = await fixture({
+        discover: () =>
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+    });
+    await service.save(input(), admin);
+    const pending = service.test("business-mcp", { revision: 1 }, admin);
+    await service.remove("business-mcp", { revision: 1 }, admin);
+    finish(candidates);
+    await assert.rejects(pending, { code: "MCP_CONFIGURATION_CONFLICT" });
+    const broken = await fixture({
+        discover: async () => {
+            throw Error("secret-token-and-internal-address");
+        },
+    });
+    await broken.save(input(), admin);
+    await assert.rejects(
+        broken.test("business-mcp", { revision: 1 }, admin),
+        (error) =>
+            error.code === "MCP_CONNECTION_FAILED" && !error.message.includes("secret-token"),
+    );
+    const repository = new MemoryMcpConnectionRepository();
+    const durable = await fixture({ repository });
+    repository.save = async () => {
+        throw Error("Database unavailable");
+    };
+    await assert.rejects(durable.save(input(), admin));
+    assert.equal(durable.list(admin).revision, 0);
+    assert.deepEqual(durable.runtimeConfiguration().servers, []);
 });
 
 test("HTTP management endpoints enforce auth, reject malformed input, persist edits and honor revision conflicts", async () => {
-  const service = await fixture();
-  const app = await createAgentApplication({
-    identity: new MockIdentityProvider(),
-    model: new FakeStreamingChatModel({ responses: [] }),
-  });
-  const handler = createApiHandler({
-    identity: app.identity,
-    service: app.service,
-    mcpManagement: service,
-  });
-  const request = (path = "", method = "GET", token = "mock-token-admin", payload) =>
-    handler(
-      new Request(`http://localhost/api/v1/mcp/connections${path}`, {
-        method,
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
-      }),
-    );
-  try {
-    assert.equal((await request("", "GET", "invalid")).status, 401);
-    assert.equal((await request("", "GET", "mock-token-user-a")).status, 403);
-    assert.equal((await request("", "POST", "mock-token-user-a", input())).status, 403);
-    assert.equal((await request("", "POST", "mock-token-admin", input())).status, 201);
-    assert.equal((await request("/business-mcp", "PUT", "mock-token-admin", input())).status, 409);
-    const result = await request();
-    assert.equal(result.headers.get("cache-control"), "no-store");
-    assert.equal((await result.json()).connections[0].enabled, false);
-    assert.equal(
-      (
-        await request("/business-mcp/state", "POST", "mock-token-admin", {
-          revision: 1,
-          enabled: true,
-        })
-      ).status,
-      400,
-    );
-    const found = await (
-      await request("/business-mcp/test", "POST", "mock-token-admin", { revision: 1 })
-    ).json();
-    assert.equal(
-      (
-        await request("/business-mcp/approval", "POST", "mock-token-admin", {
-          revision: 1,
-          discoveryId: found.discoveryId,
-          toolNames: ["read_item"],
-        })
-      ).status,
-      200,
-    );
-    assert.equal(
-      (await request("/business-mcp", "DELETE", "mock-token-admin", { revision: 2 })).status,
-      200,
-    );
-  } finally {
-    await app.dispose();
-  }
+    const service = await fixture();
+    const app = await createAgentApplication({
+        identity: new MockIdentityProvider(),
+        model: new FakeStreamingChatModel({ responses: [] }),
+    });
+    const handler = createApiHandler({
+        identity: app.identity,
+        service: app.service,
+        mcpManagement: service,
+    });
+
+    /** 请求当前状态。 */
+    const request = (path = "", method = "GET", token = "mock-token-admin", payload) =>
+        handler(
+            new Request(`http://localhost/api/v1/mcp/connections${path}`, {
+                method,
+                headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+                ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+            }),
+        );
+    try {
+        assert.equal((await request("", "GET", "invalid")).status, 401);
+        assert.equal((await request("", "GET", "mock-token-user-a")).status, 403);
+        assert.equal((await request("", "POST", "mock-token-user-a", input())).status, 403);
+        assert.equal((await request("", "POST", "mock-token-admin", input())).status, 201);
+        assert.equal(
+            (await request("/business-mcp", "PUT", "mock-token-admin", input())).status,
+            409,
+        );
+        const result = await request();
+        assert.equal(result.headers.get("cache-control"), "no-store");
+        assert.equal((await result.json()).connections[0].enabled, false);
+        assert.equal(
+            (
+                await request("/business-mcp/state", "POST", "mock-token-admin", {
+                    revision: 1,
+                    enabled: true,
+                })
+            ).status,
+            400,
+        );
+        const found = await (
+            await request("/business-mcp/test", "POST", "mock-token-admin", { revision: 1 })
+        ).json();
+        assert.equal(
+            (
+                await request("/business-mcp/approval", "POST", "mock-token-admin", {
+                    revision: 1,
+                    discoveryId: found.discoveryId,
+                    toolNames: ["read_item"],
+                })
+            ).status,
+            200,
+        );
+        assert.equal(
+            (await request("/business-mcp", "DELETE", "mock-token-admin", { revision: 2 })).status,
+            200,
+        );
+    } finally {
+        await app.dispose();
+    }
 });

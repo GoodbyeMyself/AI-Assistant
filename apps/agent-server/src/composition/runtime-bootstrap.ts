@@ -1,7 +1,9 @@
+/** 运行时bootstrap模块，负责 src/composition 下的实现。 */
+
 import {
-  createAgentRuntime,
-  resolveAgentRuntimePolicy,
-  type AgentRuntimePolicyInput,
+    createAgentRuntime,
+    resolveAgentRuntimePolicy,
+    type AgentRuntimePolicyInput,
 } from "@assistant/agent-runtime";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
 import type { StructuredToolInterface } from "@langchain/core/tools";
@@ -11,26 +13,26 @@ import { createChartTool } from "../modules/session/execution/chart-tool.js";
 
 /** Platform composition boundary. Business tools enter only through the MCP client runtime. */
 export function createAgentPlatformRuntime(options: {
-  model: BaseLanguageModel;
-  tools?: readonly StructuredToolInterface[];
-  checkpointer?: BaseCheckpointSaver;
-  workspaceRoot?: string;
-  skills?: string[];
-  permissions?: readonly FilesystemPermission[];
-  runtimePolicy?: AgentRuntimePolicyInput;
+    model: BaseLanguageModel;
+    tools?: readonly StructuredToolInterface[];
+    checkpointer?: BaseCheckpointSaver;
+    workspaceRoot?: string;
+    skills?: string[];
+    permissions?: readonly FilesystemPermission[];
+    runtimePolicy?: AgentRuntimePolicyInput;
 }) {
-  const runtimePolicy = resolveAgentRuntimePolicy(options.runtimePolicy);
-  const tools = [...(options.tools ?? []), createChartTool()];
-  if (new Set(tools.map((entry) => entry.name)).size !== tools.length)
-    throw new Error("Configured Tool names conflict with a reserved platform Tool.");
-  const agent = createAgentRuntime({
-    model: options.model,
-    tools,
-    runtimePolicy,
-    ...(options.checkpointer === undefined ? {} : { checkpointer: options.checkpointer }),
-    ...(options.workspaceRoot === undefined ? {} : { workspaceRoot: options.workspaceRoot }),
-    ...(options.skills === undefined ? {} : { skills: [...options.skills] }),
-    ...(options.permissions === undefined ? {} : { permissions: [...options.permissions] }),
-  });
-  return { agent, runtimePolicy, tools };
+    const runtimePolicy = resolveAgentRuntimePolicy(options.runtimePolicy);
+    const tools = [...(options.tools ?? []), createChartTool()];
+    if (new Set(tools.map((entry) => entry.name)).size !== tools.length)
+        throw new Error("Configured Tool names conflict with a reserved platform Tool.");
+    const agent = createAgentRuntime({
+        model: options.model,
+        tools,
+        runtimePolicy,
+        ...(options.checkpointer === undefined ? {} : { checkpointer: options.checkpointer }),
+        ...(options.workspaceRoot === undefined ? {} : { workspaceRoot: options.workspaceRoot }),
+        ...(options.skills === undefined ? {} : { skills: [...options.skills] }),
+        ...(options.permissions === undefined ? {} : { permissions: [...options.permissions] }),
+    });
+    return { agent, runtimePolicy, tools };
 }

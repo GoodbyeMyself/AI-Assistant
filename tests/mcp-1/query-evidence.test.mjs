@@ -1,181 +1,187 @@
+/** 验证查询证据的行为与边界。 */
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
 import { AIMessage, ToolMessage } from "@langchain/core/messages";
 import {
-  createMcpLangChainTools,
-  discoverMcpTools,
-  MCP_QUERY_EVIDENCE_ARTIFACT,
+    createMcpLangChainTools,
+    discoverMcpTools,
+    MCP_QUERY_EVIDENCE_ARTIFACT,
 } from "../../packages/mcp-client-runtime/dist/index.js";
 import {
-  AgentRunner,
-  AgentService,
-  InMemoryAgentStore,
+    AgentRunner,
+    AgentService,
+    InMemoryAgentStore,
 } from "../../apps/agent-server/dist/index.js";
 const require = createRequire(new URL("../../apps/agent-server/package.json", import.meta.url));
 const { ToolNode } = require("@langchain/langgraph/prebuilt");
 const principal = {
-  id: "viewer",
-  tenantId: "tenant",
-  displayName: "Viewer",
-  permissionScopes: [],
-  authorizedObjectIds: [],
-  authorizationRef: "mock-auth:viewer",
+    id: "viewer",
+    tenantId: "tenant",
+    displayName: "Viewer",
+    permissionScopes: [],
+    authorizedObjectIds: [],
+    authorizationRef: "mock-auth:viewer",
 };
 
+/** 提供fixture。 */
 async function fixture(result = { items: [{ id: 1, name: "Visible record" }], total: 1 }) {
-  const client = {
-    listTools: async () => ({
-      tools: [
-        {
-          name: "list_records",
-          description: "List records",
-          inputSchema: { type: "object", properties: {}, additionalProperties: false },
-          outputSchema: { type: "object", properties: {}, additionalProperties: true },
-          annotations: { readOnlyHint: true },
-          _meta: {
-            "com.deep-agents.platform/governance": { protocolVersion: "1", riskLevel: "read" },
-          },
-        },
-      ],
-    }),
-    callTool: async () => ({ content: [], structuredContent: result }),
-    close: async () => {},
-  };
-  const candidates = await discoverMcpTools(client, { serverId: "system-a" });
-  const tools = createMcpLangChainTools({ client, approvedTools: candidates });
-  const store = new InMemoryAgentStore();
-  const session = store.createSession(principal, "standalone", "Evidence test");
-  const snapshotId = crypto.randomUUID();
-  store.saveSnapshot({
-    id: snapshotId,
-    version: 1,
-    ownerId: principal.id,
-    tenantId: principal.tenantId,
-    mode: "standalone",
-    capturedAt: new Date().toISOString(),
-    context: {
-      user: { id: principal.id, displayName: principal.displayName },
-      permissions: { scopes: [] },
-    },
-  });
-  const agent = {
-    stream: async (_input, config) => {
-      const call = new AIMessage({
-        content: "",
-        tool_calls: [{ name: tools[0].name, args: {}, id: "query-1", type: "tool_call" }],
-      });
-      const output = await new ToolNode(tools).invoke({ messages: [call] }, config);
-      const reference =
-        output.messages[0].artifact[MCP_QUERY_EVIDENCE_ARTIFACT].evidence.referenceId;
-      assert.ok(output.messages[0].content.includes(`[[evidence:${reference}]]`));
-      return (async function* () {
-        yield [[], [call]];
-        const original = output.messages[0];
-        yield [
-          [],
-          [
-            new ToolMessage({
-              content: original.content,
-              tool_call_id: "historical-call",
-              name: original.name,
-              artifact: {
-                [MCP_QUERY_EVIDENCE_ARTIFACT]: {
-                  ...original.artifact[MCP_QUERY_EVIDENCE_ARTIFACT],
-                  runId: crypto.randomUUID(),
+    const client = {
+        listTools: async () => ({
+            tools: [
+                {
+                    name: "list_records",
+                    description: "List records",
+                    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+                    outputSchema: { type: "object", properties: {}, additionalProperties: true },
+                    annotations: { readOnlyHint: true },
+                    _meta: {
+                        "com.deep-agents.platform/governance": {
+                            protocolVersion: "1",
+                            riskLevel: "read",
+                        },
+                    },
                 },
-              },
-            }),
-          ],
-        ];
-        yield [[], [output.messages[0]]];
-        yield [[], [new AIMessage(`查询返回 1 条记录。[[evidence:${reference}]]`)]];
-      })();
-    },
-  };
-  const runner = new AgentRunner(agent, store);
-  let current = result;
-  let denied = false;
-  let reads = 0;
-  const service = new AgentService(store, {}, runner, undefined, async (query, identity) => {
-    reads++;
-    assert.equal(query.toolName, "list_records");
-    assert.equal(identity.id, principal.id);
-    if (denied) throw Error("Denied by original business API");
-    return current;
-  });
-  const run = await service.createRun(
-    session.id,
-    { message: "查询记录", contextSnapshotId: snapshotId, clientRequestId: "query-once" },
-    principal,
-  );
-  await runner.wait(run.id);
-  return {
-    run,
-    runner,
-    service,
-    store,
-    session,
-    result,
-    reads: () => reads,
-    change: () => {
-      current = { items: [], total: 0 };
-    },
-    revoke: () => {
-      denied = true;
-    },
-  };
+            ],
+        }),
+        callTool: async () => ({ content: [], structuredContent: result }),
+        close: async () => {},
+    };
+    const candidates = await discoverMcpTools(client, { serverId: "system-a" });
+    const tools = createMcpLangChainTools({ client, approvedTools: candidates });
+    const store = new InMemoryAgentStore();
+    const session = store.createSession(principal, "standalone", "Evidence test");
+    const snapshotId = crypto.randomUUID();
+    store.saveSnapshot({
+        id: snapshotId,
+        version: 1,
+        ownerId: principal.id,
+        tenantId: principal.tenantId,
+        mode: "standalone",
+        capturedAt: new Date().toISOString(),
+        context: {
+            user: { id: principal.id, displayName: principal.displayName },
+            permissions: { scopes: [] },
+        },
+    });
+    const agent = {
+        stream: async (_input, config) => {
+            const call = new AIMessage({
+                content: "",
+                tool_calls: [{ name: tools[0].name, args: {}, id: "query-1", type: "tool_call" }],
+            });
+            const output = await new ToolNode(tools).invoke({ messages: [call] }, config);
+            const reference =
+                output.messages[0].artifact[MCP_QUERY_EVIDENCE_ARTIFACT].evidence.referenceId;
+            assert.ok(output.messages[0].content.includes(`[[evidence:${reference}]]`));
+            return (async function* () {
+                yield [[], [call]];
+                const original = output.messages[0];
+                yield [
+                    [],
+                    [
+                        new ToolMessage({
+                            content: original.content,
+                            tool_call_id: "historical-call",
+                            name: original.name,
+                            artifact: {
+                                [MCP_QUERY_EVIDENCE_ARTIFACT]: {
+                                    ...original.artifact[MCP_QUERY_EVIDENCE_ARTIFACT],
+                                    runId: crypto.randomUUID(),
+                                },
+                            },
+                        }),
+                    ],
+                ];
+                yield [[], [output.messages[0]]];
+                yield [[], [new AIMessage(`查询返回 1 条记录。[[evidence:${reference}]]`)]];
+            })();
+        },
+    };
+    const runner = new AgentRunner(agent, store);
+    let current = result;
+    let denied = false;
+    let reads = 0;
+    const service = new AgentService(store, {}, runner, undefined, async (query, identity) => {
+        reads++;
+        assert.equal(query.toolName, "list_records");
+        assert.equal(identity.id, principal.id);
+        if (denied) throw Error("Denied by original business API");
+        return current;
+    });
+    const run = await service.createRun(
+        session.id,
+        { message: "查询记录", contextSnapshotId: snapshotId, clientRequestId: "query-once" },
+        principal,
+    );
+    await runner.wait(run.id);
+    return {
+        run,
+        runner,
+        service,
+        store,
+        session,
+        result,
+        reads: () => reads,
+        change: () => {
+            current = { items: [], total: 0 };
+        },
+        revoke: () => {
+            denied = true;
+        },
+    };
 }
 
 test("Mock MCP results and evidence rechecks use the same protected representation", async () => {
-  const phone = ["138", "0000", "0000"].join("");
-  const email = ["alice", "example.com"].join("@");
-  const f = await fixture({ items: [{ phone, email }], total: 1 });
-  const answer = f.store.listMessages(f.session.id, principal).at(-1);
-  assert.equal(answer.evidenceRefs.length, 1);
-  const evidence = await f.service.resolveEvidence(answer.evidenceRefs[0], principal);
-  assert.equal(evidence.verification, "matched");
-  assert.equal(evidence.execution.sensitivePolicyVersion, "sensitive-v1");
-  assert.deepEqual(evidence.result.items[0], { phone: "138****0000", email: "a***@example.com" });
-  assert.ok(!JSON.stringify(evidence).includes(phone));
-  assert.ok(!JSON.stringify(evidence).includes(email));
-  await f.runner.close();
+    const phone = ["138", "0000", "0000"].join("");
+    const email = ["alice", "example.com"].join("@");
+    const f = await fixture({ items: [{ phone, email }], total: 1 });
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(answer.evidenceRefs.length, 1);
+    const evidence = await f.service.resolveEvidence(answer.evidenceRefs[0], principal);
+    assert.equal(evidence.verification, "matched");
+    assert.equal(evidence.execution.sensitivePolicyVersion, "sensitive-v1");
+    assert.deepEqual(evidence.result.items[0], { phone: "138****0000", email: "a***@example.com" });
+    assert.ok(!JSON.stringify(evidence).includes(phone));
+    assert.ok(!JSON.stringify(evidence).includes(email));
+    await f.runner.close();
 });
 
 test("actual ToolNode artifact produces run-bound provenance and reauthorizes result details", async () => {
-  const f = await fixture();
-  assert.equal(f.store.requireRun(f.run.id, principal).status, "completed");
-  const answer = f.store.listMessages(f.session.id, principal).at(-1);
-  assert.equal(answer.evidenceRefs.length, 1);
-  const reference = answer.evidenceRefs[0];
-  assert.ok(answer.content.includes(`[[evidence:${reference}]]`));
-  const evidence = await f.service.resolveEvidence(reference, principal);
-  assert.equal(evidence.execution.serverId, "system-a");
-  assert.equal(evidence.verification, "matched");
-  assert.deepEqual(evidence.result, f.result);
-  assert.equal(evidence.query, undefined);
-  assert.equal(evidence.execution.arguments, undefined);
-  assert.match(evidence.execution.resultDigest, /^[a-f0-9]{64}$/);
-  assert.equal(f.reads(), 1);
-  await assert.rejects(f.service.resolveEvidence(reference, { ...principal, id: "other" }));
-  assert.equal(f.reads(), 1);
-  f.revoke();
-  await assert.rejects(
-    f.service.resolveEvidence(reference, principal),
-    (error) => error.code === "EVIDENCE_UNAVAILABLE",
-  );
-  await f.runner.close();
+    const f = await fixture();
+    assert.equal(f.store.requireRun(f.run.id, principal).status, "completed");
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(answer.evidenceRefs.length, 1);
+    const reference = answer.evidenceRefs[0];
+    assert.ok(answer.content.includes(`[[evidence:${reference}]]`));
+    const evidence = await f.service.resolveEvidence(reference, principal);
+    assert.equal(evidence.execution.serverId, "system-a");
+    assert.equal(evidence.verification, "matched");
+    assert.deepEqual(evidence.result, f.result);
+    assert.equal(evidence.query, undefined);
+    assert.equal(evidence.execution.arguments, undefined);
+    assert.match(evidence.execution.resultDigest, /^[a-f0-9]{64}$/);
+    assert.equal(f.reads(), 1);
+    await assert.rejects(f.service.resolveEvidence(reference, { ...principal, id: "other" }));
+    assert.equal(f.reads(), 1);
+    f.revoke();
+    await assert.rejects(
+        f.service.resolveEvidence(reference, principal),
+        (error) => error.code === "EVIDENCE_UNAVAILABLE",
+    );
+    await f.runner.close();
 });
 
 test("changed source results cannot be presented as matching historical evidence", async () => {
-  const f = await fixture();
-  const reference = f.store.listMessages(f.session.id, principal).at(-1).evidenceRefs[0];
-  f.change();
-  await assert.rejects(
-    f.service.resolveEvidence(reference, principal),
-    (error) => error.code === "EVIDENCE_CHANGED",
-  );
-  f.store.deleteSession(f.session.id, principal);
-  await assert.rejects(f.service.resolveEvidence(reference, principal));
-  await f.runner.close();
+    const f = await fixture();
+    const reference = f.store.listMessages(f.session.id, principal).at(-1).evidenceRefs[0];
+    f.change();
+    await assert.rejects(
+        f.service.resolveEvidence(reference, principal),
+        (error) => error.code === "EVIDENCE_CHANGED",
+    );
+    f.store.deleteSession(f.session.id, principal);
+    await assert.rejects(f.service.resolveEvidence(reference, principal));
+    await f.runner.close();
 });

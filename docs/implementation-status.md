@@ -1,5 +1,16 @@
 # 实施状态
 
+## 2026-11-04：双仓代码格式与注释整理（双仓门禁通过，用户确认）
+
+主仓与独立 MCP 仓统一四空格源码缩进，补充方法间空行、文件头和简短用途注释；分别维护 .editorconfig、Prettier 配置与 docs/code-style.md，并在各自 AGENTS.md 要求生成/修改代码前先阅读。Python 使用 Black 行宽 100 配置。MCP 新增独立 Prettier 3.8.2 开发依赖及格式脚本，锁文件需用户 pnpm install 更新；没有跨仓运行依赖。
+
+真实静态验证：388 个 JS/TS/TSX/声明文件与 HEAD 的 Prettier 规范化语法树一致，5 个 Python 文件 AST 一致，3 个 PowerShell 文件非注释 Token 一致，SQL 去空白内容一致。保留原有效注释；YAML、Skills 文本、锁文件、第三方源码、构建产物、备份与运行数据不修改。不调整业务逻辑、权限、接口、Context 或 Evidence，不涉及架构决策变更，无新增 ADR。未运行 pnpm、Lint、项目类型检查、构建或运行测试，未打包/部署；上述静态检查不代替退出门禁。
+
+
+验证补记（2026-11-04）：用户确认主仓本轮验证全部通过，按用户反馈记录 format:check、lint、typecheck、build 与 test 门禁通过；Codex 未运行 pnpm。附件专项另有用户提供的完整 TAP 输出：13 项通过、0 失败，包含真实文件解析及明确标注的 Mock OCR 服务测试。此前全量运行出现的附件文件级失败在后续专项和全量复验中未复现，尚无证据确认根因，不记录为已修复具体缺陷。未取得全量测试计数与条件跳过明细，不推断真实模型或业务集成验收通过。MCP 仓仍待用户验证，本轮未打包或部署；前述未执行说明为编码时状态。
+
+MCP 验证补记（2026-11-04）：用户确认 MCP 仓 pnpm install、pnpm format:check、pnpm typecheck、pnpm build、pnpm test 全部通过，按用户实际执行反馈记录，Codex 未运行 pnpm；未收到详细测试计数及跳过明细。至此本次双仓格式化与注释整理的开发验证门禁通过，不代表新增真实业务/模型验收；未打包或部署。前述 MCP 待验证为历史状态。
+
 ## 2026-11-03：Python OCR 已开发部署（真实双端/模型待验收）
 
 2026-11-03 北京时间 22:12 左右，使用用户 14:10:04Z 发行包更新 assistant-agents 的 agent-server/Web/Embed 并启动 document-parser。按 ADR-079 未备份；数据库、业务系统和 MCP 容器未重建。后端/OCR 健康、Web/Embed/OpenAPI、匿名会话及附件 policy 拒绝、发行资源哈希、内部网络隔离和真实内部中英文合成图片识别通过。保留原账号/数据库/模型/MCP 密钥与数据卷，私有活动环境文件可重现配置；未创建测试平台身份、未调用模型，真实账号的双端上传/问答/来源定位待验收。详情见 docs/acceptance/evolution/python-ocr-deployment-2026-11-03.md。

@@ -5,8 +5,8 @@ import { z } from "zod";
 
 /** Agent Server 标准错误响应（与 HTTP 状态码配套）。 */
 export const apiErrorSchema = z.object({
-  code: z.string().min(1),
-  message: z.string().min(1),
-  traceId: z.string().uuid(),
-  details: z.record(z.string(), z.unknown()).optional(),
+    code: z.string().min(1),
+    message: z.string().min(1),
+    traceId: z.string().uuid(),
+    details: z.record(z.string(), z.unknown()).optional(),
 });

@@ -1,9 +1,11 @@
+/* styles的界面样式。 */
+
 :root {
-  --assistant-overlay-z: 10000;
-  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-  color: #1a1a1a;
-  background: #fff;
-  font-synthesis: none;
+    --assistant-overlay-z: 10000;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #1a1a1a;
+    background: #fff;
+    font-synthesis: none;
 }
 
 html,
@@ -11,165 +13,165 @@ body,
 #root,
 .assistant-embed-page,
 .assistant-embed-page > .assistant-sdk-inline {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-  overflow: hidden;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
 }
 
 .assistant-embed-page .assistant-sdk-inline,
 .assistant-embed-page .assistant-workspace,
 .assistant-embed-page .assistant-chat {
-  border: 0;
-  border-radius: 0;
-  background: #fff;
-  box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
 }
 
 .assistant-embed-page .assistant-workspace {
-  grid-template-columns: minmax(0, 1fr);
-  width: 100%;
-  height: 100dvh;
-  min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
 }
 
 .assistant-embed-page .assistant-conversations {
-  display: none;
+    display: none;
 }
 
 .assistant-embed-page .assistant-chat {
-  height: 100dvh;
-  min-height: 0;
+    height: 100dvh;
+    min-height: 0;
 }
 
 .assistant-embed-page .assistant-chat-header--panel {
-  background: #fff;
-  /* 与宿主桥接层顶栏（关闭 36×36 + 可选独立页入口）同一行，仅助手内按钮避让 */
-  padding-right: 88px;
+    background: #fff;
+    /* 与宿主桥接层顶栏（关闭 36×36 + 可选独立页入口）同一行，仅助手内按钮避让 */
+    padding-right: 88px;
 }
 
 .assistant-embed-page .assistant-heading-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: #eef5ff;
-  color: #1261ed;
-  box-shadow: none;
-  font-size: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #eef5ff;
+    color: #1261ed;
+    box-shadow: none;
+    font-size: 10px;
 }
 .assistant-embed-page .assistant-header-actions {
-  padding-left: 40px;
+    padding-left: 40px;
 }
 
 .assistant-embed-page .assistant-chat-scroll {
-  min-height: 0;
-  /* 16px header inset + 28px logo / 2 = 14px inset + 32px avatar / 2. */
-  padding: 8px 0 12px 14px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: #e4e4e4 transparent;
-  scrollbar-width: thin;
+    min-height: 0;
+    /* 16px header inset + 28px logo / 2 = 14px inset + 32px avatar / 2. */
+    padding: 8px 0 12px 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #e4e4e4 transparent;
+    scrollbar-width: thin;
 }
 
 /* Resizing lives outside the host border; navigation owns the inner left gutter. */
 .assistant-embed-page .assistant-conversation-map {
-  left: -6px;
+    left: -6px;
 }
 
 .assistant-embed-page .assistant-message-list .ant-bubble-list-scroll-content {
-  padding-inline-start: 0;
-  /* Inset messages, keeping the scroll box flush with the panel edge. */
-  padding-inline-end: 16px;
-  box-sizing: border-box;
+    padding-inline-start: 0;
+    /* Inset messages, keeping the scroll box flush with the panel edge. */
+    padding-inline-end: 16px;
+    box-sizing: border-box;
 }
 
 /* Keep this after the base content rule so the avatar clears the navigation rail. */
 .assistant-embed-page .assistant-conversation-thread--with-map .ant-bubble-list-scroll-content {
-  padding-inline-start: 24px;
+    padding-inline-start: 24px;
 }
 
 .assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-title {
-  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
 }
 
 .assistant-embed-page
-  .assistant-independent-welcome--panel
-  .assistant-independent-welcome-prompts
-  .ant-prompts-item {
-  border-color: #ececec;
-  background: #fafafa;
+    .assistant-independent-welcome--panel
+    .assistant-independent-welcome-prompts
+    .ant-prompts-item {
+    border-color: #ececec;
+    background: #fafafa;
 }
 
 .assistant-embed-page .assistant-message-content,
 .assistant-embed-page .assistant-execution {
-  width: 100%;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .assistant-embed-page .assistant-execution {
-  margin-left: 0;
+    margin-left: 0;
 }
 
 .assistant-embed-page .assistant-composer-region {
-  flex-shrink: 0;
-  border-top: 1px solid #ececec;
-  background: #f3f4f6;
-  padding-inline: 12px;
-  padding-top: 12px;
+    flex-shrink: 0;
+    border-top: 1px solid #ececec;
+    background: #f3f4f6;
+    padding-inline: 12px;
+    padding-top: 12px;
 }
 
 .assistant-embed-page .assistant-composer-shell {
-  width: 100%;
-  max-width: none;
+    width: 100%;
+    max-width: none;
 }
 
 .assistant-embed-page .assistant-composer-model-rail {
-  padding: 6px 0 0;
+    padding: 6px 0 0;
 }
 
 .assistant-embed-page .assistant-composer-model-rail .assistant-composer-shell {
-  background: #eceef2;
-  border-color: #e8e8e8;
+    background: #eceef2;
+    border-color: #e8e8e8;
 }
 
 .assistant-embed-page .assistant-composer-region > .assistant-composer-shell:last-child {
-  padding: 0 0 12px;
+    padding: 0 0 12px;
 }
 
 .assistant-embed-page .assistant-composer {
-  padding: 0;
-  border-top: 0;
-  background: transparent;
-  box-shadow: none;
+    padding: 0;
+    border-top: 0;
+    background: transparent;
+    box-shadow: none;
 }
 
 .assistant-embed-page .assistant-composer-model-rail + .assistant-composer-shell .ant-sender {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
 }
 
 .assistant-embed-page .ant-sender-main {
-  border-color: #ececec;
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 6%);
+    border-color: #ececec;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 6%);
 }
 
 .assistant-embed-page .assistant-composer > p {
-  color: #b0b0b0;
+    color: #b0b0b0;
 }
 
 .assistant-embed-page .assistant-chat-header--panel .assistant-header-actions .ant-btn {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 .assistant-embed-page .assistant-chat-header--panel .assistant-header-actions .anticon {
-  font-size: 16px;
+    font-size: 16px;
 }

@@ -3,6 +3,8 @@
 param()
 $ErrorActionPreference = 'Stop'
 $environmentPath = Join-Path $PSScriptRoot '.env.local'
+
+# New LocalSecret.
 function New-LocalSecret {
     $randomBytes = New-Object byte[] 32
     $random = [Security.Cryptography.RandomNumberGenerator]::Create()

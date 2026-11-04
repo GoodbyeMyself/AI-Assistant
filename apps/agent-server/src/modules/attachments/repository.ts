@@ -1,12 +1,14 @@
+/** 附件上传、解析与私有存储；本文件实现 repository.ts。 */
+
 import type { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import type { AttachmentDto } from "@assistant/contracts";
 
 export interface AttachmentRecord extends AttachmentDto {
-  textDigest?: string;
-  sessionId: string;
-  ownerId: string;
-  tenantId: string;
+    textDigest?: string;
+    sessionId: string;
+    ownerId: string;
+    tenantId: string;
 }
 export const ATTACHMENT_MIGRATION_V1 = `
 CREATE TABLE IF NOT EXISTS assistant.attachments (
@@ -25,82 +27,98 @@ INSERT INTO assistant.schema_migrations(version) VALUES (2) ON CONFLICT DO NOTHI
 `;
 
 export class AttachmentRepository {
-  private readonly records = new Map<string, AttachmentRecord>();
-  constructor(private readonly pool?: Pool) {}
-  async initialize() {
-    if (this.pool) await this.pool.query(ATTACHMENT_MIGRATION_V1);
-  }
-  async save(record: AttachmentRecord) {
-    if (!this.pool) {
-      this.records.set(record.id, structuredClone(record));
-      return;
+    private readonly records = new Map<string, AttachmentRecord>();
+
+    /** 初始化实例依赖与状态。 */
+    constructor(private readonly pool?: Pool) {}
+
+    /** 初始化依赖与当前状态。 */
+    async initialize() {
+        if (this.pool) await this.pool.query(ATTACHMENT_MIGRATION_V1);
     }
-    await this.pool.query(
-      `WITH stored AS (INSERT INTO assistant.attachments(id,session_id,owner_id,tenant_id,record,created_at)
+
+    /** 保存当前状态。 */
+    async save(record: AttachmentRecord) {
+        if (!this.pool) {
+            this.records.set(record.id, structuredClone(record));
+            return;
+        }
+        await this.pool.query(
+            `WITH stored AS (INSERT INTO assistant.attachments(id,session_id,owner_id,tenant_id,record,created_at)
       VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET record=excluded.record RETURNING id)
       INSERT INTO assistant.audit_events(id,owner_id,tenant_id,action,resource_id,outcome)
       SELECT $7,$3,$4,$8,id::text,$9 FROM stored`,
-      [
-        record.id,
-        record.sessionId,
-        record.ownerId,
-        record.tenantId,
-        JSON.stringify(record),
-        record.createdAt,
-        randomUUID(),
-        `attachment.${record.status}`,
-        record.status,
-      ],
-    );
-  }
-  async get(id: string): Promise<AttachmentRecord | undefined> {
-    if (!this.pool) return this.records.get(id);
-    const result = await this.pool.query<{ record: AttachmentRecord }>(
-      "SELECT record FROM assistant.attachments WHERE id=$1",
-      [id],
-    );
-    return result.rows[0]?.record;
-  }
-  async forOwner(ownerId: string, tenantId: string): Promise<AttachmentRecord[]> {
-    if (!this.pool)
-      return [...this.records.values()]
-        .filter((r) => r.ownerId === ownerId && r.tenantId === tenantId)
-        .slice(0, 1001);
-    return (
-      await this.pool.query<{ record: AttachmentRecord }>(
-        "SELECT record FROM assistant.attachments WHERE owner_id=$1 AND tenant_id=$2 ORDER BY created_at LIMIT 1001",
-        [ownerId, tenantId],
-      )
-    ).rows.map((r) => r.record);
-  }
-  async remove(id: string) {
-    if (!this.pool) {
-      this.records.delete(id);
-      return;
+            [
+                record.id,
+                record.sessionId,
+                record.ownerId,
+                record.tenantId,
+                JSON.stringify(record),
+                record.createdAt,
+                randomUUID(),
+                `attachment.${record.status}`,
+                record.status,
+            ],
+        );
     }
-    await this.pool.query("DELETE FROM assistant.attachments WHERE id=$1", [id]);
-  }
-  async audit(record: AttachmentRecord, action: string) {
-    if (!this.pool) return;
-    await this.pool.query(
-      "INSERT INTO assistant.audit_events(id,owner_id,tenant_id,action,resource_id,outcome) VALUES($1,$2,$3,$4,$5,'success')",
-      [randomUUID(), record.ownerId, record.tenantId, `attachment.${action}`, record.id],
-    );
-  }
-  async *all(): AsyncGenerator<AttachmentRecord> {
-    if (!this.pool) {
-      yield* [...this.records.values()];
-      return;
+
+    /** 获取当前状态。 */
+    async get(id: string): Promise<AttachmentRecord | undefined> {
+        if (!this.pool) return this.records.get(id);
+        const result = await this.pool.query<{ record: AttachmentRecord }>(
+            "SELECT record FROM assistant.attachments WHERE id=$1",
+            [id],
+        );
+        return result.rows[0]?.record;
     }
-    let cursor = "00000000-0000-0000-0000-000000000000";
-    while (true) {
-      const result = await this.pool.query<{ record: AttachmentRecord }>(
-        "SELECT record FROM assistant.attachments WHERE id>$1 ORDER BY id LIMIT 100",
-        [cursor],
-      );
-      if (!result.rows.length) break;
-      for (const row of result.rows) yield row.record;
-      cursor = result.rows.at(-1)!.record.id;
+
+    /** 提供forOwner。 */
+    async forOwner(ownerId: string, tenantId: string): Promise<AttachmentRecord[]> {
+        if (!this.pool)
+            return [...this.records.values()]
+                .filter((r) => r.ownerId === ownerId && r.tenantId === tenantId)
+                .slice(0, 1001);
+        return (
+            await this.pool.query<{ record: AttachmentRecord }>(
+                "SELECT record FROM assistant.attachments WHERE owner_id=$1 AND tenant_id=$2 ORDER BY created_at LIMIT 1001",
+                [ownerId, tenantId],
+            )
+        ).rows.map((r) => r.record);
     }
-  }
+
+    /** 移除当前状态。 */
+    async remove(id: string) {
+        if (!this.pool) {
+            this.records.delete(id);
+            return;
+        }
+        await this.pool.query("DELETE FROM assistant.attachments WHERE id=$1", [id]);
+    }
+
+    /** 提供审计。 */
+    async audit(record: AttachmentRecord, action: string) {
+        if (!this.pool) return;
+        await this.pool.query(
+            "INSERT INTO assistant.audit_events(id,owner_id,tenant_id,action,resource_id,outcome) VALUES($1,$2,$3,$4,$5,'success')",
+            [randomUUID(), record.ownerId, record.tenantId, `attachment.${action}`, record.id],
+        );
+    }
+
+    /** 提供all。 */
+    async *all(): AsyncGenerator<AttachmentRecord> {
+        if (!this.pool) {
+            yield* [...this.records.values()];
+            return;
+        }
+        let cursor = "00000000-0000-0000-0000-000000000000";
+        while (true) {
+            const result = await this.pool.query<{ record: AttachmentRecord }>(
+                "SELECT record FROM assistant.attachments WHERE id>$1 ORDER BY id LIMIT 100",
+                [cursor],
+            );
+            if (!result.rows.length) break;
+            for (const row of result.rows) yield row.record;
+            cursor = result.rows.at(-1)!.record.id;
+        }
+    }
 }

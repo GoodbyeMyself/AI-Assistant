@@ -1,76 +1,83 @@
+/** 会话运行、历史恢复与持久化；本文件实现 restore.ts。 */
+
 import { assistantViewSchema, type AssistantEvent } from "@assistant/contracts";
 import type { MessageRecord, RunRecord } from "../persistence/store.js";
 
 /** Only public execution metadata; never return arbitrary persisted event payloads. */
 export function publicExecutionEvents(events: readonly AssistantEvent[]): AssistantEvent[] {
-  return events.flatMap((event) => {
-    const fields = event.type.startsWith("tool.")
-      ? ["toolCallId", "toolName"]
-      : event.type.startsWith("subagent.")
-        ? ["namespace"]
-        : [];
-    if (fields.length === 0) return [];
-    const data: Record<string, string> = {};
-    for (const field of fields) {
-      const value = event.data[field];
-      if (typeof value !== "string" || value.length === 0) return [];
-      data[field] = value;
-    }
-    return [{ ...event, data }];
-  });
+    return events.flatMap((event) => {
+        const fields = event.type.startsWith("tool.")
+            ? ["toolCallId", "toolName"]
+            : event.type.startsWith("subagent.")
+              ? ["namespace"]
+              : [];
+        if (fields.length === 0) return [];
+        const data: Record<string, string> = {};
+        for (const field of fields) {
+            const value = event.data[field];
+            if (typeof value !== "string" || value.length === 0) return [];
+            data[field] = value;
+        }
+        return [{ ...event, data }];
+    });
 }
 
+/** 恢复消息历史。 */
 export function restoreMessageHistory(
-  messages: readonly MessageRecord[],
-  runs: readonly RunRecord[],
-  events: readonly AssistantEvent[],
+    messages: readonly MessageRecord[],
+    runs: readonly RunRecord[],
+    events: readonly AssistantEvent[],
 ): MessageRecord[] {
-  const eventsByRun = new Map<string, AssistantEvent[]>();
-  for (const event of events) {
-    const group = eventsByRun.get(event.runId) ?? [];
-    group.push(event);
-    eventsByRun.set(event.runId, group);
-  }
-  const runsById = new Map(runs.map((run) => [run.id, run]));
-  const assistantRuns = new Set(messages.filter((m) => m.role === "assistant").map((m) => m.runId));
-  const result: MessageRecord[] = [...messages];
-  // Failures, cancellations and interrupts may have no assistant text at all.
-  for (const run of runs) {
-    if (assistantRuns.has(run.id)) continue;
-    result.push({
-      id: `execution:${run.id}`,
-      sessionId: run.sessionId,
-      runId: run.id,
-      role: "assistant",
-      content: "",
-      evidenceRefs: [],
-      createdAt: run.createdAt,
-    });
-  }
-  const runOrder = new Map(runs.map((run, index) => [run.id, index]));
-  result.sort((a, b) => (runOrder.get(a.runId) ?? -1) - (runOrder.get(b.runId) ?? -1));
-  return result.map((message) => {
-    if (message.role !== "assistant") return message;
-    const runEvents = (eventsByRun.get(message.runId) ?? []).sort(
-      (a, b) => a.sequence - b.sequence,
+    const eventsByRun = new Map<string, AssistantEvent[]>();
+    for (const event of events) {
+        const group = eventsByRun.get(event.runId) ?? [];
+        group.push(event);
+        eventsByRun.set(event.runId, group);
+    }
+    const runsById = new Map(runs.map((run) => [run.id, run]));
+    const assistantRuns = new Set(
+        messages.filter((m) => m.role === "assistant").map((m) => m.runId),
     );
-    const run = runsById.get(message.runId);
-    // Resume lineage is authoritative Run metadata, never a cached message claim.
-    const { resumedFromRunId: storedParent, ...messageFields } = message;
-    void storedParent;
-    return {
-      ...messageFields,
-      ...(run ? { runStatus: run.status } : {}),
-      ...(run?.resumedFromRunId && runsById.get(run.resumedFromRunId)?.sessionId === run.sessionId &&
-        runsById.get(run.resumedFromRunId)?.tenantId === run.tenantId
-        ? { resumedFromRunId: run.resumedFromRunId } : {}),
-      executionEvents: publicExecutionEvents(runEvents),
-      executionRecorded: runEvents.length > 0,
-      views: runEvents.flatMap((event) => {
-        if (event.type !== "view.created") return [];
-        const parsed = assistantViewSchema.safeParse(event.data);
-        return parsed.success ? [parsed.data] : [];
-      }),
-    };
-  });
+    const result: MessageRecord[] = [...messages];
+    // Failures, cancellations and interrupts may have no assistant text at all.
+    for (const run of runs) {
+        if (assistantRuns.has(run.id)) continue;
+        result.push({
+            id: `execution:${run.id}`,
+            sessionId: run.sessionId,
+            runId: run.id,
+            role: "assistant",
+            content: "",
+            evidenceRefs: [],
+            createdAt: run.createdAt,
+        });
+    }
+    const runOrder = new Map(runs.map((run, index) => [run.id, index]));
+    result.sort((a, b) => (runOrder.get(a.runId) ?? -1) - (runOrder.get(b.runId) ?? -1));
+    return result.map((message) => {
+        if (message.role !== "assistant") return message;
+        const runEvents = (eventsByRun.get(message.runId) ?? []).sort(
+            (a, b) => a.sequence - b.sequence,
+        );
+        const run = runsById.get(message.runId);
+        // Resume lineage is authoritative Run metadata, never a cached message claim.
+        const { resumedFromRunId: storedParent, ...messageFields } = message;
+        void storedParent;
+        return {
+            ...messageFields,
+            ...(run ? { runStatus: run.status } : {}),
+            ...(run?.resumedFromRunId &&
+            runsById.get(run.resumedFromRunId)?.sessionId === run.sessionId &&
+            runsById.get(run.resumedFromRunId)?.tenantId === run.tenantId
+                ? { resumedFromRunId: run.resumedFromRunId }
+                : {}),
+            executionEvents: publicExecutionEvents(runEvents),
+            executionRecorded: runEvents.length > 0,
+            views: runEvents.flatMap((event) => {
+                if (event.type !== "view.created") return [];
+                const parsed = assistantViewSchema.safeParse(event.data);
+                return parsed.success ? [parsed.data] : [];
+            }),
+        };
+    });
 }

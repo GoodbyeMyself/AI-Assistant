@@ -1,0 +1,5 @@
+# Python 文档解析服务与测试的格式设置，与源码四空格约定保持一致。
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+include = '\.pyi?$'

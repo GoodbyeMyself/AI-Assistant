@@ -5,10 +5,11 @@ export const DEFAULT_ASSISTANT_COLOR_PRIMARY = "#1677ff";
 export const ASSISTANT_OVERLAY_Z_INDEX = 10_000;
 
 export interface AssistantColorTheme {
-  colorPrimary?: string;
+    colorPrimary?: string;
 }
 
+/** 解析助手颜色Primary。 */
 export function resolveAssistantColorPrimary(theme?: AssistantColorTheme): string {
-  const value = theme?.colorPrimary?.trim();
-  return value && value.length > 0 ? value : DEFAULT_ASSISTANT_COLOR_PRIMARY;
+    const value = theme?.colorPrimary?.trim();
+    return value && value.length > 0 ? value : DEFAULT_ASSISTANT_COLOR_PRIMARY;
 }

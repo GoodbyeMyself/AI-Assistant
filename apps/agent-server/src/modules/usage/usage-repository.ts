@@ -1,160 +1,184 @@
+/** Token 用量统计；本文件实现 usage-repository.ts。 */
+
 import type { Pool } from "pg";
 import type {
-  TokenUsageCall,
-  TokenUsageTotals,
-  TokenUsageGroup,
-  TokenUsageReport,
+    TokenUsageCall,
+    TokenUsageTotals,
+    TokenUsageGroup,
+    TokenUsageReport,
 } from "@assistant/contracts";
 import { ServiceError } from "../../shared/errors.js";
 
 export interface UsageFilter {
-  tenantId: string;
-  platform?: boolean;
-  ownerId?: string;
-  userId?: string | undefined;
-  modelId?: string | undefined;
-  source?: TokenUsageCall["source"] | undefined;
-  start: string;
-  end: string;
-  from: string;
-  to: string;
-  interval: "day" | "week" | "month";
-  page: number;
-  pageSize: number;
+    tenantId: string;
+    platform?: boolean;
+    ownerId?: string;
+    userId?: string | undefined;
+    modelId?: string | undefined;
+    source?: TokenUsageCall["source"] | undefined;
+    start: string;
+    end: string;
+    from: string;
+    to: string;
+    interval: "day" | "week" | "month";
+    page: number;
+    pageSize: number;
 }
 export interface UsageRepository {
-  initialize(): Promise<void>;
-  start(record: TokenUsageCall): Promise<void>;
-  finish(record: TokenUsageCall): Promise<void>;
-  query(filter: UsageFilter): Promise<TokenUsageReport>;
+    initialize(): Promise<void>;
+    start(record: TokenUsageCall): Promise<void>;
+    finish(record: TokenUsageCall): Promise<void>;
+    query(filter: UsageFilter): Promise<TokenUsageReport>;
 }
+
+/** 提供用户键。 */
 const userKey = (r: TokenUsageCall) =>
-  `[${JSON.stringify(r.tenantId)}, ${JSON.stringify(r.userId)}]`;
+    `[${JSON.stringify(r.tenantId)}, ${JSON.stringify(r.userId)}]`;
+
+/** 提供zero。 */
 const zero = (): TokenUsageTotals => ({
-  calls: 0,
-  knownCalls: 0,
-  unknownCalls: 0,
-  failedCalls: 0,
-  inputTokens: 0,
-  outputTokens: 0,
-  totalTokens: 0,
-  cachedInputTokens: 0,
-  cacheReportedCalls: 0,
-  reasoningTokens: 0,
+    calls: 0,
+    knownCalls: 0,
+    unknownCalls: 0,
+    failedCalls: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+    cachedInputTokens: 0,
+    cacheReportedCalls: 0,
+    reasoningTokens: 0,
 });
+
+/** 提供sum。 */
 function sum(rows: TokenUsageCall[]): TokenUsageTotals {
-  const result = zero();
-  for (const row of rows) {
-    result.calls++;
-    if (row.totalTokens === undefined) result.unknownCalls++;
-    else result.knownCalls++;
-    if (row.outcome === "failed" || row.outcome === "cancelled") result.failedCalls++;
-    result.inputTokens += row.inputTokens ?? 0;
-    result.outputTokens += row.outputTokens ?? 0;
-    result.totalTokens += row.totalTokens ?? 0;
-    result.cachedInputTokens += row.cachedInputTokens ?? 0;
-    result.reasoningTokens += row.reasoningTokens ?? 0;
-    if (row.cachedInputTokens !== undefined) result.cacheReportedCalls++;
-  }
-  return result;
-}
-function bucket(iso: string, interval: UsageFilter["interval"]): string {
-  const d = new Date(Date.parse(iso) + 8 * 3600000);
-  if (interval === "week") d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  if (interval === "month") d.setUTCDate(1);
-  return d.toISOString().slice(0, 10);
-}
-export function aggregateUsage(all: TokenUsageCall[], f: UsageFilter): TokenUsageReport {
-  const base = all.filter(
-    (r) =>
-      (f.platform === true || r.tenantId === f.tenantId) &&
-      (!f.ownerId || r.userId === f.ownerId) &&
-      r.startedAt >= f.start &&
-      r.startedAt < f.end &&
-      (!f.source || r.source === f.source),
-  );
-  const rows = base.filter(
-    (r) => (!f.userId || r.userId === f.userId) && (!f.modelId || r.modelId === f.modelId),
-  );
-  const group = (
-    key: (r: TokenUsageCall) => string,
-    label: (r: TokenUsageCall) => string,
-  ): TokenUsageGroup[] => {
-    const groups = new Map<string, TokenUsageCall[]>();
-    for (const r of rows) {
-      const k = key(r);
-      groups.set(k, [...(groups.get(k) ?? []), r]);
+    const result = zero();
+    for (const row of rows) {
+        result.calls++;
+        if (row.totalTokens === undefined) result.unknownCalls++;
+        else result.knownCalls++;
+        if (row.outcome === "failed" || row.outcome === "cancelled") result.failedCalls++;
+        result.inputTokens += row.inputTokens ?? 0;
+        result.outputTokens += row.outputTokens ?? 0;
+        result.totalTokens += row.totalTokens ?? 0;
+        result.cachedInputTokens += row.cachedInputTokens ?? 0;
+        result.reasoningTokens += row.reasoningTokens ?? 0;
+        if (row.cachedInputTokens !== undefined) result.cacheReportedCalls++;
     }
-    return [...groups].map(([key, items]) => ({ key, label: label(items[0]!), ...sum(items) }));
-  };
-  return {
-    timezone: "Asia/Shanghai",
-    scope: f.platform ? "platform" : f.ownerId ? "self" : "tenant",
-    from: f.from,
-    to: f.to,
-    interval: f.interval,
-    totals: sum(rows),
-    trend: group(
-      (r) => bucket(r.startedAt, f.interval),
-      (r) => bucket(r.startedAt, f.interval),
-    ).sort((a, b) => a.key.localeCompare(b.key)),
-    models: group(
-      (r) => `${r.modelId}:${r.model}`,
-      (r) => `${r.modelName} · ${r.model}`,
-    ).sort((a, b) => b.totalTokens - a.totalTokens),
-    users: group(
-      (r) => (f.platform ? userKey(r) : r.userId),
-      (r) => (f.platform ? `${r.userName} · ${r.tenantId} / ${r.userId}` : r.userName),
-    ).sort((a, b) => b.totalTokens - a.totalTokens),
-    modelOptions: [
-      ...new Map(base.map((r) => [r.modelId, { id: r.modelId, name: r.modelName }])).values(),
-    ],
-    userOptions: [
-      ...new Map(
-        base.map((r) => [
-          f.platform ? userKey(r) : r.userId,
-          {
-            id: f.platform ? userKey(r) : r.userId,
-            name: f.platform ? `${r.userName} · ${r.tenantId} / ${r.userId}` : r.userName,
-          },
-        ]),
-      ).values(),
-    ],
-    details: rows
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))
-      .slice((f.page - 1) * f.pageSize, f.page * f.pageSize),
-    page: f.page,
-    pageSize: f.pageSize,
-    detailCount: rows.length,
-  };
+    return result;
+}
+
+/** 提供bucket。 */
+function bucket(iso: string, interval: UsageFilter["interval"]): string {
+    const d = new Date(Date.parse(iso) + 8 * 3600000);
+    if (interval === "week") d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    if (interval === "month") d.setUTCDate(1);
+    return d.toISOString().slice(0, 10);
+}
+
+/** 提供aggregate用量。 */
+export function aggregateUsage(all: TokenUsageCall[], f: UsageFilter): TokenUsageReport {
+    const base = all.filter(
+        (r) =>
+            (f.platform === true || r.tenantId === f.tenantId) &&
+            (!f.ownerId || r.userId === f.ownerId) &&
+            r.startedAt >= f.start &&
+            r.startedAt < f.end &&
+            (!f.source || r.source === f.source),
+    );
+    const rows = base.filter(
+        (r) => (!f.userId || r.userId === f.userId) && (!f.modelId || r.modelId === f.modelId),
+    );
+
+    /** 分组当前状态。 */
+    const group = (
+        key: (r: TokenUsageCall) => string,
+        label: (r: TokenUsageCall) => string,
+    ): TokenUsageGroup[] => {
+        const groups = new Map<string, TokenUsageCall[]>();
+        for (const r of rows) {
+            const k = key(r);
+            groups.set(k, [...(groups.get(k) ?? []), r]);
+        }
+        return [...groups].map(([key, items]) => ({ key, label: label(items[0]!), ...sum(items) }));
+    };
+    return {
+        timezone: "Asia/Shanghai",
+        scope: f.platform ? "platform" : f.ownerId ? "self" : "tenant",
+        from: f.from,
+        to: f.to,
+        interval: f.interval,
+        totals: sum(rows),
+        trend: group(
+            (r) => bucket(r.startedAt, f.interval),
+            (r) => bucket(r.startedAt, f.interval),
+        ).sort((a, b) => a.key.localeCompare(b.key)),
+        models: group(
+            (r) => `${r.modelId}:${r.model}`,
+            (r) => `${r.modelName} · ${r.model}`,
+        ).sort((a, b) => b.totalTokens - a.totalTokens),
+        users: group(
+            (r) => (f.platform ? userKey(r) : r.userId),
+            (r) => (f.platform ? `${r.userName} · ${r.tenantId} / ${r.userId}` : r.userName),
+        ).sort((a, b) => b.totalTokens - a.totalTokens),
+        modelOptions: [
+            ...new Map(base.map((r) => [r.modelId, { id: r.modelId, name: r.modelName }])).values(),
+        ],
+        userOptions: [
+            ...new Map(
+                base.map((r) => [
+                    f.platform ? userKey(r) : r.userId,
+                    {
+                        id: f.platform ? userKey(r) : r.userId,
+                        name: f.platform
+                            ? `${r.userName} · ${r.tenantId} / ${r.userId}`
+                            : r.userName,
+                    },
+                ]),
+            ).values(),
+        ],
+        details: rows
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))
+            .slice((f.page - 1) * f.pageSize, f.page * f.pageSize),
+        page: f.page,
+        pageSize: f.pageSize,
+        detailCount: rows.length,
+    };
 }
 export class MemoryUsageRepository implements UsageRepository {
-  private readonly records = new Map<string, TokenUsageCall>();
-  initialize(): Promise<void> {
-    return Promise.resolve();
-  }
-  start(record: TokenUsageCall): Promise<void> {
-    if (!this.records.has(record.id)) this.records.set(record.id, structuredClone(record));
-    return Promise.resolve();
-  }
-  finish(record: TokenUsageCall): Promise<void> {
-    const old = this.records.get(record.id);
-    if (
-      old?.outcome === "running" &&
-      old.tenantId === record.tenantId &&
-      old.userId === record.userId
-    )
-      this.records.set(record.id, structuredClone(record));
-    return Promise.resolve();
-  }
-  query(filter: UsageFilter): Promise<TokenUsageReport> {
-    return Promise.resolve(
-      aggregateUsage(
-        [...this.records.values()].map((r) => structuredClone(r)),
-        filter,
-      ),
-    );
-  }
+    private readonly records = new Map<string, TokenUsageCall>();
+
+    /** 初始化依赖与当前状态。 */
+    initialize(): Promise<void> {
+        return Promise.resolve();
+    }
+
+    /** 启动当前状态。 */
+    start(record: TokenUsageCall): Promise<void> {
+        if (!this.records.has(record.id)) this.records.set(record.id, structuredClone(record));
+        return Promise.resolve();
+    }
+
+    /** 结束当前状态。 */
+    finish(record: TokenUsageCall): Promise<void> {
+        const old = this.records.get(record.id);
+        if (
+            old?.outcome === "running" &&
+            old.tenantId === record.tenantId &&
+            old.userId === record.userId
+        )
+            this.records.set(record.id, structuredClone(record));
+        return Promise.resolve();
+    }
+
+    /** 提供查询。 */
+    query(filter: UsageFilter): Promise<TokenUsageReport> {
+        return Promise.resolve(
+            aggregateUsage(
+                [...this.records.values()].map((r) => structuredClone(r)),
+                filter,
+            ),
+        );
+    }
 }
 
 const metrics = `count(*) AS calls,
@@ -170,9 +194,12 @@ const metrics = `count(*) AS calls,
 
 /** SQL aggregates and paging keep a year of usage out of Node process memory. */
 export class PostgresUsageRepository implements UsageRepository {
-  constructor(private readonly pool: Pool) {}
-  async initialize(): Promise<void> {
-    await this.pool.query(`CREATE TABLE IF NOT EXISTS assistant.token_usage (
+    /** 初始化实例依赖与状态。 */
+    constructor(private readonly pool: Pool) {}
+
+    /** 初始化依赖与当前状态。 */
+    async initialize(): Promise<void> {
+        await this.pool.query(`CREATE TABLE IF NOT EXISTS assistant.token_usage (
       id uuid PRIMARY KEY, tenant_id text NOT NULL,owner_id text NOT NULL,model_id text NOT NULL,
       source text NOT NULL CHECK(source IN ('conversation','connection-test')),
       started_at timestamptz NOT NULL,outcome text NOT NULL CHECK(outcome IN ('running','succeeded','failed','cancelled','unknown')),
@@ -181,38 +208,52 @@ export class PostgresUsageRepository implements UsageRepository {
       CREATE INDEX IF NOT EXISTS token_usage_owner_time_idx ON assistant.token_usage(tenant_id,owner_id,started_at);
       CREATE INDEX IF NOT EXISTS token_usage_model_time_idx ON assistant.token_usage(tenant_id,model_id,started_at);
       UPDATE assistant.token_usage SET outcome='unknown',record=record || jsonb_build_object('outcome','unknown','finishedAt',to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),updated_at=now() WHERE outcome='running';`);
-  }
-  async start(r: TokenUsageCall): Promise<void> {
-    try {
-      await this.pool.query(
-        "INSERT INTO assistant.token_usage(id,tenant_id,owner_id,model_id,source,started_at,outcome,record) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO NOTHING",
-        [
-          r.id,
-          r.tenantId,
-          r.userId,
-          r.modelId,
-          r.source,
-          r.startedAt,
-          r.outcome,
-          JSON.stringify(r),
-        ],
-      );
-    } catch {
-      throw new ServiceError("TOKEN_USAGE_STORAGE_UNAVAILABLE", "模型用量记录暂不可用。", 503);
     }
-  }
-  async finish(r: TokenUsageCall): Promise<void> {
-    try {
-      await this.pool.query(
-        "UPDATE assistant.token_usage SET outcome=$2,record=$3,updated_at=now() WHERE id=$1 AND tenant_id=$4 AND owner_id=$5 AND outcome='running'",
-        [r.id, r.outcome, JSON.stringify(r), r.tenantId, r.userId],
-      );
-    } catch {
-      throw new ServiceError("TOKEN_USAGE_STORAGE_UNAVAILABLE", "模型用量记录暂不可用。", 503);
+
+    /** 启动当前状态。 */
+    async start(r: TokenUsageCall): Promise<void> {
+        try {
+            await this.pool.query(
+                "INSERT INTO assistant.token_usage(id,tenant_id,owner_id,model_id,source,started_at,outcome,record) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO NOTHING",
+                [
+                    r.id,
+                    r.tenantId,
+                    r.userId,
+                    r.modelId,
+                    r.source,
+                    r.startedAt,
+                    r.outcome,
+                    JSON.stringify(r),
+                ],
+            );
+        } catch {
+            throw new ServiceError(
+                "TOKEN_USAGE_STORAGE_UNAVAILABLE",
+                "模型用量记录暂不可用。",
+                503,
+            );
+        }
     }
-  }
-  async query(f: UsageFilter): Promise<TokenUsageReport> {
-    const sql = `WITH base AS MATERIALIZED (
+
+    /** 结束当前状态。 */
+    async finish(r: TokenUsageCall): Promise<void> {
+        try {
+            await this.pool.query(
+                "UPDATE assistant.token_usage SET outcome=$2,record=$3,updated_at=now() WHERE id=$1 AND tenant_id=$4 AND owner_id=$5 AND outcome='running'",
+                [r.id, r.outcome, JSON.stringify(r), r.tenantId, r.userId],
+            );
+        } catch {
+            throw new ServiceError(
+                "TOKEN_USAGE_STORAGE_UNAVAILABLE",
+                "模型用量记录暂不可用。",
+                503,
+            );
+        }
+    }
+
+    /** 提供查询。 */
+    async query(f: UsageFilter): Promise<TokenUsageReport> {
+        const sql = `WITH base AS MATERIALIZED (
       SELECT * FROM assistant.token_usage WHERE ($11::boolean OR tenant_id=$1) AND ($2::text IS NULL OR owner_id=$2)
       AND started_at >= $3::timestamptz AND started_at < $4::timestamptz AND ($5::text IS NULL OR source=$5)),
       selected AS MATERIALIZED(SELECT * FROM base WHERE ($6::text IS NULL OR owner_id=$6) AND ($7::text IS NULL OR model_id=$7)),
@@ -233,35 +274,35 @@ export class PostgresUsageRepository implements UsageRepository {
       'details',coalesce((SELECT jsonb_agg(record) FROM details),'[]'::jsonb),
       'modelOptions',coalesce((SELECT jsonb_agg(to_jsonb(t) ORDER BY name) FROM model_options t),'[]'::jsonb),
       'userOptions',coalesce((SELECT jsonb_agg(to_jsonb(t) ORDER BY name) FROM user_options t),'[]'::jsonb)) AS report`;
-    const result = await this.pool.query<{
-      report: Pick<
-        TokenUsageReport,
-        "totals" | "trend" | "models" | "users" | "details" | "modelOptions" | "userOptions"
-      >;
-    }>(sql, [
-      f.tenantId,
-      f.ownerId ?? null,
-      f.start,
-      f.end,
-      f.source ?? null,
-      f.userId ?? null,
-      f.modelId ?? null,
-      f.interval,
-      f.pageSize,
-      (f.page - 1) * f.pageSize,
-      f.platform === true,
-    ]);
-    const report = result.rows[0]!.report;
-    return {
-      ...report,
-      timezone: "Asia/Shanghai",
-      scope: f.platform ? "platform" : f.ownerId ? "self" : "tenant",
-      from: f.from,
-      to: f.to,
-      interval: f.interval,
-      page: f.page,
-      pageSize: f.pageSize,
-      detailCount: report.totals.calls,
-    };
-  }
+        const result = await this.pool.query<{
+            report: Pick<
+                TokenUsageReport,
+                "totals" | "trend" | "models" | "users" | "details" | "modelOptions" | "userOptions"
+            >;
+        }>(sql, [
+            f.tenantId,
+            f.ownerId ?? null,
+            f.start,
+            f.end,
+            f.source ?? null,
+            f.userId ?? null,
+            f.modelId ?? null,
+            f.interval,
+            f.pageSize,
+            (f.page - 1) * f.pageSize,
+            f.platform === true,
+        ]);
+        const report = result.rows[0]!.report;
+        return {
+            ...report,
+            timezone: "Asia/Shanghai",
+            scope: f.platform ? "platform" : f.ownerId ? "self" : "tenant",
+            from: f.from,
+            to: f.to,
+            interval: f.interval,
+            page: f.page,
+            pageSize: f.pageSize,
+            detailCount: report.totals.calls,
+        };
+    }
 }

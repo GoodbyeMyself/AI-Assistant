@@ -1,3 +1,5 @@
+/** 验证 navigation 的行为与边界。 */
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -6,35 +8,37 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
 test("Web navigation exposes personal models and own traces while hiding administrative pages", async () => {
-  const source = await readFile(
-    new URL("../../apps/assistant-web/src/config/navigation.tsx", import.meta.url),
-    "utf8",
-  );
-  const output = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
-      target: ts.ScriptTarget.ES2023,
-    },
-  }).outputText;
-  const exports = {};
-  const require = createRequire(new URL("../../apps/assistant-web/package.json", import.meta.url));
-  runInNewContext(output, { exports, require, Set });
-  const items = exports.visibleNavigation(false, true);
-  const paths = Array.from(items, (item) => item.path);
-  for (const path of ["/models", "/run-traces", "/my-connections", "/token-usage"])
-    assert.ok(paths.includes(path));
-  for (const path of ["/audit", "/platform-extensions", "/security", "/mcp"])
-    assert.ok(!paths.includes(path));
-  for (const path of ["/accounts", "/protection-audit", "/trace-operations", "/security/rules"])
-    assert.ok(exports.ADMIN_PAGE_PATHS.has(path));
-  assert.ok(!exports.ADMIN_PAGE_PATHS.has("/run-traces"));
-  assert.ok(!exports.ADMIN_PAGE_PATHS.has("/models"));
-  assert.ok(exports.visibleNavigation(true, true).some((item) => item.path === "/audit"));
-  const adminItems = exports.visibleNavigation(true, true);
-  assert.ok(!adminItems.some((item) => item.path === "/token-usage"));
-  for (const path of ["/security/overview", "/security/rules"]) {
-    assert.ok(adminItems.some((item) => item.path === path && !item.children));
-    assert.ok(!paths.includes(path));
-  }
+    const source = await readFile(
+        new URL("../../apps/assistant-web/src/config/navigation.tsx", import.meta.url),
+        "utf8",
+    );
+    const output = ts.transpileModule(source, {
+        compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            jsx: ts.JsxEmit.ReactJSX,
+            target: ts.ScriptTarget.ES2023,
+        },
+    }).outputText;
+    const exports = {};
+    const require = createRequire(
+        new URL("../../apps/assistant-web/package.json", import.meta.url),
+    );
+    runInNewContext(output, { exports, require, Set });
+    const items = exports.visibleNavigation(false, true);
+    const paths = Array.from(items, (item) => item.path);
+    for (const path of ["/models", "/run-traces", "/my-connections", "/token-usage"])
+        assert.ok(paths.includes(path));
+    for (const path of ["/audit", "/platform-extensions", "/security", "/mcp"])
+        assert.ok(!paths.includes(path));
+    for (const path of ["/accounts", "/protection-audit", "/trace-operations", "/security/rules"])
+        assert.ok(exports.ADMIN_PAGE_PATHS.has(path));
+    assert.ok(!exports.ADMIN_PAGE_PATHS.has("/run-traces"));
+    assert.ok(!exports.ADMIN_PAGE_PATHS.has("/models"));
+    assert.ok(exports.visibleNavigation(true, true).some((item) => item.path === "/audit"));
+    const adminItems = exports.visibleNavigation(true, true);
+    assert.ok(!adminItems.some((item) => item.path === "/token-usage"));
+    for (const path of ["/security/overview", "/security/rules"]) {
+        assert.ok(adminItems.some((item) => item.path === path && !item.children));
+        assert.ok(!paths.includes(path));
+    }
 });

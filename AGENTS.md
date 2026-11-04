@@ -4,6 +4,8 @@
 
 进入任务时必须阅读：
 
+- **新增、修改或生成代码前，必须先阅读 `docs/code-style.md`，遵守四空格、方法间空行、文件头和简短注释规则。**
+
 1. `docs/architecture-v2.0/00-README.md`
 2. `docs/architecture-v2.0/01-架构基线与边界.md`
 3. `docs/architecture-v2.0/22-V2.2-一系统一MCP架构.md`

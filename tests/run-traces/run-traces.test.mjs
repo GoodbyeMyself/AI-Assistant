@@ -1,3 +1,5 @@
+/** 验证 run-traces 的行为与边界。 */
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -6,9 +8,9 @@ import { ChatGenerationChunk } from "@langchain/core/outputs";
 import { FakeStreamingChatModel } from "@langchain/core/utils/testing";
 import { tool } from "@langchain/core/tools";
 import {
-  createMcpLangChainTools,
-  discoverMcpTools,
-  PLATFORM_GOVERNANCE_META_KEY,
+    createMcpLangChainTools,
+    discoverMcpTools,
+    PLATFORM_GOVERNANCE_META_KEY,
 } from "../../packages/mcp-client-runtime/dist/index.js";
 import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/security/payload.js";
 import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/persistence/repository.js";
@@ -20,630 +22,663 @@ import { HttpProfileIdentityProvider } from "../../apps/agent-server/dist/module
 
 const key = randomBytes(32).toString("hex");
 const user = {
-  id: "trace-user",
-  tenantId: "trace-tenant",
-  displayName: "Trace user",
-  authorizationRef: "test-auth:trace-user",
-  permissionScopes: [],
-  authorizedObjectIds: [],
+    id: "trace-user",
+    tenantId: "trace-tenant",
+    displayName: "Trace user",
+    authorizationRef: "test-auth:trace-user",
+    permissionScopes: [],
+    authorizedObjectIds: [],
 };
 const admin = {
-  ...user,
-  id: "trace-admin",
-  authorizationRef: "test-auth:trace-admin",
-  permissionScopes: ["platform:admin"],
+    ...user,
+    id: "trace-admin",
+    authorizationRef: "test-auth:trace-admin",
+    permissionScopes: ["platform:admin"],
 };
 const auditor = { ...admin, permissionScopes: ["platform:admin", "platform:trace-content"] };
 const serialized = { lc: 1, type: "not_implemented", id: ["test"], name: "technical_test" };
 
 test("own trace filtering happens before pagination; other users, tenants and privileged bodies remain isolated", async () => {
-  const store = new InMemoryAgentStore("test@1"),
-    repo = new TraceRepository();
-  await repo.initialize();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const own = await makeRun(store, user);
-  await service.begin(own.run);
-  for (let index = 0; index < 12; index++) {
-    const other = await makeRun(store, { ...user, id: `other-${index}` });
-    await service.begin(other.run);
-    await assert.rejects(service.detail(other.run.id, null, user), { code: "NOT_FOUND" });
-  }
-  const foreign = await makeRun(store, { ...user, tenantId: "other-tenant" });
-  await service.begin(foreign.run);
-  const page = await service.list(new URLSearchParams(), user);
-  assert.equal(page.items.length, 1);
-  assert.equal(page.items[0].id, own.run.id);
-  assert.equal(page.nextCursor, undefined);
-  assert.equal((await service.detail(own.run.id, null, user)).canReadContent, false);
-  await assert.rejects(service.detail(foreign.run.id, null, user), { code: "NOT_FOUND" });
-  const policy = await service.governancePolicy(user);
-  assert.equal(policy.canReadContent, false);
-  assert.equal(policy.canExport, false);
-  assert.equal(policy.canCleanup, false);
-  await assert.rejects(
-    service.content(own.run.id, randomUUID(), "input", {
-      ...user,
-      permissionScopes: ["platform:trace-content"],
-    }),
-    { code: "FORBIDDEN" },
-  );
+    const store = new InMemoryAgentStore("test@1"),
+        repo = new TraceRepository();
+    await repo.initialize();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const own = await makeRun(store, user);
+    await service.begin(own.run);
+    for (let index = 0; index < 12; index++) {
+        const other = await makeRun(store, { ...user, id: `other-${index}` });
+        await service.begin(other.run);
+        await assert.rejects(service.detail(other.run.id, null, user), { code: "NOT_FOUND" });
+    }
+    const foreign = await makeRun(store, { ...user, tenantId: "other-tenant" });
+    await service.begin(foreign.run);
+    const page = await service.list(new URLSearchParams(), user);
+    assert.equal(page.items.length, 1);
+    assert.equal(page.items[0].id, own.run.id);
+    assert.equal(page.nextCursor, undefined);
+    assert.equal((await service.detail(own.run.id, null, user)).canReadContent, false);
+    await assert.rejects(service.detail(foreign.run.id, null, user), { code: "NOT_FOUND" });
+    const policy = await service.governancePolicy(user);
+    assert.equal(policy.canReadContent, false);
+    assert.equal(policy.canExport, false);
+    assert.equal(policy.canCleanup, false);
+    await assert.rejects(
+        service.content(own.run.id, randomUUID(), "input", {
+            ...user,
+            permissionScopes: ["platform:trace-content"],
+        }),
+        { code: "FORBIDDEN" },
+    );
 });
+
+/** 提供make运行。 */
 async function makeRun(store, principal = user) {
-  const session = await store.createSession(principal, "standalone");
-  const snapshotId = randomUUID();
-  await store.saveSnapshot({
-    id: snapshotId,
-    version: 1,
-    ownerId: principal.id,
-    tenantId: principal.tenantId,
-    mode: "standalone",
-    capturedAt: new Date().toISOString(),
-    context: {
-      user: { id: principal.id, displayName: principal.displayName },
-      permissions: { scopes: [] },
-    },
-  });
-  const { run } = await store.createRun({
-    principal,
-    sessionId: session.id,
-    message: "trace request",
-    contextSnapshotId: snapshotId,
-    clientRequestId: randomUUID(),
-  });
-  return { session, run };
+    const session = await store.createSession(principal, "standalone");
+    const snapshotId = randomUUID();
+    await store.saveSnapshot({
+        id: snapshotId,
+        version: 1,
+        ownerId: principal.id,
+        tenantId: principal.tenantId,
+        mode: "standalone",
+        capturedAt: new Date().toISOString(),
+        context: {
+            user: { id: principal.id, displayName: principal.displayName },
+            permissions: { scopes: [] },
+        },
+    });
+    const { run } = await store.createRun({
+        principal,
+        sessionId: session.id,
+        message: "trace request",
+        contextSnapshotId: snapshotId,
+        clientRequestId: randomUUID(),
+    });
+    return { session, run };
 }
 
 test("payloads are bounded, redacted, encrypted and bound to tenant/run/span/side", () => {
-  const codec = new TracePayloadCodec(key);
-  const captured = codec.capture({ text: "联系 a@example.com" }, "tenant:run:span:input");
-  assert.equal(captured.state, "captured");
-  assert.equal(JSON.stringify(captured).includes("example.com"), false);
-  assert.deepEqual(codec.decode(captured, "tenant:run:span:input"), {
-    text: "联系 a***@example.com",
-  });
-  assert.throws(() => codec.decode(captured, "other:run:span:input"));
-  assert.throws(() =>
-    new TracePayloadCodec(randomBytes(32).toString("hex")).decode(
-      captured,
-      "tenant:run:span:input",
-    ),
-  );
-  assert.equal(codec.capture({ password: "test-credential" }, "x").state, "blocked");
-  assert.equal(codec.capture("x".repeat(70_000), "x").state, "oversized");
-  assert.equal(new TracePayloadCodec().capture("body", "x").state, "disabled");
-  assert.throws(() => new TracePayloadCodec("invalid"));
+    const codec = new TracePayloadCodec(key);
+    const captured = codec.capture({ text: "联系 a@example.com" }, "tenant:run:span:input");
+    assert.equal(captured.state, "captured");
+    assert.equal(JSON.stringify(captured).includes("example.com"), false);
+    assert.deepEqual(codec.decode(captured, "tenant:run:span:input"), {
+        text: "联系 a***@example.com",
+    });
+    assert.throws(() => codec.decode(captured, "other:run:span:input"));
+    assert.throws(() =>
+        new TracePayloadCodec(randomBytes(32).toString("hex")).decode(
+            captured,
+            "tenant:run:span:input",
+        ),
+    );
+    assert.equal(codec.capture({ password: "test-credential" }, "x").state, "blocked");
+    assert.equal(codec.capture("x".repeat(70_000), "x").state, "oversized");
+    assert.equal(new TracePayloadCodec().capture("body", "x").state, "disabled");
+    assert.throws(() => new TracePayloadCodec("invalid"));
 });
 
 for (const backend of ["memory", "postgres"]) {
-  test(
-    `${backend}: capture, access audit, tenant isolation and deletion boundary`,
-    { skip: backend === "postgres" && !process.env.TEST_DATABASE_URL },
-    async () => {
-      if (backend === "postgres")
-        assert.ok(new URL(process.env.TEST_DATABASE_URL).pathname.endsWith("_test"));
-      const storage =
-        backend === "postgres"
-          ? await createPostgresStorage(process.env.TEST_DATABASE_URL, "trace-test@1")
-          : undefined;
-      const store = storage?.store ?? new InMemoryAgentStore();
-      const repo = new TraceRepository(storage?.store.pool);
-      try {
-        await repo.initialize();
-        const service = new TraceService(repo, new TracePayloadCodec(key), store);
-        const { session, run } = await makeRun(store);
-        const collector = await service.begin(run);
-        const modelId = randomUUID(),
-          callId = randomUUID();
-        await collector.handleChatModelStart(
-          serialized,
-          [[new HumanMessage("actual prompt")]],
-          modelId,
-          undefined,
-          {
-            invocation_params: {
-              temperature: 0,
-              headers: { Authorization: "must-never-store" },
-              tools: [{ name: "technical_test" }],
-            },
-          },
-        );
-        await collector.handleLLMEnd(
-          { generations: [[{ text: "answer", message: new AIMessage("answer") }]] },
-          modelId,
-        );
-        await collector.handleToolStart(
-          serialized,
-          '{"query":"ok"}',
-          callId,
-          modelId,
-          [],
-          {},
-          "technical_test",
-          "tool-call-id",
-        );
-        await collector.handleToolEnd(
-          { content: "safe result", artifact: { credential: "must-never-store" } },
-          callId,
-        );
-        await store.finishRun(run.id, "completed", {});
-        const detail = await service.detail(run.id, null, admin);
-        assert.equal(detail.spans.length, 2);
-        assert.equal(detail.canReadContent, false);
-        assert.equal(JSON.stringify(detail).includes("actual prompt"), false);
-        assert.equal(JSON.stringify(detail).includes("encrypted"), false);
-        await assert.rejects(service.content(run.id, modelId, "input", admin), {
-          code: "FORBIDDEN",
-        });
-        const body = await service.content(run.id, modelId, "input", auditor);
-        assert.equal(body.value.messages[0][0].content, "actual prompt");
-        assert.equal(JSON.stringify(body).includes("must-never-store"), false);
-        assert.deepEqual((await service.content(run.id, callId, "output", auditor)).value, {
-          content: "safe result",
-        });
-        assert.equal((await service.detail(run.id, null, user)).run.id, run.id);
-        await assert.rejects(service.detail(run.id, null, { ...user, id: "other-owner" }), {
-          code: "NOT_FOUND",
-        });
-        await assert.rejects(service.content(run.id, modelId, "input", user), {
-          code: "FORBIDDEN",
-        });
-        await assert.rejects(
-          service.content(run.id, modelId, "input", { ...auditor, tenantId: "other" }),
-          { code: "NOT_FOUND" },
-        );
-        await assert.rejects(service.content(run.id, randomUUID(), "input", auditor), {
-          code: "NOT_FOUND",
-        });
-        await assert.rejects(service.list(new URLSearchParams("cursor=invalid"), admin), {
-          code: "INVALID_INPUT",
-        });
-        await assert.rejects(service.detail(run.id, "-1", admin), { code: "INVALID_INPUT" });
-        const list = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
-        assert.equal(list.items[0].id, run.id);
-        assert.equal(
-          list.items[0].sessionTitle,
-          (await store.requireSession(session.id, user)).title,
-        );
-        assert.equal(list.items[0].sessionStatus, "active");
-        await store.patchSession(session.id, user, { title: "Updated audit session" });
-        assert.equal(
-          (await service.list(new URLSearchParams({ sessionId: session.id }), admin)).items[0]
-            .sessionTitle,
-          "Updated audit session",
-        );
-        assert.equal(
-          (await service.detail(run.id, null, admin)).run.sessionTitle,
-          "Updated audit session",
-        );
-        assert.equal((await store.getRunTraceSummary(run.id, user)).id, run.id);
-        await assert.rejects(
-          async () => store.getRunTraceSummary(run.id, { ...user, id: "other-owner" }),
-          { code: "NOT_FOUND" },
-        );
-        const ownList = await service.list(new URLSearchParams(), user);
-        assert.equal(
-          ownList.items.some((item) => item.id === run.id),
-          true,
-        );
-        assert.equal(
-          (await service.list(new URLSearchParams(), { ...user, id: "other-owner" })).items.length,
-          0,
-        );
-        await assert.rejects(
-          async () => store.getRunTraceSummary(run.id, { ...admin, tenantId: "other" }),
-          { code: "NOT_FOUND" },
-        );
-        if (!storage) assert.ok(repo.accesses.some((a) => a.action === "trace.content"));
-        else {
-          const audit = await storage.store.pool.query(
-            "SELECT count(*) AS count FROM assistant.audit_events WHERE action='trace.content' AND resource_id LIKE $1",
-            [run.id + ":%"],
-          );
-          assert.ok(Number(audit.rows[0].count) >= 3);
-          const row = await repo.span(modelId, run.id);
-          assert.equal(JSON.stringify(row).includes("actual prompt"), false);
-        }
-        await store.deleteSession(session.id, user);
-        await assert.rejects(service.content(run.id, modelId, "input", auditor), {
-          code: "NOT_FOUND",
-        });
-        const deletedList = await service.list(
-          new URLSearchParams({ sessionId: session.id }),
-          admin,
-        );
-        assert.equal(deletedList.items.length, 1);
-        assert.equal(deletedList.items[0].sessionTitle, "Updated audit session");
-        assert.equal(deletedList.items[0].sessionStatus, "deleted");
-        for (const field of ["message", "attachments", "spans", "inputContent", "outputContent"])
-          assert.equal(Object.hasOwn(deletedList.items[0], field), false);
-        assert.equal(JSON.stringify(deletedList).includes("actual prompt"), false);
-        assert.equal(JSON.stringify(deletedList).includes(run.message), false);
-        await assert.rejects(service.detail(run.id, null, admin), { code: "NOT_FOUND" });
-        await assert.rejects(
-          service.exportRun(
-            run.id,
-            { includeContent: false },
-            { ...admin, permissionScopes: ["platform:admin", "platform:trace-export"] },
-          ),
-          { code: "NOT_FOUND" },
-        );
-        assert.equal((await service.list(new URLSearchParams(), user)).items.length, 0);
-        await assert.rejects(service.detail(run.id, null, user), { code: "NOT_FOUND" });
-        assert.equal(
-          (await service.list(new URLSearchParams(), { ...admin, tenantId: "other" })).items.length,
-          0,
-        );
-      } finally {
-        await storage?.close();
-      }
-    },
-  );
+    test(
+        `${backend}: capture, access audit, tenant isolation and deletion boundary`,
+        { skip: backend === "postgres" && !process.env.TEST_DATABASE_URL },
+        async () => {
+            if (backend === "postgres")
+                assert.ok(new URL(process.env.TEST_DATABASE_URL).pathname.endsWith("_test"));
+            const storage =
+                backend === "postgres"
+                    ? await createPostgresStorage(process.env.TEST_DATABASE_URL, "trace-test@1")
+                    : undefined;
+            const store = storage?.store ?? new InMemoryAgentStore();
+            const repo = new TraceRepository(storage?.store.pool);
+            try {
+                await repo.initialize();
+                const service = new TraceService(repo, new TracePayloadCodec(key), store);
+                const { session, run } = await makeRun(store);
+                const collector = await service.begin(run);
+                const modelId = randomUUID(),
+                    callId = randomUUID();
+                await collector.handleChatModelStart(
+                    serialized,
+                    [[new HumanMessage("actual prompt")]],
+                    modelId,
+                    undefined,
+                    {
+                        invocation_params: {
+                            temperature: 0,
+                            headers: { Authorization: "must-never-store" },
+                            tools: [{ name: "technical_test" }],
+                        },
+                    },
+                );
+                await collector.handleLLMEnd(
+                    { generations: [[{ text: "answer", message: new AIMessage("answer") }]] },
+                    modelId,
+                );
+                await collector.handleToolStart(
+                    serialized,
+                    '{"query":"ok"}',
+                    callId,
+                    modelId,
+                    [],
+                    {},
+                    "technical_test",
+                    "tool-call-id",
+                );
+                await collector.handleToolEnd(
+                    { content: "safe result", artifact: { credential: "must-never-store" } },
+                    callId,
+                );
+                await store.finishRun(run.id, "completed", {});
+                const detail = await service.detail(run.id, null, admin);
+                assert.equal(detail.spans.length, 2);
+                assert.equal(detail.canReadContent, false);
+                assert.equal(JSON.stringify(detail).includes("actual prompt"), false);
+                assert.equal(JSON.stringify(detail).includes("encrypted"), false);
+                await assert.rejects(service.content(run.id, modelId, "input", admin), {
+                    code: "FORBIDDEN",
+                });
+                const body = await service.content(run.id, modelId, "input", auditor);
+                assert.equal(body.value.messages[0][0].content, "actual prompt");
+                assert.equal(JSON.stringify(body).includes("must-never-store"), false);
+                assert.deepEqual((await service.content(run.id, callId, "output", auditor)).value, {
+                    content: "safe result",
+                });
+                assert.equal((await service.detail(run.id, null, user)).run.id, run.id);
+                await assert.rejects(service.detail(run.id, null, { ...user, id: "other-owner" }), {
+                    code: "NOT_FOUND",
+                });
+                await assert.rejects(service.content(run.id, modelId, "input", user), {
+                    code: "FORBIDDEN",
+                });
+                await assert.rejects(
+                    service.content(run.id, modelId, "input", { ...auditor, tenantId: "other" }),
+                    { code: "NOT_FOUND" },
+                );
+                await assert.rejects(service.content(run.id, randomUUID(), "input", auditor), {
+                    code: "NOT_FOUND",
+                });
+                await assert.rejects(service.list(new URLSearchParams("cursor=invalid"), admin), {
+                    code: "INVALID_INPUT",
+                });
+                await assert.rejects(service.detail(run.id, "-1", admin), {
+                    code: "INVALID_INPUT",
+                });
+                const list = await service.list(
+                    new URLSearchParams({ sessionId: session.id }),
+                    admin,
+                );
+                assert.equal(list.items[0].id, run.id);
+                assert.equal(
+                    list.items[0].sessionTitle,
+                    (await store.requireSession(session.id, user)).title,
+                );
+                assert.equal(list.items[0].sessionStatus, "active");
+                await store.patchSession(session.id, user, { title: "Updated audit session" });
+                assert.equal(
+                    (await service.list(new URLSearchParams({ sessionId: session.id }), admin))
+                        .items[0].sessionTitle,
+                    "Updated audit session",
+                );
+                assert.equal(
+                    (await service.detail(run.id, null, admin)).run.sessionTitle,
+                    "Updated audit session",
+                );
+                assert.equal((await store.getRunTraceSummary(run.id, user)).id, run.id);
+                await assert.rejects(
+                    async () => store.getRunTraceSummary(run.id, { ...user, id: "other-owner" }),
+                    { code: "NOT_FOUND" },
+                );
+                const ownList = await service.list(new URLSearchParams(), user);
+                assert.equal(
+                    ownList.items.some((item) => item.id === run.id),
+                    true,
+                );
+                assert.equal(
+                    (await service.list(new URLSearchParams(), { ...user, id: "other-owner" }))
+                        .items.length,
+                    0,
+                );
+                await assert.rejects(
+                    async () => store.getRunTraceSummary(run.id, { ...admin, tenantId: "other" }),
+                    { code: "NOT_FOUND" },
+                );
+                if (!storage) assert.ok(repo.accesses.some((a) => a.action === "trace.content"));
+                else {
+                    const audit = await storage.store.pool.query(
+                        "SELECT count(*) AS count FROM assistant.audit_events WHERE action='trace.content' AND resource_id LIKE $1",
+                        [run.id + ":%"],
+                    );
+                    assert.ok(Number(audit.rows[0].count) >= 3);
+                    const row = await repo.span(modelId, run.id);
+                    assert.equal(JSON.stringify(row).includes("actual prompt"), false);
+                }
+                await store.deleteSession(session.id, user);
+                await assert.rejects(service.content(run.id, modelId, "input", auditor), {
+                    code: "NOT_FOUND",
+                });
+                const deletedList = await service.list(
+                    new URLSearchParams({ sessionId: session.id }),
+                    admin,
+                );
+                assert.equal(deletedList.items.length, 1);
+                assert.equal(deletedList.items[0].sessionTitle, "Updated audit session");
+                assert.equal(deletedList.items[0].sessionStatus, "deleted");
+                for (const field of [
+                    "message",
+                    "attachments",
+                    "spans",
+                    "inputContent",
+                    "outputContent",
+                ])
+                    assert.equal(Object.hasOwn(deletedList.items[0], field), false);
+                assert.equal(JSON.stringify(deletedList).includes("actual prompt"), false);
+                assert.equal(JSON.stringify(deletedList).includes(run.message), false);
+                await assert.rejects(service.detail(run.id, null, admin), { code: "NOT_FOUND" });
+                await assert.rejects(
+                    service.exportRun(
+                        run.id,
+                        { includeContent: false },
+                        { ...admin, permissionScopes: ["platform:admin", "platform:trace-export"] },
+                    ),
+                    { code: "NOT_FOUND" },
+                );
+                assert.equal((await service.list(new URLSearchParams(), user)).items.length, 0);
+                await assert.rejects(service.detail(run.id, null, user), { code: "NOT_FOUND" });
+                assert.equal(
+                    (await service.list(new URLSearchParams(), { ...admin, tenantId: "other" }))
+                        .items.length,
+                    0,
+                );
+            } finally {
+                await storage?.close();
+            }
+        },
+    );
 }
 
 test("unfinished calls become unknown; interrupts and sensitive outputs are explicit", async () => {
-  const store = new InMemoryAgentStore(),
-    repo = new TraceRepository();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const { run } = await makeRun(store),
-    collector = await service.begin(run);
-  const pending = randomUUID(),
-    interrupted = randomUUID(),
-    blocked = randomUUID();
-  await collector.handleLLMStart(serialized, ["pending"], pending);
-  await collector.handleToolStart(serialized, "{}", interrupted);
-  await collector.handleToolError(
-    Object.assign(new Error("do not store"), { name: "GraphInterrupt" }),
-    interrupted,
-  );
-  await collector.handleToolStart(serialized, "{}", blocked);
-  await collector.handleToolEnd({ password: "do not store" }, blocked);
-  await collector.finalize();
-  const spans = (await service.detail(run.id, null, admin)).spans;
-  assert.equal(spans.find((s) => s.id === pending).status, "unknown");
-  assert.equal(spans.find((s) => s.id === interrupted).status, "interrupted");
-  assert.equal(spans.find((s) => s.id === blocked).output.state, "blocked");
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run);
+    const pending = randomUUID(),
+        interrupted = randomUUID(),
+        blocked = randomUUID();
+    await collector.handleLLMStart(serialized, ["pending"], pending);
+    await collector.handleToolStart(serialized, "{}", interrupted);
+    await collector.handleToolError(
+        Object.assign(new Error("do not store"), { name: "GraphInterrupt" }),
+        interrupted,
+    );
+    await collector.handleToolStart(serialized, "{}", blocked);
+    await collector.handleToolEnd({ password: "do not store" }, blocked);
+    await collector.finalize();
+    const spans = (await service.detail(run.id, null, admin)).spans;
+    assert.equal(spans.find((s) => s.id === pending).status, "unknown");
+    assert.equal(spans.find((s) => s.id === interrupted).status, "interrupted");
+    assert.equal(spans.find((s) => s.id === blocked).output.state, "blocked");
 });
 
 test("audit persistence failure prevents body disclosure", async () => {
-  const store = new InMemoryAgentStore(),
-    repo = new TraceRepository();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const { run } = await makeRun(store),
-    collector = await service.begin(run),
-    id = randomUUID();
-  await collector.handleLLMStart(serialized, ["safe body"], id);
-  repo.access = async () => {
-    throw new Error("audit unavailable");
-  };
-  await assert.rejects(service.content(run.id, id, "input", auditor), /audit unavailable/);
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run),
+        id = randomUUID();
+    await collector.handleLLMStart(serialized, ["safe body"], id);
+    repo.access = async () => {
+        throw new Error("audit unavailable");
+    };
+    await assert.rejects(service.content(run.id, id, "input", auditor), /audit unavailable/);
 });
 
 test("failed initial trace persistence rejects before a model or tool can start", async () => {
-  const store = new InMemoryAgentStore(),
-    repo = new TraceRepository();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const { run } = await makeRun(store),
-    collector = await service.begin(run);
-  repo.put = async () => {
-    throw new Error("private database detail");
-  };
-  await assert.rejects(
-    collector.handleLLMStart(serialized, ["prompt"], randomUUID()),
-    (error) => error.message === "Run trace persistence failed.",
-  );
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run);
+    repo.put = async () => {
+        throw new Error("private database detail");
+    };
+    await assert.rejects(
+        collector.handleLLMStart(serialized, ["prompt"], randomUUID()),
+        (error) => error.message === "Run trace persistence failed.",
+    );
 });
 
 test("run cursor pages are stable and scoped to the current tenant", async () => {
-  const store = new InMemoryAgentStore(),
-    repo = new TraceRepository();
-  const service = new TraceService(repo, new TracePayloadCodec(), store);
-  for (let index = 0; index < 12; index++) {
-    const { run } = await makeRun(store);
-    await service.begin(run);
-  }
-  const first = await service.list(new URLSearchParams(), admin);
-  assert.equal(first.items.length, 10);
-  const next = await service.list(new URLSearchParams({ cursor: first.nextCursor }), admin);
-  assert.equal(next.items.length, 2);
-  assert.equal(new Set([...first.items, ...next.items].map((run) => run.id)).size, 12);
-  assert.equal(
-    (await service.list(new URLSearchParams(), { ...admin, tenantId: "other" })).items.length,
-    0,
-  );
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(), store);
+    for (let index = 0; index < 12; index++) {
+        const { run } = await makeRun(store);
+        await service.begin(run);
+    }
+    const first = await service.list(new URLSearchParams(), admin);
+    assert.equal(first.items.length, 10);
+    const next = await service.list(new URLSearchParams({ cursor: first.nextCursor }), admin);
+    assert.equal(next.items.length, 2);
+    assert.equal(new Set([...first.items, ...next.items].map((run) => run.id)).size, 12);
+    assert.equal(
+        (await service.list(new URLSearchParams(), { ...admin, tenantId: "other" })).items.length,
+        0,
+    );
 });
 
 test("official Tool callbacks capture the protected MCP response and governed invocation metadata", async () => {
-  const store = new InMemoryAgentStore(),
-    repo = new TraceRepository();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const { run } = await makeRun(store),
-    collector = await service.begin(run);
-  const client = {
-    listTools: async () => ({
-      tools: [
-        {
-          name: "technical_read",
-          description: "Technical read",
-          inputSchema: {
-            type: "object",
-            properties: { query: { type: "string" } },
-            required: ["query"],
-          },
-          outputSchema: { type: "object", properties: { email: { type: "string" } } },
-          annotations: { readOnlyHint: true, destructiveHint: false },
-          _meta: { [PLATFORM_GOVERNANCE_META_KEY]: { protocolVersion: "1", riskLevel: "read" } },
-        },
-      ],
-    }),
-    callTool: async () => ({ content: [], structuredContent: { email: "a@example.com" } }),
-    close: async () => {},
-  };
-  const candidates = await discoverMcpTools(client, { serverId: "technical-server" });
-  const [mcpTool] = createMcpLangChainTools({ client, approvedTools: candidates });
-  await mcpTool.invoke(
-    { query: "actual-query" },
-    { callbacks: [collector], context: { runId: run.id } },
-  );
-  const span = (await service.detail(run.id, null, admin)).spans.find((s) => s.kind === "tool");
-  assert.equal(span.inputStage, "mcp-invocation");
-  assert.equal(span.serverId, "technical-server");
-  assert.equal(span.toolName, "technical_read");
-  assert.equal(span.schemaDigest, candidates[0].schemaDigest);
-  assert.deepEqual((await service.content(run.id, span.id, "input", auditor)).value, {
-    query: "actual-query",
-  });
-  assert.deepEqual((await service.content(run.id, span.id, "output", auditor)).value, {
-    email: "a***@example.com",
-  });
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run);
+    const client = {
+        listTools: async () => ({
+            tools: [
+                {
+                    name: "technical_read",
+                    description: "Technical read",
+                    inputSchema: {
+                        type: "object",
+                        properties: { query: { type: "string" } },
+                        required: ["query"],
+                    },
+                    outputSchema: { type: "object", properties: { email: { type: "string" } } },
+                    annotations: { readOnlyHint: true, destructiveHint: false },
+                    _meta: {
+                        [PLATFORM_GOVERNANCE_META_KEY]: { protocolVersion: "1", riskLevel: "read" },
+                    },
+                },
+            ],
+        }),
+        callTool: async () => ({ content: [], structuredContent: { email: "a@example.com" } }),
+        close: async () => {},
+    };
+    const candidates = await discoverMcpTools(client, { serverId: "technical-server" });
+    const [mcpTool] = createMcpLangChainTools({ client, approvedTools: candidates });
+    await mcpTool.invoke(
+        { query: "actual-query" },
+        { callbacks: [collector], context: { runId: run.id } },
+    );
+    const span = (await service.detail(run.id, null, admin)).spans.find((s) => s.kind === "tool");
+    assert.equal(span.inputStage, "mcp-invocation");
+    assert.equal(span.serverId, "technical-server");
+    assert.equal(span.toolName, "technical_read");
+    assert.equal(span.schemaDigest, candidates[0].schemaDigest);
+    assert.deepEqual((await service.content(run.id, span.id, "input", auditor)).value, {
+        query: "actual-query",
+    });
+    assert.deepEqual((await service.content(run.id, span.id, "output", auditor)).value, {
+        email: "a***@example.com",
+    });
 });
 
 test("pagination is bounded and chain metadata never snapshots arbitrary state", async () => {
-  const store = new InMemoryAgentStore(),
-    repo = new TraceRepository();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const { run } = await makeRun(store),
-    collector = await service.begin(run);
-  for (let index = 0; index < 103; index++) {
-    const id = randomUUID();
-    await collector.handleChainStart(
-      serialized,
-      { credential: "must-not-capture" },
-      id,
-      undefined,
-      [],
-      {},
-      "graph-node",
-    );
-    await collector.handleChainEnd({ private: "must-not-capture" }, id);
-  }
-  const first = await service.detail(run.id, null, admin);
-  assert.equal(first.spans.length, 100);
-  assert.equal(first.nextCursor, "100");
-  const second = await service.detail(run.id, first.nextCursor, admin);
-  assert.equal(second.spans.length, 3);
-  assert.equal(new Set([...first.spans, ...second.spans].map((s) => s.id)).size, 103);
-  assert.ok(first.spans.every((s) => s.input.state === "disabled" && !s.output));
-  for (const query of ["tenantId=other", "cursor=x&cursor=y"])
-    await assert.rejects(service.list(new URLSearchParams(query), admin), {
-      code: "INVALID_INPUT",
-    });
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run);
+    for (let index = 0; index < 103; index++) {
+        const id = randomUUID();
+        await collector.handleChainStart(
+            serialized,
+            { credential: "must-not-capture" },
+            id,
+            undefined,
+            [],
+            {},
+            "graph-node",
+        );
+        await collector.handleChainEnd({ private: "must-not-capture" }, id);
+    }
+    const first = await service.detail(run.id, null, admin);
+    assert.equal(first.spans.length, 100);
+    assert.equal(first.nextCursor, "100");
+    const second = await service.detail(run.id, first.nextCursor, admin);
+    assert.equal(second.spans.length, 3);
+    assert.equal(new Set([...first.spans, ...second.spans].map((s) => s.id)).size, 103);
+    assert.ok(first.spans.every((s) => s.input.state === "disabled" && !s.output));
+    for (const query of ["tenantId=other", "cursor=x&cursor=y"])
+        await assert.rejects(service.list(new URLSearchParams(query), admin), {
+            code: "INVALID_INPUT",
+        });
 });
 
 test("collector records a provider HTTP status without persisting error messages or reasoning blocks", async () => {
-  const store = new InMemoryAgentStore(),
-    repo = new TraceRepository();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const { run } = await makeRun(store),
-    collector = await service.begin(run),
-    id = randomUUID();
-  await collector.handleChatModelStart(
-    serialized,
-    [
-      [
-        new HumanMessage({
-          content: [
-            { type: "text", text: "visible" },
-            { type: "reasoning", reasoning: "private-reasoning" },
-          ],
-        }),
-      ],
-    ],
-    id,
-  );
-  await collector.handleLLMError(
-    Object.assign(new Error("private-error-body"), { status: 401 }),
-    id,
-  );
-  const detail = await service.detail(run.id, null, admin);
-  assert.equal(detail.spans[0].errorStatus, 401);
-  const body = await service.content(run.id, id, "input", auditor);
-  assert.equal(JSON.stringify(body).includes("private-reasoning"), false);
-  assert.equal(JSON.stringify(detail).includes("private-error-body"), false);
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run),
+        id = randomUUID();
+    await collector.handleChatModelStart(
+        serialized,
+        [
+            [
+                new HumanMessage({
+                    content: [
+                        { type: "text", text: "visible" },
+                        { type: "reasoning", reasoning: "private-reasoning" },
+                    ],
+                }),
+            ],
+        ],
+        id,
+    );
+    await collector.handleLLMError(
+        Object.assign(new Error("private-error-body"), { status: 401 }),
+        id,
+    );
+    const detail = await service.detail(run.id, null, admin);
+    assert.equal(detail.spans[0].errorStatus, 401);
+    const body = await service.content(run.id, id, "input", auditor);
+    assert.equal(JSON.stringify(body).includes("private-reasoning"), false);
+    assert.equal(JSON.stringify(detail).includes("private-error-body"), false);
 });
 
 test("trusted role mapping requires explicit audit-content configuration", async (t) => {
-  t.mock.method(globalThis, "fetch", async () =>
-    Response.json({ id: "u", name: "User", role: "ADMIN", status: "ACTIVE" }),
-  );
-  const config = {
-    endpoint: "http://127.0.0.1:8080/profile",
-    allowedOrigin: "http://127.0.0.1:8080",
-    cookieName: "session",
-    tenantId: "t",
-    localHttp: true,
-    idPath: "id",
-    displayNamePath: "name",
-    rolePath: "role",
-    statusPath: "status",
-    activeStatus: "ACTIVE",
-    adminRoles: ["ADMIN"],
-  };
-  const ordinary = await new HttpProfileIdentityProvider(config).authenticate("Bearer test-token");
-  assert.equal(ordinary.permissionScopes.includes("platform:trace-content"), false);
-  const granted = await new HttpProfileIdentityProvider({
-    ...config,
-    traceContentRoles: ["ADMIN"],
-  }).authenticate("Bearer test-token");
-  assert.equal(granted.permissionScopes.includes("platform:trace-content"), true);
+    t.mock.method(globalThis, "fetch", async () =>
+        Response.json({ id: "u", name: "User", role: "ADMIN", status: "ACTIVE" }),
+    );
+    const config = {
+        endpoint: "http://127.0.0.1:8080/profile",
+        allowedOrigin: "http://127.0.0.1:8080",
+        cookieName: "session",
+        tenantId: "t",
+        localHttp: true,
+        idPath: "id",
+        displayNamePath: "name",
+        rolePath: "role",
+        statusPath: "status",
+        activeStatus: "ACTIVE",
+        adminRoles: ["ADMIN"],
+    };
+    const ordinary = await new HttpProfileIdentityProvider(config).authenticate(
+        "Bearer test-token",
+    );
+    assert.equal(ordinary.permissionScopes.includes("platform:trace-content"), false);
+    const granted = await new HttpProfileIdentityProvider({
+        ...config,
+        traceContentRoles: ["ADMIN"],
+    }).authenticate("Bearer test-token");
+    assert.equal(granted.permissionScopes.includes("platform:trace-content"), true);
 });
 
 test("official Deep Agents callbacks and HTTP expose actual Mock model/tool calls without SSE bodies", async () => {
-  class TraceModel extends FakeStreamingChatModel {
-    invocationParams() {
-      return { max_tokens: 2048 };
+    class TraceModel extends FakeStreamingChatModel {
+        /** 提供invocationParams。 */
+        invocationParams() {
+            return { max_tokens: 2048 };
+        }
+
+        /** 提供bind工具。 */
+        bindTools() {
+            return this;
+        }
+
+        /** 提供流响应片段。 */
+        async *_streamResponseChunks(messages) {
+            const call = messages.some((m) => m.getType() === "tool")
+                ? undefined
+                : { id: randomUUID(), name: "platform_trace_test", args: {} };
+            yield new ChatGenerationChunk({
+                text: call ? "" : "测试完成",
+                message: new AIMessageChunk({
+                    content: call ? "" : "测试完成",
+                    ...(call ? { tool_calls: [call] } : {}),
+                }),
+            });
+        }
     }
-    bindTools() {
-      return this;
-    }
-    async *_streamResponseChunks(messages) {
-      const call = messages.some((m) => m.getType() === "tool")
-        ? undefined
-        : { id: randomUUID(), name: "platform_trace_test", args: {} };
-      yield new ChatGenerationChunk({
-        text: call ? "" : "测试完成",
-        message: new AIMessageChunk({
-          content: call ? "" : "测试完成",
-          ...(call ? { tool_calls: [call] } : {}),
-        }),
-      });
-    }
-  }
-  const identity = {
-    authenticate: async (authorization) => {
-      if (!authorization) throw Object.assign(new Error("missing"), { code: "UNAUTHENTICATED" });
-      return authorization === "Bearer user" ? user : auditor;
-    },
-  };
-  const app = await createAgentApplication({
-    model: new TraceModel({}),
-    traceEncryptionKey: key,
-    identity,
-    tools: [
-      tool(async () => "technical-result", {
-        name: "platform_trace_test",
-        description: "Technical test",
-        schema: { type: "object", properties: {} },
-      }),
-    ],
-  });
-  // Test-only diagnostics: capture the original exception before the runner applies
-  // the production-safe error classification. Never add raw errors to HTTP/SSE.
-  const originalAgentForRun = app.runner.agentForRun;
-  let executionError;
-  app.runner.agentForRun = async (...args) => {
-    try {
-      const runtime = await originalAgentForRun(...args);
-      return {
-        ...runtime,
-        stream: async function* (...streamArgs) {
-          try {
-            yield* await runtime.stream(...streamArgs);
-          } catch (error) {
+    const identity = {
+        authenticate: async (authorization) => {
+            if (!authorization)
+                throw Object.assign(new Error("missing"), { code: "UNAUTHENTICATED" });
+            return authorization === "Bearer user" ? user : auditor;
+        },
+    };
+    const app = await createAgentApplication({
+        model: new TraceModel({}),
+        traceEncryptionKey: key,
+        identity,
+        tools: [
+            tool(async () => "technical-result", {
+                name: "platform_trace_test",
+                description: "Technical test",
+                schema: { type: "object", properties: {} },
+            }),
+        ],
+    });
+    // Test-only diagnostics: capture the original exception before the runner applies
+    // the production-safe error classification. Never add raw errors to HTTP/SSE.
+    const originalAgentForRun = app.runner.agentForRun;
+    let executionError;
+    app.runner.agentForRun = async (...args) => {
+        try {
+            const runtime = await originalAgentForRun(...args);
+            return {
+                ...runtime,
+                stream: async function* (...streamArgs) {
+                    try {
+                        yield* await runtime.stream(...streamArgs);
+                    } catch (error) {
+                        executionError = error;
+                        throw error;
+                    }
+                },
+            };
+        } catch (error) {
             executionError = error;
             throw error;
-          }
-        },
-      };
-    } catch (error) {
-      executionError = error;
-      throw error;
-    }
-  };
-  function diagnostic(error, depth = 0) {
-    if (!(error instanceof Error)) return error === undefined ? undefined : String(error);
-    return {
-      name: error.name,
-      stack: error.stack,
-      cause: depth < 3 ? diagnostic(error.cause, depth + 1) : undefined,
+        }
     };
-  }
-  try {
-    const session = await app.store.createSession(user, "standalone"),
-      snapshotId = randomUUID();
-    await app.store.saveSnapshot({
-      id: snapshotId,
-      version: 1,
-      ownerId: user.id,
-      tenantId: user.tenantId,
-      mode: "standalone",
-      capturedAt: new Date().toISOString(),
-      context: {
-        user: { id: user.id, displayName: user.displayName },
-        permissions: { scopes: [] },
-      },
-    });
-    const run = await app.service.createRun(
-      session.id,
-      { message: "execute test", contextSnapshotId: snapshotId, clientRequestId: randomUUID() },
-      user,
-    );
-    await app.runner.wait(run.id);
-    const finished = await app.store.requireRun(run.id, user);
-    const failures = (await app.store.listEvents(run.id, user))
-      .filter((event) => event.type === "run.failed")
-      .map((event) => event.data);
-    assert.equal(
-      finished.status,
-      "completed",
-      JSON.stringify({
-        errorCode: finished.errorCode,
-        failures,
-        exception: diagnostic(executionError),
-      }),
-    );
-    const headers = { authorization: "Bearer auditor" };
-    const response = await app.handler(
-      new Request(`http://local/api/v1/run-traces/${run.id}`, { headers }),
-    );
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("cache-control"), "no-store");
-    const detail = await response.json();
-    assert.equal(detail.spans.filter((s) => s.kind === "model").length, 2);
-    assert.equal(detail.spans.filter((s) => s.kind === "tool").length, 1);
-    assert.ok(detail.spans.some((s) => s.parentId));
-    const model = detail.spans.find((s) => s.kind === "model");
-    const body = await app.handler(
-      new Request(`http://local/api/v1/run-traces/${run.id}/spans/${model.id}/input`, { headers }),
-    );
-    assert.equal(body.status, 200);
-    assert.ok(JSON.stringify(await body.json()).includes("execute test"));
-    const events = await app.store.listEvents(run.id, user);
-    assert.equal(JSON.stringify(events).includes("technical-result"), false);
-    // ADR-080 permits the owner to read metadata, while raw content stays privileged.
-    const ownDetail = await app.handler(
-      new Request(`http://local/api/v1/run-traces/${run.id}`, {
-        headers: { authorization: "Bearer user" },
-      }),
-    );
-    assert.equal(ownDetail.status, 200);
-    assert.equal((await ownDetail.json()).canReadContent, false);
-    const ownContent = await app.handler(
-      new Request(`http://local/api/v1/run-traces/${run.id}/spans/${model.id}/input`, {
-        headers: { authorization: "Bearer user" },
-      }),
-    );
-    assert.equal(ownContent.status, 403);
-  } finally {
-    await app.dispose();
-  }
+
+    /** 提供diagnostic。 */
+    function diagnostic(error, depth = 0) {
+        if (!(error instanceof Error)) return error === undefined ? undefined : String(error);
+        return {
+            name: error.name,
+            stack: error.stack,
+            cause: depth < 3 ? diagnostic(error.cause, depth + 1) : undefined,
+        };
+    }
+    try {
+        const session = await app.store.createSession(user, "standalone"),
+            snapshotId = randomUUID();
+        await app.store.saveSnapshot({
+            id: snapshotId,
+            version: 1,
+            ownerId: user.id,
+            tenantId: user.tenantId,
+            mode: "standalone",
+            capturedAt: new Date().toISOString(),
+            context: {
+                user: { id: user.id, displayName: user.displayName },
+                permissions: { scopes: [] },
+            },
+        });
+        const run = await app.service.createRun(
+            session.id,
+            {
+                message: "execute test",
+                contextSnapshotId: snapshotId,
+                clientRequestId: randomUUID(),
+            },
+            user,
+        );
+        await app.runner.wait(run.id);
+        const finished = await app.store.requireRun(run.id, user);
+        const failures = (await app.store.listEvents(run.id, user))
+            .filter((event) => event.type === "run.failed")
+            .map((event) => event.data);
+        assert.equal(
+            finished.status,
+            "completed",
+            JSON.stringify({
+                errorCode: finished.errorCode,
+                failures,
+                exception: diagnostic(executionError),
+            }),
+        );
+        const headers = { authorization: "Bearer auditor" };
+        const response = await app.handler(
+            new Request(`http://local/api/v1/run-traces/${run.id}`, { headers }),
+        );
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        const detail = await response.json();
+        assert.equal(detail.spans.filter((s) => s.kind === "model").length, 2);
+        assert.equal(detail.spans.filter((s) => s.kind === "tool").length, 1);
+        assert.ok(detail.spans.some((s) => s.parentId));
+        const model = detail.spans.find((s) => s.kind === "model");
+        const body = await app.handler(
+            new Request(`http://local/api/v1/run-traces/${run.id}/spans/${model.id}/input`, {
+                headers,
+            }),
+        );
+        assert.equal(body.status, 200);
+        assert.ok(JSON.stringify(await body.json()).includes("execute test"));
+        const events = await app.store.listEvents(run.id, user);
+        assert.equal(JSON.stringify(events).includes("technical-result"), false);
+        // ADR-080 permits the owner to read metadata, while raw content stays privileged.
+        const ownDetail = await app.handler(
+            new Request(`http://local/api/v1/run-traces/${run.id}`, {
+                headers: { authorization: "Bearer user" },
+            }),
+        );
+        assert.equal(ownDetail.status, 200);
+        assert.equal((await ownDetail.json()).canReadContent, false);
+        const ownContent = await app.handler(
+            new Request(`http://local/api/v1/run-traces/${run.id}/spans/${model.id}/input`, {
+                headers: { authorization: "Bearer user" },
+            }),
+        );
+        assert.equal(ownContent.status, 403);
+    } finally {
+        await app.dispose();
+    }
 });
 
 test("audit session names use the existing sensitive-output protection", async () => {
-  const store = new InMemoryAgentStore();
-  const repo = new TraceRepository();
-  await repo.initialize();
-  const service = new TraceService(repo, new TracePayloadCodec(key), store);
-  const { session, run } = await makeRun(store);
-  await service.begin(run);
-  const email = ["auditor", "example.com"].join("@");
-  await store.patchSession(session.id, user, { title: email });
-  const page = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
-  assert.equal(page.items[0].sessionTitle.includes(email), false);
-  const secretPattern = "sk-" + "x".repeat(24);
-  await store.patchSession(session.id, user, { title: secretPattern });
-  await store.deleteSession(session.id, user);
-  const deleted = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
-  assert.equal(deleted.items[0].sessionTitle, "会话名称不可显示");
-  assert.equal(deleted.items[0].sessionStatus, "deleted");
-  assert.equal(JSON.stringify(deleted).includes(secretPattern), false);
+    const store = new InMemoryAgentStore();
+    const repo = new TraceRepository();
+    await repo.initialize();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { session, run } = await makeRun(store);
+    await service.begin(run);
+    const email = ["auditor", "example.com"].join("@");
+    await store.patchSession(session.id, user, { title: email });
+    const page = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
+    assert.equal(page.items[0].sessionTitle.includes(email), false);
+    const secretPattern = "sk-" + "x".repeat(24);
+    await store.patchSession(session.id, user, { title: secretPattern });
+    await store.deleteSession(session.id, user);
+    const deleted = await service.list(new URLSearchParams({ sessionId: session.id }), admin);
+    assert.equal(deleted.items[0].sessionTitle, "会话名称不可显示");
+    assert.equal(deleted.items[0].sessionStatus, "deleted");
+    assert.equal(JSON.stringify(deleted).includes(secretPattern), false);
 });

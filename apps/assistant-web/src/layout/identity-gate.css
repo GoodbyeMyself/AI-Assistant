@@ -1,179 +1,181 @@
+/* 身份gate的界面样式。 */
+
 .identity-gate {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  box-sizing: border-box;
-  overflow: auto;
-  color: #18181b;
-  background: #fafafa;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    overflow: auto;
+    color: #18181b;
+    background: #fafafa;
 }
 
 .identity-gate__brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 24px 28px;
-  color: #27272a;
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: -0.2px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 24px 28px;
+    color: #27272a;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.2px;
 }
 
 .identity-gate__brand-icon {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid #e4e4e7;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid #e4e4e7;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
 }
 
 .identity-gate__brand-icon > svg {
-  width: 22px;
-  height: 22px;
+    width: 22px;
+    height: 22px;
 }
 
 .identity-gate__main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 24px 88px;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 24px 88px;
 }
 
 .identity-gate__card {
-  width: min(100%, 400px);
-  box-sizing: border-box;
-  padding: 28px 28px 0;
-  overflow: hidden;
-  text-align: left;
-  background: #fff;
-  border: 1px solid #e4e4e7;
-  border-radius: 12px;
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 4%),
-    0 1px 2px rgb(0 0 0 / 2%);
+    width: min(100%, 400px);
+    box-sizing: border-box;
+    padding: 28px 28px 0;
+    overflow: hidden;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
+    box-shadow:
+        0 1px 3px rgb(0 0 0 / 4%),
+        0 1px 2px rgb(0 0 0 / 2%);
 }
 
 .identity-gate__context {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 22px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 22px;
 }
 .identity-gate__symbol {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  color: #52525b;
-  font-size: 17px;
-  background: #fafafa;
-  border: 1px solid #e4e4e7;
-  border-radius: 8px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    color: #52525b;
+    font-size: 17px;
+    background: #fafafa;
+    border: 1px solid #e4e4e7;
+    border-radius: 8px;
 }
 .identity-gate__symbol .ant-spin {
-  color: #71717a;
+    color: #71717a;
 }
 .identity-gate__eyebrow {
-  color: #71717a;
-  font-size: 12px;
-  font-weight: 500;
+    color: #71717a;
+    font-size: 12px;
+    font-weight: 500;
 }
 .identity-gate__card h1 {
-  margin: 0;
-  color: #18181b;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: -0.6px;
+    margin: 0;
+    color: #18181b;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.6px;
 }
 .identity-gate__description {
-  margin: 10px 0 0;
-  color: #71717a;
-  font-size: 14px;
-  line-height: 1.75;
-  overflow-wrap: anywhere;
+    margin: 10px 0 0;
+    color: #71717a;
+    font-size: 14px;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
 }
 .identity-gate__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 24px;
 }
 .identity-gate .identity-gate__actions .ant-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  height: auto;
-  padding: 9px 12px;
-  border-radius: 6px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  white-space: normal;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    height: auto;
+    padding: 9px 12px;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    white-space: normal;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
 }
 .identity-gate .identity-gate__actions .ant-btn:focus-visible {
-  outline: 2px solid var(--assistant-brand, #1677ff);
-  outline-offset: 3px;
+    outline: 2px solid var(--assistant-brand, #1677ff);
+    outline-offset: 3px;
 }
 .identity-gate__actions .anticon {
-  font-size: 14px;
+    font-size: 14px;
 }
 .identity-gate__notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 26px -28px 0;
-  padding: 14px 28px;
-  color: #71717a;
-  font-size: 12px;
-  line-height: 1.6;
-  background: #fafafa;
-  border-top: 1px solid #f0f0f1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 26px -28px 0;
+    padding: 14px 28px;
+    color: #71717a;
+    font-size: 12px;
+    line-height: 1.6;
+    background: #fafafa;
+    border-top: 1px solid #f0f0f1;
 }
 .identity-gate__notice .anticon {
-  flex-shrink: 0;
-  font-size: 14px;
+    flex-shrink: 0;
+    font-size: 14px;
 }
 .identity-gate__help {
-  max-width: 400px;
-  margin: 20px 0 0;
-  color: #71717a;
-  font-size: 12px;
-  line-height: 1.7;
-  text-align: center;
+    max-width: 400px;
+    margin: 20px 0 0;
+    color: #71717a;
+    font-size: 12px;
+    line-height: 1.7;
+    text-align: center;
 }
 @media (max-width: 540px) {
-  .identity-gate__brand {
-    padding: 18px 20px;
-    font-size: 13px;
-  }
-  .identity-gate__main {
-    padding: 20px 20px 56px;
-  }
-  .identity-gate__card {
-    padding: 24px 24px 0;
-  }
-  .identity-gate__notice {
-    margin-inline: -24px;
-    padding-inline: 24px;
-  }
+    .identity-gate__brand {
+        padding: 18px 20px;
+        font-size: 13px;
+    }
+    .identity-gate__main {
+        padding: 20px 20px 56px;
+    }
+    .identity-gate__card {
+        padding: 24px 24px 0;
+    }
+    .identity-gate__notice {
+        margin-inline: -24px;
+        padding-inline: 24px;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
-  .identity-gate .identity-gate__actions .ant-btn {
-    transition: none;
-  }
+    .identity-gate .identity-gate__actions .ant-btn {
+        transition: none;
+    }
 }

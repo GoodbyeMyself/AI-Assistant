@@ -1,10 +1,12 @@
+/** main模块，负责 assistant-web/src 下的实现。 */
+
 import "antd/dist/reset.css";
 import "@assistant/assistant-ui/styles.css";
 import "./styles/app.css";
 
 import {
-  ASSISTANT_OVERLAY_Z_INDEX,
-  DEFAULT_ASSISTANT_COLOR_PRIMARY,
+    ASSISTANT_OVERLAY_Z_INDEX,
+    DEFAULT_ASSISTANT_COLOR_PRIMARY,
 } from "@assistant/assistant-ui";
 import { XProvider } from "@ant-design/x";
 import { ConfigProvider } from "antd";
@@ -21,28 +23,28 @@ document.title = assistantAppName;
 console.log("[assistant-web] 构建信息", import.meta.env["VITE_BUILD_INFO"]);
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ConfigProvider
-      theme={{
-        token: {
-          colorPrimary: DEFAULT_ASSISTANT_COLOR_PRIMARY,
-          colorText: "#1f2937",
-          borderRadius: 6,
-          fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif',
-          zIndexPopupBase: ASSISTANT_OVERLAY_Z_INDEX,
-        },
-      }}
-    >
-      <div
-        className="assistant-web-root"
-        style={{ "--assistant-brand": DEFAULT_ASSISTANT_COLOR_PRIMARY } as CSSProperties}
-      >
-        <XProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </XProvider>
-      </div>
-    </ConfigProvider>
-  </StrictMode>,
+    <StrictMode>
+        <ConfigProvider
+            theme={{
+                token: {
+                    colorPrimary: DEFAULT_ASSISTANT_COLOR_PRIMARY,
+                    colorText: "#1f2937",
+                    borderRadius: 6,
+                    fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif',
+                    zIndexPopupBase: ASSISTANT_OVERLAY_Z_INDEX,
+                },
+            }}
+        >
+            <div
+                className="assistant-web-root"
+                style={{ "--assistant-brand": DEFAULT_ASSISTANT_COLOR_PRIMARY } as CSSProperties}
+            >
+                <XProvider>
+                    <BrowserRouter>
+                        <App />
+                    </BrowserRouter>
+                </XProvider>
+            </div>
+        </ConfigProvider>
+    </StrictMode>,
 );

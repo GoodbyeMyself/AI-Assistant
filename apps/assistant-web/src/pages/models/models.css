@@ -1,22 +1,24 @@
+/* 模型的界面样式。 */
+
 .models-help .ant-collapse-header {
-  padding: 4px 0 !important;
-  color: var(--ant-color-text-secondary, #7a8393) !important;
-  font-size: 12px;
+    padding: 4px 0 !important;
+    color: var(--ant-color-text-secondary, #7a8393) !important;
+    font-size: 12px;
 }
 .models-help .ant-collapse-content-box {
-  padding: 8px 0 !important;
+    padding: 8px 0 !important;
 }
 .models-help ul {
-  margin: 0;
-  padding-inline-start: 20px;
-  color: var(--ant-color-text-secondary, #7a8393);
-  font-size: 12px;
-  line-height: 1.8;
+    margin: 0;
+    padding-inline-start: 20px;
+    color: var(--ant-color-text-secondary, #7a8393);
+    font-size: 12px;
+    line-height: 1.8;
 }
 .models-help li + li {
-  margin-top: 4px;
+    margin-top: 4px;
 }
 .model-scope-tabs > .ant-tabs-nav {
-  padding-inline: 24px;
-  margin-bottom: 0;
+    padding-inline: 24px;
+    margin-bottom: 0;
 }

@@ -16,188 +16,200 @@ import type { IframeAssistantHost, IframeAssistantHostOptions } from "./types.js
  * 在 `document.body` 挂载浮层助手：生成 `channelId`、sandbox iframe，并绑定桥接与 Context 事件。
  */
 export function mountIframeAssistant(options: IframeAssistantHostOptions): IframeAssistantHost {
-  const iframeUrl = new URL(options.iframeUrl, location.href);
-  const targetOrigin = canonicalOrigin(iframeUrl.href);
-  const standaloneUrl =
-    options.standaloneUrl === undefined ? undefined : new URL(options.standaloneUrl, location.href);
-  if (
-    standaloneUrl !== undefined &&
-    (!/^https?:$/.test(standaloneUrl.protocol) || standaloneUrl.username || standaloneUrl.password)
-  )
-    throw new Error("The independent assistant page must use an HTTP(S) URL without credentials.");
-  const channelId = crypto.randomUUID();
-  const assistantTitle = options.title?.trim().slice(0, 80) || "企业业务智能助手";
-  let context = rawHostContextSchema.parse(options.initialContext ?? {});
-  let open = false;
-  let ready = false;
+    const iframeUrl = new URL(options.iframeUrl, location.href);
+    const targetOrigin = canonicalOrigin(iframeUrl.href);
+    const standaloneUrl =
+        options.standaloneUrl === undefined
+            ? undefined
+            : new URL(options.standaloneUrl, location.href);
+    if (
+        standaloneUrl !== undefined &&
+        (!/^https?:$/.test(standaloneUrl.protocol) ||
+            standaloneUrl.username ||
+            standaloneUrl.password)
+    )
+        throw new Error(
+            "The independent assistant page must use an HTTP(S) URL without credentials.",
+        );
+    const channelId = crypto.randomUUID();
+    const assistantTitle = options.title?.trim().slice(0, 80) || "企业业务智能助手";
+    let context = rawHostContextSchema.parse(options.initialContext ?? {});
+    let open = false;
+    let ready = false;
 
-  const host = document.createElement("enterprise-assistant-host");
-  const shadow = host.attachShadow({ mode: "open" });
-  const style = document.createElement("style");
-  style.textContent = loaderStylesheet(
-    options.accent ?? "#58d8b1",
-    options.zIndex ?? 2_147_483_000,
-  );
-
-  const launcher = createAssistantLauncher(channelId);
-
-  const panel = document.createElement("section");
-  panel.className = "floating-assistant-panel";
-  panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", assistantTitle);
-  panel.setAttribute("aria-hidden", "true");
-
-  const closeButton = document.createElement("button");
-  closeButton.type = "button";
-  closeButton.className = "assistant-loader-close";
-  closeButton.setAttribute("aria-label", "关闭智能助手");
-  const closeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  closeIcon.setAttribute("viewBox", "0 0 24 24");
-  closeIcon.setAttribute("fill", "none");
-  closeIcon.setAttribute("stroke", "currentColor");
-  closeIcon.setAttribute("stroke-width", "1.8");
-  closeIcon.setAttribute("stroke-linecap", "round");
-  closeIcon.setAttribute("aria-hidden", "true");
-  const closePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  closePath.setAttribute("d", "M6 6l12 12M18 6L6 18");
-  closeIcon.append(closePath);
-  closeButton.append(closeIcon);
-
-  const status = document.createElement("div");
-  status.className = "assistant-loader-status";
-  status.setAttribute("role", "status");
-  status.textContent = "正在建立安全通道…";
-
-  iframeUrl.searchParams.set("hostOrigin", location.origin);
-  iframeUrl.searchParams.set("channelId", channelId);
-  iframeUrl.searchParams.set("assistantTitle", assistantTitle);
-  const iframe = document.createElement("iframe");
-  iframe.className = "assistant-loader-frame";
-  iframe.title = assistantTitle;
-  iframe.src = iframeUrl.href;
-  iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads");
-  const resizeHandle = document.createElement("button");
-  resizeHandle.type = "button";
-  resizeHandle.className = "assistant-panel-resize-handle";
-  resizeHandle.setAttribute("aria-label", "拖拽调整助手宽度");
-  panel.append(resizeHandle, closeButton, status, iframe);
-  if (standaloneUrl !== undefined) {
-    const standaloneButton = document.createElement("a");
-    standaloneButton.className = "assistant-loader-standalone";
-    standaloneButton.href = standaloneUrl.href;
-    standaloneButton.target = "_blank";
-    standaloneButton.rel = "noopener noreferrer";
-    standaloneButton.setAttribute("aria-label", "打开独立助手（新标签页）");
-    standaloneButton.title = "打开独立助手";
-    let opening = false;
-    standaloneButton.addEventListener("click", (event) => {
-      event.preventDefault();
-      if (opening) return;
-      const popup = window.open("about:blank", "_blank");
-      if (!popup) {
-        status.hidden = false;
-        status.textContent = "请允许打开新标签页后重试。";
-        return;
-      }
-      popup.opener = null;
-      opening = true;
-      void createWebHandoff(options, standaloneUrl.origin)
-        .then((ticket) => {
-          const destination = new URL(standaloneUrl.href);
-          if (ticket) destination.hash = `assistant-handoff=${ticket}`;
-          const navigation = popup.document.createElement("a");
-          navigation.href = destination.href;
-          navigation.rel = "noreferrer";
-          navigation.referrerPolicy = "no-referrer";
-          popup.document.body.append(navigation);
-          navigation.click();
-        })
-        .catch((error: unknown) => {
-          popup.close();
-          status.hidden = false;
-          status.textContent =
-            error instanceof Error ? error.message : "打开独立助手失败，请重试。";
-        })
-        .finally(() => {
-          opening = false;
-        });
-    });
-    const externalIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    externalIcon.setAttribute("fill", "none");
-    externalIcon.setAttribute("stroke", "currentColor");
-    externalIcon.setAttribute("stroke-width", "1.8");
-    externalIcon.setAttribute("stroke-linecap", "round");
-    externalIcon.setAttribute("stroke-linejoin", "round");
-    externalIcon.setAttribute("viewBox", "0 0 24 24");
-    const externalPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    externalPath.setAttribute(
-      "d",
-      "M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5",
+    const host = document.createElement("enterprise-assistant-host");
+    const shadow = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = loaderStylesheet(
+        options.accent ?? "#58d8b1",
+        options.zIndex ?? 2_147_483_000,
     );
-    externalIcon.setAttribute("aria-hidden", "true");
-    externalIcon.append(externalPath);
-    standaloneButton.append(externalIcon);
-    panel.append(standaloneButton);
-  }
-  shadow.append(style, launcher, panel);
-  document.body.append(host);
 
-  const detachPanelResize = attachPanelWidthResize(panel, resizeHandle);
-  const detachLauncherDrag = attachLauncherDrag(launcher);
+    const launcher = createAssistantLauncher(channelId);
 
-  const setOpen = (next: boolean) => {
-    open = next;
-    panel.classList.toggle("is-open", next);
-    panel.setAttribute("aria-hidden", String(!next));
-    launcher.hidden = next;
-    launcher.setAttribute("aria-expanded", String(next));
-  };
+    const panel = document.createElement("section");
+    panel.className = "floating-assistant-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", assistantTitle);
+    panel.setAttribute("aria-hidden", "true");
 
-  const bridge = createIframeHostBridge({
-    iframe,
-    targetOrigin,
-    channelId,
-    getTicket: () => createEmbedTicket(options, targetOrigin),
-    getContext: () => context,
-    onOverlayChange: (open) => panel.classList.toggle("has-assistant-overlay", open),
-    onReady: () => {
-      ready = true;
-      status.hidden = true;
-    },
-    onHostAction: (action) => {
-      options.onHostAction?.(action);
-      window.dispatchEvent(new CustomEvent(ASSISTANT_HOST_ACTION_EVENT, { detail: action }));
-    },
-    onError: () => {
-      status.hidden = false;
-      status.classList.add("is-error");
-      status.textContent = "助手连接失败，请刷新后重试。";
-    },
-  });
-  bridge.start();
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "assistant-loader-close";
+    closeButton.setAttribute("aria-label", "关闭智能助手");
+    const closeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    closeIcon.setAttribute("viewBox", "0 0 24 24");
+    closeIcon.setAttribute("fill", "none");
+    closeIcon.setAttribute("stroke", "currentColor");
+    closeIcon.setAttribute("stroke-width", "1.8");
+    closeIcon.setAttribute("stroke-linecap", "round");
+    closeIcon.setAttribute("aria-hidden", "true");
+    const closePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    closePath.setAttribute("d", "M6 6l12 12M18 6L6 18");
+    closeIcon.append(closePath);
+    closeButton.append(closeIcon);
 
-  const updateContext = (next: RawHostContext) => {
-    context = rawHostContextSchema.parse(next);
-    bridge.updateContext(context);
-  };
-  const contextListener = (event: Event) => {
-    if (event instanceof CustomEvent) updateContext(event.detail as RawHostContext);
-  };
-  window.addEventListener(ASSISTANT_CONTEXT_EVENT, contextListener);
-  launcher.addEventListener("click", () => setOpen(true));
-  closeButton.addEventListener("click", () => setOpen(false));
+    const status = document.createElement("div");
+    status.className = "assistant-loader-status";
+    status.setAttribute("role", "status");
+    status.textContent = "正在建立安全通道…";
 
-  return {
-    open: () => setOpen(true),
-    close: () => setOpen(false),
-    updateContext,
-    destroy() {
-      detachLauncherDrag();
-      detachPanelResize();
-      bridge.destroy();
-      window.removeEventListener(ASSISTANT_CONTEXT_EVENT, contextListener);
-      host.remove();
-    },
-    getState: () => ({ open, ready }),
-  };
+    iframeUrl.searchParams.set("hostOrigin", location.origin);
+    iframeUrl.searchParams.set("channelId", channelId);
+    iframeUrl.searchParams.set("assistantTitle", assistantTitle);
+    const iframe = document.createElement("iframe");
+    iframe.className = "assistant-loader-frame";
+    iframe.title = assistantTitle;
+    iframe.src = iframeUrl.href;
+    iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads");
+    const resizeHandle = document.createElement("button");
+    resizeHandle.type = "button";
+    resizeHandle.className = "assistant-panel-resize-handle";
+    resizeHandle.setAttribute("aria-label", "拖拽调整助手宽度");
+    panel.append(resizeHandle, closeButton, status, iframe);
+    if (standaloneUrl !== undefined) {
+        const standaloneButton = document.createElement("a");
+        standaloneButton.className = "assistant-loader-standalone";
+        standaloneButton.href = standaloneUrl.href;
+        standaloneButton.target = "_blank";
+        standaloneButton.rel = "noopener noreferrer";
+        standaloneButton.setAttribute("aria-label", "打开独立助手（新标签页）");
+        standaloneButton.title = "打开独立助手";
+        let opening = false;
+        standaloneButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            if (opening) return;
+            const popup = window.open("about:blank", "_blank");
+            if (!popup) {
+                status.hidden = false;
+                status.textContent = "请允许打开新标签页后重试。";
+                return;
+            }
+            popup.opener = null;
+            opening = true;
+            void createWebHandoff(options, standaloneUrl.origin)
+                .then((ticket) => {
+                    const destination = new URL(standaloneUrl.href);
+                    if (ticket) destination.hash = `assistant-handoff=${ticket}`;
+                    const navigation = popup.document.createElement("a");
+                    navigation.href = destination.href;
+                    navigation.rel = "noreferrer";
+                    navigation.referrerPolicy = "no-referrer";
+                    popup.document.body.append(navigation);
+                    navigation.click();
+                })
+                .catch((error: unknown) => {
+                    popup.close();
+                    status.hidden = false;
+                    status.textContent =
+                        error instanceof Error ? error.message : "打开独立助手失败，请重试。";
+                })
+                .finally(() => {
+                    opening = false;
+                });
+        });
+        const externalIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        externalIcon.setAttribute("fill", "none");
+        externalIcon.setAttribute("stroke", "currentColor");
+        externalIcon.setAttribute("stroke-width", "1.8");
+        externalIcon.setAttribute("stroke-linecap", "round");
+        externalIcon.setAttribute("stroke-linejoin", "round");
+        externalIcon.setAttribute("viewBox", "0 0 24 24");
+        const externalPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        externalPath.setAttribute(
+            "d",
+            "M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5",
+        );
+        externalIcon.setAttribute("aria-hidden", "true");
+        externalIcon.append(externalPath);
+        standaloneButton.append(externalIcon);
+        panel.append(standaloneButton);
+    }
+    shadow.append(style, launcher, panel);
+    document.body.append(host);
+
+    const detachPanelResize = attachPanelWidthResize(panel, resizeHandle);
+    const detachLauncherDrag = attachLauncherDrag(launcher);
+
+    /** 设置Open。 */
+    const setOpen = (next: boolean) => {
+        open = next;
+        panel.classList.toggle("is-open", next);
+        panel.setAttribute("aria-hidden", String(!next));
+        launcher.hidden = next;
+        launcher.setAttribute("aria-expanded", String(next));
+    };
+
+    const bridge = createIframeHostBridge({
+        iframe,
+        targetOrigin,
+        channelId,
+        getTicket: () => createEmbedTicket(options, targetOrigin),
+        getContext: () => context,
+        onOverlayChange: (open) => panel.classList.toggle("has-assistant-overlay", open),
+        onReady: () => {
+            ready = true;
+            status.hidden = true;
+        },
+        onHostAction: (action) => {
+            options.onHostAction?.(action);
+            window.dispatchEvent(new CustomEvent(ASSISTANT_HOST_ACTION_EVENT, { detail: action }));
+        },
+        onError: () => {
+            status.hidden = false;
+            status.classList.add("is-error");
+            status.textContent = "助手连接失败，请刷新后重试。";
+        },
+    });
+    bridge.start();
+
+    /** 更新上下文。 */
+    const updateContext = (next: RawHostContext) => {
+        context = rawHostContextSchema.parse(next);
+        bridge.updateContext(context);
+    };
+
+    /** 提供上下文Listener。 */
+    const contextListener = (event: Event) => {
+        if (event instanceof CustomEvent) updateContext(event.detail as RawHostContext);
+    };
+    window.addEventListener(ASSISTANT_CONTEXT_EVENT, contextListener);
+    launcher.addEventListener("click", () => setOpen(true));
+    closeButton.addEventListener("click", () => setOpen(false));
+
+    return {
+        open: () => setOpen(true),
+        close: () => setOpen(false),
+        updateContext,
+
+        /** 提供destroy。 */
+        destroy() {
+            detachLauncherDrag();
+            detachPanelResize();
+            bridge.destroy();
+            window.removeEventListener(ASSISTANT_CONTEXT_EVENT, contextListener);
+            host.remove();
+        },
+        getState: () => ({ open, ready }),
+    };
 }

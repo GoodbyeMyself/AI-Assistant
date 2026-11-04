@@ -5,6 +5,8 @@ param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status'
       [switch]$Ocr)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+
+# Invoke CheckedDocker.
 function Invoke-CheckedDocker([string[]]$Arguments) {
     & docker @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Docker operation failed: $($Arguments[0])" }

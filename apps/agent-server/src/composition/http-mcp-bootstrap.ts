@@ -1,17 +1,19 @@
+/** HTTPMCPbootstrap模块，负责 src/composition 下的实现。 */
+
 import { createHmac } from "node:crypto";
 import { protectSensitiveOutput } from "@assistant/contracts";
 import { z } from "zod";
 import {
-  connectApprovedHttpMcp,
-  createApprovedMcpToolSnapshot,
-  createMcpLangChainTools,
-  discoverMcpTools,
-  validateHttpMcpEndpoint,
-  type McpToolApproval,
-  parseMcpSkillApprovals,
-  readApprovedMcpSkills,
-  reviewMcpSkills,
-  type VerifiedMcpSkill,
+    connectApprovedHttpMcp,
+    createApprovedMcpToolSnapshot,
+    createMcpLangChainTools,
+    discoverMcpTools,
+    validateHttpMcpEndpoint,
+    type McpToolApproval,
+    parseMcpSkillApprovals,
+    readApprovedMcpSkills,
+    reviewMcpSkills,
+    type VerifiedMcpSkill,
 } from "@assistant/mcp-client-runtime";
 import { signMcpWriteApproval } from "./mcp-write-approval.js";
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
@@ -19,448 +21,510 @@ import { collectMcpToolForm } from "../modules/mcp/tool-form.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
 
 const serverSchema = z
-  .object({
-    serverId: z.string().regex(/^[a-z0-9][a-z0-9._-]{1,63}$/),
-    name: z.string().trim().min(1).max(100).optional(),
-    enabled: z.boolean().default(true),
-    endpoint: z.string().url(),
-    allowedHosts: z.array(z.string().min(1)).min(1),
-    localDemoHttp: z.boolean().default(false),
-    authentication: z
-      .enum(["local-delegation", "current-user", "bearer", "none"])
-      .default("local-delegation"),
-    bearerTokenEnv: z
-      .string()
-      .regex(/^[A-Z][A-Z0-9_]{0,99}$/)
-      .optional(),
-    discoveryTokenEnv: z
-      .string()
-      .regex(/^[A-Z][A-Z0-9_]{0,99}$/)
-      .optional(),
-    requireWriteProof: z.boolean().optional(),
-    approvals: z.array(
-      z
-        .object({
-          toolName: z.string().min(1).max(128),
-          schemaDigest: z.string().regex(/^[a-f0-9]{64}$/),
-          riskLevel: z.enum(["read", "write", "destructive"]),
-        })
-        .strict(),
-    ),
-    skillApproval: z
-      .object({
-        catalogDigest: z.string().regex(/^[a-f0-9]{64}$/),
-        skillNames: z
-          .array(
+    .object({
+        serverId: z.string().regex(/^[a-z0-9][a-z0-9._-]{1,63}$/),
+        name: z.string().trim().min(1).max(100).optional(),
+        enabled: z.boolean().default(true),
+        endpoint: z.string().url(),
+        allowedHosts: z.array(z.string().min(1)).min(1),
+        localDemoHttp: z.boolean().default(false),
+        authentication: z
+            .enum(["local-delegation", "current-user", "bearer", "none"])
+            .default("local-delegation"),
+        bearerTokenEnv: z
+            .string()
+            .regex(/^[A-Z][A-Z0-9_]{0,99}$/)
+            .optional(),
+        discoveryTokenEnv: z
+            .string()
+            .regex(/^[A-Z][A-Z0-9_]{0,99}$/)
+            .optional(),
+        requireWriteProof: z.boolean().optional(),
+        approvals: z.array(
             z
-              .string()
-              .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-              .max(64),
-          )
-          .min(1)
-          .max(32)
-          .refine((names) => new Set(names).size === names.length, "Duplicate Skill names.")
-          .optional(),
-      })
-      .strict()
-      .nullable()
-      .optional(),
-  })
-  .strict();
+                .object({
+                    toolName: z.string().min(1).max(128),
+                    schemaDigest: z.string().regex(/^[a-f0-9]{64}$/),
+                    riskLevel: z.enum(["read", "write", "destructive"]),
+                })
+                .strict(),
+        ),
+        skillApproval: z
+            .object({
+                catalogDigest: z.string().regex(/^[a-f0-9]{64}$/),
+                skillNames: z
+                    .array(
+                        z
+                            .string()
+                            .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+                            .max(64),
+                    )
+                    .min(1)
+                    .max(32)
+                    .refine(
+                        (names) => new Set(names).size === names.length,
+                        "Duplicate Skill names.",
+                    )
+                    .optional(),
+            })
+            .strict()
+            .nullable()
+            .optional(),
+    })
+    .strict();
 
+/** 读取HTTPMCPDeployment配置。 */
 export function readHttpMcpDeploymentConfig(environment: NodeJS.ProcessEnv) {
-  const raw = environment["MCP_HTTP_SERVERS"]?.trim();
-  if (!raw) return undefined;
-  const servers = z.array(serverSchema).parse(JSON.parse(raw));
-  const localIssuer = servers.some(
-    (server) =>
-      server.enabled &&
-      (server.authentication === "local-delegation" ||
-        (server.authentication === "current-user" && !server.discoveryTokenEnv)),
-  );
-  if (
-    (localIssuer || servers.some((server) => server.localDemoHttp)) &&
-    environment["ASSISTANT_LOCAL_DEMO"] !== "true"
-  )
-    throw new Error(
-      "The bundled HTTP MCP credential issuer requires explicit ASSISTANT_LOCAL_DEMO=true.",
+    const raw = environment["MCP_HTTP_SERVERS"]?.trim();
+    if (!raw) return undefined;
+    const servers = z.array(serverSchema).parse(JSON.parse(raw));
+    const localIssuer = servers.some(
+        (server) =>
+            server.enabled &&
+            (server.authentication === "local-delegation" ||
+                (server.authentication === "current-user" && !server.discoveryTokenEnv)),
     );
-  const secret = environment["MCP_DELEGATION_SECRET"] ?? "";
-  if (localIssuer && secret.length < 64)
-    throw new Error("MCP_DELEGATION_SECRET must contain at least 64 characters.");
-  if (new Set(servers.map((server) => server.serverId)).size !== servers.length)
-    throw new Error("Duplicate HTTP MCP Server id.");
-  for (const server of servers) {
-    validateHttpMcpEndpoint(server);
-    if (server.enabled && server.authentication === "bearer" && !server.bearerTokenEnv)
-      throw new Error("Bearer MCP requires an environment credential reference.");
-  }
-  return { servers, secret };
+    if (
+        (localIssuer || servers.some((server) => server.localDemoHttp)) &&
+        environment["ASSISTANT_LOCAL_DEMO"] !== "true"
+    )
+        throw new Error(
+            "The bundled HTTP MCP credential issuer requires explicit ASSISTANT_LOCAL_DEMO=true.",
+        );
+    const secret = environment["MCP_DELEGATION_SECRET"] ?? "";
+    if (localIssuer && secret.length < 64)
+        throw new Error("MCP_DELEGATION_SECRET must contain at least 64 characters.");
+    if (new Set(servers.map((server) => server.serverId)).size !== servers.length)
+        throw new Error("Duplicate HTTP MCP Server id.");
+    for (const server of servers) {
+        validateHttpMcpEndpoint(server);
+        if (server.enabled && server.authentication === "bearer" && !server.bearerTokenEnv)
+            throw new Error("Bearer MCP requires an environment credential reference.");
+    }
+    return { servers, secret };
 }
 
+/** 提供令牌For。 */
 function tokenFor(
-  secret: string,
-  audience: string,
-  subject: string,
-  tenant: string,
-  discovery: boolean,
+    secret: string,
+    audience: string,
+    subject: string,
+    tenant: string,
+    discovery: boolean,
 ): string {
-  const now = Math.floor(Date.now() / 1000);
-  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
-  const payload = Buffer.from(
-    JSON.stringify({
-      iss: "assistant-local",
-      aud: audience,
-      sub: subject,
-      tenant,
-      iat: now,
-      exp: now + 60,
-      purpose: discovery ? "discovery" : "tool",
-    }),
-  ).toString("base64url");
-  const signature = createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url");
-  return `${header}.${payload}.${signature}`;
+    const now = Math.floor(Date.now() / 1000);
+    const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+    const payload = Buffer.from(
+        JSON.stringify({
+            iss: "assistant-local",
+            aud: audience,
+            sub: subject,
+            tenant,
+            iat: now,
+            exp: now + 60,
+            purpose: discovery ? "discovery" : "tool",
+        }),
+    ).toString("base64url");
+    const signature = createHmac("sha256", secret)
+        .update(`${header}.${payload}`)
+        .digest("base64url");
+    return `${header}.${payload}.${signature}`;
 }
 
 export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDeploymentConfig>> & {
-  readCredential?: (
-    serverId: string,
-    identity?: { principalId: string; tenantId: string },
-  ) => Promise<string>;
+    readCredential?: (
+        serverId: string,
+        identity?: { principalId: string; tenantId: string },
+    ) => Promise<string>;
 };
 export type HttpMcpServer = HttpMcpConfiguration["servers"][number];
 
 /** Discovery only: never invokes a business tool or exposes credential values. */
 async function withDiscoveryConnection<T>(
-  config: HttpMcpConfiguration,
-  read: (client: Awaited<ReturnType<typeof connectApprovedHttpMcp>>["client"]) => Promise<T>,
+    config: HttpMcpConfiguration,
+    read: (client: Awaited<ReturnType<typeof connectApprovedHttpMcp>>["client"]) => Promise<T>,
 ) {
-  const server = config.servers[0];
-  if (!server || config.servers.length !== 1) throw new Error("One discovery target is required.");
-  const environmentToken = (name: string) => {
-    const value = process.env[name]?.trim();
-    if (!value || value.length > 16384 || /[\r\n]/.test(value))
-      throw new Error("MCP credential is unavailable.");
-    return Promise.resolve(value);
-  };
-  const token = server.discoveryTokenEnv
-    ? () => environmentToken(server.discoveryTokenEnv!)
-    : server.authentication === "none"
-      ? undefined
-      : server.authentication === "bearer"
-        ? () =>
-            config.readCredential
-              ? config.readCredential(server.serverId)
-              : environmentToken(server.bearerTokenEnv!)
-        : () =>
-            Promise.resolve(
-              tokenFor(config.secret, server.serverId, "platform-discovery", "platform", true),
-            );
-  const connection = await connectApprovedHttpMcp(server, token);
-  try {
-    return await read(connection.client);
-  } finally {
-    await connection.close();
-  }
-}
+    const server = config.servers[0];
+    if (!server || config.servers.length !== 1)
+        throw new Error("One discovery target is required.");
 
-export async function discoverHttpMcpConnection(config: HttpMcpConfiguration) {
-  return withDiscoveryConnection(config, async (client) => {
-    const server = config.servers[0]!;
-    const tools = await discoverMcpTools(client, {
-      serverId: server.serverId,
-      timeoutMs: 5000,
-    });
-    if (tools.length > 200) throw new Error("Too many MCP tools.");
-    return tools;
-  });
-}
-
-export async function discoverHttpMcpSkills(config: HttpMcpConfiguration) {
-  return withDiscoveryConnection(config, async (client) => {
-    const server = config.servers[0]!;
-    const tools = await discoverMcpTools(client, { serverId: server.serverId, timeoutMs: 5000 });
-    if (tools.length > 200) throw new Error("Too many MCP tools.");
-    createApprovedMcpToolSnapshot(
-      tools,
-      server.approvals.map((approval) => ({ ...approval, serverId: server.serverId })),
-    );
-    return reviewMcpSkills({ client, serverId: server.serverId, endpoint: server.endpoint, tools });
-  });
-}
-
-/** Each invocation owns an authenticated connection; credentials never cross principals. */
-export async function connectApprovedHttpMcps(
-  config: HttpMcpConfiguration,
-  credentialFor?: (context: {
-    principalId: string;
-    tenantId: string;
-    authorizationRef?: string | undefined;
-    serverId: string;
-    runId?: string | undefined;
-  }) => Promise<string>,
-  hooks: { assertCurrent?: () => void; onUnavailable?: () => void } = {},
-): Promise<ConfiguredMcpRuntime> {
-  const tools: ConfiguredMcpRuntime["tools"][number][] = [];
-  const serverStatuses: Record<string, unknown>[] = [];
-  const toolStatuses: Record<string, unknown>[] = [];
-  const skillReaders: ((
-    principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0],
-    runId?: string,
-  ) => Promise<readonly VerifiedMcpSkill[]>)[] = [];
-  const skillApprovals = config.servers.some((server) => server.skillApproval === undefined)
-    ? parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"])
-    : [];
-  const evidenceReaders = new Map<string, NonNullable<ConfiguredMcpRuntime["resolveEvidence"]>>();
-  for (const server of config.servers) {
-    if (!server.enabled) continue;
-    if (server.authentication === "current-user" && !credentialFor)
-      throw new Error("Current-user MCP requires a trusted credential provider.");
-    const environmentToken = (name: string): Promise<string> => {
-      const value = process.env[name]?.trim();
-      if (!value || value.length > 16384 || /[\r\n]/.test(value))
-        throw new Error("MCP credential is unavailable.");
-      return Promise.resolve(value);
+    /** 提供environment令牌。 */
+    const environmentToken = (name: string) => {
+        const value = process.env[name]?.trim();
+        if (!value || value.length > 16384 || /[\r\n]/.test(value))
+            throw new Error("MCP credential is unavailable.");
+        return Promise.resolve(value);
     };
-    const credential = (identity: {
-      principalId: string;
-      tenantId: string;
-      authorizationRef?: string | undefined;
-      runId?: string | undefined;
-    }) =>
-      server.authentication === "none"
-        ? undefined
-        : server.authentication === "bearer"
-          ? () =>
-              config.readCredential
-                ? config.readCredential(server.serverId, identity)
-                : environmentToken(server.bearerTokenEnv!)
-          : server.authentication === "current-user"
-            ? () => credentialFor!({ ...identity, serverId: server.serverId })
-            : () =>
-                Promise.resolve(
-                  tokenFor(
-                    config.secret,
-                    server.serverId,
-                    identity.principalId,
-                    identity.tenantId,
-                    false,
-                  ),
-                );
-    const approvals: McpToolApproval[] = server.approvals.map((approval) => ({
-      ...approval,
-      serverId: server.serverId,
-    }));
-    const validate = async (client: Parameters<typeof discoverMcpTools>[0]) => {
-      const candidates = await discoverMcpTools(client, {
-        serverId: server.serverId,
-        timeoutMs: 5000,
-      });
-      const snapshot = createApprovedMcpToolSnapshot(candidates, approvals);
-      // New, unapproved tools remain invisible; the approved subset must still match exactly.
-      return snapshot;
-    };
-    const discovery = await connectApprovedHttpMcp(
-      server,
-      server.discoveryTokenEnv
+    const token = server.discoveryTokenEnv
         ? () => environmentToken(server.discoveryTokenEnv!)
         : server.authentication === "none"
           ? undefined
           : server.authentication === "bearer"
             ? () =>
-                config.readCredential
-                  ? config.readCredential(server.serverId)
-                  : environmentToken(server.bearerTokenEnv!)
+                  config.readCredential
+                      ? config.readCredential(server.serverId)
+                      : environmentToken(server.bearerTokenEnv!)
             : () =>
-                Promise.resolve(
-                  tokenFor(config.secret, server.serverId, "platform-discovery", "platform", true),
-                ),
-    );
+                  Promise.resolve(
+                      tokenFor(
+                          config.secret,
+                          server.serverId,
+                          "platform-discovery",
+                          "platform",
+                          true,
+                      ),
+                  );
+    const connection = await connectApprovedHttpMcp(server, token);
     try {
-      const snapshot = await validate(discovery.client);
-      const skillApproval =
-        server.skillApproval === undefined
-          ? skillApprovals.find((approval) => approval.serverId === server.serverId)
-          : server.skillApproval
-            ? {
-                serverId: server.serverId,
-                endpoint: server.endpoint,
-                catalogDigest: server.skillApproval.catalogDigest,
-                ...(server.skillApproval.skillNames === undefined
-                  ? {}
-                  : { skillNames: server.skillApproval.skillNames }),
-              }
-            : undefined;
-      if (skillApproval) {
-        if (skillApproval.endpoint !== server.endpoint || server.authentication !== "current-user")
-          throw new Error(
-            "MCP Skills require the approved endpoint and current-user authentication.",
-          );
-        skillReaders.push(async (principal, runId) => {
-          hooks.assertCurrent?.();
-          const connection = await connectApprovedHttpMcp(
-            server,
-            credential({
-              principalId: principal.id,
-              tenantId: principal.tenantId,
-              authorizationRef: principal.authorizationRef,
-              ...(runId ? { runId } : {}),
-            }),
-          );
-          try {
-            const current = await validate(connection.client);
-            return await readApprovedMcpSkills({
-              client: connection.client,
-              approval: skillApproval,
-              approvedTools: current.approved,
-              ...(hooks.assertCurrent ? { assertCurrent: hooks.assertCurrent } : {}),
-            });
-          } finally {
-            await connection.close();
-          }
+        return await read(connection.client);
+    } finally {
+        await connection.close();
+    }
+}
+
+/** 提供discoverHTTPMCP连接。 */
+export async function discoverHttpMcpConnection(config: HttpMcpConfiguration) {
+    return withDiscoveryConnection(config, async (client) => {
+        const server = config.servers[0]!;
+        const tools = await discoverMcpTools(client, {
+            serverId: server.serverId,
+            timeoutMs: 5000,
         });
-      }
-      evidenceReaders.set(server.serverId, async (query, principal) => {
-        hooks.assertCurrent?.();
-        const approved = snapshot.approved.find(
-          (tool) =>
-            tool.name === query.toolName &&
-            tool.riskLevel === "read" &&
-            tool.schemaDigest === query.schemaDigest,
+        if (tools.length > 200) throw new Error("Too many MCP tools.");
+        return tools;
+    });
+}
+
+/** 提供discoverHTTPMCP技能。 */
+export async function discoverHttpMcpSkills(config: HttpMcpConfiguration) {
+    return withDiscoveryConnection(config, async (client) => {
+        const server = config.servers[0]!;
+        const tools = await discoverMcpTools(client, {
+            serverId: server.serverId,
+            timeoutMs: 5000,
+        });
+        if (tools.length > 200) throw new Error("Too many MCP tools.");
+        createApprovedMcpToolSnapshot(
+            tools,
+            server.approvals.map((approval) => ({ ...approval, serverId: server.serverId })),
         );
-        if (!approved) throw new Error("Evidence tool is no longer approved.");
-        const connection = await connectApprovedHttpMcp(
-          server,
-          credential({
-            principalId: principal.id,
-            tenantId: principal.tenantId,
-            authorizationRef: principal.authorizationRef,
-          }),
+        return reviewMcpSkills({
+            client,
+            serverId: server.serverId,
+            endpoint: server.endpoint,
+            tools,
+        });
+    });
+}
+
+/** Each invocation owns an authenticated connection; credentials never cross principals. */
+export async function connectApprovedHttpMcps(
+    config: HttpMcpConfiguration,
+    credentialFor?: (context: {
+        principalId: string;
+        tenantId: string;
+        authorizationRef?: string | undefined;
+        serverId: string;
+        runId?: string | undefined;
+    }) => Promise<string>,
+    hooks: { assertCurrent?: () => void; onUnavailable?: () => void } = {},
+): Promise<ConfiguredMcpRuntime> {
+    const tools: ConfiguredMcpRuntime["tools"][number][] = [];
+    const serverStatuses: Record<string, unknown>[] = [];
+    const toolStatuses: Record<string, unknown>[] = [];
+    const skillReaders: ((
+        principal: Parameters<NonNullable<ConfiguredMcpRuntime["loadSkills"]>>[0],
+        runId?: string,
+    ) => Promise<readonly VerifiedMcpSkill[]>)[] = [];
+    const skillApprovals = config.servers.some((server) => server.skillApproval === undefined)
+        ? parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"])
+        : [];
+    const evidenceReaders = new Map<string, NonNullable<ConfiguredMcpRuntime["resolveEvidence"]>>();
+    for (const server of config.servers) {
+        if (!server.enabled) continue;
+        if (server.authentication === "current-user" && !credentialFor)
+            throw new Error("Current-user MCP requires a trusted credential provider.");
+
+        /** 提供environment令牌。 */
+        const environmentToken = (name: string): Promise<string> => {
+            const value = process.env[name]?.trim();
+            if (!value || value.length > 16384 || /[\r\n]/.test(value))
+                throw new Error("MCP credential is unavailable.");
+            return Promise.resolve(value);
+        };
+
+        /** 提供credential。 */
+        const credential = (identity: {
+            principalId: string;
+            tenantId: string;
+            authorizationRef?: string | undefined;
+            runId?: string | undefined;
+        }) =>
+            server.authentication === "none"
+                ? undefined
+                : server.authentication === "bearer"
+                  ? () =>
+                        config.readCredential
+                            ? config.readCredential(server.serverId, identity)
+                            : environmentToken(server.bearerTokenEnv!)
+                  : server.authentication === "current-user"
+                    ? () => credentialFor!({ ...identity, serverId: server.serverId })
+                    : () =>
+                          Promise.resolve(
+                              tokenFor(
+                                  config.secret,
+                                  server.serverId,
+                                  identity.principalId,
+                                  identity.tenantId,
+                                  false,
+                              ),
+                          );
+        const approvals: McpToolApproval[] = server.approvals.map((approval) => ({
+            ...approval,
+            serverId: server.serverId,
+        }));
+
+        /** 校验当前状态。 */
+        const validate = async (client: Parameters<typeof discoverMcpTools>[0]) => {
+            const candidates = await discoverMcpTools(client, {
+                serverId: server.serverId,
+                timeoutMs: 5000,
+            });
+            const snapshot = createApprovedMcpToolSnapshot(candidates, approvals);
+            // New, unapproved tools remain invisible; the approved subset must still match exactly.
+            return snapshot;
+        };
+        const discovery = await connectApprovedHttpMcp(
+            server,
+            server.discoveryTokenEnv
+                ? () => environmentToken(server.discoveryTokenEnv!)
+                : server.authentication === "none"
+                  ? undefined
+                  : server.authentication === "bearer"
+                    ? () =>
+                          config.readCredential
+                              ? config.readCredential(server.serverId)
+                              : environmentToken(server.bearerTokenEnv!)
+                    : () =>
+                          Promise.resolve(
+                              tokenFor(
+                                  config.secret,
+                                  server.serverId,
+                                  "platform-discovery",
+                                  "platform",
+                                  true,
+                              ),
+                          ),
         );
         try {
-          await validate(connection.client);
-          hooks.assertCurrent?.();
-          const result = await connection.client.callTool(
-            { name: approved.name, arguments: query.arguments },
-            {
-              timeout: 15000,
-              signal: AbortSignal.timeout(15000),
-              toolDefinition: approved.definition,
-            },
-          );
-          hooks.assertCurrent?.();
-          if (
-            result.isError ||
-            !result.structuredContent ||
-            typeof result.structuredContent !== "object" ||
-            Array.isArray(result.structuredContent) ||
-            JSON.stringify(result.structuredContent).length > 262144
-          )
-            throw new Error("Evidence query denied or unavailable.");
-          return protectSensitiveOutput(result.structuredContent) as Record<string, unknown>;
-        } finally {
-          await connection.close();
-        }
-      });
-      tools.push(
-        ...createMcpLangChainTools({
-          client: discovery.client,
-          approvedTools: snapshot.approved,
-          approveWrite: requireMcpToolConfirmation,
-          collectForm: collectMcpToolForm,
-          invokeTool: async (request, options, context) => {
-            hooks.assertCurrent?.();
-            const identity = z
-              .object({
-                principalId: z.string().min(1),
-                tenantId: z.string().min(1),
-                runId: z.string().uuid(),
-                sessionId: z.string().uuid(),
-                authorizationRef: z.string().optional(),
-              })
-              .parse(context);
-            options.signal?.throwIfAborted();
-            const connection = await connectApprovedHttpMcp(server, credential(identity));
-            try {
-              options.signal?.throwIfAborted();
-              await validate(connection.client);
-              hooks.assertCurrent?.();
-              const callCurrent = async (callRequest: typeof request) => {
-                options.signal?.throwIfAborted();
-                hooks.assertCurrent?.();
-                const result = await connection.client.callTool(callRequest, options);
-                hooks.assertCurrent?.();
-                return result;
-              };
-              const writeKey = request._meta?.["com.deep-agents.platform/write-key"];
-              const approvedTool = snapshot.approved.find((tool) => tool.name === request.name);
-              if (approvedTool?.riskLevel !== "read") {
-                if (typeof writeKey !== "string")
-                  throw new Error("Writes require approved current-user delegation.");
-                if (!(server.requireWriteProof ?? server.authentication === "current-user"))
-                  return await callCurrent({
-                    name: request.name,
-                    arguments: request.arguments ?? {},
-                  });
-                if (config.secret.length < 64 || !credential(identity))
-                  throw new Error("MCP write proof is not configured.");
-                const token = await credential(identity)!();
-                return await callCurrent({
-                  ...request,
-                  _meta: {
-                    "com.deep-agents.platform/write-approval": signMcpWriteApproval(
-                      config.secret,
-                      writeKey,
-                      request.name,
-                      request.arguments ?? {},
-                      token,
-                    ),
-                  },
+            const snapshot = await validate(discovery.client);
+            const skillApproval =
+                server.skillApproval === undefined
+                    ? skillApprovals.find((approval) => approval.serverId === server.serverId)
+                    : server.skillApproval
+                      ? {
+                            serverId: server.serverId,
+                            endpoint: server.endpoint,
+                            catalogDigest: server.skillApproval.catalogDigest,
+                            ...(server.skillApproval.skillNames === undefined
+                                ? {}
+                                : { skillNames: server.skillApproval.skillNames }),
+                        }
+                      : undefined;
+            if (skillApproval) {
+                if (
+                    skillApproval.endpoint !== server.endpoint ||
+                    server.authentication !== "current-user"
+                )
+                    throw new Error(
+                        "MCP Skills require the approved endpoint and current-user authentication.",
+                    );
+                skillReaders.push(async (principal, runId) => {
+                    hooks.assertCurrent?.();
+                    const connection = await connectApprovedHttpMcp(
+                        server,
+                        credential({
+                            principalId: principal.id,
+                            tenantId: principal.tenantId,
+                            authorizationRef: principal.authorizationRef,
+                            ...(runId ? { runId } : {}),
+                        }),
+                    );
+                    try {
+                        const current = await validate(connection.client);
+                        return await readApprovedMcpSkills({
+                            client: connection.client,
+                            approval: skillApproval,
+                            approvedTools: current.approved,
+                            ...(hooks.assertCurrent ? { assertCurrent: hooks.assertCurrent } : {}),
+                        });
+                    } finally {
+                        await connection.close();
+                    }
                 });
-              }
-              return await callCurrent(request);
-            } catch {
-              throw new Error(`MCP Tool request failed for '${server.serverId}'.`);
-            } finally {
-              await connection.close();
             }
-          },
-        }),
-      );
-      serverStatuses.push({
-        serverId: server.serverId,
-        status: "ready",
-        transport: "streamable-http",
-        protocolEra: discovery.protocolEra,
-        approvedToolCount: snapshot.approved.length,
-        localDemo: server.localDemoHttp,
-      });
-      toolStatuses.push(
-        ...snapshot.approved.map((tool) => ({
-          serverId: tool.serverId,
-          name: tool.name,
-          schemaDigest: tool.schemaDigest,
-          riskLevel: tool.riskLevel,
-          status: "approved",
-        })),
-      );
-    } finally {
-      await discovery.close();
+            evidenceReaders.set(server.serverId, async (query, principal) => {
+                hooks.assertCurrent?.();
+                const approved = snapshot.approved.find(
+                    (tool) =>
+                        tool.name === query.toolName &&
+                        tool.riskLevel === "read" &&
+                        tool.schemaDigest === query.schemaDigest,
+                );
+                if (!approved) throw new Error("Evidence tool is no longer approved.");
+                const connection = await connectApprovedHttpMcp(
+                    server,
+                    credential({
+                        principalId: principal.id,
+                        tenantId: principal.tenantId,
+                        authorizationRef: principal.authorizationRef,
+                    }),
+                );
+                try {
+                    await validate(connection.client);
+                    hooks.assertCurrent?.();
+                    const result = await connection.client.callTool(
+                        { name: approved.name, arguments: query.arguments },
+                        {
+                            timeout: 15000,
+                            signal: AbortSignal.timeout(15000),
+                            toolDefinition: approved.definition,
+                        },
+                    );
+                    hooks.assertCurrent?.();
+                    if (
+                        result.isError ||
+                        !result.structuredContent ||
+                        typeof result.structuredContent !== "object" ||
+                        Array.isArray(result.structuredContent) ||
+                        JSON.stringify(result.structuredContent).length > 262144
+                    )
+                        throw new Error("Evidence query denied or unavailable.");
+                    return protectSensitiveOutput(result.structuredContent) as Record<
+                        string,
+                        unknown
+                    >;
+                } finally {
+                    await connection.close();
+                }
+            });
+            tools.push(
+                ...createMcpLangChainTools({
+                    client: discovery.client,
+                    approvedTools: snapshot.approved,
+                    approveWrite: requireMcpToolConfirmation,
+                    collectForm: collectMcpToolForm,
+                    invokeTool: async (request, options, context) => {
+                        hooks.assertCurrent?.();
+                        const identity = z
+                            .object({
+                                principalId: z.string().min(1),
+                                tenantId: z.string().min(1),
+                                runId: z.string().uuid(),
+                                sessionId: z.string().uuid(),
+                                authorizationRef: z.string().optional(),
+                            })
+                            .parse(context);
+                        options.signal?.throwIfAborted();
+                        const connection = await connectApprovedHttpMcp(
+                            server,
+                            credential(identity),
+                        );
+                        try {
+                            options.signal?.throwIfAborted();
+                            await validate(connection.client);
+                            hooks.assertCurrent?.();
+
+                            /** 提供调用当前。 */
+                            const callCurrent = async (callRequest: typeof request) => {
+                                options.signal?.throwIfAborted();
+                                hooks.assertCurrent?.();
+                                const result = await connection.client.callTool(
+                                    callRequest,
+                                    options,
+                                );
+                                hooks.assertCurrent?.();
+                                return result;
+                            };
+                            const writeKey = request._meta?.["com.deep-agents.platform/write-key"];
+                            const approvedTool = snapshot.approved.find(
+                                (tool) => tool.name === request.name,
+                            );
+                            if (approvedTool?.riskLevel !== "read") {
+                                if (typeof writeKey !== "string")
+                                    throw new Error(
+                                        "Writes require approved current-user delegation.",
+                                    );
+                                if (
+                                    !(
+                                        server.requireWriteProof ??
+                                        server.authentication === "current-user"
+                                    )
+                                )
+                                    return await callCurrent({
+                                        name: request.name,
+                                        arguments: request.arguments ?? {},
+                                    });
+                                if (config.secret.length < 64 || !credential(identity))
+                                    throw new Error("MCP write proof is not configured.");
+                                const token = await credential(identity)!();
+                                return await callCurrent({
+                                    ...request,
+                                    _meta: {
+                                        "com.deep-agents.platform/write-approval":
+                                            signMcpWriteApproval(
+                                                config.secret,
+                                                writeKey,
+                                                request.name,
+                                                request.arguments ?? {},
+                                                token,
+                                            ),
+                                    },
+                                });
+                            }
+                            return await callCurrent(request);
+                        } catch {
+                            throw new Error(`MCP Tool request failed for '${server.serverId}'.`);
+                        } finally {
+                            await connection.close();
+                        }
+                    },
+                }),
+            );
+            serverStatuses.push({
+                serverId: server.serverId,
+                status: "ready",
+                transport: "streamable-http",
+                protocolEra: discovery.protocolEra,
+                approvedToolCount: snapshot.approved.length,
+                localDemo: server.localDemoHttp,
+            });
+            toolStatuses.push(
+                ...snapshot.approved.map((tool) => ({
+                    serverId: tool.serverId,
+                    name: tool.name,
+                    schemaDigest: tool.schemaDigest,
+                    riskLevel: tool.riskLevel,
+                    status: "approved",
+                })),
+            );
+        } finally {
+            await discovery.close();
+        }
     }
-  }
-  if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
-    throw new Error("MCP model Tool name conflict.");
-  return {
-    tools,
-    serverStatuses,
-    toolStatuses,
-    close: () => Promise.resolve(),
-    loadSkills: async (principal, runId) =>
-      (await Promise.all(skillReaders.map((read) => read(principal, runId)))).flat(),
-    resolveEvidence: async (query, principal) => {
-      const read = evidenceReaders.get(query.serverId);
-      if (!read) throw new Error("Evidence server is no longer approved.");
-      return read(query, principal);
-    },
-  };
+    if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
+        throw new Error("MCP model Tool name conflict.");
+    return {
+        tools,
+        serverStatuses,
+        toolStatuses,
+        close: () => Promise.resolve(),
+        loadSkills: async (principal, runId) =>
+            (await Promise.all(skillReaders.map((read) => read(principal, runId)))).flat(),
+        resolveEvidence: async (query, principal) => {
+            const read = evidenceReaders.get(query.serverId);
+            if (!read) throw new Error("Evidence server is no longer approved.");
+            return read(query, principal);
+        },
+    };
 }

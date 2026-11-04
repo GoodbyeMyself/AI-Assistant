@@ -5,46 +5,49 @@
  * GET /api/v1/runs/{id}/ag-ui/events 断线续传。
  */
 import {
-  ENTERPRISE_ASSISTANT_METADATA_KEY,
-  enterpriseAssistantMetadataSchema,
-  type AgUiEvent,
+    ENTERPRISE_ASSISTANT_METADATA_KEY,
+    enterpriseAssistantMetadataSchema,
+    type AgUiEvent,
 } from "./schemas.js";
 
 const AG_UI_CURSOR_PREFIX = "agui1.";
 
 export interface AgUiEventCursor {
-  readonly sourceEventId: string;
-  readonly projectionIndex: number;
+    readonly sourceEventId: string;
+    readonly projectionIndex: number;
 }
 
+/** 编码AG界面事件游标。 */
 export function encodeAgUiEventCursor(cursor: AgUiEventCursor): string {
-  if (cursor.sourceEventId.length === 0 || !Number.isSafeInteger(cursor.projectionIndex))
-    throw new Error("Invalid AG-UI event cursor.");
-  if (cursor.projectionIndex < 0) throw new Error("Invalid AG-UI event cursor.");
-  return `${AG_UI_CURSOR_PREFIX}${encodeURIComponent(cursor.sourceEventId)}.${cursor.projectionIndex}`;
+    if (cursor.sourceEventId.length === 0 || !Number.isSafeInteger(cursor.projectionIndex))
+        throw new Error("Invalid AG-UI event cursor.");
+    if (cursor.projectionIndex < 0) throw new Error("Invalid AG-UI event cursor.");
+    return `${AG_UI_CURSOR_PREFIX}${encodeURIComponent(cursor.sourceEventId)}.${cursor.projectionIndex}`;
 }
 
+/** 解码AG界面事件游标。 */
 export function decodeAgUiEventCursor(value: string): AgUiEventCursor | undefined {
-  if (!value.startsWith(AG_UI_CURSOR_PREFIX)) return undefined;
-  const separator = value.lastIndexOf(".");
-  if (separator <= AG_UI_CURSOR_PREFIX.length) return undefined;
-  const projectionIndex = Number(value.slice(separator + 1));
-  if (!Number.isSafeInteger(projectionIndex) || projectionIndex < 0) return undefined;
-  try {
-    const sourceEventId = decodeURIComponent(
-      value.slice(AG_UI_CURSOR_PREFIX.length, separator),
-    );
-    return sourceEventId.length === 0 ? undefined : { sourceEventId, projectionIndex };
-  } catch {
-    return undefined;
-  }
+    if (!value.startsWith(AG_UI_CURSOR_PREFIX)) return undefined;
+    const separator = value.lastIndexOf(".");
+    if (separator <= AG_UI_CURSOR_PREFIX.length) return undefined;
+    const projectionIndex = Number(value.slice(separator + 1));
+    if (!Number.isSafeInteger(projectionIndex) || projectionIndex < 0) return undefined;
+    try {
+        const sourceEventId = decodeURIComponent(
+            value.slice(AG_UI_CURSOR_PREFIX.length, separator),
+        );
+        return sourceEventId.length === 0 ? undefined : { sourceEventId, projectionIndex };
+    } catch {
+        return undefined;
+    }
 }
 
+/** 获取AG界面事件游标。 */
 export function getAgUiEventCursor(event: AgUiEvent): string {
-  const metadata = (event.metadata as Record<string, unknown> | undefined)?.[
-    ENTERPRISE_ASSISTANT_METADATA_KEY
-  ];
-  const parsed = enterpriseAssistantMetadataSchema.safeParse(metadata);
-  if (!parsed.success) throw new Error("AG-UI event is missing enterprise cursor metadata.");
-  return parsed.data.eventId;
+    const metadata = (event.metadata as Record<string, unknown> | undefined)?.[
+        ENTERPRISE_ASSISTANT_METADATA_KEY
+    ];
+    const parsed = enterpriseAssistantMetadataSchema.safeParse(metadata);
+    if (!parsed.success) throw new Error("AG-UI event is missing enterprise cursor metadata.");
+    return parsed.data.eventId;
 }

@@ -1,7 +1,10 @@
+/** 加载器styles模块，负责 src/host 下的实现。 */
+
 import { ASSISTANT_PANEL_DEFAULT_WIDTH } from "./panel-resize.js";
 
+/** 提供加载器Stylesheet。 */
 export function loaderStylesheet(accent: string, zIndex: number): string {
-  return `
+    return `
     :host { display: contents; pointer-events: none; color-scheme: light; --assistant-accent: ${accent}; }
     *, *::before, *::after { box-sizing: border-box; }
     .assistant-loader-launcher {

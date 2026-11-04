@@ -1,19 +1,19 @@
 {
-  "maxFiles": 5,
-  "maxFileSizeMB": 10,
-  "maxTotalSizeMB": 30,
-  "allowedExtensions": ["txt", "md", "csv", "pdf", "docx", "png", "jpg", "jpeg"],
-  "storageDirectory": "/var/lib/assistant/attachments",
-  "processingTimeoutSeconds": 110,
-  "maxExtractedCharacters": 100000,
-  "maxRunCharacters": 100000,
-  "maxPages": 100,
-  "maxExpandedBytes": 52428800,
-  "maxUserStorageMB": 200,
-  "maxSessionFiles": 50,
-  "maxUserFiles": 500,
-  "draftRetentionHours": 24,
-  "ocr": {
-    "endpoint": "http://document-parser:8090"
-  }
+    "maxFiles": 5,
+    "maxFileSizeMB": 10,
+    "maxTotalSizeMB": 30,
+    "allowedExtensions": ["txt", "md", "csv", "pdf", "docx", "png", "jpg", "jpeg"],
+    "storageDirectory": "/var/lib/assistant/attachments",
+    "processingTimeoutSeconds": 110,
+    "maxExtractedCharacters": 100000,
+    "maxRunCharacters": 100000,
+    "maxPages": 100,
+    "maxExpandedBytes": 52428800,
+    "maxUserStorageMB": 200,
+    "maxSessionFiles": 50,
+    "maxUserFiles": 500,
+    "draftRetentionHours": 24,
+    "ocr": {
+        "endpoint": "http://document-parser:8090"
+    }
 }

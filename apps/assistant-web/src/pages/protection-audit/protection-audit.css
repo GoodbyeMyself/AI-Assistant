@@ -1,89 +1,91 @@
+/* 防护审计的界面样式。 */
+
 .protection-audit-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  gap: 16px;
-  padding: 4px 0 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 16px;
+    padding: 4px 0 24px;
 }
 .protection-audit-policy-link.ant-btn {
-  height: auto;
-  padding: 0;
+    height: auto;
+    padding: 0;
 }
 .protection-audit-card {
-  border: 1px solid #e8edf3;
-  box-shadow: 0 8px 24px rgb(27 45 73 / 4%);
+    border: 1px solid #e8edf3;
+    box-shadow: 0 8px 24px rgb(27 45 73 / 4%);
 }
 .protection-audit-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
 }
 .protection-audit-header h4 {
-  margin: 0 0 4px;
+    margin: 0 0 4px;
 }
 .protection-audit-filters {
-  margin: 24px 0 16px;
+    margin: 24px 0 16px;
 }
 .protection-audit-filters .ant-input-search {
-  width: 360px;
-  max-width: 100%;
+    width: 360px;
+    max-width: 100%;
 }
 .protection-audit-filters .ant-select {
-  width: 150px;
+    width: 150px;
 }
 .protection-audit-pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 20px;
 }
 @media (max-width: 600px) {
-  .protection-audit-header,
-  .protection-audit-pagination {
-    flex-wrap: wrap;
-  }
+    .protection-audit-header,
+    .protection-audit-pagination {
+        flex-wrap: wrap;
+    }
 }
 
 .protection-audit-page > * {
-  min-width: 0;
-  max-width: 100%;
+    min-width: 0;
+    max-width: 100%;
 }
 .protection-audit-notice.ant-alert {
-  padding: 10px 14px;
-  border: 1px solid #e8edf3;
-  border-radius: 8px;
-  background: #f8fafc;
+    padding: 10px 14px;
+    border: 1px solid #e8edf3;
+    border-radius: 8px;
+    background: #f8fafc;
 }
 .protection-audit-notice .ant-alert-icon {
-  font-size: 14px;
-  color: #8190a5;
+    font-size: 14px;
+    color: #8190a5;
 }
 .protection-audit-notice .ant-alert-title {
-  font-size: 12px;
-  line-height: 1.7;
-  font-weight: 400;
-  color: #697586;
+    font-size: 12px;
+    line-height: 1.7;
+    font-weight: 400;
+    color: #697586;
 }
 .protection-audit-notice-text {
-  overflow-wrap: anywhere;
+    overflow-wrap: anywhere;
 }
 .protection-audit-notice-text strong {
-  font-weight: 500;
-  color: #475467;
-  margin-inline-end: 10px;
+    font-weight: 500;
+    color: #475467;
+    margin-inline-end: 10px;
 }
 
 .protection-audit-rule-ellipsis {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .protection-audit-rules-table .ant-table-tbody > tr > td,
 .protection-audit-rules-table .ant-table-tbody .ant-typography {
-  color: var(--ant-color-text-secondary, #697586);
-  font-weight: 400;
+    color: var(--ant-color-text-secondary, #697586);
+    font-weight: 400;
 }

@@ -1,146 +1,148 @@
+/* 运行追踪的界面样式。 */
+
 .run-traces-page {
-  padding-bottom: 24px;
+    padding-bottom: 24px;
 }
 .run-traces-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
 }
 .run-traces-detail .run-traces-governance {
-  margin: 16px 0 0;
+    margin: 16px 0 0;
 }
 .run-traces-detail .run-traces-summary {
-  margin: 0;
+    margin: 0;
 }
 .run-traces-detail .ant-descriptions-item-label {
-  width: 116px;
-  white-space: nowrap;
+    width: 116px;
+    white-space: nowrap;
 }
 .run-traces-detail .ant-descriptions-item-content {
-  overflow-wrap: anywhere;
-  min-width: 0;
+    overflow-wrap: anywhere;
+    min-width: 0;
 }
 .run-traces-detail > .ant-tree {
-  padding: 16px;
-  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
-  border-radius: 8px;
+    padding: 16px;
+    border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+    border-radius: 8px;
 }
 .run-traces-detail .run-traces-spans {
-  margin: 0;
+    margin: 0;
 }
 .run-traces-governance {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 20px;
+    display: grid;
+    gap: 12px;
+    margin-bottom: 20px;
 }
 .run-traces-toolbar {
-  margin-bottom: 20px;
+    margin-bottom: 20px;
 }
 .run-traces-toolbar .ant-input-search {
-  width: 360px;
-  max-width: 100%;
+    width: 360px;
+    max-width: 100%;
 }
 .run-traces-next {
-  margin-top: 16px;
+    margin-top: 16px;
 }
 .run-traces-summary {
-  margin: 20px 0;
-  overflow-wrap: anywhere;
+    margin: 20px 0;
+    overflow-wrap: anywhere;
 }
 .run-traces-spans {
-  list-style: none;
-  padding: 0;
-  margin: 20px 0;
+    list-style: none;
+    padding: 0;
+    margin: 20px 0;
 }
 .run-traces-spans > li {
-  border-left: 2px solid #dce6ef;
-  padding: 4px 0 20px 16px;
-  display: grid;
-  gap: 10px;
+    border-left: 2px solid #dce6ef;
+    padding: 4px 0 20px 16px;
+    display: grid;
+    gap: 10px;
 }
 .run-traces-span-heading {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
 }
 .run-traces-identifiers {
-  color: #697586;
-  font-size: 12px;
-  overflow-wrap: anywhere;
+    color: #697586;
+    font-size: 12px;
+    overflow-wrap: anywhere;
 }
 .run-traces-body {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-  line-height: 1.7;
-  background: #f5f7fa;
-  padding: 16px;
-  border-radius: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.7;
+    background: #f5f7fa;
+    padding: 16px;
+    border-radius: 8px;
 }
 
 .run-traces-retention {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 16px 20px;
-  border: 1px solid var(--ant-color-border-secondary, #e8ecf2);
-  border-radius: 8px;
-  background: var(--ant-color-fill-quaternary, #fafbfc);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 16px 20px;
+    border: 1px solid var(--ant-color-border-secondary, #e8ecf2);
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary, #fafbfc);
 }
 .run-traces-retention-copy,
 .run-traces-export-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
 }
 .run-traces-retention-copy .ant-typography {
-  font-size: 13px;
-  line-height: 1.6;
+    font-size: 13px;
+    line-height: 1.6;
 }
 .run-traces-retention-copy .ant-typography-secondary {
-  font-size: 12px;
+    font-size: 12px;
 }
 .run-traces-retention-actions {
-  flex-shrink: 0;
+    flex-shrink: 0;
 }
 .run-traces-retention-actions > span {
-  display: inline-block;
+    display: inline-block;
 }
 @media (max-width: 700px) {
-  .run-traces-retention {
-    align-items: stretch;
-    flex-direction: column;
-    padding: 14px 16px;
-  }
-  .run-traces-retention-actions {
-    align-self: flex-end;
-  }
+    .run-traces-retention {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 14px 16px;
+    }
+    .run-traces-retention-actions {
+        align-self: flex-end;
+    }
 }
 
 .run-traces-page .ant-pro-card-header {
-  gap: 12px;
+    gap: 12px;
 }
 .run-traces-page .trace-operations-card > .ant-pro-card-header {
-  padding-block: 12px 0;
+    padding-block: 12px 0;
 }
 .run-traces-page .trace-operations-card > .ant-pro-card-body {
-  padding-top: 0;
+    padding-top: 0;
 }
 .trace-operations-card .run-traces-header-toolbar {
-  transform: translateX(-4px);
+    transform: translateX(-4px);
 }
 .run-traces-page .ant-pro-card-title {
-  min-width: 0;
-  font-weight: 400;
+    min-width: 0;
+    font-weight: 400;
 }
 .run-traces-header-toolbar {
-  max-width: 100%;
-  font-size: 12px;
+    max-width: 100%;
+    font-size: 12px;
 }
 .run-traces-header-toolbar .ant-input-search {
-  width: 360px;
-  max-width: 100%;
+    width: 360px;
+    max-width: 100%;
 }

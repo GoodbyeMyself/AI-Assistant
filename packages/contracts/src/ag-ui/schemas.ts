@@ -21,34 +21,34 @@ export const VIEW_CREATED_EVENT_NAME = "enterprise.view.created.v1";
 
 /** 每条投影 AG-UI 事件携带，用于 1:N 展开时的唯一 eventId 与重放游标。 */
 export const enterpriseAssistantMetadataSchema = z
-  .object({
-    eventId: z.string().min(1),
-    sourceEventId: z.string().min(1),
-    projectionIndex: z.number().int().nonnegative(),
-    sequence: z.number().int().positive(),
-    sessionId: z.string().uuid(),
-    schemaVersion: z.literal("1"),
-  })
-  .strict();
+    .object({
+        eventId: z.string().min(1),
+        sourceEventId: z.string().min(1),
+        projectionIndex: z.number().int().nonnegative(),
+        sequence: z.number().int().positive(),
+        sessionId: z.string().uuid(),
+        schemaVersion: z.literal("1"),
+    })
+    .strict();
 
 export const enterpriseEvidenceAddedValueSchema = z
-  .object({
-    referenceId: z.string().min(1),
-    sourceType: z.string().min(1).optional(),
-  })
-  .strict();
+    .object({
+        referenceId: z.string().min(1),
+        sourceType: z.string().min(1).optional(),
+    })
+    .strict();
 
 export const enterpriseAssistantCustomEventSchema = z.discriminatedUnion("name", [
-  z.object({
-    type: z.literal(EventType.CUSTOM),
-    name: z.literal(EVIDENCE_ADDED_EVENT_NAME),
-    value: enterpriseEvidenceAddedValueSchema,
-  }),
-  z.object({
-    type: z.literal(EventType.CUSTOM),
-    name: z.literal(VIEW_CREATED_EVENT_NAME),
-    value: assistantViewSchema,
-  }),
+    z.object({
+        type: z.literal(EventType.CUSTOM),
+        name: z.literal(EVIDENCE_ADDED_EVENT_NAME),
+        value: enterpriseEvidenceAddedValueSchema,
+    }),
+    z.object({
+        type: z.literal(EventType.CUSTOM),
+        name: z.literal(VIEW_CREATED_EVENT_NAME),
+        value: assistantViewSchema,
+    }),
 ]);
 
 export type AgUiEvent = Event;
@@ -59,27 +59,28 @@ export type AgUiRunAgentInput = RunAgentInput;
  * exactOptionalPropertyTypes 不兼容；该边界先完成官方 Schema 校验，再收窄为官方 Event 类型。
  */
 export const agUiEventSchema: { parse(value: unknown): AgUiEvent } = {
-  parse(value) {
-    return EventSchema.parse(value) as unknown as AgUiEvent;
-  },
+    /** 解析当前状态。 */
+    parse(value) {
+        return EventSchema.parse(value) as unknown as AgUiEvent;
+    },
 };
 
 /** 使用官方 AG-UI Schema 校验标准 Agent 运行输入。 */
 export function parseAgUiRunAgentInput(value: unknown): AgUiRunAgentInput {
-  return RunAgentInputSchema.parse(value) as unknown as AgUiRunAgentInput;
+    return RunAgentInputSchema.parse(value) as unknown as AgUiRunAgentInput;
 }
 
 /** 投影纯函数的状态：跨 message.delta 合并 TEXT_MESSAGE_* 生命周期。 */
 export interface AgUiProjectionState {
-  readonly textMessageOpen: boolean;
-  readonly textMessageId?: string;
+    readonly textMessageOpen: boolean;
+    readonly textMessageId?: string;
 }
 
 export const initialAgUiProjectionState: AgUiProjectionState = {
-  textMessageOpen: false,
+    textMessageOpen: false,
 };
 
 export interface AgUiProjectionResult {
-  readonly events: readonly AgUiEvent[];
-  readonly state: AgUiProjectionState;
+    readonly events: readonly AgUiEvent[];
+    readonly state: AgUiProjectionState;
 }

@@ -1,3 +1,5 @@
+/** createapplication模块，负责 src/composition 下的实现。 */
+
 import { PersonalMcpConnections } from "../modules/mcp/personal-connections.js";
 import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
 import { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
@@ -5,9 +7,9 @@ import { createHash } from "node:crypto";
 import { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import { McpCredentialCipher } from "../modules/mcp/accounts/crypto.js";
 import {
-  PlatformAccountService,
-  withPlatformAccounts,
-  isPlatformAccount,
+    PlatformAccountService,
+    withPlatformAccounts,
+    isPlatformAccount,
 } from "../modules/identity/accounts/service.js";
 import type { PlatformAccountsConfig } from "../modules/identity/accounts/config.js";
 import { SecurityService } from "../modules/security/service.js";
@@ -21,8 +23,8 @@ import { TraceOperationsRepository } from "../modules/traces/operations/reposito
 import { TraceOperationsService } from "../modules/traces/operations/service.js";
 import { TraceArchiveStore } from "../modules/traces/archive/archive-store.js";
 import {
-  readOperationsConfig,
-  type TraceOperationsConfig,
+    readOperationsConfig,
+    type TraceOperationsConfig,
 } from "../modules/traces/operations/config.js";
 import type { TraceKeyring } from "../modules/traces/security/payload.js";
 import { TraceRepository } from "../modules/traces/persistence/repository.js";
@@ -33,15 +35,15 @@ import { AttachmentService } from "../modules/attachments/service.js";
 import { AttachmentRepository } from "../modules/attachments/repository.js";
 import type { AttachmentConfiguration } from "../modules/attachments/config.js";
 import {
-  MemoryUsageRepository,
-  PostgresUsageRepository,
+    MemoryUsageRepository,
+    PostgresUsageRepository,
 } from "../modules/usage/usage-repository.js";
 import { ChatOpenAI } from "@langchain/openai";
 import { ModelService } from "../modules/model/model-service.js";
 import { ScopedModelService } from "../modules/model/scoped-model-service.js";
 import {
-  MemoryModelRepository,
-  PostgresModelRepository,
+    MemoryModelRepository,
+    PostgresModelRepository,
 } from "../modules/model/model-repository.js";
 import type { AgentRuntimePolicyInput } from "@assistant/agent-runtime";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
@@ -53,8 +55,8 @@ import { createApiHandler } from "../http/api.js";
 import { ContextService, MockContextAuthorizer } from "../modules/context/context-service.js";
 import { EmbedTicketService } from "../modules/embed/embed-ticket.js";
 import {
-  UnauthenticatedIdentityProvider,
-  type EmbedIdentityProvider,
+    UnauthenticatedIdentityProvider,
+    type EmbedIdentityProvider,
 } from "../modules/identity/identity.js";
 import { AgentRunner, type StreamingAgent } from "../modules/session/execution/runner.js";
 import { AgentService } from "../modules/session/service.js";
@@ -68,513 +70,563 @@ import { DynamicMcpRuntime } from "./dynamic-mcp-runtime.js";
 import type { HttpMcpConfiguration, connectApprovedHttpMcps } from "./http-mcp-bootstrap.js";
 import { McpConnectionService } from "../modules/mcp/connection-service.js";
 import {
-  MemoryMcpConnectionRepository,
-  PostgresMcpConnectionRepository,
+    MemoryMcpConnectionRepository,
+    PostgresMcpConnectionRepository,
 } from "../modules/mcp/connection-repository.js";
 
+/** 创建AgentApplication。 */
 export async function createAgentApplication(options: {
-  traceEncryptionKey?: string | TraceKeyring;
-  traceOperations?: TraceOperationsConfig;
-  traceRetentionDays?: number;
-  attachments?: AttachmentConfiguration;
-  model?: BaseLanguageModel;
-  managedModels?: { environment: NodeJS.ProcessEnv };
-  tools?: readonly StructuredToolInterface[];
-  workspaceRoot?: string;
-  skills?: string[];
-  permissions?: readonly FilesystemPermission[];
-  mcpServers?: readonly Record<string, unknown>[];
-  mcpTools?: readonly Record<string, unknown>[];
-  platformExtensions?: readonly Record<string, unknown>[];
-  modelConfig?: {
-    readonly id: string;
-    readonly provider: string;
-    readonly model: string;
-    readonly version: string;
-  };
-  runtimePolicy?: AgentRuntimePolicyInput;
-  databaseUrl?: string;
-  identity?: EmbedIdentityProvider;
-  platformAccounts?: PlatformAccountsConfig;
-  resolveMcpEvidence?: ConfiguredMcpRuntime["resolveEvidence"];
-  managedMcp?: {
-    environment: NodeJS.ProcessEnv;
-    seed: () => HttpMcpConfiguration | undefined;
-    credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
-  };
-  dynamicMcp?: ConfiguredMcpRuntime & {
-    snapshot(serverIds?: readonly string[]): Promise<{
-      tools: readonly StructuredToolInterface[];
-      version: string;
-      loadSkills?: (
-        principal: VerifiedPrincipal,
-        runId?: string,
-      ) => Promise<readonly VerifiedMcpSkill[]>;
-    }>;
-  };
+    traceEncryptionKey?: string | TraceKeyring;
+    traceOperations?: TraceOperationsConfig;
+    traceRetentionDays?: number;
+    attachments?: AttachmentConfiguration;
+    model?: BaseLanguageModel;
+    managedModels?: { environment: NodeJS.ProcessEnv };
+    tools?: readonly StructuredToolInterface[];
+    workspaceRoot?: string;
+    skills?: string[];
+    permissions?: readonly FilesystemPermission[];
+    mcpServers?: readonly Record<string, unknown>[];
+    mcpTools?: readonly Record<string, unknown>[];
+    platformExtensions?: readonly Record<string, unknown>[];
+    modelConfig?: {
+        readonly id: string;
+        readonly provider: string;
+        readonly model: string;
+        readonly version: string;
+    };
+    runtimePolicy?: AgentRuntimePolicyInput;
+    databaseUrl?: string;
+    identity?: EmbedIdentityProvider;
+    platformAccounts?: PlatformAccountsConfig;
+    resolveMcpEvidence?: ConfiguredMcpRuntime["resolveEvidence"];
+    managedMcp?: {
+        environment: NodeJS.ProcessEnv;
+        seed: () => HttpMcpConfiguration | undefined;
+        credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
+    };
+    dynamicMcp?: ConfiguredMcpRuntime & {
+        snapshot(serverIds?: readonly string[]): Promise<{
+            tools: readonly StructuredToolInterface[];
+            version: string;
+            loadSkills?: (
+                principal: VerifiedPrincipal,
+                runId?: string,
+            ) => Promise<readonly VerifiedMcpSkill[]>;
+        }>;
+    };
 }) {
-  const modelConfig = options.modelConfig ?? {
-    id: "default",
-    provider: "test",
-    model: "configured-model",
-    version: "1",
-  };
-  const storage =
-    options.databaseUrl === undefined
-      ? undefined
-      : await createPostgresStorage(
-          options.databaseUrl,
-          `${modelConfig.id}@${modelConfig.version}`,
-        );
-  const store: AgentStore =
-    storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
-  const checkpointer = storage?.checkpointer ?? new MemorySaver();
-  let managedRuntime: DynamicMcpRuntime | undefined;
-  let mcpAccounts: McpAccountBindings | undefined;
-  let personalMcp: PersonalMcpConnections | undefined;
-  let traceOperations: TraceOperationsService | undefined;
-  const attachments = options.attachments
-    ? new AttachmentService(
-        options.attachments,
-        new AttachmentRepository(storage?.store.pool),
-        store,
-      )
-    : undefined;
-  try {
-    await attachments?.initialize();
-    const traceRepository = new TraceRepository(storage?.store.pool);
-    await traceRepository.initialize();
-    const traceCodec = new TracePayloadCodec(options.traceEncryptionKey);
-    const traces = new TraceService(traceRepository, traceCodec, store, options.traceRetentionDays);
-    const operationsConfig = options.traceOperations ?? readOperationsConfig({});
-    const operationsRepository = new TraceOperationsRepository(
-      traceRepository,
-      storage?.store.pool,
-    );
-    await operationsRepository.initialize();
-    const archiveStore = new TraceArchiveStore(operationsConfig.archiveRoot);
-    await archiveStore.initialize();
-    const operations = new TraceOperationsService(
-      operationsRepository,
-      traceRepository,
-      traces,
-      archiveStore,
-      traceCodec,
-      operationsConfig,
-      store,
-    );
-    traceOperations = operations;
-    traceRepository.failureObserver = (tenant) => operations.persistenceFailure(tenant);
-    const usage = new UsageService(
-      storage ? new PostgresUsageRepository(storage.store.pool) : new MemoryUsageRepository(),
-    );
-    await usage.initialize();
-    const security = new SecurityService(new SecurityRepository(storage?.store.pool));
-    await security.initialize();
-    const runPolicies = new Map<string, AgentRuntimePolicy>();
-    const policyFor = (id: string) =>
-      runPolicies.get(id) ?? resolveAgentRuntimePolicy(options.runtimePolicy);
-    const budgetFor = (principal: VerifiedPrincipal, maxCalls: number): UsageBudgetGuard => {
-      let calls = 0;
-      const started = new Set<string>();
-      return {
-        before: async (id, payload, extra) => {
-          if (started.has(id)) return;
-          if (++calls > maxCalls)
-            throw new ServiceError("MODEL_CALL_LIMITED", "本轮模型调用已达安全上限。", 429);
-          const invocation = extra?.["invocation_params"] as Record<string, unknown> | undefined;
-          const output = invocation?.["max_completion_tokens"] ?? invocation?.["max_tokens"];
-          if (typeof output !== "number")
-            throw new ServiceError(
-              "MODEL_OUTPUT_LIMITED",
-              "模型未提供明确输出上限，已阻止调用。",
-              409,
-            );
-          await security.reserve(
-            id,
-            principal,
-            Buffer.byteLength(JSON.stringify({ payload, invocation })),
-            output,
-          );
-          started.add(id);
-        },
-        after: (id, total) => security.settle(id, total),
-      };
+    const modelConfig = options.modelConfig ?? {
+        id: "default",
+        provider: "test",
+        model: "configured-model",
+        version: "1",
     };
-    const models = options.managedModels
-      ? new ScopedModelService(
-          new ModelService(
-            storage ? new PostgresModelRepository(storage.store.pool) : new MemoryModelRepository(),
-            options.managedModels.environment,
-          ),
-          options.managedModels.environment,
-          storage?.store.pool,
-        )
-      : undefined;
-    await models?.initialize();
-    if (models) {
-      models.outputTokenLimit = () => security.currentPolicy.maxOutputTokens;
-      models.acquireTest = async (principal) => (await security.acquire(principal)).release;
-      models.isInUse = (id) => store.hasUnfinishedModelRuns(id);
-      models.usageForTest = (model, principal) =>
-        usage.collector(
-          {
-            tenantId: principal.tenantId,
-            userId: principal.id,
-            userName: principal.displayName,
-            source: "connection-test",
-            modelId: model.id,
-            modelVersion: model.id + "@" + model.version,
-            modelName: model.name,
-            provider: model.provider,
-            model: model.model,
-          },
-          model.id.startsWith("u:") ? undefined : budgetFor(principal, 1),
-        );
-    }
-    if (!models && !options.model)
-      throw new Error("A model or managed model registry is required.");
-    // Bootstrap only: actual managed runs must resolve an enabled persisted model before execution.
-    const bootstrapModel =
-      options.model ??
-      new ChatOpenAI({ apiKey: "configuration-required", model: "configuration-required" });
-    let mcpManagement: McpConnectionService | undefined;
-    if (options.managedMcp) {
-      mcpManagement = new McpConnectionService(
-        storage
-          ? new PostgresMcpConnectionRepository(storage.store.pool)
-          : new MemoryMcpConnectionRepository(),
-        options.managedMcp.environment,
-        options.managedMcp.seed,
-      );
-      await mcpManagement.initialize();
-      const management = mcpManagement;
-      managedRuntime = new DynamicMcpRuntime(
-        () => management.runtimeConfiguration(),
-        options.platformAccounts
-          ? async (context) => {
-              if (context.authorizationRef?.startsWith("platform-account:")) {
-                if (!mcpAccounts)
-                  throw new ServiceError("MCP_AUTH_REQUIRED", "尚未绑定业务账号。", 403);
-                return mcpAccounts.credentialFor(context);
-              }
-              if (!options.managedMcp?.credentialFor)
-                throw new ServiceError("MCP_AUTH_REQUIRED", "业务身份不可用。", 403);
-              return mcpAccounts
-                ? mcpAccounts.legacyCredentialFor(context.serverId, () =>
-                    options.managedMcp!.credentialFor!(context),
-                  )
-                : options.managedMcp.credentialFor(context);
-            }
-          : options.managedMcp.credentialFor,
-      );
-      management.statusProvider = () => managedRuntime!.serverStatuses;
-    }
-    const dynamicMcp = managedRuntime ?? options.dynamicMcp;
-    const boot = createAgentPlatformRuntime({
-      model: bootstrapModel,
-      checkpointer,
-      ...(options.tools === undefined ? {} : { tools: options.tools }),
-      ...(options.workspaceRoot === undefined ? {} : { workspaceRoot: options.workspaceRoot }),
-      ...(options.skills === undefined ? {} : { skills: options.skills }),
-      ...(options.permissions === undefined ? {} : { permissions: options.permissions }),
-      ...(options.runtimePolicy === undefined ? {} : { runtimePolicy: options.runtimePolicy }),
-    });
-    const runner = new AgentRunner(
-      boot.agent as unknown as StreamingAgent,
-      store,
-      boot.runtimePolicy,
-      async (run, principal) => {
-        const model = models?.modelForVersion(run.modelConfigVersion, principal) ?? bootstrapModel;
-        const grants =
-          isPlatformAccount(principal) && mcpAccounts
-            ? await mcpAccounts.forRun(principal, run.id)
-            : undefined;
-        const snapshot: {
-          tools: readonly StructuredToolInterface[];
-          version: string;
-          loadSkills?: (
-            principal: VerifiedPrincipal,
-            runId?: string,
-          ) => Promise<readonly VerifiedMcpSkill[]>;
-        } =
-          isPlatformAccount(principal) && !grants
-            ? { tools: [], version: "platform-account:no-business-grants" }
-            : dynamicMcp
-              ? await dynamicMcp.snapshot(grants?.serverIds)
-              : { tools: [], version: "none" };
-        if (grants) snapshot.version += ":" + grants.version;
-        if (isPlatformAccount(principal) && personalMcp) {
-          const personalSnapshot = await personalMcp.snapshot(principal);
-          snapshot.tools = [...snapshot.tools, ...personalSnapshot.tools];
-          snapshot.version += ":" + personalSnapshot.version;
-        }
-        if (run.resumedFromRunId) {
-          const previous = await store.requireRun(run.resumedFromRunId, principal);
-          if (previous.mcpConfigVersion !== snapshot.version)
-            throw new ServiceError(
-              "MCP_CONFIGURATION_CHANGED",
-              "MCP 配置或可用工具已变化，请重新发起操作并确认。",
-              409,
-            );
-        }
-        await store.setRunMcpConfigVersion(run.id, snapshot.version);
-        const tools = [...(options.tools ?? []), ...snapshot.tools];
-        if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
-          throw new Error("Configured Tool names conflict.");
-        const mcpSkills = (await snapshot.loadSkills?.(principal, run.id)) ?? [];
-        const skillSnapshot = mcpSkills.length
-          ? await createRunSkillSnapshot({
-              mcpSkills,
-              ...(options.workspaceRoot ? { workspaceRoot: options.workspaceRoot } : {}),
-              ...(options.skills ? { skills: options.skills } : {}),
-            })
-          : undefined;
-        try {
-          const agent = createAgentPlatformRuntime({
-            ...options,
-            model,
-            tools,
-            checkpointer,
-            runtimePolicy: policyFor(run.id),
-            ...(skillSnapshot
-              ? {
-                  workspaceRoot: skillSnapshot.workspaceRoot,
-                  skills: skillSnapshot.skills,
-                  permissions: runSkillPermissions,
-                }
-              : {}),
-          }).agent as unknown as StreamingAgent;
-          return {
-            stream: (input, config) => agent.stream(input, config),
-            ...(agent.getState ? { getState: (config: unknown) => agent.getState!(config) } : {}),
-            dispose: async () => {
-              await skillSnapshot?.close();
-            },
-          };
-        } catch (error) {
-          await skillSnapshot?.close();
-          throw error;
-        }
-      },
-      (run, principal) => {
-        const model = models?.describeVersion(run.modelConfigVersion, principal);
-        return usage.collector(
-          {
-            tenantId: principal.tenantId,
-            userId: principal.id,
-            userName: principal.displayName,
-            sessionId: run.sessionId,
-            runId: run.id,
-            source: "conversation",
-            modelId: model?.id ?? modelConfig.id,
-            modelVersion: run.modelConfigVersion,
-            modelName: model?.name ?? modelConfig.model,
-            provider: model?.provider ?? modelConfig.provider,
-            model: model?.model ?? modelConfig.model,
-          },
-          model?.scope === "personal"
+    const storage =
+        options.databaseUrl === undefined
             ? undefined
-            : budgetFor(principal, policyFor(run.id).limits.maxModelCallsPerRun),
+            : await createPostgresStorage(
+                  options.databaseUrl,
+                  `${modelConfig.id}@${modelConfig.version}`,
+              );
+    const store: AgentStore =
+        storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
+    const checkpointer = storage?.checkpointer ?? new MemorySaver();
+    let managedRuntime: DynamicMcpRuntime | undefined;
+    let mcpAccounts: McpAccountBindings | undefined;
+    let personalMcp: PersonalMcpConnections | undefined;
+    let traceOperations: TraceOperationsService | undefined;
+    const attachments = options.attachments
+        ? new AttachmentService(
+              options.attachments,
+              new AttachmentRepository(storage?.store.pool),
+              store,
+          )
+        : undefined;
+    try {
+        await attachments?.initialize();
+        const traceRepository = new TraceRepository(storage?.store.pool);
+        await traceRepository.initialize();
+        const traceCodec = new TracePayloadCodec(options.traceEncryptionKey);
+        const traces = new TraceService(
+            traceRepository,
+            traceCodec,
+            store,
+            options.traceRetentionDays,
         );
-      },
-    );
-    runner.policyForRun = (run) => policyFor(run.id);
-    runner.traceForRun = async (run) => {
-      try {
-        return await traces.begin(run);
-      } catch (error) {
-        await operations.persistenceFailure(run.tenantId);
-        throw error;
-      }
-    };
-    runner.attachmentContextProvider = attachments
-      ? (run, principal) => attachments.context(run.sessionId, run.attachments ?? [], principal)
-      : undefined;
-    const service = new AgentService(
-      store,
-      new ContextService(new MockContextAuthorizer()),
-      runner,
-      {
-        models: [{ ...modelConfig, enabled: true }],
-        get mcpServers() {
-          return dynamicMcp?.serverStatuses ?? options.mcpServers ?? [];
-        },
-        get mcpTools() {
-          return dynamicMcp?.toolStatuses ?? options.mcpTools ?? [];
-        },
-        platformExtensions: options.platformExtensions ?? [],
-      },
-      async (query, principal) => {
-        if (personalMcp?.ownsServer(query.serverId, principal))
-          return personalMcp.resolveEvidence(query, principal);
-        const resolve = managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence;
-        if (!resolve)
-          throw new ServiceError("EVIDENCE_UNAVAILABLE", "MCP evidence source unavailable.", 403);
-        return resolve(query, principal);
-      },
-      models,
-      attachments,
-    );
-    service.admission = async (principal, modelVersion) => {
-      // Resolve scope through the owner-checked registry, never a client-provided flag.
-      if (modelVersion && models?.describeVersion(modelVersion, principal).scope === "personal")
-        return { started: () => undefined, release: () => undefined };
-      const lease = await security.acquire(principal);
-      let runId: string | undefined;
-      return {
-        started: (id) => {
-          runId = id;
-          const base = resolveAgentRuntimePolicy(options.runtimePolicy);
-          runPolicies.set(
-            id,
-            resolveAgentRuntimePolicy({
-              ...base,
-              limits: {
-                ...base.limits,
-                maxModelCallsPerRun: Math.min(
-                  base.limits.maxModelCallsPerRun,
-                  lease.policy.maxModelCallsPerRun,
+        const operationsConfig = options.traceOperations ?? readOperationsConfig({});
+        const operationsRepository = new TraceOperationsRepository(
+            traceRepository,
+            storage?.store.pool,
+        );
+        await operationsRepository.initialize();
+        const archiveStore = new TraceArchiveStore(operationsConfig.archiveRoot);
+        await archiveStore.initialize();
+        const operations = new TraceOperationsService(
+            operationsRepository,
+            traceRepository,
+            traces,
+            archiveStore,
+            traceCodec,
+            operationsConfig,
+            store,
+        );
+        traceOperations = operations;
+        traceRepository.failureObserver = (tenant) => operations.persistenceFailure(tenant);
+        const usage = new UsageService(
+            storage ? new PostgresUsageRepository(storage.store.pool) : new MemoryUsageRepository(),
+        );
+        await usage.initialize();
+        const security = new SecurityService(new SecurityRepository(storage?.store.pool));
+        await security.initialize();
+        const runPolicies = new Map<string, AgentRuntimePolicy>();
+
+        /** 提供策略For。 */
+        const policyFor = (id: string) =>
+            runPolicies.get(id) ?? resolveAgentRuntimePolicy(options.runtimePolicy);
+
+        /** 提供预算For。 */
+        const budgetFor = (principal: VerifiedPrincipal, maxCalls: number): UsageBudgetGuard => {
+            let calls = 0;
+            const started = new Set<string>();
+            return {
+                before: async (id, payload, extra) => {
+                    if (started.has(id)) return;
+                    if (++calls > maxCalls)
+                        throw new ServiceError(
+                            "MODEL_CALL_LIMITED",
+                            "本轮模型调用已达安全上限。",
+                            429,
+                        );
+                    const invocation = extra?.["invocation_params"] as
+                        | Record<string, unknown>
+                        | undefined;
+                    const output =
+                        invocation?.["max_completion_tokens"] ?? invocation?.["max_tokens"];
+                    if (typeof output !== "number")
+                        throw new ServiceError(
+                            "MODEL_OUTPUT_LIMITED",
+                            "模型未提供明确输出上限，已阻止调用。",
+                            409,
+                        );
+                    await security.reserve(
+                        id,
+                        principal,
+                        Buffer.byteLength(JSON.stringify({ payload, invocation })),
+                        output,
+                    );
+                    started.add(id);
+                },
+                after: (id, total) => security.settle(id, total),
+            };
+        };
+        const models = options.managedModels
+            ? new ScopedModelService(
+                  new ModelService(
+                      storage
+                          ? new PostgresModelRepository(storage.store.pool)
+                          : new MemoryModelRepository(),
+                      options.managedModels.environment,
+                  ),
+                  options.managedModels.environment,
+                  storage?.store.pool,
+              )
+            : undefined;
+        await models?.initialize();
+        if (models) {
+            models.outputTokenLimit = () => security.currentPolicy.maxOutputTokens;
+            models.acquireTest = async (principal) => (await security.acquire(principal)).release;
+            models.isInUse = (id) => store.hasUnfinishedModelRuns(id);
+            models.usageForTest = (model, principal) =>
+                usage.collector(
+                    {
+                        tenantId: principal.tenantId,
+                        userId: principal.id,
+                        userName: principal.displayName,
+                        source: "connection-test",
+                        modelId: model.id,
+                        modelVersion: model.id + "@" + model.version,
+                        modelName: model.name,
+                        provider: model.provider,
+                        model: model.model,
+                    },
+                    model.id.startsWith("u:") ? undefined : budgetFor(principal, 1),
+                );
+        }
+        if (!models && !options.model)
+            throw new Error("A model or managed model registry is required.");
+        // Bootstrap only: actual managed runs must resolve an enabled persisted model before execution.
+        const bootstrapModel =
+            options.model ??
+            new ChatOpenAI({ apiKey: "configuration-required", model: "configuration-required" });
+        let mcpManagement: McpConnectionService | undefined;
+        if (options.managedMcp) {
+            mcpManagement = new McpConnectionService(
+                storage
+                    ? new PostgresMcpConnectionRepository(storage.store.pool)
+                    : new MemoryMcpConnectionRepository(),
+                options.managedMcp.environment,
+                options.managedMcp.seed,
+            );
+            await mcpManagement.initialize();
+            const management = mcpManagement;
+            managedRuntime = new DynamicMcpRuntime(
+                () => management.runtimeConfiguration(),
+                options.platformAccounts
+                    ? async (context) => {
+                          if (context.authorizationRef?.startsWith("platform-account:")) {
+                              if (!mcpAccounts)
+                                  throw new ServiceError(
+                                      "MCP_AUTH_REQUIRED",
+                                      "尚未绑定业务账号。",
+                                      403,
+                                  );
+                              return mcpAccounts.credentialFor(context);
+                          }
+                          if (!options.managedMcp?.credentialFor)
+                              throw new ServiceError("MCP_AUTH_REQUIRED", "业务身份不可用。", 403);
+                          return mcpAccounts
+                              ? mcpAccounts.legacyCredentialFor(context.serverId, () =>
+                                    options.managedMcp!.credentialFor!(context),
+                                )
+                              : options.managedMcp.credentialFor(context);
+                      }
+                    : options.managedMcp.credentialFor,
+            );
+            management.statusProvider = () => managedRuntime!.serverStatuses;
+        }
+        const dynamicMcp = managedRuntime ?? options.dynamicMcp;
+        const boot = createAgentPlatformRuntime({
+            model: bootstrapModel,
+            checkpointer,
+            ...(options.tools === undefined ? {} : { tools: options.tools }),
+            ...(options.workspaceRoot === undefined
+                ? {}
+                : { workspaceRoot: options.workspaceRoot }),
+            ...(options.skills === undefined ? {} : { skills: options.skills }),
+            ...(options.permissions === undefined ? {} : { permissions: options.permissions }),
+            ...(options.runtimePolicy === undefined
+                ? {}
+                : { runtimePolicy: options.runtimePolicy }),
+        });
+        const runner = new AgentRunner(
+            boot.agent as unknown as StreamingAgent,
+            store,
+            boot.runtimePolicy,
+            async (run, principal) => {
+                const model =
+                    models?.modelForVersion(run.modelConfigVersion, principal) ?? bootstrapModel;
+                const grants =
+                    isPlatformAccount(principal) && mcpAccounts
+                        ? await mcpAccounts.forRun(principal, run.id)
+                        : undefined;
+                const snapshot: {
+                    tools: readonly StructuredToolInterface[];
+                    version: string;
+                    loadSkills?: (
+                        principal: VerifiedPrincipal,
+                        runId?: string,
+                    ) => Promise<readonly VerifiedMcpSkill[]>;
+                } =
+                    isPlatformAccount(principal) && !grants
+                        ? { tools: [], version: "platform-account:no-business-grants" }
+                        : dynamicMcp
+                          ? await dynamicMcp.snapshot(grants?.serverIds)
+                          : { tools: [], version: "none" };
+                if (grants) snapshot.version += ":" + grants.version;
+                if (isPlatformAccount(principal) && personalMcp) {
+                    const personalSnapshot = await personalMcp.snapshot(principal);
+                    snapshot.tools = [...snapshot.tools, ...personalSnapshot.tools];
+                    snapshot.version += ":" + personalSnapshot.version;
+                }
+                if (run.resumedFromRunId) {
+                    const previous = await store.requireRun(run.resumedFromRunId, principal);
+                    if (previous.mcpConfigVersion !== snapshot.version)
+                        throw new ServiceError(
+                            "MCP_CONFIGURATION_CHANGED",
+                            "MCP 配置或可用工具已变化，请重新发起操作并确认。",
+                            409,
+                        );
+                }
+                await store.setRunMcpConfigVersion(run.id, snapshot.version);
+                const tools = [...(options.tools ?? []), ...snapshot.tools];
+                if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
+                    throw new Error("Configured Tool names conflict.");
+                const mcpSkills = (await snapshot.loadSkills?.(principal, run.id)) ?? [];
+                const skillSnapshot = mcpSkills.length
+                    ? await createRunSkillSnapshot({
+                          mcpSkills,
+                          ...(options.workspaceRoot
+                              ? { workspaceRoot: options.workspaceRoot }
+                              : {}),
+                          ...(options.skills ? { skills: options.skills } : {}),
+                      })
+                    : undefined;
+                try {
+                    const agent = createAgentPlatformRuntime({
+                        ...options,
+                        model,
+                        tools,
+                        checkpointer,
+                        runtimePolicy: policyFor(run.id),
+                        ...(skillSnapshot
+                            ? {
+                                  workspaceRoot: skillSnapshot.workspaceRoot,
+                                  skills: skillSnapshot.skills,
+                                  permissions: runSkillPermissions,
+                              }
+                            : {}),
+                    }).agent as unknown as StreamingAgent;
+                    return {
+                        stream: (input, config) => agent.stream(input, config),
+                        ...(agent.getState
+                            ? { getState: (config: unknown) => agent.getState!(config) }
+                            : {}),
+                        dispose: async () => {
+                            await skillSnapshot?.close();
+                        },
+                    };
+                } catch (error) {
+                    await skillSnapshot?.close();
+                    throw error;
+                }
+            },
+            (run, principal) => {
+                const model = models?.describeVersion(run.modelConfigVersion, principal);
+                return usage.collector(
+                    {
+                        tenantId: principal.tenantId,
+                        userId: principal.id,
+                        userName: principal.displayName,
+                        sessionId: run.sessionId,
+                        runId: run.id,
+                        source: "conversation",
+                        modelId: model?.id ?? modelConfig.id,
+                        modelVersion: run.modelConfigVersion,
+                        modelName: model?.name ?? modelConfig.model,
+                        provider: model?.provider ?? modelConfig.provider,
+                        model: model?.model ?? modelConfig.model,
+                    },
+                    model?.scope === "personal"
+                        ? undefined
+                        : budgetFor(principal, policyFor(run.id).limits.maxModelCallsPerRun),
+                );
+            },
+        );
+        runner.policyForRun = (run) => policyFor(run.id);
+        runner.traceForRun = async (run) => {
+            try {
+                return await traces.begin(run);
+            } catch (error) {
+                await operations.persistenceFailure(run.tenantId);
+                throw error;
+            }
+        };
+        runner.attachmentContextProvider = attachments
+            ? (run, principal) =>
+                  attachments.context(run.sessionId, run.attachments ?? [], principal)
+            : undefined;
+        const service = new AgentService(
+            store,
+            new ContextService(new MockContextAuthorizer()),
+            runner,
+            {
+                models: [{ ...modelConfig, enabled: true }],
+
+                /** 提供MCPServers。 */
+                get mcpServers() {
+                    return dynamicMcp?.serverStatuses ?? options.mcpServers ?? [];
+                },
+
+                /** 提供MCP工具。 */
+                get mcpTools() {
+                    return dynamicMcp?.toolStatuses ?? options.mcpTools ?? [];
+                },
+                platformExtensions: options.platformExtensions ?? [],
+            },
+            async (query, principal) => {
+                if (personalMcp?.ownsServer(query.serverId, principal))
+                    return personalMcp.resolveEvidence(query, principal);
+                const resolve = managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence;
+                if (!resolve)
+                    throw new ServiceError(
+                        "EVIDENCE_UNAVAILABLE",
+                        "MCP evidence source unavailable.",
+                        403,
+                    );
+                return resolve(query, principal);
+            },
+            models,
+            attachments,
+        );
+        service.admission = async (principal, modelVersion) => {
+            // Resolve scope through the owner-checked registry, never a client-provided flag.
+            if (
+                modelVersion &&
+                models?.describeVersion(modelVersion, principal).scope === "personal"
+            )
+                return { started: () => undefined, release: () => undefined };
+            const lease = await security.acquire(principal);
+            let runId: string | undefined;
+            return {
+                started: (id) => {
+                    runId = id;
+                    const base = resolveAgentRuntimePolicy(options.runtimePolicy);
+                    runPolicies.set(
+                        id,
+                        resolveAgentRuntimePolicy({
+                            ...base,
+                            limits: {
+                                ...base.limits,
+                                maxModelCallsPerRun: Math.min(
+                                    base.limits.maxModelCallsPerRun,
+                                    lease.policy.maxModelCallsPerRun,
+                                ),
+                                maxToolCallsPerRun: Math.min(
+                                    base.limits.maxToolCallsPerRun,
+                                    lease.policy.maxToolCallsPerRun,
+                                ),
+                                runTimeoutMs: Math.min(
+                                    base.limits.runTimeoutMs,
+                                    lease.policy.runTimeoutMs,
+                                ),
+                            },
+                        }),
+                    );
+                },
+                release: () => {
+                    if (runId) runPolicies.delete(runId);
+                    lease.release();
+                },
+            };
+        };
+        const legacyIdentity: EmbedIdentityProvider =
+            options.identity ?? new UnauthenticatedIdentityProvider();
+        let accounts: PlatformAccountService | undefined;
+        if (options.platformAccounts) {
+            if (!storage) throw new Error("Platform accounts require PostgreSQL persistence.");
+            accounts = new PlatformAccountService(storage.store.pool, options.platformAccounts);
+            await accounts.setup();
+        }
+        if (accounts && options.platformAccounts && mcpManagement && storage) {
+            const management = mcpManagement;
+            mcpAccounts = new McpAccountBindings(
+                storage.store.pool,
+                new McpCredentialCipher(
+                    options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
+                        options.managedMcp?.environment["MODEL_ENCRYPTION_KEY"] ??
+                        "",
                 ),
-                maxToolCallsPerRun: Math.min(
-                  base.limits.maxToolCallsPerRun,
-                  lease.policy.maxToolCallsPerRun,
-                ),
-                runTimeoutMs: Math.min(base.limits.runTimeoutMs, lease.policy.runTimeoutMs),
-              },
-            }),
-          );
-        },
-        release: () => {
-          if (runId) runPolicies.delete(runId);
-          lease.release();
-        },
-      };
-    };
-    const legacyIdentity: EmbedIdentityProvider =
-      options.identity ?? new UnauthenticatedIdentityProvider();
-    let accounts: PlatformAccountService | undefined;
-    if (options.platformAccounts) {
-      if (!storage) throw new Error("Platform accounts require PostgreSQL persistence.");
-      accounts = new PlatformAccountService(storage.store.pool, options.platformAccounts);
-      await accounts.setup();
-    }
-    if (accounts && options.platformAccounts && mcpManagement && storage) {
-      const management = mcpManagement;
-      mcpAccounts = new McpAccountBindings(
-        storage.store.pool,
-        new McpCredentialCipher(
-          options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
-            options.managedMcp?.environment["MODEL_ENCRYPTION_KEY"] ??
-            "",
-        ),
-        () => management.accountTargets(),
-        options.platformAccounts,
-        undefined,
-        legacyIdentity instanceof HttpProfileIdentityProvider ? legacyIdentity.config : undefined,
-      );
-      await mcpAccounts.setup();
-      const bindings = mcpAccounts;
-      accounts.revokeMcpBindings = (client, userId) => bindings.revokeForAccount(client, userId);
-      mcpManagement.auditIdentityFor = (principal, serverId) =>
-        bindings.auditIdentityFor(principal, serverId);
-    }
-    if (accounts && options.managedMcp) {
-      personalMcp = new PersonalMcpConnections(
-        {
-          ...options.managedMcp.environment,
-          MODEL_ENCRYPTION_KEY:
-            options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
-            options.managedMcp.environment["MODEL_ENCRYPTION_KEY"] ??
-            "",
-        },
-        storage?.store.pool,
-      );
-      await personalMcp.initialize();
-    }
-    const identity = accounts ? withPlatformAccounts(legacyIdentity, accounts) : legacyIdentity;
-    let hostHandoff: HostHandoffService | undefined;
-    if (accounts && storage && legacyIdentity instanceof HttpProfileIdentityProvider) {
-      const profile = legacyIdentity.config;
-      const issuer = createHash("sha256")
-        .update(
-          JSON.stringify([
-            profile.endpoint,
-            profile.allowedOrigin,
-            profile.tenantId,
-            profile.idPath,
-          ]),
-        )
-        .digest("hex");
-      hostHandoff = new HostHandoffService(
-        storage.store.pool,
-        accounts,
-        legacyIdentity,
-        issuer,
-        new URL(profile.endpoint).host,
-      );
-      if (mcpAccounts) {
-        const bindings = mcpAccounts;
-        const hostIdentity = legacyIdentity;
-        hostHandoff.prepareMcpGrants = (principal) =>
-          bindings.prepareHostGrants(principal, () =>
-            hostIdentity.credentialFor({
-              principalId: principal.id,
-              tenantId: principal.tenantId,
-              authorizationRef: principal.authorizationRef,
-            }),
-          );
-        hostHandoff.revokeHostMcpGrants = (client, accountId) =>
-          bindings.revokeHostGrants(client, accountId);
-      }
-      await hostHandoff.setup();
-    }
-    const embedTickets = new EmbedTicketService(identity);
-    const handler = createApiHandler({
-      identity,
-      ...(accounts ? { accounts } : {}),
-      ...(hostHandoff ? { hostHandoff } : {}),
-      ...(mcpAccounts ? { mcpAccounts } : {}),
-      ...(personalMcp ? { personalMcp } : {}),
-      service,
-      embedTickets,
-      usage,
-      traces,
-      traceOperations: operations,
-      security,
-      ...(mcpManagement ? { mcpManagement } : {}),
-    });
-    operations.start();
-    return Promise.resolve({
-      ...boot,
-      checkpointer,
-      dispose: async () => {
-        await runner.close();
-        await operations.close();
+                () => management.accountTargets(),
+                options.platformAccounts,
+                undefined,
+                legacyIdentity instanceof HttpProfileIdentityProvider
+                    ? legacyIdentity.config
+                    : undefined,
+            );
+            await mcpAccounts.setup();
+            const bindings = mcpAccounts;
+            accounts.revokeMcpBindings = (client, userId) =>
+                bindings.revokeForAccount(client, userId);
+            mcpManagement.auditIdentityFor = (principal, serverId) =>
+                bindings.auditIdentityFor(principal, serverId);
+        }
+        if (accounts && options.managedMcp) {
+            personalMcp = new PersonalMcpConnections(
+                {
+                    ...options.managedMcp.environment,
+                    MODEL_ENCRYPTION_KEY:
+                        options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
+                        options.managedMcp.environment["MODEL_ENCRYPTION_KEY"] ??
+                        "",
+                },
+                storage?.store.pool,
+            );
+            await personalMcp.initialize();
+        }
+        const identity = accounts ? withPlatformAccounts(legacyIdentity, accounts) : legacyIdentity;
+        let hostHandoff: HostHandoffService | undefined;
+        if (accounts && storage && legacyIdentity instanceof HttpProfileIdentityProvider) {
+            const profile = legacyIdentity.config;
+            const issuer = createHash("sha256")
+                .update(
+                    JSON.stringify([
+                        profile.endpoint,
+                        profile.allowedOrigin,
+                        profile.tenantId,
+                        profile.idPath,
+                    ]),
+                )
+                .digest("hex");
+            hostHandoff = new HostHandoffService(
+                storage.store.pool,
+                accounts,
+                legacyIdentity,
+                issuer,
+                new URL(profile.endpoint).host,
+            );
+            if (mcpAccounts) {
+                const bindings = mcpAccounts;
+                const hostIdentity = legacyIdentity;
+                hostHandoff.prepareMcpGrants = (principal) =>
+                    bindings.prepareHostGrants(principal, () =>
+                        hostIdentity.credentialFor({
+                            principalId: principal.id,
+                            tenantId: principal.tenantId,
+                            authorizationRef: principal.authorizationRef,
+                        }),
+                    );
+                hostHandoff.revokeHostMcpGrants = (client, accountId) =>
+                    bindings.revokeHostGrants(client, accountId);
+            }
+            await hostHandoff.setup();
+        }
+        const embedTickets = new EmbedTicketService(identity);
+        const handler = createApiHandler({
+            identity,
+            ...(accounts ? { accounts } : {}),
+            ...(hostHandoff ? { hostHandoff } : {}),
+            ...(mcpAccounts ? { mcpAccounts } : {}),
+            ...(personalMcp ? { personalMcp } : {}),
+            service,
+            embedTickets,
+            usage,
+            traces,
+            traceOperations: operations,
+            security,
+            ...(mcpManagement ? { mcpManagement } : {}),
+        });
+        operations.start();
+        return Promise.resolve({
+            ...boot,
+            checkpointer,
+            dispose: async () => {
+                await runner.close();
+                await operations.close();
+                await attachments?.close();
+                await personalMcp?.close();
+                await managedRuntime?.close();
+                await storage?.close();
+            },
+            embedTickets,
+            handler,
+            identity,
+            runner,
+            traces,
+            traceOperations: operations,
+            mcpManagement,
+            security,
+            usage,
+            models,
+            service,
+            store,
+        });
+    } catch (error) {
+        await traceOperations?.close();
         await attachments?.close();
         await personalMcp?.close();
         await managedRuntime?.close();
         await storage?.close();
-      },
-      embedTickets,
-      handler,
-      identity,
-      runner,
-      traces,
-      traceOperations: operations,
-      mcpManagement,
-      security,
-      usage,
-      models,
-      service,
-      store,
-    });
-  } catch (error) {
-    await traceOperations?.close();
-    await attachments?.close();
-    await personalMcp?.close();
-    await managedRuntime?.close();
-    await storage?.close();
-    throw error;
-  }
+        throw error;
+    }
 }

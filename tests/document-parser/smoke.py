@@ -3,6 +3,7 @@
 Mount this test directory at /tests and optionally a Chinese font at /fixtures/font.ttc.
 Runs its own HTTP server without publishing any host port. Synthetic fixtures only.
 """
+
 from contextlib import closing
 import io
 import json
@@ -23,6 +24,7 @@ import pypdfium2 as pdfium
 ROOT = Path(os.environ.get("PARSER_SOURCE", "/app"))
 
 
+# Text pdf.
 def text_pdf():
     stream = "BT /F1 18 Tf 20 100 Td (Document text page) Tj ET"
     objects = [
@@ -44,9 +46,12 @@ def text_pdf():
     return result.encode("ascii")
 
 
+# Image bytes.
 def image_bytes(text, font=None):
     image = Image.new("RGB", (1200, 240), "white")
-    ImageDraw.Draw(image).text((35, 70), text, fill="black", font=font or ImageFont.load_default(size=52))
+    ImageDraw.Draw(image).text(
+        (35, 70), text, fill="black", font=font or ImageFont.load_default(size=52)
+    )
     stream = io.BytesIO()
     image.save(stream, format="PNG")
     image.close()
@@ -54,13 +59,15 @@ def image_bytes(text, font=None):
 
 
 class RealOCRTests(unittest.TestCase):
+    # SetUpClass.
     @classmethod
     def setUpClass(cls):
         cls.token = secrets.token_hex(32)
         cls.server = subprocess.Popen(
             [sys.executable, str(ROOT / "server.py")],
             env={**os.environ, "DOCUMENT_PARSER_TOKEN": cls.token},
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
         )
         for _ in range(100):
             if cls.server.poll() is not None:
@@ -75,17 +82,22 @@ class RealOCRTests(unittest.TestCase):
         cls.server.wait(timeout=5)
         raise RuntimeError("Parser health timeout")
 
+    # TearDownClass.
     @classmethod
     def tearDownClass(cls):
         cls.server.terminate()
         cls.server.wait(timeout=5)
         cls.server.stderr.close()
 
+    # Parse.
     def parse(self, data, extension="png", pages=100, characters=100000):
         request = Request(
             f"http://127.0.0.1:8090/parse?extension={extension}&maxPages={pages}&maxCharacters={characters}",
             data=data,
-            headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/octet-stream"},
+            headers={
+                "Authorization": "Bearer " + self.token,
+                "Content-Type": "application/octet-stream",
+            },
         )
         try:
             response = urlopen(request, timeout=110)
@@ -94,6 +106,7 @@ class RealOCRTests(unittest.TestCase):
         with response:
             return response.status, json.load(response)
 
+    # Verify real english image.
     def test_real_english_image(self):
         status, result = self.parse(image_bytes("DOCUMENT OCR TEST 12345"))
         self.assertEqual(status, 200, result)
@@ -103,6 +116,7 @@ class RealOCRTests(unittest.TestCase):
         self.assertEqual(section["method"], "ocr")
         self.assertGreaterEqual(section["confidence"], 0.5)
 
+    # Verify real chinese image.
     def test_real_chinese_image(self):
         font_path = os.environ.get("OCR_TEST_CHINESE_FONT")
         if not font_path:
@@ -114,6 +128,7 @@ class RealOCRTests(unittest.TestCase):
         self.assertIn("中文", text)
         self.assertIn("测试", text)
 
+    # Verify real text pdf and limits.
     def test_real_text_pdf_and_limits(self):
         status, result = self.parse(text_pdf(), "pdf")
         self.assertEqual(status, 200, result)
@@ -123,6 +138,7 @@ class RealOCRTests(unittest.TestCase):
         self.assertEqual(status, 422)
         self.assertEqual(result["error"], "INVALID_FILE_TYPE")
 
+    # Verify real mixed pdf.
     def test_real_mixed_pdf(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "mixed.pdf"
@@ -147,6 +163,7 @@ class RealOCRTests(unittest.TestCase):
             self.assertEqual(status, 422)
             self.assertEqual(result["error"], "DOCUMENT_TOO_LONG")
 
+    # Verify real same page text and image.
     def test_real_same_page_text_and_image(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "same-page.pdf"
@@ -168,9 +185,12 @@ class RealOCRTests(unittest.TestCase):
             self.assertEqual(result["sections"][0]["method"], "ocr")
             self.assertIn("45678", result["sections"][0]["text"])
 
+    # Verify real transparent image.
     def test_real_transparent_image(self):
         image = Image.new("RGBA", (1200, 240), (0, 0, 0, 0))
-        ImageDraw.Draw(image).text((35, 70), "TRANSPARENT OCR 12345", fill="black", font=ImageFont.load_default(size=52))
+        ImageDraw.Draw(image).text(
+            (35, 70), "TRANSPARENT OCR 12345", fill="black", font=ImageFont.load_default(size=52)
+        )
         stream = io.BytesIO()
         image.save(stream, format="PNG")
         image.close()
@@ -178,6 +198,7 @@ class RealOCRTests(unittest.TestCase):
         self.assertEqual(status, 200, result)
         self.assertIn("TRANSPARENT", result["sections"][0]["text"])
 
+    # Verify real blank and forged image rejected.
     def test_real_blank_and_forged_image_rejected(self):
         status, result = self.parse(image_bytes(""))
         self.assertEqual(status, 422, result)

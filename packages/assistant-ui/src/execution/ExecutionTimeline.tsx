@@ -1,3 +1,5 @@
+/** 执行Timeline模块，负责 src/execution 下的实现。 */
+
 import { useState } from "react";
 
 import type { ApprovalRequest, PublicExecutionStep } from "../chat/state/types.js";
@@ -8,63 +10,72 @@ import { Trace } from "../components/ui/trace.js";
 import { ToolExecutionStep } from "./ToolExecutionStep.js";
 import { executionPresentation } from "./presentation.js";
 
+/** 渲染执行Timeline组件。 */
 export function ExecutionTimeline({
-  steps,
-  status,
-  answering = false,
-  approvals = [],
+    steps,
+    status,
+    answering = false,
+    approvals = [],
 }: {
-  steps: PublicExecutionStep[];
-  status: "loading" | "success" | "error" | "abort";
-  answering?: boolean;
-  approvals?: readonly ApprovalRequest[];
+    steps: PublicExecutionStep[];
+    status: "loading" | "success" | "error" | "abort";
+    answering?: boolean;
+    approvals?: readonly ApprovalRequest[];
 }) {
-  const view = executionPresentation(approvalExecutionSteps(steps, approvals), status, answering);
-  const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();
-  const open = disclosure?.phase === view.phase ? disclosure.open : view.defaultOpen;
-  const historyNote = view.runDetail === "历史执行记录；工具完成表示调用返回，不代表业务最终成功。";
-  if (steps.length === 0 && !view.running) return null;
+    const view = executionPresentation(approvalExecutionSteps(steps, approvals), status, answering);
+    const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();
+    const open = disclosure?.phase === view.phase ? disclosure.open : view.defaultOpen;
+    const historyNote =
+        view.runDetail === "历史执行记录；工具完成表示调用返回，不代表业务最终成功。";
+    if (steps.length === 0 && !view.running) return null;
 
-  return (
-    <section className="assistant-ai-elements assistant-execution" aria-label="公开执行过程">
-      <ReasoningRoot
-        variant="ghost"
-        open={open}
-        onOpenChange={(next) => setDisclosure({ phase: view.phase, open: next })}
-      >
-        <ReasoningTrigger active={view.active} label={view.label} />
-        <ReasoningContent fade={false}>
-          <div className="assistant-execution-content">
-            {view.activity.length === 0 && view.running ? (
-              <ThinkingIndicator
-                label={answering ? "正在整理回答" : "正在分析请求"}
-                role="status"
-              />
-            ) : null}
-            <Trace>
-              {view.activity.map((step) => (
-                <ToolExecutionStep key={step.key} step={step} running={view.running} />
-              ))}
-            </Trace>
-            {view.activity.length === 0 && !view.running ? (
-              <p className="assistant-execution-detail">本次运行未收到公开的工具或协作调用记录。</p>
-            ) : null}
-            {view.runDetail && !historyNote ? (
-              <p className="assistant-execution-detail">{view.runDetail}</p>
-            ) : null}
-            {!view.running && view.activity.some((step) => step.status === "success") ? (
-              <div className="assistant-execution-note-card" role="note">
-                <span className="assistant-execution-note-label">
-                  {historyNote ? "历史记录" : "执行记录"}
-                </span>
-                <span className="assistant-execution-note-text">
-                  调用返回，业务结果以实际确认为准
-                </span>
-              </div>
-            ) : null}
-          </div>
-        </ReasoningContent>
-      </ReasoningRoot>
-    </section>
-  );
+    return (
+        <section className="assistant-ai-elements assistant-execution" aria-label="公开执行过程">
+            <ReasoningRoot
+                variant="ghost"
+                open={open}
+                onOpenChange={(next) => setDisclosure({ phase: view.phase, open: next })}
+            >
+                <ReasoningTrigger active={view.active} label={view.label} />
+                <ReasoningContent fade={false}>
+                    <div className="assistant-execution-content">
+                        {view.activity.length === 0 && view.running ? (
+                            <ThinkingIndicator
+                                label={answering ? "正在整理回答" : "正在分析请求"}
+                                role="status"
+                            />
+                        ) : null}
+                        <Trace>
+                            {view.activity.map((step) => (
+                                <ToolExecutionStep
+                                    key={step.key}
+                                    step={step}
+                                    running={view.running}
+                                />
+                            ))}
+                        </Trace>
+                        {view.activity.length === 0 && !view.running ? (
+                            <p className="assistant-execution-detail">
+                                本次运行未收到公开的工具或协作调用记录。
+                            </p>
+                        ) : null}
+                        {view.runDetail && !historyNote ? (
+                            <p className="assistant-execution-detail">{view.runDetail}</p>
+                        ) : null}
+                        {!view.running &&
+                        view.activity.some((step) => step.status === "success") ? (
+                            <div className="assistant-execution-note-card" role="note">
+                                <span className="assistant-execution-note-label">
+                                    {historyNote ? "历史记录" : "执行记录"}
+                                </span>
+                                <span className="assistant-execution-note-text">
+                                    调用返回，业务结果以实际确认为准
+                                </span>
+                            </div>
+                        ) : null}
+                    </div>
+                </ReasoningContent>
+            </ReasoningRoot>
+        </section>
+    );
 }

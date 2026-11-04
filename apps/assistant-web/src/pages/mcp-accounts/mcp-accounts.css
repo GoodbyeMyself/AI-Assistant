@@ -1,275 +1,277 @@
+/* MCP账号的界面样式。 */
+
 .mcp-accounts-list {
-  display: grid;
-  gap: 0;
+    display: grid;
+    gap: 0;
 }
 .mcp-account-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 18px 0;
-  min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 18px 0;
+    min-width: 0;
 }
 .mcp-account-row + .mcp-account-row {
-  border-top: 1px solid #edf0f4;
+    border-top: 1px solid #edf0f4;
 }
 .mcp-account-copy {
-  flex: 1;
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+    flex: 1;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .mcp-account-copy > .ant-typography {
-  font-size: 12px;
-  line-height: 1.7;
+    font-size: 12px;
+    line-height: 1.7;
 }
 .mcp-account-copy .ant-tag {
-  margin-inline-end: 0;
+    margin-inline-end: 0;
 }
 .mcp-account-actions {
-  flex-shrink: 0;
-  justify-content: flex-end;
-  max-width: 100%;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    max-width: 100%;
 }
 .mcp-binding-note {
-  margin-top: 16px;
-  font-size: 13px;
-  line-height: 1.8;
+    margin-top: 16px;
+    font-size: 13px;
+    line-height: 1.8;
 }
 @media (max-width: 1000px) {
-  .mcp-account-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
+    .mcp-account-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
 }
 
 .mcp-authorization-panels {
-  display: grid;
-  gap: 20px;
+    display: grid;
+    gap: 20px;
 }
 .mcp-section-description {
-  margin-bottom: 20px;
-  font-size: 13px;
-  line-height: 1.8;
+    margin-bottom: 20px;
+    font-size: 13px;
+    line-height: 1.8;
 }
 .mcp-authorization-panels .ant-pro-card {
-  border-color: #e8e8e8;
-  box-shadow: none;
+    border-color: #e8e8e8;
+    box-shadow: none;
 }
 .mcp-host-identity .ant-pro-card-body {
-  padding-top: 8px;
+    padding-top: 8px;
 }
 .mcp-host-identity .ant-typography {
-  font-size: 13px;
-  line-height: 1.8;
+    font-size: 13px;
+    line-height: 1.8;
 }
 .mcp-host-identity-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 16px;
-  border-radius: 8px;
-  background: #fafafa;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 16px;
+    border-radius: 8px;
+    background: #fafafa;
 }
 .mcp-host-identity-row + .mcp-host-identity-row {
-  margin-top: 12px;
+    margin-top: 12px;
 }
 .mcp-host-identity-copy {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .mcp-host-identity-copy > .ant-tag {
-  margin-bottom: 12px;
+    margin-bottom: 12px;
 }
 .mcp-host-identity-hint {
-  flex-shrink: 0;
+    flex-shrink: 0;
 }
 .mcp-authorization-panels .ant-descriptions-item-label {
-  color: #737373;
-  font-size: 12px;
-  min-width: 76px;
+    color: #737373;
+    font-size: 12px;
+    min-width: 76px;
 }
 .mcp-authorization-panels .ant-descriptions-item-content {
-  color: #525252;
-  font-size: 13px;
-  overflow-wrap: anywhere;
+    color: #525252;
+    font-size: 13px;
+    overflow-wrap: anywhere;
 }
 .mcp-authorization-panels .ant-descriptions-row > td {
-  padding-bottom: 8px;
+    padding-bottom: 8px;
 }
 .mcp-authorization-details {
-  margin-top: 8px;
+    margin-top: 8px;
 }
 .mcp-business-services .mcp-account-row {
-  align-items: flex-start;
-  padding: 22px 24px;
-  border: 1px solid #e1e6ee;
-  border-radius: 12px;
-  background: #fff;
+    align-items: flex-start;
+    padding: 22px 24px;
+    border: 1px solid #e1e6ee;
+    border-radius: 12px;
+    background: #fff;
 }
 .mcp-business-services .mcp-accounts-list {
-  gap: 12px;
+    gap: 12px;
 }
 .mcp-business-services .mcp-account-actions {
-  padding-top: 2px;
+    padding-top: 2px;
 }
 
 .mcp-access-modal .ant-modal-container,
 .mcp-access-modal .ant-modal-content {
-  border: 1px solid #e3e7ee;
-  border-radius: 16px;
-  box-shadow: 0 12px 40px rgb(15 23 42 / 12%);
+    border: 1px solid #e3e7ee;
+    border-radius: 16px;
+    box-shadow: 0 12px 40px rgb(15 23 42 / 12%);
 }
 .mcp-access-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-right: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 28px;
 }
 .mcp-access-symbol {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: none;
-  border: 1px solid #dce9fd;
-  border-radius: 12px;
-  color: var(--assistant-brand, #1677ff);
-  background: #f0f6ff;
-  font-size: 20px;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border: 1px solid #dce9fd;
+    border-radius: 12px;
+    color: var(--assistant-brand, #1677ff);
+    background: #f0f6ff;
+    font-size: 20px;
 }
 .mcp-access-title,
 .mcp-access-subtitle {
-  display: block;
+    display: block;
 }
 .mcp-access-title {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.5;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
 }
 .mcp-access-subtitle {
-  margin-top: 3px;
-  color: #7a8595;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.6;
+    margin-top: 3px;
+    color: #7a8595;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.6;
 }
 .mcp-access-target {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  padding: 13px 16px;
-  margin: 24px 0;
-  border: 1px solid #e8ecf2;
-  border-radius: 10px;
-  background: #f8fafc;
-  font-size: 13px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    padding: 13px 16px;
+    margin: 24px 0;
+    border: 1px solid #e8ecf2;
+    border-radius: 10px;
+    background: #f8fafc;
+    font-size: 13px;
 }
 .mcp-access-target > span {
-  color: #7a8595;
-  flex: none;
+    color: #7a8595;
+    flex: none;
 }
 .mcp-access-target strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-weight: 500;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 500;
 }
 .mcp-access-label {
-  margin-bottom: 10px;
-  font-size: 13px;
-  font-weight: 500;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 500;
 }
 .mcp-access-methods {
-  display: grid;
-  width: 100%;
-  gap: 10px;
+    display: grid;
+    width: 100%;
+    gap: 10px;
 }
 .mcp-access-methods .ant-radio-wrapper {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  margin-inline-end: 0;
-  padding: 14px;
-  border: 1px solid #e2e7ee;
-  border-radius: 10px;
-  background: #fff;
-  transition:
-    border-color 140ms ease,
-    background-color 140ms ease;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin-inline-end: 0;
+    padding: 14px;
+    border: 1px solid #e2e7ee;
+    border-radius: 10px;
+    background: #fff;
+    transition:
+        border-color 140ms ease,
+        background-color 140ms ease;
 }
 .mcp-access-methods .ant-radio-wrapper-checked {
-  border-color: var(--assistant-brand, #1677ff);
-  background: #f5f9ff;
+    border-color: var(--assistant-brand, #1677ff);
+    background: #f5f9ff;
 }
 .mcp-access-method {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-left: 4px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-left: 4px;
 }
 .mcp-access-method > .anticon {
-  color: #708097;
-  font-size: 19px;
+    color: #708097;
+    font-size: 19px;
 }
 .mcp-access-methods .ant-radio-wrapper-checked .mcp-access-method > .anticon {
-  color: var(--assistant-brand, #1677ff);
+    color: var(--assistant-brand, #1677ff);
 }
 .mcp-access-method strong {
-  display: block;
-  font-size: 13px;
-  line-height: 1.5;
-  font-weight: 500;
+    display: block;
+    font-size: 13px;
+    line-height: 1.5;
+    font-weight: 500;
 }
 .mcp-access-method small {
-  display: block;
-  margin-top: 4px;
-  color: #7a8595;
-  font-size: 12px;
-  line-height: 1.5;
+    display: block;
+    margin-top: 4px;
+    color: #7a8595;
+    font-size: 12px;
+    line-height: 1.5;
 }
 .mcp-access-token {
-  margin-top: 20px;
+    margin-top: 20px;
 }
 .mcp-access-modal .mcp-binding-note {
-  margin: 16px 0 0;
-  color: #7a8595;
-  font-size: 12px;
-  line-height: 1.8;
+    margin: 16px 0 0;
+    color: #7a8595;
+    font-size: 12px;
+    line-height: 1.8;
 }
 .mcp-access-security {
-  display: flex;
-  gap: 7px;
-  align-items: baseline;
-  margin-top: 22px;
-  color: #8792a2;
-  font-size: 12px;
-  line-height: 1.7;
+    display: flex;
+    gap: 7px;
+    align-items: baseline;
+    margin-top: 22px;
+    color: #8792a2;
+    font-size: 12px;
+    line-height: 1.7;
 }
 .mcp-access-modal .ant-modal-footer {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid #edf0f4;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid #edf0f4;
 }
 .mcp-access-modal .ant-modal-footer .ant-btn {
-  height: 36px;
-  min-width: 76px;
-  border-radius: 8px;
+    height: 36px;
+    min-width: 76px;
+    border-radius: 8px;
 }
 .mcp-access-modal .ant-alert {
-  margin-bottom: 16px;
+    margin-bottom: 16px;
 }
 @media (max-width: 760px) {
-  .mcp-host-identity-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .mcp-business-services .mcp-account-row {
-    padding: 16px;
-  }
-  .mcp-host-identity-hint {
-    white-space: normal;
-  }
+    .mcp-host-identity-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .mcp-business-services .mcp-account-row {
+        padding: 16px;
+    }
+    .mcp-host-identity-hint {
+        white-space: normal;
+    }
 }

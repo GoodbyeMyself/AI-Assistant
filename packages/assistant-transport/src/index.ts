@@ -1,3 +1,5 @@
+/** 集中导出当前模块的公共 API。 */
+
 export type * from "./types/resources.js";
 export type * from "./chat/port.js";
 export type { AssistantTransportOptions } from "./client/options.js";

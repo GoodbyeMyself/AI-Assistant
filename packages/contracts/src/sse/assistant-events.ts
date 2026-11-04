@@ -8,20 +8,20 @@ import { z } from "zod";
 
 /** 单条 SSE 事件的 `type` 字段；新增类型须保持 schemaVersion 兼容策略。 */
 export const assistantEventTypeSchema = z.enum([
-  "run.started",
-  "message.delta",
-  "tool.started",
-  "tool.completed",
-  "tool.failed",
-  "evidence.added",
-  "view.created",
-  "subagent.started",
-  "subagent.completed",
-  "approval.required",
-  "run.interrupted",
-  "run.completed",
-  "run.failed",
-  "run.cancelled",
+    "run.started",
+    "message.delta",
+    "tool.started",
+    "tool.completed",
+    "tool.failed",
+    "evidence.added",
+    "view.created",
+    "subagent.started",
+    "subagent.completed",
+    "approval.required",
+    "run.interrupted",
+    "run.completed",
+    "run.failed",
+    "run.cancelled",
 ]);
 
 /**
@@ -29,14 +29,14 @@ export const assistantEventTypeSchema = z.enum([
  * `eventId` + `sequence` 供客户端去重与断线重连游标。
  */
 export const assistantEventSchema = z.object({
-  schemaVersion: z.literal("1"),
-  eventId: z.string().min(1),
-  sequence: z.number().int().positive(),
-  sessionId: z.string().uuid(),
-  runId: z.string().uuid(),
-  timestamp: z.iso.datetime({ offset: true }),
-  type: assistantEventTypeSchema,
-  data: z.record(z.string(), z.unknown()),
+    schemaVersion: z.literal("1"),
+    eventId: z.string().min(1),
+    sequence: z.number().int().positive(),
+    sessionId: z.string().uuid(),
+    runId: z.string().uuid(),
+    timestamp: z.iso.datetime({ offset: true }),
+    type: assistantEventTypeSchema,
+    data: z.record(z.string(), z.unknown()),
 });
 
 export type AssistantEvent = z.infer<typeof assistantEventSchema>;
