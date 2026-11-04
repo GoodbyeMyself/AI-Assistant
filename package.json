@@ -1,26 +1,29 @@
 {
-  "name": "deep-agents-ai-assistant-mcp",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "packageManager": "pnpm@10.32.1",
-  "engines": {
-    "node": ">=22.13.0"
-  },
-  "scripts": {
-    "pack:product-a": "node scripts/pack-product-a.mjs",
-    "build": "pnpm -r --if-present build",
-    "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm build && pnpm -r --if-present test",
-    "test:product-a": "pnpm --filter @business-mcp/product-a build && pnpm --filter @business-mcp/product-a test",
-    "test:mcp-1": "pnpm test:product-a",
-    "serve:product-a": "pnpm --filter @business-mcp/product-a serve:stdio",
-    "serve:product-a:http": "pnpm --filter @business-mcp/product-a serve:http",
-    "skills:review": "pnpm --filter @business-mcp/product-a build && node scripts/review-product-a-skills.mjs"
-  },
-  "devDependencies": {
-    "@modelcontextprotocol/client": "2.3.1",
-    "@types/node": "26.1.0",
-    "typescript": "5.9.3"
-  }
+    "name": "deep-agents-ai-assistant-mcp",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "packageManager": "pnpm@10.32.1",
+    "engines": {
+        "node": ">=22.13.0"
+    },
+    "scripts": {
+        "pack:product-a": "node scripts/pack-product-a.mjs",
+        "build": "pnpm -r --if-present build",
+        "typecheck": "pnpm -r --if-present typecheck",
+        "test": "pnpm build && pnpm -r --if-present test",
+        "test:product-a": "pnpm --filter @business-mcp/product-a build && pnpm --filter @business-mcp/product-a test",
+        "test:mcp-1": "pnpm test:product-a",
+        "serve:product-a": "pnpm --filter @business-mcp/product-a serve:stdio",
+        "serve:product-a:http": "pnpm --filter @business-mcp/product-a serve:http",
+        "skills:review": "pnpm --filter @business-mcp/product-a build && node scripts/review-product-a-skills.mjs",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "devDependencies": {
+        "@modelcontextprotocol/client": "2.3.1",
+        "@types/node": "26.1.0",
+        "typescript": "5.9.3",
+        "prettier": "3.8.2"
+    }
 }

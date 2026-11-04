@@ -1,4 +1,10 @@
-import { createMcpHandler, hostHeaderValidationResponse, localhostAllowedHostnames } from "@modelcontextprotocol/server";
+/** create-handler 模块；所属目录：product-a-mcp/src/http。 */
+
+import {
+    createMcpHandler,
+    hostHeaderValidationResponse,
+    localhostAllowedHostnames,
+} from "@modelcontextprotocol/server";
 
 import { createProductAMcpServer, loadProductAConfiguration } from "../server.js";
 
@@ -7,20 +13,22 @@ import { createProductAMcpServer, loadProductAConfiguration } from "../server.js
  * 认证由外层 Node 服务提取 Bearer 后通过 `handler.fetch(..., { authInfo })` 传入。
  */
 export function createProductAMcpHttpHandler(allowedHostnames = localhostAllowedHostnames()) {
-  const configuration = loadProductAConfiguration();
-  const handler = createMcpHandler(() => createProductAMcpServer(configuration), {
-    legacy: "stateless",
-  });
+    const configuration = loadProductAConfiguration();
+    const handler = createMcpHandler(() => createProductAMcpServer(configuration), {
+        legacy: "stateless",
+    });
 
-  return {
-    handler,
-    async fetch(request: Request, authInfo?: import("@modelcontextprotocol/server").AuthInfo) {
-      const hostRejected = hostHeaderValidationResponse(request, allowedHostnames);
-      if (hostRejected !== undefined) {
-        return hostRejected;
-      }
-      return handler.fetch(request, authInfo === undefined ? undefined : { authInfo });
-    },
-    close: () => handler.close(),
-  };
+    return {
+        handler,
+
+        /** 请求当前状态。 */
+        async fetch(request: Request, authInfo?: import("@modelcontextprotocol/server").AuthInfo) {
+            const hostRejected = hostHeaderValidationResponse(request, allowedHostnames);
+            if (hostRejected !== undefined) {
+                return hostRejected;
+            }
+            return handler.fetch(request, authInfo === undefined ? undefined : { authInfo });
+        },
+        close: () => handler.close(),
+    };
 }

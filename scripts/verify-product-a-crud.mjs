@@ -1,15 +1,40 @@
 // Local, explicitly invoked acceptance only. Credentials remain in memory and are sent to Docker on stdin.
-import { readFileSync } from 'node:fs';
-import { createHmac } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
-const envFile = file => Object.fromEntries(readFileSync(file, 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=/.test(line)).map(line => { const i = line.indexOf('='); return [line.slice(0,i),line.slice(i+1).trim()]; }));
-const business = envFile(resolve(process.env.PRODUCT_A_ENV_FILE ?? '../Deep-Agents-AI-Assistant-Demo/product-a/deploy/.env'));
-const platform = envFile(resolve(process.env.PLATFORM_ENV_FILE ?? '../Deep-Agents-AI-Assistant/deploy/.env.local'));
-const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url');
-const now = Math.floor(Date.now()/1000);
-const unsigned = encode({alg:'HS512',typ:'JWT'})+'.'+encode({sub:'admin',role:'ADMIN',iat:now,exp:now+600});
-const token = unsigned+'.'+createHmac('sha512',business.AUTH_CENTER_JWT_SECRET).update(unsigned).digest('base64url');
+import { readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
+
+/** 提供env文件。 */
+const envFile = (file) =>
+    Object.fromEntries(
+        readFileSync(file, "utf8")
+            .split(/\r?\n/)
+            .filter((line) => /^[A-Z_]+=/.test(line))
+            .map((line) => {
+                const i = line.indexOf("=");
+                return [line.slice(0, i), line.slice(i + 1).trim()];
+            }),
+    );
+const business = envFile(
+    resolve(
+        process.env.PRODUCT_A_ENV_FILE ?? "../Deep-Agents-AI-Assistant-Demo/product-a/deploy/.env",
+    ),
+);
+const platform = envFile(
+    resolve(process.env.PLATFORM_ENV_FILE ?? "../Deep-Agents-AI-Assistant/deploy/.env.local"),
+);
+
+/** 编码当前状态。 */
+const encode = (data) => Buffer.from(JSON.stringify(data)).toString("base64url");
+const now = Math.floor(Date.now() / 1000);
+const unsigned =
+    encode({ alg: "HS512", typ: "JWT" }) +
+    "." +
+    encode({ sub: "admin", role: "ADMIN", iat: now, exp: now + 600 });
+const token =
+    unsigned +
+    "." +
+    createHmac("sha512", business.AUTH_CENTER_JWT_SECRET).update(unsigned).digest("base64url");
 const program = `
 import assert from 'node:assert/strict';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
@@ -33,6 +58,19 @@ try{
  assert.ok((await call('get_workbench_overview')).totalDataSources>=1);assert.ok((await call('get_telemetry_overview')).totalTelemetryRecords>=0);console.log('real workbench and telemetry overview PASS');
 }finally{for(const [name,id] of created.reverse()){await call('delete_'+name,{id});const missing=await connection.client.callTool({name:'get_'+name,arguments:{id}},{toolDefinition:definitions.find(x=>x.name==='get_'+name)});assert.equal(missing.isError,true);console.log(name+' delete and not-found PASS');}await connection.close();}
 `;
-const result=spawnSync('docker',['exec','-i','assistant-agents-agent-server-1','node','--input-type=module'],{input:program,encoding:'utf8',maxBuffer:1024*1024});
-process.stdout.write(result.stdout ?? '');
-if(result.status!==0){console.error((result.stderr ?? '').replaceAll(token, '[redacted]').replaceAll(platform.MCP_DELEGATION_SECRET, '[redacted]').replaceAll(business.AUTH_CENTER_JWT_SECRET, '[redacted]')); console.error('Real MCP CRUD acceptance failed; credentials redacted.');process.exitCode=1;}
+const result = spawnSync(
+    "docker",
+    ["exec", "-i", "assistant-agents-agent-server-1", "node", "--input-type=module"],
+    { input: program, encoding: "utf8", maxBuffer: 1024 * 1024 },
+);
+process.stdout.write(result.stdout ?? "");
+if (result.status !== 0) {
+    console.error(
+        (result.stderr ?? "")
+            .replaceAll(token, "[redacted]")
+            .replaceAll(platform.MCP_DELEGATION_SECRET, "[redacted]")
+            .replaceAll(business.AUTH_CENTER_JWT_SECRET, "[redacted]"),
+    );
+    console.error("Real MCP CRUD acceptance failed; credentials redacted.");
+    process.exitCode = 1;
+}

@@ -1,3 +1,5 @@
+/** auth-source 模块；所属目录：product-a-mcp/src/api。 */
+
 import type { AuthInfo } from "@modelcontextprotocol/server";
 
 /**
@@ -10,10 +12,10 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
  * 从 `mcp/auth-context` 构造，再传入配置化工具执行器。
  */
 export interface ProductAAuthSource {
-  /** MCP 请求取消信号，须向下传递到 `fetch` 与微服务 client。 */
-  readonly signal: AbortSignal;
-  readonly writeApproval?: unknown;
-  /** SDK 校验后的访问令牌；`token` 字段即转发统一网关的 Bearer。 */
-  readonly authInfo?: AuthInfo;
-  readonly request?: Request;
+    /** MCP 请求取消信号，须向下传递到 `fetch` 与微服务 client。 */
+    readonly signal: AbortSignal;
+    readonly writeApproval?: unknown;
+    /** SDK 校验后的访问令牌；`token` 字段即转发统一网关的 Bearer。 */
+    readonly authInfo?: AuthInfo;
+    readonly request?: Request;
 }

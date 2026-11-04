@@ -4,6 +4,8 @@
 
 开始任务前阅读：
 
+- **新增、修改或生成代码前，必须先阅读 `docs/code-style.md`，遵守四空格、方法间空行、文件头和简短注释规则。**
+
 1. `README.md`
 2. `docs/architecture.md`
 3. 主仓 `E:\Deep-Agents-AI-Assistant\docs\architecture-v2.0\22-V2.2-一系统一MCP架构.md`

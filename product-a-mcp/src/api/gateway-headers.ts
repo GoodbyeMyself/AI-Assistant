@@ -11,33 +11,34 @@ const DEFAULT_FORWARD_PREFIXES = ["x-product-a-"];
  * 从入站 HTTP 请求提取允许转发到统一网关的自定义头（小写键名）。
  */
 export function readForwardHeadersFromRequest(request?: Request): Readonly<Record<string, string>> {
-  if (request === undefined) {
-    return {};
-  }
-
-  const prefixes =
-    process.env["PRODUCT_A_MCP_FORWARD_HEADER_PREFIXES"]?.split(",")
-      .map((entry) => entry.trim().toLowerCase())
-      .filter((entry) => entry.length > 0) ?? DEFAULT_FORWARD_PREFIXES;
-
-  const headers: Record<string, string> = {};
-  for (const [name, value] of request.headers.entries()) {
-    const lower = name.toLowerCase();
-    if (prefixes.some((prefix) => lower.startsWith(prefix))) {
-      headers[lower] = value;
+    if (request === undefined) {
+        return {};
     }
-  }
-  return headers;
+
+    const prefixes =
+        process.env["PRODUCT_A_MCP_FORWARD_HEADER_PREFIXES"]
+            ?.split(",")
+            .map((entry) => entry.trim().toLowerCase())
+            .filter((entry) => entry.length > 0) ?? DEFAULT_FORWARD_PREFIXES;
+
+    const headers: Record<string, string> = {};
+    for (const [name, value] of request.headers.entries()) {
+        const lower = name.toLowerCase();
+        if (prefixes.some((prefix) => lower.startsWith(prefix))) {
+            headers[lower] = value;
+        }
+    }
+    return headers;
 }
 
 /** 组装调用 Product A 统一网关时的 HTTP 头（Token 不进 Tool 参数）。 */
 export function buildProductAGatewayHeaders(
-  ctx: ProductARequestContext,
+    ctx: ProductARequestContext,
 ): Readonly<Record<string, string>> {
-  return {
-    Authorization: `Bearer ${ctx.gatewayAccessToken}`,
-    "X-Tenant-Id": ctx.tenantId,
-    "X-Subject-Id": ctx.subjectId,
-    ...ctx.forwardHeaders,
-  };
+    return {
+        Authorization: `Bearer ${ctx.gatewayAccessToken}`,
+        "X-Tenant-Id": ctx.tenantId,
+        "X-Subject-Id": ctx.subjectId,
+        ...ctx.forwardHeaders,
+    };
 }
