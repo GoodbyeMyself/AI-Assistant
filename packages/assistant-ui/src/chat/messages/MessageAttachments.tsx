@@ -1,7 +1,7 @@
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, AttachmentSection, AttachmentSummary } from "@assistant/contracts";
 import { FileCard } from "@ant-design/x";
-import { Alert, Button, Flex, Modal, Spin } from "antd";
+import { Alert, Button, Empty, Flex, Modal, Spin } from "antd";
 import { useState } from "react";
 
 export function MessageAttachments({
@@ -58,11 +58,24 @@ export function MessageAttachments({
         ))}
       </Flex>
       <Modal
-        title={selected?.name ?? "附件资料"}
+        title={
+          <div className="assistant-attachment-preview-heading">
+            <span className="assistant-attachment-preview-eyebrow">附件预览</span>
+            <span className="assistant-attachment-preview-name">{selected?.name ?? "附件资料"}</span>
+            <span className="assistant-attachment-preview-meta">
+              提取文本{sections.length > 0 ? ` · ${sections.length} 个片段` : ""}
+              {selected ? ` · ${(selected.size / 1024).toFixed(1)} KB` : ""}
+            </span>
+          </div>
+        }
+        className="assistant-attachment-preview"
+        width={760}
+        centered
         open={selected !== undefined}
         onCancel={() => setSelected(undefined)}
         footer={
           <Button
+            type="primary"
             loading={downloading}
             disabled={!selected || !transport.downloadAttachment || busy || Boolean(error)}
             onClick={() => {
@@ -89,19 +102,20 @@ export function MessageAttachments({
           </Button>
         }
       >
-        <Alert type="info" showIcon title="用户上传资料，内容未经业务系统核验。" />
-        {sections.some((section) => section.method === "ocr") && (
-          <Alert
-            type="warning"
-            showIcon
-            title="包含 OCR 识别内容，可能存在错字或遗漏，请核对原文件；识别置信度不代表内容真实。"
-          />
-        )}
+        <div className="assistant-attachment-preview-notice" role="note">
+          <span>用户上传资料 · 未经业务系统核验</span>
+          {sections.some((section) => section.method === "ocr") && (
+            <span className="assistant-attachment-preview-ocr-note">
+              OCR 识别可能有错漏，请以原文件为准；识别置信度不代表内容真实。
+            </span>
+          )}
+        </div>
         {error && <Alert type="error" title={error} />}
         {busy ? (
-          <Spin />
+          <div className="assistant-attachment-preview-loading"><Spin tip="正在读取附件" ><div /></Spin></div>
         ) : (
           <div className="assistant-attachment-sections">
+            {sections.length === 0 && !error && <Empty description="暂无可预览文本，请下载原文件查看" />}
             {sections.map((section, index) => (
               <section key={index}>
                 <strong>{section.location}</strong>

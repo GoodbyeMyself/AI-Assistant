@@ -3,6 +3,7 @@
 > 当前开发阶段规则（用户于 2026-11-03 指定）：主仓、Demo、MCP 均直接部署，不自动备份数据库、数据卷、配置、密钥、发行包或旧镜像，也不以备份作为部署前置条件。已有备份不动。本文后续保留的备份/恢复工具说明不属于当前开发部署流程；仅在用户以后明确要求时才执行。继续保留目标、密钥一致性及健康检查。账号模式部署仍须追加 `docker-compose.accounts.yml`。
 
 本目录只负责 `assistant-agents`：`postgres`、`agent-server`、`assistant-web`、`assistant-embed`。
+本机于 2026-11-04 启用文档解析器后，后续更新必须继续追加 `docker-compose.ocr.yml`，并保留 `docker-compose.accounts.yml`。只使用默认四服务配置会遗漏解析器及后端 OCR 接入。DOCUMENT_PARSER_TOKEN 保存在本地环境文件，双方共用，禁止显示或提交；不重新生成已有令牌。脚本入口使用 `-Ocr`，账号模式仍须追加账号 overlay。
 业务系统与 MCP 分别部署。平台构建、启动和健康检查不要求 MCP 在线，也不读取其他仓库。
 适用环境：Windows PowerShell、Docker Desktop Linux containers、Node 22+、项目声明的 pnpm。
 按仓库执行约束，pnpm 命令由用户执行，每步成功后再继续。
