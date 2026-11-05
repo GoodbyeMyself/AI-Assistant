@@ -203,6 +203,14 @@ function McpManager({
         } catch (failure) {
             setError(errorMessage(failure));
         } finally {
+            try {
+                const current = await transport.getMcpConfiguration();
+                setConfiguration((previous) =>
+                    !previous || current.revision >= previous.revision ? current : previous,
+                );
+            } catch {
+                // 保留测试原始结果；读取配置失败不覆盖测试错误。
+            }
             setWorking(undefined);
         }
     };
@@ -589,10 +597,14 @@ function McpManager({
                             }
                             extra={
                                 savedToken && !replacingToken
-                                    ? "已加密保存，当前连接继续使用。"
+                                    ? personal
+                                        ? "已加密保存，仅当前用户的此连接使用。"
+                                        : "已加密保存；工具发现、聊天调用和来源核验均使用此票证。可访问此连接的用户共享票证所属业务身份的权限。"
                                     : savedToken
                                       ? "填写新票证；留空保留原票证。"
-                                      : "仅用于此连接，请填写对应服务的访问票证。"
+                                      : personal
+                                        ? "仅用于此个人连接，请填写对应服务的访问票证。"
+                                        : "填写后按连接票证调用，可访问此连接的用户共享其业务权限；当前用户认证连接留空时，仍需各用户自己的业务授权。"
                             }
                         >
                             {savedToken && !replacingToken ? (

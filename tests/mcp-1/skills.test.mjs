@@ -412,6 +412,32 @@ test("HTTP Skills are read with the current user's credential and never with the
                 "Bearer fixture-bob-tenant-b",
             ],
         );
+        await runtime.close();
+        requests.length = 0;
+        const bearerServers = config.servers.map((entry) => {
+            const server = {
+                ...entry,
+                authentication: "bearer",
+                bearerTokenEnv: "STORED_MCP_CREDENTIAL",
+            };
+            delete server.discoveryTokenEnv;
+            return server;
+        });
+        runtime = await connectApprovedHttpMcps(
+            {
+                ...config,
+                servers: bearerServers,
+                readCredential: async () => "fixture-shared-ticket",
+            },
+            async () => {
+                throw new Error("Shared-ticket Skills must not request a personal credential");
+            },
+        );
+        await runtime.loadSkills({ id: "alice", tenantId: "tenant-a" });
+        await runtime.loadSkills({ id: "bob", tenantId: "tenant-b" });
+        const sharedReads = requests.filter((request) => request.method === "resources/read");
+        assert.equal(sharedReads.length, 4);
+        assert.ok(sharedReads.every((read) => read.credential === "Bearer fixture-shared-ticket"));
         process.env.MCP_SKILL_APPROVALS = JSON.stringify([
             { ...f.approval, endpoint: "https://other.example/mcp" },
         ]);

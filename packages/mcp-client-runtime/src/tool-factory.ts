@@ -107,9 +107,18 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
         >({
             name,
             // Local factory metadata, never copied from remote MCP metadata. Selection is not authorization.
-            metadata: { assistantMcpRisk: approved.riskLevel },
+            metadata: {
+                assistantMcpRisk: approved.riskLevel,
+                assistantMcpSchemaDigest: approved.schemaDigest,
+            },
             description: hasForm
-                ? `${approved.description}\n此操作使用交互表单。用户提出创建意图时立即调用，即使字段尚未齐全；仅预填用户明确提供的字段，其余省略，不编造。填表和写审批均通过中断等待用户，不会正常返回工具结果。正常返回表示已完成填写和确认，并已调用业务接口；此时应根据返回结果说明执行结果，不得再说只是打开了表单或要求重复填写、提交、确认。`
+                ? `${approved.description}
+
+此操作使用交互表单。用户提出创建意图时立即调用，即使字段尚未齐全。
+仅预填用户明确提供的字段，其余省略，不编造。
+填表和写审批均通过中断等待用户，不会正常返回工具结果。
+正常返回表示已完成填写和确认，并已调用业务接口；应根据真实结果说明执行情况。
+不得再说只是打开了表单，或要求重复填写、提交、确认。`
                 : approved.description,
             schema: hasForm ? { ...approved.inputSchema, required: [] } : approved.inputSchema,
             responseFormat: "content_and_artifact",

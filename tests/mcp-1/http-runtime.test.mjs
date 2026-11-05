@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { McpConnectionService } from "../../apps/agent-server/dist/modules/mcp/connection-service.js";
+import { MemoryMcpConnectionRepository } from "../../apps/agent-server/dist/modules/mcp/connection-repository.js";
 import {
     connectApprovedHttpMcps,
     readHttpMcpDeploymentConfig,
@@ -12,6 +14,7 @@ import {
     createRestrictedMcpFetch,
     discoverMcpTools,
     validateHttpMcpEndpoint,
+    MCP_QUERY_EVIDENCE_ARTIFACT,
 } from "../../packages/mcp-client-runtime/dist/index.js";
 
 test("HTTP endpoint governance rejects plaintext defaults, credentials and unapproved hosts", () => {
@@ -127,7 +130,7 @@ test("public and bearer MCP connections isolate transport credentials and revali
             { listTools: async () => ({ tools: [definition] }) },
             { serverId: "remote-mcp" },
         );
-        for (const authentication of ["none", "bearer"]) {
+        for (const authentication of ["none", "bearer", "stored-current-user-ticket"]) {
             received.length = 0;
             const port = server.address().port;
             const connection = {
@@ -135,7 +138,10 @@ test("public and bearer MCP connections isolate transport credentials and revali
                 endpoint: `http://127.0.0.1:${port}/mcp`,
                 allowedHosts: [`127.0.0.1:${port}`],
                 localDemoHttp: true,
-                authentication,
+                authentication:
+                    authentication === "stored-current-user-ticket"
+                        ? "current-user"
+                        : authentication,
                 ...(authentication === "bearer"
                     ? { bearerTokenEnv: "TEST_DYNAMIC_MCP_TOKEN" }
                     : {}),
@@ -147,11 +153,50 @@ test("public and bearer MCP connections isolate transport credentials and revali
                     },
                 ],
             };
-            const config = readHttpMcpDeploymentConfig({
+            let config = readHttpMcpDeploymentConfig({
                 ASSISTANT_LOCAL_DEMO: "true",
                 MCP_HTTP_SERVERS: JSON.stringify([connection]),
             });
-            const runtime = await connectApprovedHttpMcps(config);
+            if (authentication === "stored-current-user-ticket") {
+                const manager = new McpConnectionService(
+                    new MemoryMcpConnectionRepository(),
+                    { ASSISTANT_LOCAL_DEMO: "true" },
+                    () => config,
+                );
+                await manager.initialize();
+                const admin = {
+                    id: "admin",
+                    tenantId: "tenant",
+                    displayName: "Admin",
+                    authorizationRef: "test-only",
+                    authorizedObjectIds: [],
+                    permissionScopes: ["platform:admin"],
+                };
+                const authProfileId = manager.list(admin).connections[0].authProfileId;
+                await manager.save(
+                    {
+                        revision: 0,
+                        serverId: connection.serverId,
+                        name: "Fixture",
+                        endpoint: connection.endpoint,
+                        authProfileId,
+                        token: "fixture-only-service-token",
+                    },
+                    admin,
+                    connection.serverId,
+                );
+                const review = await manager.test(connection.serverId, { revision: 1 }, admin);
+                await manager.approve(
+                    connection.serverId,
+                    { revision: 1, discoveryId: review.discoveryId, toolNames: [definition.name] },
+                    admin,
+                );
+                config = manager.runtimeConfiguration();
+                assert.equal(config.servers[0].authentication, "bearer");
+            }
+            const runtime = await connectApprovedHttpMcps(config, async () => {
+                throw new Error("Service-ticket mode must not request a personal business binding");
+            });
             try {
                 const context = {
                     principalId: "viewer",
@@ -162,6 +207,22 @@ test("public and bearer MCP connections isolate transport credentials and revali
                 const output = await runtime.tools[0].invoke({}, { context });
                 assert.match(output, /\[\[evidence:mcp_[a-f0-9-]+\]\]/);
                 assert.deepEqual(JSON.parse(output.split("\n").at(-1)), { ok: true });
+                const receipt = await runtime.tools[0].invoke(
+                    { type: "tool_call", name: runtime.tools[0].name, args: {}, id: randomUUID() },
+                    { context },
+                );
+                const query = receipt.artifact[MCP_QUERY_EVIDENCE_ARTIFACT].evidence.query;
+                assert.deepEqual(
+                    await runtime.resolveEvidence(query, {
+                        id: context.principalId,
+                        tenantId: context.tenantId,
+                        displayName: "Viewer",
+                        authorizationRef: "platform-account:test-only",
+                        permissionScopes: [],
+                        authorizedObjectIds: [],
+                    }),
+                    { ok: true },
+                );
                 assert.ok(received.some((item) => item.method === "tools/call"));
                 assert.ok(
                     received.every(

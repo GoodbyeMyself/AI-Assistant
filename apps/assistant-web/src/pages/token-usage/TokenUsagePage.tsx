@@ -3,7 +3,14 @@
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION, PAGE_SIZE } from "../../config/pagination.js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { InfoCircleOutlined } from "@ant-design/icons";
+import {
+    InfoCircleOutlined,
+    ArrowDownOutlined,
+    ArrowUpOutlined,
+    ThunderboltOutlined,
+    ApiOutlined,
+    QuestionCircleOutlined,
+} from "@ant-design/icons";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
     Alert,
@@ -32,6 +39,13 @@ import type {
 import "./token-usage.css";
 
 const owners = new WeakMap<AssistantApiTransport, number>();
+const metricIcons: Record<string, ReactNode> = {
+    "输入 Token": <ArrowDownOutlined />,
+    "输出 Token": <ArrowUpOutlined />,
+    "缓存命中 Token": <ThunderboltOutlined />,
+    模型调用次数: <ApiOutlined />,
+    用量未知调用: <QuestionCircleOutlined />,
+};
 let nextOwner = 0;
 
 /** 提供数值。 */
@@ -313,15 +327,23 @@ export function TokenUsageStatistics({
     ];
     return (
         <section
-            className={`token-usage-page${scope === "platform" ? " token-usage-page--platform" : ""}`}
+            className={`token-usage-page${scope === "platform" ? " token-usage-page--platform" : " token-usage-page--personal"}`}
             aria-label={scope === "platform" ? "全平台 Token 统计" : "当前用户 Token 统计"}
         >
             <Space vertical size="middle" style={{ width: "100%" }}>
-                {!report && overview}
+                {overview}
                 {scope !== "platform" && (
                     <ProCard
-                        title="统计范围"
+                        title="用量统计范围"
                         className="token-usage-filter-card"
+                        headerBordered
+                        styles={{
+                            header: {
+                                minHeight: 40,
+                                paddingBlock: 4,
+                                paddingInline: 24,
+                            },
+                        }}
                         extra={
                             <Space size={8}>
                                 <Tag color="blue">北京时间</Tag>
@@ -417,11 +439,15 @@ export function TokenUsageStatistics({
                     report && (
                         <>
                             <div
-                                className={scope === "platform" ? "quota-summary-block" : undefined}
+                                className={
+                                    scope === "platform"
+                                        ? "quota-summary-block"
+                                        : "token-usage-summary"
+                                }
                             >
-                                {overview}
                                 {scope === "platform" && (
                                     <div className="quota-period-heading">
+                                        <h3>历史用量统计</h3>
                                         <form
                                             className="quota-date-range"
                                             aria-label="用量统计时间范围"
@@ -541,6 +567,15 @@ export function TokenUsageStatistics({
                                             <ProCard
                                                 className={`token-usage-metric${card.label === "已知 Token 总量" ? " token-usage-metric-primary" : ""}`}
                                             >
+                                                {scope !== "platform" &&
+                                                    metricIcons[card.label] && (
+                                                        <span
+                                                            className="token-usage-metric-icon"
+                                                            aria-hidden="true"
+                                                        >
+                                                            {metricIcons[card.label]}
+                                                        </span>
+                                                    )}
                                                 <Statistic
                                                     title={
                                                         <Space size={6}>
@@ -573,14 +608,79 @@ export function TokenUsageStatistics({
                                                         {card.description}
                                                     </div>
                                                 )}
+                                                {scope !== "platform" &&
+                                                    card.label === "已知 Token 总量" && (
+                                                        <div
+                                                            className="token-usage-total-breakdown"
+                                                            aria-label="已知用量输入输出构成"
+                                                        >
+                                                            <div className="token-usage-total-legend">
+                                                                <span>
+                                                                    <i className="token-usage-dot token-usage-dot-input" />
+                                                                    输入{" "}
+                                                                    <strong>
+                                                                        {number(
+                                                                            totals?.inputTokens,
+                                                                        )}
+                                                                    </strong>
+                                                                </span>
+                                                                <span>
+                                                                    <i className="token-usage-dot token-usage-dot-output" />
+                                                                    输出{" "}
+                                                                    <strong>
+                                                                        {number(
+                                                                            totals?.outputTokens,
+                                                                        )}
+                                                                    </strong>
+                                                                </span>
+                                                            </div>
+                                                            <div
+                                                                className="token-usage-total-bar"
+                                                                aria-hidden="true"
+                                                                style={{
+                                                                    background:
+                                                                        (totals?.totalTokens ?? 0) >
+                                                                        0
+                                                                            ? undefined
+                                                                            : "var(--ant-color-border-secondary, #e8edf3)",
+                                                                }}
+                                                            >
+                                                                <span
+                                                                    style={{
+                                                                        width: `${(totals?.totalTokens ?? 0) > 0 ? ((totals?.inputTokens ?? 0) / (totals?.totalTokens ?? 1)) * 100 : 0}%`,
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                            <p>
+                                                                输入与输出构成 ·
+                                                                缓存命中包含在输入内
+                                                            </p>
+                                                        </div>
+                                                    )}
                                             </ProCard>
                                         </Col>
                                     ))}
                                 </Row>
                             </div>
                             <ProCard
-                                className={scope === "platform" ? "quota-trend-block" : undefined}
+                                className={
+                                    scope === "platform"
+                                        ? "quota-trend-block"
+                                        : "token-usage-trend-panel"
+                                }
                                 title={scope === "platform" ? "Token 趋势" : "用量趋势"}
+                                headerBordered
+                                styles={{
+                                    header: {
+                                        minHeight: 44,
+                                        paddingBlock: 8,
+                                        paddingInline: 24,
+                                        display: "flex",
+                                        alignItems: "center",
+                                    },
+                                    title: { lineHeight: "24px", margin: 0 },
+                                    extra: { display: "flex", alignItems: "center", margin: 0 },
+                                }}
                                 extra={
                                     <Space>
                                         <span>
@@ -597,7 +697,11 @@ export function TokenUsageStatistics({
                                 <Trend rows={report.trend} />
                             </ProCard>
                             <ProCard
-                                className={scope === "platform" ? "quota-detail-block" : undefined}
+                                className={
+                                    scope === "platform"
+                                        ? "quota-detail-block"
+                                        : "token-usage-detail-panel"
+                                }
                             >
                                 <Tabs
                                     items={[
@@ -751,21 +855,51 @@ export function TokenUsageStatistics({
                                                         },
                                                         {
                                                             title: "会话 / Run",
+                                                            className: "token-usage-reference-cell",
                                                             render: (_, r) => (
-                                                                <Space vertical size={0}>
-                                                                    <Typography.Text
-                                                                        copyable={!!r.sessionId}
-                                                                    >
-                                                                        {r.sessionId ?? "—"}
-                                                                    </Typography.Text>
-                                                                    <Typography.Text
-                                                                        copyable={!!r.runId}
-                                                                    >
-                                                                        {r.runId ?? "—"}
-                                                                    </Typography.Text>
-                                                                </Space>
+                                                                <div className="token-usage-references">
+                                                                    {[
+                                                                        {
+                                                                            label: "会话",
+                                                                            id: r.sessionId,
+                                                                        },
+                                                                        {
+                                                                            label: "Run",
+                                                                            id: r.runId,
+                                                                        },
+                                                                    ].map(({ label, id }) => (
+                                                                        <div
+                                                                            className="token-usage-reference"
+                                                                            key={label}
+                                                                        >
+                                                                            <span className="token-usage-reference-label">
+                                                                                {label}
+                                                                            </span>
+                                                                            <Typography.Text
+                                                                                className="token-usage-reference-id"
+                                                                                title={id ?? "—"}
+                                                                                copyable={
+                                                                                    id
+                                                                                        ? {
+                                                                                              text: id,
+                                                                                              tooltips:
+                                                                                                  [
+                                                                                                      "复制完整标识",
+                                                                                                      "已复制",
+                                                                                                  ],
+                                                                                          }
+                                                                                        : false
+                                                                                }
+                                                                            >
+                                                                                {id
+                                                                                    ? `${id.slice(0, 8)}…${id.slice(-6)}`
+                                                                                    : "—"}
+                                                                            </Typography.Text>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
                                                             ),
-                                                            width: 330,
+                                                            width: 270,
                                                         },
                                                     ]}
                                                 />

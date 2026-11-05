@@ -85,8 +85,14 @@ export function createChartTool() {
         },
         {
             name: CHART_TOOL_NAME,
-            description:
-                "Render a chart in the conversation from a completed approved MCP query in this run. Choose bar/line/pie/donut, the exact sourceReferenceId from its citation marker (without brackets), rowsPath to its actual object array, categoryField and aggregation. For counts by category, set aggregation=count and valueFields=[]; the server counts returned rows. Never plot identifiers as counts. For existing numeric measurements, set aggregation=none and select valueFields. Never supply or invent values. Await the query before calling. No arbitrary ECharts option/code/URL. For a chart type change in a later turn, query again under current authorization. This presentation tool neither queries business data nor grants permission.",
+            description: `使用本次运行中已完成且已批准的 MCP 查询结果，在对话中展示图表。
+选择 bar、line、pie 或 donut；sourceReferenceId 使用查询引用标记中的准确引用 ID，不含括号。
+rowsPath 指向真实对象数组，并指定 categoryField 和 aggregation。
+分类计数使用 aggregation=count、valueFields=[]，由服务端统计返回行数，不把标识字段当数量。
+绘制已有数值时使用 aggregation=none，并选择真实数值字段 valueFields。
+必须等待查询完成，不传入或编造数据值，不传任意 ECharts 配置、代码或 URL。
+后续轮次要求改变图表类型时，应按当前权限重新查询。
+此工具只负责展示，不查询业务数据，也不授予权限。`,
             schema: chartRequestSchema,
             responseFormat: "content_and_artifact",
         },

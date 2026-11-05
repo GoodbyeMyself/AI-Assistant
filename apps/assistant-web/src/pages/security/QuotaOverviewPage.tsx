@@ -7,7 +7,6 @@ import { PageContainer } from "@ant-design/pro-components";
 import { Alert, Skeleton, Space } from "antd";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { SecurityStatus } from "@assistant/contracts";
-import { BudgetComposition } from "./UsageCharts.js";
 import { BudgetCard } from "./BudgetCard.js";
 import { SecurityExplanation } from "./SecurityExplanation.js";
 import "./security.css";
@@ -98,7 +97,7 @@ function QuotaOverviewManager({
                         >
                             <div className="security-section-heading">
                                 <div>
-                                    <h2 id="security-overview-title">平台今日额度</h2>
+                                    <h2 id="security-overview-title">今日资源概况</h2>
                                     <p>
                                         {status
                                             ? `${status.day} · ${status.timezone}`
@@ -122,8 +121,9 @@ function QuotaOverviewManager({
                                 <div className="quota-platform-budget">
                                     {platform ? (
                                         <>
+                                            <span className="quota-hero-eyebrow">平台共享额度</span>
                                             <BudgetCard
-                                                label="今日可用 Token"
+                                                label="剩余可用 Token"
                                                 scope={platform}
                                                 kind="platform"
                                             />
@@ -137,11 +137,50 @@ function QuotaOverviewManager({
                                 </div>
                                 {platform && (
                                     <section
-                                        className="quota-today-composition"
-                                        aria-label="今日额度占用构成"
+                                        className="quota-snapshot-grid"
+                                        aria-label="今日资源统计"
                                     >
-                                        <h3 className="quota-composition-title">额度分布</h3>
-                                        <BudgetComposition scope={platform} />
+                                        {[
+                                            {
+                                                label: "实际消耗",
+                                                value: platform.actualTokens,
+                                                note: "已记录的 Token 用量",
+                                                accent: true,
+                                            },
+                                            {
+                                                label: "模型调用",
+                                                value: platform.calls,
+                                                note: "今日平台模型调用次数",
+                                                accent: false,
+                                            },
+                                            {
+                                                label: "在途预留",
+                                                value: platform.reservedTokens,
+                                                note: "运行结束后按实际结算",
+                                                accent: false,
+                                            },
+                                            {
+                                                label: "未知占额",
+                                                value: platform.unknownTokens,
+                                                note: "用量未确认，暂时保留额度",
+                                                accent: false,
+                                            },
+                                        ].map((metric) => (
+                                            <article
+                                                key={metric.label}
+                                                className={
+                                                    metric.accent
+                                                        ? "quota-snapshot quota-snapshot--primary"
+                                                        : "quota-snapshot"
+                                                }
+                                            >
+                                                <h3>{metric.label}</h3>
+                                                <strong>
+                                                    {metric.value.toLocaleString("zh-CN")}
+                                                </strong>
+                                                <p>{metric.note}</p>
+                                            </article>
+                                        ))}
                                     </section>
                                 )}
                             </div>

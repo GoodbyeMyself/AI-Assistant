@@ -353,10 +353,10 @@ export async function connectApprovedHttpMcps(
             if (skillApproval) {
                 if (
                     skillApproval.endpoint !== server.endpoint ||
-                    server.authentication !== "current-user"
+                    !["current-user", "bearer"].includes(server.authentication)
                 )
                     throw new Error(
-                        "MCP Skills require the approved endpoint and current-user authentication.",
+                        "MCP Skills require the approved endpoint and current-user or bearer authentication.",
                     );
                 skillReaders.push(async (principal, runId) => {
                     hooks.assertCurrent?.();

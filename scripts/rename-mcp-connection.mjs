@@ -146,16 +146,15 @@ async function main() {
         if (providers.rows.some((item) => item.server_id === to))
             throw new Error("Destination provider exists.");
         const provider = providers.rows.find((item) => item.server_id === from);
-        if (provider && provider.target_fingerprint !== oldTarget)
-            throw new Error("Provider target has drifted.");
+        const providerMatches = provider?.target_fingerprint === oldTarget;
         const parsed = provider ? providerSchema.parse(provider.record) : undefined;
         const oldBindingFingerprint = hash([
             oldTarget,
-            parsed ? { ...parsed, serverId: from } : undefined,
+            parsed && providerMatches ? { ...parsed, serverId: from } : undefined,
         ]);
         const newBindingFingerprint = hash([
             newTarget,
-            parsed ? { ...parsed, serverId: to } : undefined,
+            parsed && providerMatches ? { ...parsed, serverId: to } : undefined,
         ]);
         const bindings = await db.query(
             "SELECT * FROM assistant.mcp_user_bindings WHERE server_id=ANY($1) FOR UPDATE",
@@ -180,7 +179,7 @@ async function main() {
         if (provider)
             await db.query(
                 "UPDATE assistant.mcp_account_providers SET server_id=$1,target_fingerprint=$2 WHERE server_id=$3",
-                [to, newTarget, from],
+                [to, providerMatches ? newTarget : provider.target_fingerprint, from],
             );
         // 旧 Run 不得悄悄切换工具标识；保留历史审计与会话，新请求使用新配置。
         const pins = await db.query("DELETE FROM assistant.mcp_binding_runs WHERE server_id=$1", [

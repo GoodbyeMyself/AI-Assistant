@@ -4,6 +4,11 @@ export { runContextSchema, type RunContext } from "./context/run-context.js";
 export { sanitizeDiagnostic } from "./diagnostics/sanitize-diagnostic.js";
 export { createAgentRuntime, type AgentRuntimeOptions } from "./runtime/agent-runtime.js";
 export {
+    createMcpReadGuard,
+    MCP_READ_GUARD_ARTIFACT,
+    mcpReadGuardDecisionSchema,
+} from "./runtime/mcp-read-guard.js";
+export {
     createMcpToolRouting,
     MCP_TOOL_ROUTER,
     QUERY_TOOL_SEARCH,

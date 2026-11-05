@@ -14,6 +14,9 @@ import { discoverMcpTools } from "../../packages/mcp-client-runtime/dist/index.j
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
 import { createApiHandler } from "../../apps/agent-server/dist/http/api.js";
 import { FakeStreamingChatModel } from "@langchain/core/utils/testing";
+import { randomUUID } from "node:crypto";
+import { McpAccountBindings } from "../../apps/agent-server/dist/modules/mcp/accounts/service.js";
+import { McpCredentialCipher } from "../../apps/agent-server/dist/modules/mcp/accounts/crypto.js";
 
 const admin = {
     id: "admin",
@@ -64,6 +67,39 @@ async function fixture(options = {}) {
     await service.initialize();
     return service;
 }
+
+test("connection test status follows principal, result, expiry and current configuration", async () => {
+    let now = 10000;
+    let fail = false;
+    const service = await fixture({
+        now: () => now,
+        discover: async () => {
+            if (fail) throw new Error("test failure");
+            return candidates;
+        },
+    });
+    await service.save(input(), admin);
+    const review = await service.test("business-mcp", { revision: 1 }, admin);
+    // 新连接尚未启用，测试成功也不能改变启停状态或审批。
+    assert.equal(service.list(admin).connections[0].status, "disabled");
+    assert.equal(service.list(admin).connections[0].approvals.length, 0);
+    await service.approve(
+        "business-mcp",
+        { revision: 1, discoveryId: review.discoveryId, toolNames: [candidates[0].name] },
+        admin,
+    );
+    await service.setEnabled("business-mcp", { revision: 2, enabled: true }, admin);
+    now += 4000;
+    await service.test("business-mcp", { revision: 3 }, admin);
+    assert.equal(service.list(admin).connections[0].status, "ready");
+    assert.equal(service.list({ ...admin, id: "unrelated" }).connections[0].status, "disconnected");
+    now += 4000;
+    fail = true;
+    await assert.rejects(service.test("business-mcp", { revision: 3 }, admin));
+    assert.equal(service.list(admin).connections[0].status, "unavailable");
+    now += 600001;
+    assert.equal(service.list(admin).connections[0].status, "disconnected");
+});
 
 test("audit reads use normal MCP credentials and preserve platform authorization", async (t) => {
     let status = 200;
@@ -158,6 +194,85 @@ const skillEnvironment = {
     ASSISTANT_LOCAL_DEMO: "true",
     MCP_DELEGATION_SECRET: "test-only-delegation-".repeat(4),
 };
+
+test("saved connection ticket drives runtime mode and platform Run eligibility without a personal binding", async () => {
+    const service = await fixture({
+        seed: () => ({
+            secret: "",
+            servers: [
+                {
+                    serverId: "business-mcp",
+                    endpoint: "https://mcp.example.com/mcp",
+                    allowedHosts: ["mcp.example.com"],
+                    enabled: true,
+                    authentication: "current-user",
+                    localDemoHttp: false,
+                    discoveryTokenEnv: "UNUSED_DISCOVERY_TOKEN",
+                    approvals: [
+                        {
+                            toolName: candidates[0].name,
+                            schemaDigest: candidates[0].schemaDigest,
+                            riskLevel: "read",
+                        },
+                    ],
+                },
+            ],
+        }),
+    });
+    const profileId = service.list(admin).connections[0].authProfileId;
+    const unchanged = service.runtimeConfiguration();
+    assert.equal(unchanged.servers[0].authentication, "current-user");
+    const pool = {
+        query: async (sql) => {
+            if (sql.startsWith("SELECT 1 FROM assistant.platform_account_sessions"))
+                return { rowCount: 1, rows: [{}] };
+            if (sql.startsWith("SELECT * FROM assistant.mcp_user_bindings"))
+                return { rowCount: 0, rows: [] };
+            throw new Error("Unexpected database access in test");
+        },
+    };
+    const bindings = new McpAccountBindings(
+        pool,
+        new McpCredentialCipher("a".repeat(64)),
+        () => service.accountTargets(),
+        { tenantId: "tenant", browserOrigins: [], mcpIdentityOrigins: [], mcpAccounts: [] },
+    );
+    const platformUser = { ...user, authorizationRef: "platform-account:test-session" };
+    assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, []);
+    await service.save(
+        { ...input(), authProfileId: profileId, token: "test-only-shared-ticket" },
+        admin,
+        "business-mcp",
+    );
+    const review = await service.test("business-mcp", { revision: 1 }, admin);
+    await service.approve(
+        "business-mcp",
+        { revision: 1, discoveryId: review.discoveryId, toolNames: [candidates[0].name] },
+        admin,
+    );
+    const runtime = service.runtimeConfiguration();
+    assert.equal(runtime.servers[0].authentication, "bearer");
+    assert.equal(runtime.servers[0].discoveryTokenEnv, undefined);
+    assert.equal(service.list(admin).connections[0].authentication, "bearer");
+    assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, [
+        "business-mcp",
+    ]);
+    assert.equal((await bindings.list(platformUser)).items[0].status, "service");
+    assert.equal(await runtime.readCredential("business-mcp"), "test-only-shared-ticket");
+    assert.ok(!JSON.stringify(service.list(admin)).includes("test-only-shared-ticket"));
+    await service.save(
+        { ...input(2), authProfileId: profileId, token: "test-only-rotated-ticket" },
+        admin,
+        "business-mcp",
+    );
+    await assert.rejects(runtime.readCredential("business-mcp"));
+    assert.equal(service.list(admin).connections[0].enabled, false);
+    assert.deepEqual(service.list(admin).connections[0].approvals, []);
+    assert.equal(
+        await service.runtimeConfiguration().readCredential("business-mcp"),
+        "test-only-rotated-ticket",
+    );
+});
 
 /** 提供技能Seed。 */
 const skillSeed = () => ({

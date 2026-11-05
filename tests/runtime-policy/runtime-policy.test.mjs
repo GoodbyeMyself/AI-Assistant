@@ -151,6 +151,72 @@ test("answer citations cannot create evidence or reference another run", () => {
     assert.deepEqual(answer.evidenceRefs, ["mcp_current"]);
 });
 
+test("cleans tool markup before releasing prose and current-run citations", () => {
+    for (const block of [
+        '<tool_code>{"name":"internal","arguments":{"secret":"hidden"}}</tool_code>',
+        '<TOOL_CALL type="function">hidden\narguments</TOOL_CALL>',
+        "<function_call><tool_call>hidden</tool_call></function_call>",
+        "<tool_code>hidden</function_call></tool_code>",
+        "<tool_call />",
+        "</function_call>",
+        "```json\n<tool_code>hidden</tool_code>\n```",
+        "~~~json\n<function_call>hidden</function_call>\n~~~",
+    ]) {
+        const answer = validateAnswer(
+            {
+                text: `查询完成。\n${block}\n事实[[evidence:mcp_current]]`,
+                evidenceRefs: ["mcp_current"],
+                capabilityStatuses: ["success"],
+            },
+            defaultAgentRuntimePolicy.answerValidation,
+            () => undefined,
+        );
+        assert.ok(answer.text.startsWith("查询完成。"));
+        assert.ok(answer.text.endsWith("事实[[evidence:mcp_current]]"));
+        assert.doesNotMatch(
+            answer.text,
+            /hidden|internal|secret|tool_code|tool_call|function_call|```|~~~/i,
+        );
+        assert.deepEqual(answer.evidenceRefs, ["mcp_current"]);
+    }
+});
+
+test("tool-only or unclosed tool output cannot become a successful empty answer", () => {
+    for (const text of [
+        "<tool_code>hidden</tool_code>",
+        "<tool_call>hidden",
+        "<function_call><tool_call>hidden</tool_call>",
+        "```json\n<tool_code>hidden</tool_code>\n```",
+    ]) {
+        assert.throws(
+            () =>
+                validateAnswer(
+                    { text, evidenceRefs: [], capabilityStatuses: [] },
+                    defaultAgentRuntimePolicy.answerValidation,
+                    () => undefined,
+                ),
+            (error) => error instanceof AnswerValidationError && error.code === "ANSWER_EMPTY",
+        );
+    }
+    const answer = validateAnswer(
+        { text: "已查到部分信息。<tool_call>hidden", evidenceRefs: [], capabilityStatuses: [] },
+        defaultAgentRuntimePolicy.answerValidation,
+        () => undefined,
+    );
+    assert.equal(answer.text, "已查到部分信息。");
+});
+
+test("normal code, escaped tag examples and similarly named tags remain intact", () => {
+    const text =
+        '普通 tool_call 字样。\n```json\n{"name":"example"}\n```\n&lt;tool_code&gt;\n<tool_callback>示例</tool_callback>';
+    const answer = validateAnswer(
+        { text, evidenceRefs: [], capabilityStatuses: [] },
+        defaultAgentRuntimePolicy.answerValidation,
+        () => undefined,
+    );
+    assert.equal(answer.text, text);
+});
+
 test("current tool inventory reaches the model despite historical unavailable-tool answers", async () => {
     const { createAgentRuntime } = await import("../../packages/agent-runtime/dist/index.js");
     const { FakeStreamingChatModel } = await import("@langchain/core/utils/testing");
@@ -191,15 +257,14 @@ test("current tool inventory reaches the model despite historical unavailable-to
         );
         assert.ok(
             !result.messages.some(
-                (m) =>
-                    m.getType() === "system" && m.text.includes("Current invocation tool names:"),
+                (m) => m.getType() === "system" && m.text.includes("当前工具名称："),
             ),
         );
         const system = received
             .filter((m) => m.getType() === "system")
             .map((m) => m.text)
             .join("\n");
-        assert.ok(system.includes("Current invocation tool names:"));
+        assert.ok(system.includes("当前工具名称："));
         assert.equal(system.includes("approved_read"), tools.length > 0);
         assert.ok(
             received.some(

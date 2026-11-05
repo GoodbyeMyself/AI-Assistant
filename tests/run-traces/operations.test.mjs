@@ -673,6 +673,7 @@ test("keyring file parsing, path boundaries and HTTP permissions reject unsafe i
             authenticate: async (auth) => {
                 if (auth === "Bearer actor") return f.actor;
                 if (auth === "Bearer admin") return f.admin;
+                if (auth === "Bearer user") return f.user;
                 throw new ServiceError("UNAUTHENTICATED", "denied", 401);
             },
         };
@@ -686,6 +687,16 @@ test("keyring file parsing, path boundaries and HTTP permissions reject unsafe i
                 await handler(
                     new Request("http://local/api/v1/trace-operations/keys", {
                         headers: { authorization: "Bearer admin" },
+                    }),
+                )
+            ).status,
+            200,
+        );
+        assert.equal(
+            (
+                await handler(
+                    new Request("http://local/api/v1/trace-operations/keys", {
+                        headers: { authorization: "Bearer user" },
                     }),
                 )
             ).status,

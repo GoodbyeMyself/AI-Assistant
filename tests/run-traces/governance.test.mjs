@@ -478,6 +478,7 @@ test("HTTP export and cleanup enforce authentication, explicit input and private
             authenticate: async (auth) => {
                 if (auth === "Bearer auditor") return f.auditor;
                 if (auth === "Bearer admin") return f.admin;
+                if (auth === "Bearer user") return f.user;
                 throw new ServiceError("UNAUTHENTICATED", "denied", 401);
             },
         };
@@ -501,6 +502,18 @@ test("HTTP export and cleanup enforce authentication, explicit input and private
             );
         assert.equal(
             (await post(`${f.run.id}/export`, { includeContent: false }, "admin")).status,
+            200,
+        );
+        assert.equal(
+            (await post(`${f.run.id}/export`, { includeContent: true }, "admin")).status,
+            200,
+        );
+        assert.equal(
+            (await post(`${f.run.id}/export`, { includeContent: false }, "user")).status,
+            403,
+        );
+        assert.equal(
+            (await post(`${f.run.id}/export`, { includeContent: true }, "user")).status,
             403,
         );
         assert.equal((await post(`${f.run.id}/export`, {})).status, 400);
@@ -508,7 +521,8 @@ test("HTTP export and cleanup enforce authentication, explicit input and private
         assert.equal(response.status, 200);
         assert.equal(response.headers.get("cache-control"), "no-store");
         assert.match(response.headers.get("content-disposition"), /^attachment;/);
-        assert.equal((await post("retention/preview", {}, "admin")).status, 403);
+        assert.equal((await post("retention/preview", {}, "admin")).status, 200);
+        assert.equal((await post("retention/preview", {}, "user")).status, 403);
         const policy = await handler(
             new Request("http://local/api/v1/run-traces/policy", {
                 headers: { authorization: "Bearer auditor" },

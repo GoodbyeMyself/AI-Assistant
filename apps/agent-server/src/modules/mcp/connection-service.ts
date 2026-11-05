@@ -156,6 +156,10 @@ export class McpConnectionService {
         }
     >();
     private readonly deploymentProfiles: McpAuthProfile[];
+    private readonly testStatuses = new Map<
+        string,
+        { fingerprint: string; expiresAt: number; status: string }
+    >();
     statusProvider: (principal: VerifiedPrincipal) => readonly Record<string, unknown>[] = () => [];
     currentUserCredentialFor?: (principal: VerifiedPrincipal, serverId: string) => Promise<string>;
 
@@ -422,10 +426,29 @@ export class McpConnectionService {
         };
     }
 
+    /** 显式保存的连接票证用于正常调用；未保存票证时保留逐用户授权。 */
+    private runtimeServer(
+        config: HttpMcpServer,
+        profileId: string,
+        state = this.state,
+    ): HttpMcpServer {
+        const server = this.effective(config, profileId);
+        if (server.authentication !== "current-user" || !state.tokens?.[config.serverId])
+            return server;
+        const authenticated = {
+            ...server,
+            authentication: "bearer" as const,
+            bearerTokenEnv: "STORED_MCP_CREDENTIAL",
+        };
+        // 不能再用发现专用凭据覆盖用户明确保存的运行票证。
+        delete authenticated.discoveryTokenEnv;
+        return authenticated;
+    }
+
     /** 提供账号Targets。 */
     accountTargets() {
         return this.state.connections.map((entry) => {
-            const server = this.effective(entry.config, entry.authProfileId);
+            const server = this.runtimeServer(entry.config, entry.authProfileId);
             return {
                 server,
                 fingerprint: mcpTargetFingerprint(entry, server),
@@ -513,7 +536,7 @@ export class McpConnectionService {
     /** 提供运行时配置。 */
     runtimeConfiguration(): HttpMcpConfiguration {
         const servers = this.state.connections.map((c) =>
-            this.effective(c.config, c.authProfileId),
+            this.runtimeServer(c.config, c.authProfileId),
         );
         return this.configuration(
             this.owner
@@ -532,6 +555,16 @@ export class McpConnectionService {
 
         /** 提供observed状态。 */
         const observedStatus = (id: string, enabled: boolean) => {
+            if (!enabled) return "disabled";
+            const tested = this.testStatuses.get(
+                JSON.stringify([principal.tenantId, principal.id, id]),
+            );
+            if (
+                tested &&
+                tested.expiresAt > this.now() &&
+                tested.fingerprint === hash(this.entry(id))
+            )
+                return tested.status;
             const value = statuses.find((s) => s["serverId"] === id)?.["status"];
             return typeof value === "string" ? value : enabled ? "disconnected" : "disabled";
         };
@@ -578,7 +611,7 @@ export class McpConnectionService {
                 name: config.name ?? config.serverId,
                 endpoint: config.endpoint,
                 authProfileId,
-                authentication: this.effective(config, authProfileId).authentication,
+                authentication: this.runtimeServer(config, authProfileId).authentication,
                 enabled: config.enabled,
                 approvals: structuredClone(config.approvals),
                 skillApproval: config.skillApproval
@@ -620,7 +653,7 @@ export class McpConnectionService {
         readHttpMcpDeploymentConfig({
             ...this.environment,
             MCP_HTTP_SERVERS: JSON.stringify(
-                next.connections.map((c) => this.effective(c.config, c.authProfileId)),
+                next.connections.map((c) => this.runtimeServer(c.config, c.authProfileId, next)),
             ),
         });
         await this.repository.save(next, previous, principal, action, id);
@@ -752,8 +785,15 @@ export class McpConnectionService {
             throw new ServiceError("RATE_LIMITED", "请稍后再测试此连接。", 429);
         this.testing.add(id);
         this.testedAt.set(id, this.now());
+        const statusKey = JSON.stringify([principal.tenantId, principal.id, id]);
+        // 有效期与发现缓存一致，配置变化后不沿用旧测试结果。
+        for (const [key, status] of this.testStatuses)
+            if (status.expiresAt <= this.now()) this.testStatuses.delete(key);
         try {
-            const config = this.effective({ ...entry.config, enabled: true }, entry.authProfileId);
+            const config = this.runtimeServer(
+                { ...entry.config, enabled: true },
+                entry.authProfileId,
+            );
             const configuration = this.configuration([config], this.state, principal);
             const tools = await this.discover(configuration);
             this.version(value.revision);
@@ -763,6 +803,11 @@ export class McpConnectionService {
                 if (cached.serverId === id || cached.expiresAt <= this.now())
                     this.discoveries.delete(key);
             const discoveryId = randomUUID();
+            this.testStatuses.set(statusKey, {
+                fingerprint: hash(entry),
+                expiresAt: this.now() + 600000,
+                status: "ready",
+            });
             this.discoveries.set(discoveryId, {
                 owner: `${principal.tenantId}:${principal.id}`,
                 serverId: id,
@@ -790,6 +835,11 @@ export class McpConnectionService {
                 })),
             };
         } catch (error) {
+            this.testStatuses.set(statusKey, {
+                fingerprint: hash(entry),
+                expiresAt: this.now() + 600000,
+                status: "unavailable",
+            });
             if (error instanceof ServiceError) throw error;
             throw new ServiceError(
                 "MCP_CONNECTION_FAILED",
@@ -804,9 +854,9 @@ export class McpConnectionService {
     /** 提供技能配置。 */
     private skillConfiguration(id: string, principal: VerifiedPrincipal): HttpMcpConfiguration {
         const entry = this.entry(id);
-        const config = this.effective({ ...entry.config, enabled: true }, entry.authProfileId);
-        if (config.authentication !== "current-user")
-            throw invalid("Skills 目前仅支持当前用户认证的 MCP 连接。");
+        const config = this.runtimeServer({ ...entry.config, enabled: true }, entry.authProfileId);
+        if (!["current-user", "bearer"].includes(config.authentication))
+            throw invalid("Skills 仅支持当前用户或访问票证认证的 MCP 连接。");
         return this.configuration([config], this.state, principal);
     }
 

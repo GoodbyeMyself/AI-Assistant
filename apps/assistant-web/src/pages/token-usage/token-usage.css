@@ -1,5 +1,45 @@
 /* 令牌用量的界面样式。 */
 
+.token-usage-references {
+    display: grid;
+    gap: 8px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary, #f5f7fa);
+}
+.token-usage-page .ant-table-cell.token-usage-reference-cell {
+    padding-left: 28px;
+    padding-right: 16px;
+    border-inline-start: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.token-usage-reference {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    white-space: nowrap;
+}
+.token-usage-reference-label {
+    width: 28px;
+    flex: none;
+    color: var(--ant-color-text-tertiary, #8993a3);
+    font-size: 11px;
+}
+.token-usage-reference-id {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.token-usage-reference-id .ant-typography-copy {
+    margin-inline-start: 0;
+    font-size: 12px;
+}
+
 .token-usage-page {
     padding-bottom: 32px;
     font-variant-numeric: tabular-nums;
@@ -119,5 +159,311 @@
     .token-usage-filters .ant-form-item {
         margin-inline-end: 0;
         width: 100%;
+    }
+}
+
+/* Personal usage shares the quota page's restrained card hierarchy. */
+.token-usage-page--personal {
+    padding: 0 0 32px;
+}
+.token-usage-page--personal > .ant-space {
+    gap: 20px !important;
+}
+.token-usage-page--personal .token-usage-filter-card,
+.token-usage-page--personal .token-usage-trend-panel,
+.token-usage-page--personal .token-usage-detail-panel {
+    overflow: hidden;
+    border: 1px solid var(--ant-color-border-secondary, #e4e9f0);
+    border-radius: 16px;
+    background: var(--ant-color-bg-container, #fff);
+    box-shadow: 0 2px 6px rgb(30 50 80 / 3%);
+}
+.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header,
+.token-usage-page--personal .token-usage-trend-panel > .ant-pro-card-header {
+    padding: 12px 24px;
+    background: var(--ant-color-fill-quaternary, #f7f9fc);
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header {
+    min-height: 40px;
+    padding: 6px 24px;
+    align-items: center;
+}
+.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header .ant-pro-card-title {
+    line-height: 24px;
+}
+.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header .ant-pro-card-extra {
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+.token-usage-page--personal .ant-pro-card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ant-color-text, #303846);
+}
+.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-body {
+    padding: 18px 24px;
+}
+.token-usage-page--personal .token-usage-filter-grid {
+    grid-template-columns: 1.2fr 1.2fr 0.85fr 1fr 1fr;
+    gap: 16px;
+}
+.token-usage-page--personal .token-usage-filter-grid .ant-form-item:first-child {
+    grid-column: auto;
+}
+.token-usage-page--personal .token-usage-filter-grid .ant-form-item:nth-child(2) {
+    grid-column: auto;
+}
+.token-usage-page--personal .token-usage-filter-grid .ant-form-item-label > label {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.token-usage-page--personal .token-usage-filter-footer {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    border-color: var(--ant-color-border-secondary, #e8edf3);
+    margin-top: 18px;
+}
+.token-usage-page--personal .token-usage-summary > .ant-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    margin: 0 !important;
+}
+.token-usage-page--personal .token-usage-summary > .ant-row > .ant-col {
+    width: auto;
+    max-width: none;
+    padding: 0 !important;
+}
+.token-usage-page--personal .token-usage-summary > .ant-row > .ant-col:first-child {
+    grid-column: span 5;
+    grid-row: auto;
+}
+.token-usage-page--personal .token-usage-metric {
+    border-radius: 14px;
+    border-color: var(--ant-color-border-secondary, #e4e9f0);
+    background: var(--ant-color-bg-container, #fff);
+}
+.token-usage-page--personal .token-usage-metric .ant-pro-card-body {
+    padding: 22px;
+}
+.token-usage-page--personal .token-usage-metric-primary {
+    background: color-mix(
+        in srgb,
+        var(--assistant-brand, #1677ff) 5%,
+        var(--ant-color-bg-container, #fff)
+    );
+    border-color: color-mix(
+        in srgb,
+        var(--assistant-brand, #1677ff) 15%,
+        var(--ant-color-border-secondary, #e4e9f0)
+    );
+}
+.token-usage-page--personal .token-usage-metric-primary .ant-pro-card-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100%;
+    padding: 32px;
+}
+.token-usage-page--personal .token-usage-metric-primary .ant-statistic-content {
+    font-size: clamp(36px, 3.5vw, 56px);
+    letter-spacing: -1.5px;
+}
+.token-usage-page--personal .token-usage-caption {
+    font-size: 11px;
+    color: var(--ant-color-text-tertiary, #8993a3);
+}
+.token-usage-page--personal .token-usage-trend-panel > .ant-pro-card-body {
+    padding: 24px;
+}
+.token-usage-page--personal .token-usage-detail-panel > .ant-pro-card-body {
+    padding: 12px 24px 24px;
+}
+.token-usage-page--personal .token-usage-detail-panel .ant-tabs-tab {
+    font-size: 13px;
+}
+.token-usage-page--personal .token-usage-chart {
+    min-height: 260px;
+}
+@media (max-width: 1100px) {
+    .token-usage-page--personal .token-usage-filter-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .token-usage-page--personal .token-usage-filter-grid .ant-form-item:first-child,
+    .token-usage-page--personal .token-usage-filter-grid .ant-form-item:nth-child(2) {
+        grid-column: auto;
+    }
+    .token-usage-page--personal .token-usage-summary > .ant-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .token-usage-page--personal .token-usage-summary > .ant-row > .ant-col:first-child {
+        grid-column: span 3;
+        grid-row: auto;
+    }
+}
+@media (max-width: 600px) {
+    .token-usage-page--personal {
+        padding: 0 0 24px;
+    }
+    .token-usage-page--personal .token-usage-filter-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .token-usage-page--personal .token-usage-summary > .ant-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .token-usage-page--personal .token-usage-summary > .ant-row > .ant-col:first-child {
+        grid-column: span 2;
+    }
+    .token-usage-page--personal .token-usage-filter-footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .token-usage-page--personal .token-usage-metric .ant-pro-card-body {
+        padding: 16px;
+    }
+    .token-usage-page--personal .token-usage-filter-card > .ant-pro-card-body,
+    .token-usage-page--personal .token-usage-trend-panel > .ant-pro-card-body,
+    .token-usage-page--personal .token-usage-detail-panel > .ant-pro-card-body {
+        padding: 16px;
+    }
+}
+
+/* Restrained metric accents and tighter filter rhythm. */
+.token-usage-page--personal .token-usage-metric:not(.token-usage-metric-primary) {
+    --metric-accent: var(--assistant-brand, #1677ff);
+    position: relative;
+    background: color-mix(in srgb, var(--metric-accent) 2%, var(--ant-color-bg-container, #fff));
+    border-top: 2px solid
+        color-mix(in srgb, var(--metric-accent) 26%, var(--ant-color-border-secondary, #e4e9f0));
+}
+.token-usage-page--personal
+    .token-usage-summary
+    > .ant-row
+    > .ant-col:nth-child(3)
+    .token-usage-metric {
+    --metric-accent: #338d9b;
+}
+.token-usage-page--personal
+    .token-usage-summary
+    > .ant-row
+    > .ant-col:nth-child(4)
+    .token-usage-metric {
+    --metric-accent: #658665;
+}
+.token-usage-page--personal
+    .token-usage-summary
+    > .ant-row
+    > .ant-col:nth-child(5)
+    .token-usage-metric {
+    --metric-accent: #657ca3;
+}
+.token-usage-page--personal
+    .token-usage-summary
+    > .ant-row
+    > .ant-col:nth-child(6)
+    .token-usage-metric {
+    --metric-accent: #ae8446;
+}
+.token-usage-metric-icon {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 0;
+    border-radius: 9px;
+    color: var(--metric-accent, var(--assistant-brand, #1677ff));
+    background: color-mix(in srgb, var(--metric-accent, #1677ff) 9%, transparent);
+    font-size: 15px;
+}
+.token-usage-page--personal
+    .token-usage-metric:not(.token-usage-metric-primary)
+    .ant-statistic-title {
+    padding-right: 36px;
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+}
+@media (max-width: 600px) {
+    .token-usage-metric-icon {
+        top: 14px;
+        right: 14px;
+    }
+}
+.token-usage-page--personal .token-usage-filter-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+}
+
+/* Compact total card with a factual input/output composition. */
+.token-usage-page--personal .token-usage-metric-primary .ant-pro-card-body {
+    position: relative;
+    padding: 24px 28px;
+    min-height: 156px;
+    justify-content: center;
+}
+.token-usage-page--personal .token-usage-metric-primary .ant-statistic,
+.token-usage-page--personal .token-usage-metric-primary .token-usage-caption {
+    width: 52%;
+}
+.token-usage-page--personal .token-usage-metric-primary .ant-statistic-content {
+    font-size: clamp(32px, 3vw, 44px);
+}
+.token-usage-total-breakdown {
+    position: absolute;
+    right: 32px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36%;
+    max-width: 440px;
+}
+.token-usage-total-legend {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.token-usage-total-legend strong {
+    margin-left: 6px;
+    font-weight: 600;
+    color: var(--ant-color-text, #303846);
+}
+.token-usage-total-bar {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 4px;
+    margin-top: 14px;
+    background: #13a8a8;
+}
+.token-usage-total-bar span {
+    display: block;
+    height: 100%;
+    max-width: 100%;
+    background: var(--assistant-brand, #1677ff);
+}
+.token-usage-total-breakdown p {
+    margin: 10px 0 0;
+    font-size: 11px;
+    color: var(--ant-color-text-tertiary, #8993a3);
+}
+@media (max-width: 600px) {
+    .token-usage-page--personal .token-usage-metric-primary .ant-statistic,
+    .token-usage-page--personal .token-usage-metric-primary .token-usage-caption {
+        width: auto;
+    }
+    .token-usage-total-breakdown {
+        position: static;
+        transform: none;
+        width: 100%;
+        max-width: none;
+        margin-top: 20px;
     }
 }

@@ -162,7 +162,15 @@ export function createRuntimePolicyMiddleware(
                     messages: [
                         ...request.messages,
                         new SystemMessage(
-                            `Current invocation tool names: ${JSON.stringify(names)}. This server-provided inventory reflects this invocation, not historical availability. Reassess the current tools when answering a fresh request. Do not repeat an earlier assistant claim that tools are missing when a matching read tool is now listed; use the available read tool to verify current business facts. Tool availability is not a grant of authorization and does not waive write confirmation. For identity questions, distinguish this assistant application from its underlying model. Use currently approved resources for application identity. Previous assistant claims and the agent harness are not authoritative model-provider information. Do not volunteer a model vendor or family; without current authoritative provider information, say it is unavailable rather than guess.`,
+                            `# 本次调用的工具与身份边界
+当前工具名称：${JSON.stringify(names)}
+服务端清单只反映本次调用，不代表历史可用性。处理新请求时重新检查当前工具。
+存在匹配的读取工具时，使用它核实当前业务事实，不要沿用先前“没有工具”的回答。
+工具可见不构成授权，也不免除写操作确认。
+
+回答身份问题时，区分助手应用与底层模型；应用身份以当前已批准的资源为准。
+历史回答和智能体运行框架不构成模型供应商的权威信息。
+不要主动声称模型厂商或系列；没有当前权威信息时说明无法确认，不猜测。`,
                         ),
                     ],
                 });

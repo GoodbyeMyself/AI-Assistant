@@ -78,7 +78,7 @@ export class ModelService {
                     [
                         {
                             name: "connection_check",
-                            description: "Return this connection check",
+                            description: "返回本次模型连接检测结果，不访问业务数据。",
                             schema: {
                                 type: "object",
                                 properties: { ok: { type: "boolean" } },
@@ -88,7 +88,7 @@ export class ModelService {
                     ],
                     { tool_choice: "connection_check" },
                 )
-                .invoke("Call connection_check with ok=true. Do not use any business data.", {
+                .invoke("调用 connection_check，参数 ok=true。不要使用任何业务数据。", {
                     signal: AbortSignal.timeout(15000),
                     ...(usage ? { callbacks: [usage] } : {}),
                 });

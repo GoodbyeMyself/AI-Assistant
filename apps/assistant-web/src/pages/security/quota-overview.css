@@ -913,12 +913,6 @@
 .quota-overview-page .token-usage-page--platform > .ant-space {
     padding-top: 0;
 }
-.quota-overview-page .token-usage-page--platform .security-overview {
-    border: 0;
-    border-radius: 0;
-    margin: 0;
-    padding: 24px;
-}
 .quota-period-heading {
     display: flex;
     align-items: baseline;
@@ -944,9 +938,6 @@
     padding: 0 24px 12px;
 }
 @media (max-width: 600px) {
-    .quota-overview-page .token-usage-page--platform .security-overview {
-        padding: 16px;
-    }
     .quota-period-heading {
         margin: 0 16px;
     }
@@ -1131,5 +1122,142 @@
     }
     .quota-summary-block .token-usage-metric .ant-statistic-content {
         font-size: 20px;
+    }
+}
+
+/* Reference-inspired section shells; scoped to platform quota only. */
+.quota-overview-page .quota-summary-block {
+    border: 1px solid var(--ant-color-border-secondary, #e4e9f0);
+    border-radius: 12px;
+    background: var(--ant-color-bg-container, #fff);
+}
+.quota-overview-page .security-overview {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #dce2ea;
+    border-radius: 12px;
+    background: var(--ant-color-bg-container, #fff);
+    box-shadow: 0 2px 6px rgb(30 50 80 / 3%);
+}
+.quota-overview-page .security-section-heading {
+    margin: 0;
+    padding: 12px 20px;
+    background: var(--ant-color-fill-quaternary, #f7f9fc);
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.quota-overview-page .quota-today-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 24px;
+    padding: 20px;
+}
+.quota-overview-page .quota-platform-budget {
+    padding: 0 12px 0 0;
+    background: transparent;
+}
+.quota-hero-eyebrow {
+    display: inline-block;
+    margin-bottom: 12px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--ant-color-text-tertiary, #8993a3);
+}
+.quota-overview-page .quota-platform-budget .quota-summary-value {
+    font-size: clamp(36px, 3.6vw, 56px);
+    font-weight: 600;
+    letter-spacing: -1.8px;
+    color: var(--assistant-brand, #1677ff);
+    margin-block: 16px 24px;
+}
+.quota-snapshot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    min-width: 0;
+}
+.quota-snapshot {
+    min-width: 0;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--ant-color-fill-quaternary, #f5f7fa);
+}
+.quota-snapshot h3 {
+    margin: 0 0 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.quota-snapshot strong {
+    display: block;
+    font-size: clamp(22px, 2vw, 30px);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.6px;
+    overflow-wrap: anywhere;
+}
+.quota-snapshot p {
+    margin: 10px 0 0;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--ant-color-text-tertiary, #8993a3);
+}
+.quota-snapshot--primary {
+    background: color-mix(
+        in srgb,
+        var(--assistant-brand, #1677ff) 5%,
+        var(--ant-color-bg-container, #fff)
+    );
+}
+.quota-snapshot--primary strong {
+    color: var(--assistant-brand, #1677ff);
+}
+.quota-overview-page .quota-period-heading {
+    justify-content: space-between;
+    align-items: center;
+    border-top: 0;
+    margin: 0;
+    padding: 12px 20px;
+    background: var(--ant-color-fill-quaternary, #f7f9fc);
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.quota-overview-page .quota-range-shortcuts {
+    padding: 3px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary, #e9edf2);
+}
+.quota-overview-page .quota-trend-block,
+.quota-overview-page .quota-detail-block {
+    overflow: hidden;
+    border-radius: 18px;
+    border-color: var(--ant-color-border-secondary, #e4e9f0);
+    box-shadow: 0 2px 6px rgb(30 50 80 / 3%);
+}
+.quota-overview-page .quota-trend-block > .ant-pro-card-header {
+    padding: 18px 24px;
+    background: var(--ant-color-fill-quaternary, #f7f9fc);
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+@media (max-width: 900px) {
+    .quota-overview-page .quota-today-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+    .quota-overview-page .quota-platform-budget {
+        padding: 0;
+    }
+}
+@media (max-width: 600px) {
+    .quota-overview-page .quota-today-layout {
+        padding: 18px;
+    }
+    .quota-overview-page .security-section-heading {
+        padding: 16px 18px;
+        flex-wrap: wrap;
+    }
+    .quota-snapshot {
+        padding: 14px;
+    }
+    .quota-snapshot-grid {
+        gap: 8px;
     }
 }
