@@ -1,5 +1,8 @@
 """Local-only extraction. Called in a disposable, bounded subprocess."""
 
+# 由 server.py 以子进程方式调用：argv 传入本地文件路径、扩展名与字符/页数上限；
+# 成功/失败均通过 stdout 输出单行 JSON，供父进程解析；不在此进程内对外联网。
+
 from contextlib import closing
 import csv
 import io
@@ -12,7 +15,8 @@ import sys
 import tempfile
 import warnings
 
-# The HTTP parent remains available if a native decoder exceeds a child budget.
+# Linux 容器内对当前进程（及 fork 出的 tesseract）施加硬上限，
+# 父进程 HTTP 层仍可用 ENGINE_TIMEOUT 兜底，此处限制单任务资源峰值。
 if __name__ == "__main__" and sys.platform == "linux":
     import resource
 
@@ -24,14 +28,14 @@ if __name__ == "__main__" and sys.platform == "linux":
 from PIL import Image, ImageOps, UnidentifiedImageError
 import pypdfium2 as pdfium
 
+# 单帧/单页渲染像素上限，与 PIL DecompressionBomb 联动拒绝恶意超大图。
 MAX_PIXELS = 20_000_000
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 warnings.simplefilter("error", Image.DecompressionBombWarning)
 
 
-# Run tesseract.
 def run_tesseract(path):
-    # Keep native OCR output off the Python heap until its size has been checked.
+    # Tesseract 输出 TSV 至临时文件，先 tell() 校验体积再 read，避免巨型 OCR 结果占满堆。
     with tempfile.TemporaryFile() as output:
         subprocess.run(
             ["tesseract", str(path), "stdout", "-l", "chi_sim+eng", "tsv"],
@@ -47,12 +51,13 @@ def run_tesseract(path):
         return output.read().decode("utf-8")
 
 
-# Ocr.
 def ocr(image, page_number):
     if image.width * image.height > MAX_PIXELS:
         raise ValueError("IMAGE_TOO_LARGE")
+
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "page.png"
+        # 统一为 RGB+白底：透明 PNG、旋转 EXIF 在 OCR 前规范化，提高 chi_sim+eng 识别稳定性。
         with ImageOps.exif_transpose(image) as oriented:
             with oriented.convert("RGBA") as rgba:
                 with Image.new("RGB", rgba.size, "white") as normalized:
@@ -60,6 +65,8 @@ def ocr(image, page_number):
                         normalized.paste(rgba, mask=alpha)
                     normalized.save(path)
         tsv = run_tesseract(path)
+
+    # TSV level=5 为 word 级；按 block/par/line 聚合为行文本，并收集 conf 供质量门槛使用。
     lines = {}
     confidence = []
     for word in csv.DictReader(io.StringIO(tsv), delimiter="\t"):
@@ -68,13 +75,16 @@ def ocr(image, page_number):
         key = (word["block_num"], word["par_num"], word["line_num"])
         lines.setdefault(key, []).append(word["text"])
         confidence.append(float(word["conf"]))
+
     text = "\n".join(" ".join(words) for words in lines.values()).strip()
-    # Never treat an unreadable/empty page as a successfully extracted page.
     if not text:
         raise ValueError("OCR_NO_TEXT")
+
+    # conf 为 0–100，均值低于 50% 视为不可信 OCR，与平台侧「无有效正文」语义一致。
     score = sum(confidence) / len(confidence) / 100
     if score < 0.5:
         raise ValueError("OCR_LOW_CONFIDENCE")
+
     return {
         "location": f"第 {page_number} 页（OCR）",
         "text": text,
@@ -84,13 +94,18 @@ def ocr(image, page_number):
     }
 
 
-# Parse.
 def parse(path, extension, max_pages, max_characters):
+    """
+    从本地文件提取分段正文。
+
+    返回 {"sections": [...]}，每段含 location、text、pageNumber、method（及 OCR 时的 confidence）；
+    累计字符数超过 max_characters 或页数超过 max_pages 时抛出 DOCUMENT_TOO_LONG 等 ValueError。
+    """
     sections = []
     characters = 0
 
-    # Append.
     def append(section):
+        # 跨 section 累计字符，与 query maxCharacters 对齐，防止单页不超限但总量爆炸。
         nonlocal characters
         characters += len(section["text"])
         if characters > max_characters:
@@ -102,16 +117,21 @@ def parse(path, extension, max_pages, max_characters):
             signature = source.read(5)
         if signature != b"%PDF-":
             raise ValueError("INVALID_FILE_TYPE")
+
         with closing(pdfium.PdfDocument(path)) as document:
             if len(document) > max_pages:
                 raise ValueError("DOCUMENT_TOO_LONG")
+
             for index in range(len(document)):
                 with closing(document[index]) as page:
                     with closing(page.get_textpage()) as textpage:
+                        # 本页 text layer 字符数加上已累积量不得超过上限。
                         if textpage.count_chars() > max_characters - characters:
                             raise ValueError("DOCUMENT_TOO_LONG")
                         text = textpage.get_text_bounded().strip()
-                    # Pages with embedded images use full-page OCR, including mixed content.
+
+                    # 纯文本且无嵌入图：直接 text layer，更快且无需 OCR；
+                    # 扫描页、纯图页或图文混排（有图对象）则 2x 渲染后走 ocr。
                     has_images = any(
                         obj.type == pdfium.raw.FPDF_PAGEOBJ_IMAGE for obj in page.get_objects()
                     )
@@ -130,20 +150,24 @@ def parse(path, extension, max_pages, max_characters):
                             raise ValueError("INVALID_FILE_TYPE")
                         if math.ceil(width * 2) * math.ceil(height * 2) > MAX_PIXELS:
                             raise ValueError("IMAGE_TOO_LARGE")
+
                         bitmap = page.render(scale=2)
                         try:
                             with bitmap.to_pil() as image:
                                 append(ocr(image, index + 1))
                         finally:
                             bitmap.close()
+
     elif extension in {"png", "jpg", "jpeg"}:
         with Image.open(path) as image:
+            # 扩展名与真实 format 不一致、或多帧 GIF 等一律 INVALID_FILE_TYPE。
             expected = "PNG" if extension == "png" else "JPEG"
             if image.format != expected or getattr(image, "n_frames", 1) != 1:
                 raise ValueError("INVALID_FILE_TYPE")
             append(ocr(image, 1))
     else:
         raise ValueError("INVALID_FILE_TYPE")
+
     if not sections:
         raise ValueError("OCR_NO_TEXT")
     return {"sections": sections}
@@ -159,6 +183,7 @@ if __name__ == "__main__":
     except subprocess.TimeoutExpired:
         result = {"error": "PROCESSING_TIMEOUT"}
     except ValueError as error:
+        # 白名单错误码原样返回；其它 ValueError（含未知消息）映射 PARSE_FAILED，不泄露堆栈字符串。
         known = {
             "IMAGE_TOO_LARGE",
             "DOCUMENT_TOO_LONG",
@@ -169,4 +194,5 @@ if __name__ == "__main__":
         result = {"error": str(error) if str(error) in known else "PARSE_FAILED"}
     except Exception:
         result = {"error": "PARSE_FAILED"}
+    # 单行 JSON 便于父进程按行/文件大小校验；ensure_ascii=False 保留中文正文。
     print(json.dumps(result, ensure_ascii=False))
