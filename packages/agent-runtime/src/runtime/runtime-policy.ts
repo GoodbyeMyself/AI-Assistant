@@ -1,4 +1,4 @@
-/** 运行时策略模块，负责 src/runtime 下的实现。 */
+/** 平台 Agent 运行时策略契约，以及敏感数据、工具清单、摘要与调用限额的中间件装配。 */
 
 import { SystemMessage } from "@langchain/core/messages";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
@@ -26,11 +26,9 @@ interface CallLimitMiddlewareOptions {
 
 type MiddlewareFactory<Options> = (options: Options) => AgentMiddleware;
 
-// langchain@1.5.10 builds these option types through its Zod v3/v4 interop
-// helpers. With this workspace's verified Zod 4 override and
-// exactOptionalPropertyTypes, the published declarations collapse the three
-// parameters to never/undefined. Keep the workaround at this third-party
-// boundary and describe only the options confirmed in the locked source tag.
+// langchain@1.5.10 通过 Zod v3/v4 互操作构建选项类型；在本工作区 Zod 4 覆盖与
+// exactOptionalPropertyTypes 下，公开声明会把三个参数坍缩为 never/undefined。
+// 仅在第三方边界保留类型断言，选项形状以锁定源码 tag 为准。
 const createSummarizationMiddleware =
     summarizationMiddleware as unknown as MiddlewareFactory<SummarizationMiddlewareOptions>;
 const createToolCallLimitMiddleware =
@@ -94,7 +92,7 @@ type DeepReadonly<T> = {
 export type AgentRuntimePolicy = DeepReadonly<z.output<typeof agentRuntimePolicySchema>>;
 export type AgentRuntimePolicyInput = z.input<typeof agentRuntimePolicySchema>;
 
-/** 提供freeze策略。 */
+/** 冻结策略各层对象，避免运行期被中间件或调用方意外修改。 */
 function freezePolicy(value: z.output<typeof agentRuntimePolicySchema>): AgentRuntimePolicy {
     Object.freeze(value.contextCompression);
     Object.freeze(value.limits);
@@ -106,19 +104,16 @@ export const defaultAgentRuntimePolicy: AgentRuntimePolicy = freezePolicy(
     agentRuntimePolicySchema.parse({}),
 );
 
-/** 解析Agent运行时策略。 */
+/** 解析并合并用户输入与默认策略，返回不可变快照。 */
 export function resolveAgentRuntimePolicy(input?: AgentRuntimePolicyInput): AgentRuntimePolicy {
     return freezePolicy(agentRuntimePolicySchema.parse(input ?? {}));
 }
 
 /**
- * Builds the project-governed middleware stack from public LangChain APIs.
+ * 基于公开 LangChain API 组装项目治理中间件栈。
  *
- * Deep Agents 1.14.2 already installs a middleware named
- * `SummarizationMiddleware`. Supplying the same named LangChain middleware is
- * intentional: Deep Agents replaces its auto-configured instance rather than
- * stacking a second summarizer, giving non-OpenAI-compatible models explicit
- * token thresholds.
+ * Deep Agents 1.14.2 已内置同名 SummarizationMiddleware；此处显式传入 token 阈值会
+ * 替换其自动配置实例，而非叠加第二个摘要器，以兼容非 OpenAI 模型。
  */
 export function createRuntimePolicyMiddleware(
     model: BaseLanguageModel,
@@ -128,6 +123,7 @@ export function createRuntimePolicyMiddleware(
         createMiddleware({
             name: "SensitiveDataGuard",
             beforeModel: (state) => {
+                // 模型调用前扫描整条消息链，阻断敏感模式进入 LLM。
                 for (const message of state.messages) {
                     assertSensitiveInputSafe(message.content);
                     if ("tool_calls" in message) assertSensitiveInputSafe(message.tool_calls ?? []);
@@ -138,7 +134,9 @@ export function createRuntimePolicyMiddleware(
                     assertSensitiveInputSafe(message.content);
                     if ("tool_calls" in message) assertSensitiveInputSafe(message.tool_calls ?? []);
                 }
+
                 const response = await handler(request);
+
                 assertSensitiveInputSafe(response.content);
                 assertSensitiveInputSafe(response.tool_calls ?? []);
                 return response;
@@ -157,6 +155,8 @@ export function createRuntimePolicyMiddleware(
                           ? [tool.name]
                           : [],
                 );
+
+                // 每次模型调用注入当前可见工具名，纠正“先前无工具”的过时结论。
                 return handler({
                     ...request,
                     messages: [

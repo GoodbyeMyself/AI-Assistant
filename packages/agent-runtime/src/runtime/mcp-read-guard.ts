@@ -94,10 +94,15 @@ function currentMessages(messages: readonly BaseMessage[], writes: ReadonlySet<s
     return recent.slice(start);
 }
 
-/** 仅拦截已批准读取；中断、取消、授权失败和业务执行异常继续按原机制传播。 */
+/**
+ * 创建 MCP 读取守卫中间件：同 Run 内去重相同读取参数，并限制连续参数错误试探。
+ * 不拦截写操作；中断、取消、授权失败与业务异常仍按原机制向上传播。
+ */
 export function createMcpReadGuard(tools: readonly StructuredToolInterface[]): AgentMiddleware {
     const reads = new Map<string, string>();
     const writes = new Set<string>();
+
+    // 按 metadata 建立读取 schema 摘要与写/破坏性工具名集合，供后续窗口扫描使用。
     for (const tool of tools) {
         const metadata =
             "metadata" in tool ? (tool.metadata as Record<string, unknown> | undefined) : undefined;
@@ -116,19 +121,26 @@ export function createMcpReadGuard(tools: readonly StructuredToolInterface[]): A
         name: "McpReadGuard",
         wrapToolCall: async (request, handler) => {
             request.runtime.signal?.throwIfAborted();
+
             const schemaDigest = reads.get(request.toolCall.name);
             if (schemaDigest) assertSensitiveInputSafe(request.toolCall.args);
+
             const parsed = runContextSchema.safeParse(request.runtime.context);
+
+            // 非读取工具、上下文不完整或参数无法稳定摘要时，不参与去重逻辑。
             if (!schemaDigest || !parsed.success || !request.toolCall.id) return handler(request);
+
             const ctx = parsed.data;
             if (!ctx.runId || !ctx.principalId || !ctx.tenantId || !ctx.authorizationRef)
                 return handler(request);
+
             const scope = digest(ctx);
             const fingerprint = digest([
                 request.toolCall.name,
                 schemaDigest,
                 request.toolCall.args,
             ]);
+
             if (!scope || !fingerprint) return handler(request);
             const messages = currentMessages(request.state.messages, writes);
             const latest = request.state.messages.at(-1);

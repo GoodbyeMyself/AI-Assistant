@@ -1,4 +1,4 @@
-/** 集中导出当前模块的公共 API。 */
+/** 集中导出 agent-runtime 包的公共 API。 */
 
 export { runContextSchema, type RunContext } from "./context/run-context.js";
 export { sanitizeDiagnostic } from "./diagnostics/sanitize-diagnostic.js";

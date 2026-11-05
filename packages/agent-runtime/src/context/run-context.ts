@@ -1,7 +1,8 @@
-/** 运行上下文模块，负责 src/context 下的实现。 */
+/** 单次 Agent Run 的平台上下文 Zod 契约，供 Deep Agents contextSchema 与 MCP 读取守卫校验主体信息。 */
 
 import { z } from "zod";
 
+/** 运行期注入的执行上下文；可选字段缺失时部分治理中间件会跳过严格校验。 */
 export const runContextSchema = z.object({
     executionContextId: z.string().min(1),
     contextSnapshotId: z.string().min(1),
