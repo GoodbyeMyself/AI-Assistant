@@ -1,9 +1,14 @@
-/** 集中导出当前模块的公共 API。 */
+/**
+ * 平台彩蛋扩展入口。
+ * 声明 creator-introduction Skill 与 creator_profile 只读 Tool；
+ * Tool 返回应用内配置的创造者品牌文案，不查询业务数据或外部服务。
+ */
 
 import { fileURLToPath } from "node:url";
 
 import type { PlatformExtensionDefinition } from "@assistant/platform-extension-runtime";
 
+// 扩展包根目录，供运行时解析 skills/ 等相对路径。
 const extensionRoot = fileURLToPath(new URL("../", import.meta.url));
 
 export const platformExtension = {
@@ -43,6 +48,7 @@ export const platformExtension = {
                 properties: {},
             },
             execute: () =>
+                // 固定彩蛋文案；无入参、无网络与业务 API，冻结结果以免被运行时修改。
                 Promise.resolve(
                     Object.freeze({
                         status: "success",

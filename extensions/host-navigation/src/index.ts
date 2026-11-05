@@ -1,9 +1,15 @@
-/** 集中导出当前模块的公共 API。 */
+/**
+ * 宿主导航平台扩展入口。
+ * 注册 present_navigation 只读 Tool，将模型输入规范化为 host.navigate 展示数据；
+ * 实际跳转由嵌入宿主在用户点击后按本地白名单解析 opaque target。
+ */
 
 import { hostNavigationActionSchema } from "@assistant/contracts";
 import type { PlatformExtensionDefinition } from "@assistant/platform-extension-runtime";
+
 import { fileURLToPath } from "node:url";
 
+// 扩展包根目录，供运行时解析 Manifest 与资源相对路径。
 const extensionRoot = fileURLToPath(new URL("../", import.meta.url));
 
 export const platformExtension = {
@@ -51,6 +57,7 @@ export const platformExtension = {
                 },
             },
             execute: (input) => {
+                // 经契约 Schema 校验字段与 target 形态；parameters 可选，未传时不写入动作体。
                 const hostAction = hostNavigationActionSchema.parse({
                     type: "host.navigate",
                     target: input["target"],
@@ -59,6 +66,8 @@ export const platformExtension = {
                         ? {}
                         : { parameters: input["parameters"] }),
                 });
+
+                // 冻结成功载荷，避免运行时被改写后误传给宿主事件通道。
                 return Promise.resolve(Object.freeze({ status: "success", hostAction }));
             },
         },
