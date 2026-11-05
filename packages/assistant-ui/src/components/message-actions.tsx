@@ -1,5 +1,4 @@
-/** 消息actions模块，负责 src/components 下的实现。 */
-
+/** 助手消息复制与反馈操作条。 */
 "use client";
 
 import type { ComponentProps } from "react";
@@ -26,7 +25,6 @@ export interface MessageActionsProps extends Omit<ComponentProps<"div">, "childr
     onMore?: () => void;
 }
 
-/** 渲染消息Actions组件。 */
 export function MessageActions({
     copied,
     reaction,

@@ -1,4 +1,4 @@
-/** 工具执行步骤模块，负责 src/execution 下的实现。 */
+/** 时间线中单步工具/子 Agent 的 Trace 行与可选元数据折叠区。 */
 
 import { LoaderCircleIcon, WorkflowIcon, WrenchIcon } from "lucide-react";
 
@@ -14,7 +14,6 @@ import {
 } from "../components/ui/trace.js";
 import { toolPresentation } from "./tool-presentation.js";
 
-/** 渲染工具执行步骤组件。 */
 export function ToolExecutionStep({
     step,
     running,
@@ -37,7 +36,7 @@ export function ToolExecutionStep({
             <TraceTitle title={view.title}>{view.title}</TraceTitle>
         </TraceLine>
     );
-    // Public metadata is available before the result, but it is not an output panel.
+    // 元数据在结果返回前即可展示，但不是工具输出面板；运行中或无元数据时不展开 CodeBlock。
     if (view.active || !view.metadata) return <div>{line}</div>;
     return (
         <TraceCollapsible defaultOpen={step.status === "error"}>

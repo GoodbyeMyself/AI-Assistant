@@ -1,5 +1,4 @@
-/** 模型selector模块，负责 src/components 下的实现。 */
-
+/** 模型选择器复合组件（Popover + Command）。 */
 "use client";
 
 import { type ComponentPropsWithoutRef, type ReactNode } from "react";
@@ -40,7 +39,6 @@ export type ModelSelectorRootProps = ModelSelectorStateProps & {
     children: ReactNode;
 };
 
-/** 渲染模型Selector根组件。 */
 function ModelSelectorRoot({ children, ...stateProps }: ModelSelectorRootProps) {
     const { open, setOpen, contextValue } = useModelSelectorState(stateProps);
 
@@ -81,7 +79,6 @@ export type ModelSelectorTriggerProps = Omit<
     "className"
 > & { className?: string | undefined } & VariantProps<typeof modelSelectorTriggerVariants>;
 
-/** 渲染模型SelectorTrigger组件。 */
 function ModelSelectorTrigger({
     className,
     variant,
@@ -125,7 +122,6 @@ export type ModelSelectorValueProps = {
     className?: string;
 };
 
-/** 渲染模型图标组件。 */
 function ModelIcon({ children, className }: { children: ReactNode; className?: string }) {
     return (
         <span
@@ -139,7 +135,6 @@ function ModelIcon({ children, className }: { children: ReactNode; className?: s
     );
 }
 
-/** 渲染模型Selector值组件。 */
 function ModelSelectorValue({
     placeholder = "Select model",
     showEffort = true,
@@ -205,7 +200,6 @@ function ModelSelectorFocusAnchor() {
     );
 }
 
-/** 渲染模型Selector内容组件。 */
 function ModelSelectorContent({
     className,
     align = "start",
@@ -252,7 +246,6 @@ function ModelSelectorContent({
 
 export type ModelSelectorSearchProps = ComponentPropsWithoutRef<typeof CommandInput>;
 
-/** 渲染模型SelectorSearch组件。 */
 function ModelSelectorSearch({
     placeholder = "Search models...",
     ...props
@@ -262,7 +255,6 @@ function ModelSelectorSearch({
 
 export type ModelSelectorListProps = ComponentPropsWithoutRef<typeof CommandList>;
 
-/** 渲染模型Selector列表组件。 */
 function ModelSelectorList({ className, children, ...props }: ModelSelectorListProps) {
     const { models } = useModelSelectorContext();
 
@@ -291,7 +283,6 @@ function ModelSelectorList({ className, children, ...props }: ModelSelectorListP
 
 export type ModelSelectorEmptyProps = ComponentPropsWithoutRef<typeof CommandEmpty>;
 
-/** 渲染模型Selector空组件。 */
 function ModelSelectorEmpty({ children, ...props }: ModelSelectorEmptyProps) {
     return (
         <CommandEmpty data-slot="model-selector-empty" {...props}>
@@ -302,14 +293,12 @@ function ModelSelectorEmpty({ children, ...props }: ModelSelectorEmptyProps) {
 
 export type ModelSelectorGroupProps = ComponentPropsWithoutRef<typeof CommandGroup>;
 
-/** 渲染模型SelectorGroup组件。 */
 function ModelSelectorGroup(props: ModelSelectorGroupProps) {
     return <CommandGroup data-slot="model-selector-group" {...props} />;
 }
 
 export type ModelSelectorSeparatorProps = ComponentPropsWithoutRef<typeof CommandSeparator>;
 
-/** 渲染模型SelectorSeparator组件。 */
 function ModelSelectorSeparator(props: ModelSelectorSeparatorProps) {
     return <CommandSeparator data-slot="model-selector-separator" {...props} />;
 }
@@ -318,7 +307,6 @@ export type ModelSelectorItemProps = Omit<ComponentPropsWithoutRef<typeof Comman
     model: ModelOption;
 };
 
-/** 渲染模型Selector项组件。 */
 function ModelSelectorItem({
     model,
     className,
@@ -372,7 +360,6 @@ export type ModelSelectorEffortProps = ComponentPropsWithoutRef<"div"> & {
     label?: ReactNode;
 };
 
-/** 渲染模型SelectorEffort组件。 */
 function ModelSelectorEffort({
     label = "Thinking",
     className,

@@ -1,5 +1,4 @@
-/** dialog模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui Dialog 模态框。 */
 import type * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { cn } from "cn";
@@ -7,27 +6,22 @@ import { cn } from "cn";
 import { Button } from "./button.js";
 import { XIcon } from "lucide-react";
 
-/** 渲染Dialog组件。 */
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
     return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
-/** 渲染DialogTrigger组件。 */
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
     return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
-/** 渲染DialogPortal组件。 */
 function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
     return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
 }
 
-/** 渲染DialogClose组件。 */
 function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
     return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
-/** 渲染DialogOverlay组件。 */
 function DialogOverlay({
     className,
     ...props
@@ -44,7 +38,6 @@ function DialogOverlay({
     );
 }
 
-/** 渲染Dialog内容组件。 */
 function DialogContent({
     className,
     children,
@@ -85,7 +78,6 @@ function DialogContent({
     );
 }
 
-/** 渲染Dialog请求头组件。 */
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
@@ -96,7 +88,6 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-/** 渲染DialogFooter组件。 */
 function DialogFooter({
     className,
     showCloseButton = false,
@@ -124,7 +115,6 @@ function DialogFooter({
     );
 }
 
-/** 渲染Dialog标题组件。 */
 function DialogTitle({
     className,
     ...props
@@ -138,7 +128,6 @@ function DialogTitle({
     );
 }
 
-/** 渲染Dialog说明组件。 */
 function DialogDescription({
     className,
     ...props

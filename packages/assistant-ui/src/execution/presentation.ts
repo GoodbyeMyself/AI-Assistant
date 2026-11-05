@@ -1,27 +1,41 @@
-/** 展示模块，负责 src/execution 下的实现。 */
+/** 执行时间线折叠区的摘要文案与默认展开策略。 */
 
 import type { PublicExecutionStep } from "../chat/state/types.js";
 
-/** 提供执行展示。 */
+/**
+ * 根据 Run 状态、步骤集合与是否已开始输出正文，生成时间线标题与是否默认展开。
+ */
 export function executionPresentation(
     steps: readonly PublicExecutionStep[],
     status: "loading" | "success" | "error" | "abort",
     answering: boolean,
 ) {
+    // 以下标志从消息 status 与公开步骤推导，供 label / defaultOpen 优先级使用。
     const running = status === "loading";
     const failed = steps.some((step) => step.status === "error");
+
+    // 历史还原时 run 步骤标题为「执行已暂停」，与 live interrupt 的 waiting 区分。
     const historicalPause = steps.find((step) => step.key === "run")?.title === "执行已暂停";
+
+    // 非运行中且存在 pending 步骤（含审批/表单），需要用户操作。
     const waiting = !running && !historicalPause && steps.some((step) => step.status === "pending");
+
     const activity = steps.filter((step) => step.key !== "run");
     const complete = activity.filter((step) => step.status === "success").length;
+
+    // Run 已结束但工具步仍为 loading，且非审批/跨 Run 延续占位。
     const unconfirmed = activity.some(
         (step) => step.status === "loading" && !step.interaction && !step.continuation,
     );
+
+    // 用户已对某工具步做出批准/拒绝，后续结果在 resumed Run。
     const continued = activity.some(
         (step) =>
             step.interaction?.status === "approved" || step.interaction?.status === "rejected",
     );
+
     const submitting = activity.some((step) => step.interaction?.status === "submitting");
+
     const label =
         status === "abort"
             ? "执行已停止"
@@ -44,6 +58,7 @@ export function executionPresentation(
                         : activity.length > 0
                           ? `已完成 ${complete} 个步骤`
                           : "分析完成 · 无工具调用记录";
+
     return {
         running,
         activity,

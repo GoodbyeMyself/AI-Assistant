@@ -1,4 +1,7 @@
-/** ChatWorkspace模块，负责 src/chat 下的实现。 */
+/**
+ * 聊天工作区 Shell：会话侧栏、MessageList、ChatComposer 与 transport 编排。
+ * 消息态由 chatReducer 驱动；Run/SSE、审批恢复与会话 CRUD 均经 ChatAgentPort。
+ */
 
 import type { ChatAgentPort, MessageListDto, SessionDto } from "@assistant/assistant-transport";
 import { AssistantApiError } from "@assistant/assistant-transport";
@@ -43,17 +46,22 @@ import { SessionActionDialog, type SessionAction } from "./sessions/SessionActio
 import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
 
+/** 嵌入宿主时可选的业务对象锚点，用于 Context 快照与 Composer 展示名。 */
 export interface SelectedBusinessObject {
     id: string;
     type: string;
     name: string;
 }
 
-/** 转换为消息。 */
+/**
+ * 将服务端消息列表 DTO 转为 Reducer 消息，
+ * 并把尚未结束的 interrupt 挂到对应助手消息或补一条占位。
+ */
 function toMessages(result: MessageListDto): ChatMessage[] {
     const messages = restoreHistoryMessages(result.items);
     const pending = result.pendingInterrupts ?? [];
     if (pending.length === 0) return messages;
+
     const approvals: ApprovalRequest[] = pending.map((interrupt) => ({
         id: interrupt.id,
         runId: interrupt.runId,
@@ -72,6 +80,8 @@ function toMessages(result: MessageListDto): ChatMessage[] {
         return messages.map((message, index) =>
             index === lastAssistantIndex ? { ...message, approvals } : message,
         );
+
+    // 历史里找不到对应 Run 的助手气泡时，单独插入一条仅含审批的占位消息。
     return [
         ...messages,
         {
@@ -87,7 +97,7 @@ function toMessages(result: MessageListDto): ChatMessage[] {
     ];
 }
 
-/** 渲染ChatWorkspace组件。 */
+/** 嵌入或独立 Web 下的完整聊天布局与 transport 生命周期绑定。 */
 export function ChatWorkspace({
     transport,
     selectedObject,
@@ -125,6 +135,8 @@ export function ChatWorkspace({
         cursor: string | undefined;
         hasMore: boolean;
     }>({ generation: 0, loading: false, cursor: undefined, hasMore: false });
+
+    // 本地软删会话 id，分页合并时过滤，避免已删项被下一页带回。
     const removedSessionIds = useRef(new Set<string>());
     const sessionTransportRef = useRef(transport);
     sessionTransportRef.current = transport;
@@ -136,11 +148,16 @@ export function ChatWorkspace({
     const [modelBusy, setModelBusy] = useState(false);
     const [modelsLoaded, setModelsLoaded] = useState(false);
     const [attachmentPolicy, setAttachmentPolicy] = useState<AttachmentPolicy>();
+
+    // watchRun 闭包用 ref 比对，避免用户切换会话后旧 Run 的 SSE 写入当前 UI。
     const activeSessionRef = useRef(activeSessionId);
     activeSessionRef.current = activeSessionId;
+
     useEffect(() => {
         let disposed = false;
         setAttachmentPolicy(undefined);
+
+        // transport 切换时重新拉附件策略；失败则 Composer 不展示上传能力。
         void transport
             .attachmentPolicy?.()
             .then((policy) => {
@@ -153,10 +170,15 @@ export function ChatWorkspace({
     }, [transport]);
     const [sessionAction, setSessionAction] = useState<SessionAction>();
     const [state, dispatch] = useReducer(chatReducer, initialChatState);
+
+    // 同一 interrupt 防重复 resume（双击审批/表单提交）。
     const resolvingInterrupts = useRef(new Set<string>());
+
+    // 有 activeRun 或任一条助手/用户 loading 气泡时视为会话执行中。
     const sessionBusy =
         state.activeRunId !== undefined ||
         state.messages.some((message) => message.status === "loading");
+
     const composerObjectName =
         selectedObject?.name ?? (getContext !== undefined ? "当前页面" : "业务对象");
 
@@ -181,6 +203,7 @@ export function ChatWorkspace({
 
     const refreshSessions = useCallback(
         async (reset = false) => {
+            // transport 实例切换后丢弃进行中的分页请求，避免旧响应写回新连接。
             if (sessionTransportRef.current !== transport) return [];
             const request = sessionPageRequest.current;
             const generation = reset ? ++request.generation : request.generation;
@@ -204,11 +227,13 @@ export function ChatWorkspace({
                 request.hasMore = result.hasMore;
                 setSessionPage({ hasMore: result.hasMore, loading: false });
             }
+
             return items;
         },
         [transport],
     );
 
+    /** 会话列表触底分页；游标未前进时视为服务端异常。 */
     const loadMoreSessions = useCallback(async () => {
         if (sessionTransportRef.current !== transport) return;
         const request = sessionPageRequest.current;
@@ -240,7 +265,7 @@ export function ChatWorkspace({
         }
     }, [transport]);
 
-    /** 响应会话Scroll。 */
+    /** 接近列表底部时触发加载更多会话。 */
     const onSessionScroll = (event: UIEvent<HTMLDivElement>) => {
         const element = event.target;
         if (
@@ -251,6 +276,7 @@ export function ChatWorkspace({
             void loadMoreSessions();
     };
 
+    /** 创建会话并切为 active，清空 Reducer 消息列表。 */
     const createSession = useCallback(async () => {
         setError(undefined);
         try {
@@ -265,6 +291,7 @@ export function ChatWorkspace({
         }
     }, [mode, transport]);
 
+    // 挂载：拉会话列表，无 active 则 createSession；卸载时递增 generation 作废分页。
     useEffect(() => {
         let disposed = false;
         void refreshSessions(true)
@@ -282,8 +309,10 @@ export function ChatWorkspace({
         };
     }, [createSession, refreshSessions]);
 
+    // 切换 activeSessionId 时重载该会话历史（含 pendingInterrupts → approvals）。
     useEffect(() => {
         if (activeSessionId === undefined) return;
+
         let disposed = false;
         setLoading(true);
         void transport
@@ -298,7 +327,10 @@ export function ChatWorkspace({
         };
     }, [activeSessionId, transport]);
 
-    /** 提供submit。 */
+    /**
+     * 发送用户消息：本地 optimistic 气泡 → 上下文快照 → 创建 Run → 订阅 SSE。
+     * 仅当 activeSession 仍为当前会话时才 dispatch 事件，避免切换会话后串台。
+     */
     const submit = async (
         message: string,
         attachments: AttachmentSummary[] = [],
@@ -335,6 +367,8 @@ export function ChatWorkspace({
                     approvals: [],
                 },
             });
+
+            // 优先 getContext；否则用 selectedObject 构造最小 object 快照。
             const capturedContext: RawHostContext =
                 getContext === undefined
                     ? selectedObject === undefined
@@ -359,9 +393,11 @@ export function ChatWorkspace({
             const runId = run.runId ?? run.id;
             if (runId === undefined) throw new Error("Missing run ID");
             dispatch({ type: "run-bound", runId });
-            // The server derives the title when accepting the first message.
-            // Refreshing the list must not turn an accepted Run into a failed send.
+
+            // 首条消息可能触发服务端改标题；刷新列表失败不应把已接受的 Run 标为发送失败。
             void refreshSessions().catch(() => undefined);
+
+            // SSE 结束后 getRun 兜底终态（断流或未收到 RUN_FINISHED 时）。
             void (async () => {
                 try {
                     for await (const event of transport.watchRun(runId)) {
@@ -391,12 +427,15 @@ export function ChatWorkspace({
         }
     };
 
-    /** 取消当前状态。 */
+    /** 向服务端请求取消当前 activeRunId。 */
     const cancel = () => {
         if (state.activeRunId !== undefined) void transport.cancelRun(state.activeRunId);
     };
 
-    /** 解析批准。 */
+    /**
+     * 处理审批或 A2UI 表单：resumeRun 成功后追加新助手占位并继续 watchRun。
+     * 请求未接受前失败则回滚为 pending；已接受后失败走 failed 并提示刷新。
+     */
     const resolveApproval = async (
         approval: ApprovalRequest,
         decision: "approved" | "rejected",
@@ -405,6 +444,8 @@ export function ChatWorkspace({
         const responseKey = `${approval.runId}:${approval.id}`;
         if (resolvingInterrupts.current.has(responseKey)) return;
         resolvingInterrupts.current.add(responseKey);
+
+        // accepted 为 true 表示 resumeRun 已成功；此后失败走 failed 而非回滚 pending。
         let accepted = false;
         setError(undefined);
         dispatch({
@@ -476,6 +517,8 @@ export function ChatWorkspace({
 
     const useSessionHeader = workspaceClassName?.includes("codex-workspace") ?? false;
     const panelLayout = layout === "panel";
+
+    // 空会话欢迎区示例 prompt；有 selectedObject 时带入对象名。
     const prompts = [
         selectedObject === undefined
             ? "看看当前对象最近的质量趋势"
@@ -486,7 +529,7 @@ export function ChatWorkspace({
     const activeSessionTitle =
         sessions.find((session) => session.id === activeSessionId)?.title ?? "新会话";
 
-    /** 提供rename会话。 */
+    /** 更新会话标题并同步本地列表项。 */
     const renameSession = async (sessionId: string, title: string) => {
         const updated = await transport.updateSession(sessionId, { title });
         setSessions((current) =>
@@ -494,7 +537,7 @@ export function ChatWorkspace({
         );
     };
 
-    /** 删除会话。 */
+    /** 删除会话；若删的是当前会话则清空消息并切到剩余首条。 */
     const deleteSession = async (sessionId: string) => {
         if (sessionBusy) throw new Error("Session execution is active.");
         await transport.deleteSession(sessionId);
@@ -506,13 +549,14 @@ export function ChatWorkspace({
             setActiveSessionId(remaining[0]?.id);
         }
     };
+
     const sessionItems = sessions.map((session) => ({
         key: session.id,
         label: session.title,
         disabled: sessionBusy || sessionAction !== undefined,
     }));
 
-    /** 提供会话Menu。 */
+    /** Ant Design X Conversations 的下拉菜单：重命名 / 删除。 */
     const sessionMenu = (conversation: { key: string }) => ({
         trigger: (
             <Button
@@ -533,6 +577,7 @@ export function ChatWorkspace({
             setSessionAction({ type: key, session });
         },
     });
+    // 存在待处理/提交中 interrupt 时锁定 Composer，避免与 resume 并发。
     const hasPendingApproval = state.messages.some((message) =>
         message.approvals.some(
             (approval) => approval.status === "pending" || approval.status === "submitting",
@@ -803,6 +848,7 @@ export function ChatWorkspace({
                 </div>
                 <div className="assistant-composer-region">
                     <div className="assistant-composer-shell">
+                        {/* 切换会话时 remount Composer，清空附件队列与输入草稿。 */}
                         <ChatComposer
                             key={activeSessionId ?? "new-session"}
                             loading={state.activeRunId !== undefined}
@@ -899,6 +945,7 @@ export function ChatWorkspace({
                 </div>
             </section>
             {panelLayout && (
+                // panel 布局：侧栏会话收进 Drawer，浮层 z-index 与主题 ASSISTANT_OVERLAY_Z_INDEX 对齐。
                 <Drawer
                     title="会话列表"
                     placement="right"

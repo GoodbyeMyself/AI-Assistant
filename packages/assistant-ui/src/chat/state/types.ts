@@ -1,4 +1,4 @@
-/** 共享聊天状态与事件归并；本文件实现 types.ts。 */
+/** 聊天 UI 侧消息、审批、执行步骤与 Reducer Action 的类型定义。 */
 
 import type { AgUiEvent, AssistantView, A2uiForm, AttachmentSummary } from "@assistant/contracts";
 

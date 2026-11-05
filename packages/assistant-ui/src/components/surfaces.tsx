@@ -1,5 +1,4 @@
-/** surfaces模块，负责 src/components 下的实现。 */
-
+/** AI Elements 风格的 Shimmer/Swap 标签动画。 */
 "use client";
 
 import type { ComponentProps } from "react";
@@ -46,7 +45,6 @@ export const live = "text-blue-500 dark:text-blue-400";
 
 export const mono = "font-mono text-[11px] tracking-tight";
 
-/** 渲染Shimmer标签组件。 */
 export function ShimmerLabel({
     active = true,
     className,
@@ -74,7 +72,6 @@ export const codeScroll = "overflow-x-auto";
 
 export const codeSurface = "w-max min-w-full";
 
-/** 渲染Swap标签组件。 */
 export function SwapLabel({
     active,
     children,

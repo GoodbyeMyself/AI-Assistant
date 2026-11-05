@@ -1,20 +1,16 @@
-/** popover模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui Popover 浮层。 */
 import type * as React from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { cn } from "cn";
 
-/** 渲染Popover组件。 */
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
     return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
-/** 渲染PopoverTrigger组件。 */
 function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
     return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-/** 渲染Popover内容组件。 */
 function PopoverContent({
     className,
     align = "center",
@@ -48,7 +44,6 @@ function PopoverContent({
     );
 }
 
-/** 渲染Popover请求头组件。 */
 function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
@@ -59,7 +54,6 @@ function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-/** 渲染Popover标题组件。 */
 function PopoverTitle({
     className,
     ...props
@@ -73,7 +67,6 @@ function PopoverTitle({
     );
 }
 
-/** 渲染Popover说明组件。 */
 function PopoverDescription({
     className,
     ...props

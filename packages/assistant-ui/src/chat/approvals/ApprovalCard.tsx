@@ -1,11 +1,14 @@
-/** 批准卡片模块，负责 chat/approvals 下的实现。 */
+/**
+ * 非 A2UI 的业务操作二次确认卡片。
+ * 用户 approve/reject 后由 ChatWorkspace 调用 resumeRun，不在此组件内发请求。
+ */
 
 import { SafetyCertificateOutlined } from "@ant-design/icons";
 import { Alert, Button, Space, Tag } from "antd";
 
 import type { ApprovalRequest } from "../state/types.js";
 
-/** 渲染批准卡片组件。 */
+/** 展示 interrupt 文案与确认/拒绝操作；过期后仅允许拒绝以关闭卡片。 */
 export function ApprovalCard({
     approval,
     onDecision,
@@ -13,11 +16,13 @@ export function ApprovalCard({
     approval: ApprovalRequest;
     onDecision: (approval: ApprovalRequest, decision: "approved" | "rejected") => void;
 }) {
+    // 仅 pending 且未过 expiresAt 时可点「确认并继续」；过期仍 pending 时用拒绝关闭。
     const expired =
         approval.status === "pending" &&
         approval.expiresAt !== undefined &&
         Date.parse(approval.expiresAt) <= Date.now();
     const actionable = approval.status === "pending";
+
     const statusLabel = expired
         ? "已过期"
         : approval.status === "approved"

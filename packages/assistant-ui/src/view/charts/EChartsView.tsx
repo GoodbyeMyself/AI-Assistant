@@ -1,4 +1,4 @@
-/** E图表视图模块，负责 view/charts 下的实现。 */
+/** 结构化 chart.echarts View 的 Canvas 渲染与无障碍表格回退。 */
 
 import { Alert, Card, theme } from "antd";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +7,6 @@ import type { EChartsType } from "echarts/core";
 import type { ChartData } from "@assistant/contracts";
 import { buildChartOption } from "./chart-option.js";
 
-/** 渲染E图表视图组件。 */
 export function EChartsView({ title, data }: { title: string; data: ChartData }) {
     const element = useRef<HTMLDivElement>(null);
     const [failed, setFailed] = useState(false);
@@ -19,6 +18,8 @@ export function EChartsView({ title, data }: { title: string; data: ChartData })
         let chart: EChartsType | undefined;
         let observer: ResizeObserver | undefined;
         setFailed(false);
+
+        // 动态加载 echarts 核心，失败时保留表格回退而不阻塞整页。
         void import("./echarts-engine.js")
             .then(({ init }) => {
                 if (disposed) return;

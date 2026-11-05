@@ -1,12 +1,11 @@
-/** usehighlighted代码模块，负责 src/hooks 下的实现。 */
+/** 流式代码高亮：增量 tokenize 已完成行，末行每帧重算。 */
 
 import * as React from "react";
 
 import { loadHighlighter } from "../lib/highlighter.js";
 
-/** 管理Highlighted代码。 */
 export function useHighlightedCode(value: string, language: string) {
-    // A trailing newline would render as an extra empty line.
+    // 末尾换行会在 Shiki 输出中多出一行空行。
     const code = value.endsWith("\n") ? value.slice(0, -1) : value;
     const [loaded, setLoaded] = React.useState<{
         language: string;
@@ -30,8 +29,7 @@ export function useHighlightedCode(value: string, language: string) {
         };
     }, [language]);
 
-    // The complete lines, highlighted. While the code streams, only the new
-    // lines are tokenized, starting from the grammar state of the last one.
+    // 已完成行按 grammar state 增量高亮；流式输入时从上一行状态继续。
     const [done, setDone] = React.useState<{
         highlighter: typeof highlighter;
         text: string;
@@ -62,7 +60,7 @@ export function useHighlightedCode(value: string, language: string) {
         setDone(next);
     }
 
-    // The last line is still being written, so it is tokenized on every render.
+    // 最后一行仍在写入，每帧单独 tokenize。
     const tail = code.slice(end);
 
     return React.useMemo(() => {

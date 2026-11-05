@@ -8,7 +8,7 @@ export interface AssistantColorTheme {
     colorPrimary?: string;
 }
 
-/** 解析助手颜色Primary。 */
+/** 解析主题主色，缺省为 DEFAULT_ASSISTANT_COLOR_PRIMARY。 */
 export function resolveAssistantColorPrimary(theme?: AssistantColorTheme): string {
     const value = theme?.colorPrimary?.trim();
     return value && value.length > 0 ? value : DEFAULT_ASSISTANT_COLOR_PRIMARY;

@@ -1,5 +1,4 @@
-/** Chat模型Select模块，负责 chat/composer 下的实现。 */
-
+/** 会话级模型选择与刷新。 */
 import type { ModelDto } from "@assistant/contracts";
 import { LoaderCircleIcon } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +14,6 @@ import {
     ModelSelectorItem,
 } from "../../components/model-selector.js";
 
-/** 渲染Chat模型Select组件。 */
 export function ChatModelSelect({
     models,
     modelsLoaded,

@@ -1,5 +1,4 @@
-/** useIsomorphicLayoutEffect模块，负责 src/components 下的实现。 */
-
+/** SSR 安全的 layout effect 别名。 */
 import { useEffect, useLayoutEffect } from "react";
 
 const hasWindow =

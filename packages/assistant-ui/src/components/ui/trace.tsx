@@ -1,12 +1,10 @@
-/** 追踪模块，负责 components/ui 下的实现。 */
-
+/** 执行 Trace 步骤行与可折叠详情。 */
 import type * as React from "react";
 import { cn } from "cn";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./collapsible.js";
 import { ChevronRightIcon } from "lucide-react";
 
-/** 渲染追踪组件。 */
 function Trace({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
@@ -20,7 +18,6 @@ function Trace({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-/** 渲染追踪Line组件。 */
 function TraceLine({
     className,
     status,
@@ -41,7 +38,6 @@ function TraceLine({
     );
 }
 
-/** 渲染追踪图标组件。 */
 function TraceIcon({ className, ...props }: React.ComponentProps<"span">) {
     return (
         <span
@@ -56,7 +52,6 @@ function TraceIcon({ className, ...props }: React.ComponentProps<"span">) {
     );
 }
 
-/** 渲染追踪标题组件。 */
 function TraceTitle({ className, ...props }: React.ComponentProps<"span">) {
     return (
         <span
@@ -67,7 +62,6 @@ function TraceTitle({ className, ...props }: React.ComponentProps<"span">) {
     );
 }
 
-/** 渲染追踪说明组件。 */
 function TraceDescription({ className, ...props }: React.ComponentProps<"span">) {
     return (
         <span
@@ -78,7 +72,6 @@ function TraceDescription({ className, ...props }: React.ComponentProps<"span">)
     );
 }
 
-/** 渲染追踪Collapsible组件。 */
 function TraceCollapsible({
     className,
     ...props
@@ -100,7 +93,6 @@ function TraceCollapsible({
     );
 }
 
-/** 渲染追踪CollapsibleTrigger组件。 */
 function TraceCollapsibleTrigger({
     className,
     children,
@@ -125,7 +117,6 @@ function TraceCollapsibleTrigger({
     );
 }
 
-/** 渲染追踪Collapsible内容组件。 */
 function TraceCollapsibleContent({
     className,
     children,

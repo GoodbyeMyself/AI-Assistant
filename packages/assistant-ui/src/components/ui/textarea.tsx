@@ -1,9 +1,7 @@
-/** textarea模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui Textarea 多行输入。 */
 import type * as React from "react";
 import { cn } from "cn";
 
-/** 渲染Textarea组件。 */
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
     return (
         <textarea

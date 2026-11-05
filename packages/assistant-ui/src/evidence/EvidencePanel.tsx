@@ -1,4 +1,7 @@
-/** 证据面板模块，负责 src/evidence 下的实现。 */
+/**
+ * 助手回答区的 Evidence 容器：Markdown 内联引用 + 来源列表 + 核验抽屉。
+ * 打开引用时经 transport.resolveEvidence 按当前身份二次鉴权，不能仅凭模型输出的 opaque id 授权。
+ */
 
 import {
     AssistantApiError,
@@ -22,9 +25,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
 import { SafeContent } from "../view/SafeContent.js";
 
+/** 抽屉打开时挂到 body，供全局样式避免宿主页面与抽屉滚动冲突。 */
 const EVIDENCE_DRAWER_BODY_CLASS = "assistant-evidence-drawer-active";
 
-/** 渲染证据面板组件。 */
+/**
+ * 包裹助手正文与子节点（View/审批等）。
+ * `answer` 经 SafeContent 渲染；`referenceIds` 须与消息 reducer 中 evidenceIds 一致。
+ */
 export function EvidencePanel({
     referenceIds,
     transport,
@@ -54,13 +61,16 @@ export function EvidencePanel({
         };
     }, [drawerOpen]);
 
-    /** 打开当前状态。 */
+    /** 打开指定引用；递增 request 序号丢弃过期的 resolve 响应。 */
     const open = (referenceId: string) => {
+        // 仅允许打开当前消息已登记的 id，防止 Markdown 伪造未授权引用。
         if (!referenceIds.includes(referenceId)) return;
+
         const sequence = ++request.current;
         setSelected(referenceId);
         setEvidence(undefined);
         setError(undefined);
+
         void transport
             .resolveEvidence(referenceId)
             .then((value) => {
@@ -91,6 +101,8 @@ export function EvidencePanel({
                     />
                 )}
                 {children}
+
+                {/* 流式阶段引用 id 可能未齐，隐藏列表避免点击无效 reference。 */}
                 {referenceIds.length > 0 && !streaming && (
                     <Card
                         className="assistant-evidence-card"
@@ -136,6 +148,7 @@ export function EvidencePanel({
                     },
                 }}
                 onClose={() => {
+                    // 关闭抽屉时 bump 序号，丢弃仍在途的 resolveEvidence。
                     request.current++;
                     setSelected(undefined);
                 }}
@@ -223,6 +236,7 @@ export function EvidencePanel({
                             )}
                         </Descriptions>
                         {evidence.result && (
+                            // 原始业务 JSON 默认折叠，由用户主动展开查看。
                             <Collapse
                                 items={[
                                     {

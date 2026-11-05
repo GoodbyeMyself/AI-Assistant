@@ -1,10 +1,8 @@
-/** 输入模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui Input 文本框。 */
 import type * as React from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "cn";
 
-/** 渲染输入组件。 */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
     return (
         <InputPrimitive

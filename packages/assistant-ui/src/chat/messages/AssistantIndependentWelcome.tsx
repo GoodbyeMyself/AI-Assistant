@@ -1,9 +1,7 @@
-/** 助手IndependentWelcome模块，负责 chat/messages 下的实现。 */
-
+/** 空会话欢迎页与示例 Prompt。 */
 import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
 import { ChevronRight, PencilLine, Search, ShieldCheck } from "lucide-react";
 
-/** 渲染助手IndependentWelcome组件。 */
 export function AssistantIndependentWelcome({
     title,
     variant = "independent",

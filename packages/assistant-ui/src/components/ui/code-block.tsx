@@ -1,5 +1,4 @@
-/** 代码block模块，负责 components/ui 下的实现。 */
-
+/** 代码块展示与复制，供执行 Trace 等使用。 */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
@@ -24,7 +23,6 @@ const codeBlockVariants = cva(
     },
 );
 
-/** 渲染代码Block组件。 */
 function CodeBlock({
     className,
     variant = "default",
@@ -43,7 +41,6 @@ function CodeBlock({
     );
 }
 
-/** 渲染代码Block请求头组件。 */
 function CodeBlockHeader({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
@@ -57,7 +54,6 @@ function CodeBlockHeader({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-/** 渲染代码Block标题组件。 */
 function CodeBlockTitle({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
@@ -71,7 +67,6 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-/** 渲染代码BlockActions组件。 */
 function CodeBlockActions({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
@@ -85,7 +80,6 @@ function CodeBlockActions({ className, ...props }: React.ComponentProps<"div">) 
     );
 }
 
-/** 渲染代码BlockCopy按钮组件。 */
 function CodeBlockCopyButton({
     value,
     variant = "ghost",
@@ -132,7 +126,6 @@ function CodeBlockCopyButton({
     );
 }
 
-/** 渲染代码Block内容组件。 */
 function CodeBlockContent({
     className,
     children,
@@ -192,7 +185,6 @@ const codeBlockLineVariants = cva(
     },
 );
 
-/** 渲染代码BlockLine组件。 */
 function CodeBlockLine({
     className,
     variant = "default",
@@ -220,7 +212,6 @@ function CodeBlockLine({
     );
 }
 
-/** 渲染代码BlockFooter组件。 */
 function CodeBlockFooter({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div

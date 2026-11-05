@@ -1,5 +1,4 @@
-/** 模型selection模块，负责 src/components 下的实现。 */
-
+/** 模型列表分组与筛选的纯逻辑。 */
 "use client";
 
 import {

@@ -1,12 +1,10 @@
-/** thinkingindicator模块，负责 src/components 下的实现。 */
-
+/** Run 进行中的轻量思考指示器。 */
 "use client";
 
 import type { ComponentProps } from "react";
 import { cn } from "cn";
 import { mono, ShimmerLabel } from "./surfaces.js";
 
-/** 渲染ThinkingIndicator组件。 */
 export function ThinkingIndicator({
     label,
     elapsed,

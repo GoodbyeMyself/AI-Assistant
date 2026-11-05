@@ -1,4 +1,7 @@
-/** 共享聊天状态与事件归并；本文件实现 store.ts。 */
+/**
+ * AG-UI 事件驱动的聊天 Reducer。
+ * 将 Run 生命周期、流式正文、工具步骤、Evidence/View 与审批中断归并到消息列表。
+ */
 
 import {
     EVIDENCE_ADDED_EVENT_NAME,
@@ -61,7 +64,7 @@ function toolResultName(content: unknown): string | undefined {
     }
 }
 
-/** 更新末条助手。 */
+/** 更新当前会话中最后一条助手消息；流式内容与执行步骤均挂在其上。 */
 function updateLastAssistant(
     state: ChatState,
     update: (message: ChatState["messages"][number]) => ChatState["messages"][number],
@@ -73,7 +76,7 @@ function updateLastAssistant(
     );
 }
 
-/** 提供upsert步骤。 */
+/** 按 step.key 合并执行步骤，避免同一工具或 Run 占位重复追加。 */
 function upsertStep(
     steps: PublicExecutionStep[],
     step: PublicExecutionStep,
@@ -84,9 +87,12 @@ function upsertStep(
         : steps.map((item, current) => (current === index ? { ...item, ...step } : item));
 }
 
-/** 提供chatReducer。 */
+/**
+ * 聊天 UI 状态归约器：本地 optimistic 消息与 AG-UI SSE 事件共用同一结构。
+ */
 export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     if (action.type === "reset") return { ...initialChatState, messages: action.messages };
+
     if (action.type === "submit")
         return {
             messages: [
@@ -101,6 +107,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             activeRunId: action.runId,
         };
     if (action.type === "run-bound") return { ...state, activeRunId: action.runId };
+
+    // 审批卡片提交中/已决状态仅更新 UI，不触发新 Run。
     if (action.type === "approval-status")
         return {
             ...state,
@@ -113,6 +121,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 ),
             })),
         };
+    // 中断恢复：保留父 Run 上的审批记录，并追加一条带 resumedFromRunId 的新助手占位。
     if (action.type === "resume-bound") {
         const parent = state.messages.find((message) =>
             message.approvals.some(
@@ -180,6 +189,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         };
 
     const { event } = action;
+
+    // 同一 AG-UI 游标只处理一次，避免 SSE 重连或重复投递导致步骤/正文翻倍。
     const eventId = getAgUiEventCursor(event);
     if (state.seenEventIds.has(eventId)) return state;
     const seenEventIds = new Set(state.seenEventIds).add(eventId);
@@ -238,6 +249,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         }));
     }
     if (event.type === EventType.CUSTOM) {
+        // 平台自定义事件：Evidence 引用与结构化 View 挂载到当前助手消息。
         const parsed = enterpriseAssistantCustomEventSchema.safeParse({
             type: event.type,
             name: event.name,
@@ -261,6 +273,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         }
     }
     if (event.type === EventType.RUN_FINISHED) {
+        // Run 结束：映射取消/中断/表单等待，并将 interrupt 转为待处理审批。
         const cancelled = event.outcome?.type === "cancelled";
         const interrupts =
             event.outcome?.type === "interrupt" ? event.outcome.interrupts : undefined;
@@ -308,6 +321,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         activeRunId = undefined;
     }
     if (event.type === EventType.RUN_ERROR) {
+        // 部分错误码可向用户展示原文；其余保留已有正文，避免泄露内部细节。
         const safePublicMessage =
             event.code === "MCP_BUSINESS_REJECTED" ||
             event.code === "GRAPH_RECURSION_LIMIT" ||
@@ -335,7 +349,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     return {
         messages:
             event.type === EventType.TOOL_CALL_RESULT
-                ? linkExecutionContinuations(messages)
+                ? // 工具结果到达后，尝试把跨 Run 恢复链上的步骤状态关联起来。
+                  linkExecutionContinuations(messages)
                 : messages,
         seenEventIds,
         activeRunId,

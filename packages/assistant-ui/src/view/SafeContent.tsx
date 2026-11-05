@@ -1,4 +1,4 @@
-/** 安全内容模块，负责 src/view 下的实现。 */
+/** 助手回答 Markdown：escapeRawHtml、Evidence 内联引用与表格横向滚动容器。 */
 
 import { XMarkdown, type ComponentProps } from "@ant-design/x-markdown";
 import { useMemo } from "react";
@@ -6,7 +6,6 @@ import { citationMarkdown } from "../evidence/citation-markdown.js";
 
 const NO_REFERENCES: readonly string[] = [];
 
-/** 渲染安全内容组件。 */
 export function SafeContent({
     content,
     streaming = false,

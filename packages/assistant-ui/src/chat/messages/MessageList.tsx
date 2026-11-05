@@ -1,4 +1,4 @@
-/** 消息列表模块，负责 chat/messages 下的实现。 */
+/** 消息列表：Bubble 渲染、欢迎页、会话导航轨与自动滚底策略。 */
 
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
@@ -64,7 +64,7 @@ const bubbleRoles = {
     },
 };
 
-/** 渲染助手消息Actions组件。 */
+/** 复制时将 [[evidence:…]] 替换为与面板一致的序号，避免复制 opaque id。 */
 function AssistantMessageActions({
     content,
     referenceIds,
@@ -93,7 +93,7 @@ function AssistantMessageActions({
     );
 }
 
-/** 渲染助手消息正文组件。 */
+/** 单条助手消息：执行时间线、Evidence 正文、View、审批卡片的分层展示。 */
 function AssistantMessageBody({
     message,
     transport,
@@ -113,6 +113,8 @@ function AssistantMessageBody({
 }) {
     const presentation = useAnswerPresentation(message.content, message.status);
     const isStreaming = message.status === "loading";
+
+    // 流式或打字机未结束时只展示时间线与 Evidence 流，避免半成品 View/审批闪烁。
     const showStructuredResults = !isStreaming && !presentation.presenting;
 
     return (
@@ -171,7 +173,6 @@ function AssistantMessageBody({
     );
 }
 
-/** 渲染消息列表组件。 */
 export function MessageList({
     messages,
     transport,
@@ -220,7 +221,7 @@ export function MessageList({
             { top: number; height: number; viewport: number }
         >();
 
-        /** 提供rememberPosition。 */
+        /** 记录各滚动容器位置，用于区分用户上滑与内容增高触发的 scroll。 */
         const rememberPosition = (element: HTMLElement) =>
             scrollPositions.set(element, {
                 top: element.scrollTop,
@@ -229,7 +230,7 @@ export function MessageList({
             });
         let frame: number | undefined;
 
-        /** 提供scheduleScroll。 */
+        /** 在 followBottom 为真时合并到下一帧滚到底，避免 ResizeObserver 风暴。 */
         const scheduleScroll = () => {
             if (!followBottom.current || frame !== undefined) return;
             frame = requestAnimationFrame(() => {
@@ -243,7 +244,7 @@ export function MessageList({
             });
         };
 
-        /** 响应Scroll。 */
+        /** 用户主动上滑则停止自动贴底；接近底部且向下滚动时恢复贴底。 */
         const onScroll = (event: Event) => {
             const element = event.currentTarget as HTMLElement;
             const previous = scrollPositions.get(element);
@@ -263,13 +264,12 @@ export function MessageList({
                 followBottom.current = true;
         };
 
-        // React/typewriter layout may grow or shrink before its scroll event arrives.
-        // An explicit upward wheel gesture cancels a queued pin immediately.
+        // React/打字机可能在 scroll 事件前改变布局；明确向上滚轮则立即取消排队中的贴底。
         const onWheel = (event: WheelEvent) => {
             if (event.deltaY < 0) followBottom.current = false;
         };
 
-        /** 响应Disclosure。 */
+        /** 展开执行时间线详情时不再强制贴底，避免折叠动画与用户阅读冲突。 */
         const onDisclosure = (event: Event) => {
             if (
                 event.target instanceof Element &&
@@ -279,8 +279,8 @@ export function MessageList({
             }
         };
         followBottom.current = true;
-        // The answer's typewriter keeps changing child layout after messages stop updating.
-        // Observe the growing content, not only the fixed-height scroll viewport.
+
+        // 观察内容区高度变化（含 SSE 结束后的打字机），而不只观察固定视口。
         const observer = new ResizeObserver(scheduleScroll);
         for (const element of [content, root, outer]) {
             if (element) observer.observe(element);
@@ -288,8 +288,7 @@ export function MessageList({
         for (const element of [inner, outer]) {
             if (element) rememberPosition(element);
         }
-        // A fixed-size viewport can gain overflow without changing its border box.
-        // Also watch rendered text/cards, including typewriter updates after SSE ends.
+        // 视口尺寸不变但子节点增删/字符更新时仍需贴底（例如 typewriter 逐字输出）。
         const mutations = new MutationObserver(scheduleScroll);
         mutations.observe(root, { childList: true, characterData: true, subtree: true });
         inner?.addEventListener("scroll", onScroll, { passive: true });

@@ -1,5 +1,4 @@
-/** dropdownmenu模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui DropdownMenu 下拉菜单。 */
 import type * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "cn";
@@ -7,22 +6,18 @@ import { ChevronRightIcon, CheckIcon } from "lucide-react";
 
 type StringClassName<P> = Omit<P, "className"> & { className?: string | undefined };
 
-/** 渲染DropdownMenu组件。 */
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
     return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
-/** 渲染DropdownMenuPortal组件。 */
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
     return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />;
 }
 
-/** 渲染DropdownMenuTrigger组件。 */
 function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
     return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
-/** 渲染DropdownMenu内容组件。 */
 function DropdownMenuContent({
     align = "start",
     alignOffset = 0,
@@ -54,12 +49,10 @@ function DropdownMenuContent({
     );
 }
 
-/** 渲染DropdownMenuGroup组件。 */
 function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
     return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />;
 }
 
-/** 渲染DropdownMenu标签组件。 */
 function DropdownMenuLabel({
     className,
     inset,
@@ -80,7 +73,6 @@ function DropdownMenuLabel({
     );
 }
 
-/** 渲染DropdownMenu项组件。 */
 function DropdownMenuItem({
     className,
     inset,
@@ -104,12 +96,10 @@ function DropdownMenuItem({
     );
 }
 
-/** 渲染DropdownMenuSub组件。 */
 function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
     return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
 }
 
-/** 渲染DropdownMenuSubTrigger组件。 */
 function DropdownMenuSubTrigger({
     className,
     inset,
@@ -134,7 +124,6 @@ function DropdownMenuSubTrigger({
     );
 }
 
-/** 渲染DropdownMenuSub内容组件。 */
 function DropdownMenuSubContent({
     align = "start",
     alignOffset = -3,
@@ -159,7 +148,6 @@ function DropdownMenuSubContent({
     );
 }
 
-/** 渲染DropdownMenuCheckbox项组件。 */
 function DropdownMenuCheckboxItem({
     className,
     children,
@@ -193,12 +181,10 @@ function DropdownMenuCheckboxItem({
     );
 }
 
-/** 渲染DropdownMenuRadioGroup组件。 */
 function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
     return <MenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
 }
 
-/** 渲染DropdownMenuRadio项组件。 */
 function DropdownMenuRadioItem({
     className,
     children,
@@ -230,7 +216,6 @@ function DropdownMenuRadioItem({
     );
 }
 
-/** 渲染DropdownMenuSeparator组件。 */
 function DropdownMenuSeparator({
     className,
     ...props
@@ -244,7 +229,6 @@ function DropdownMenuSeparator({
     );
 }
 
-/** 渲染DropdownMenuShortcut组件。 */
 function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
     return (
         <span

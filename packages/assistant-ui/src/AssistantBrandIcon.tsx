@@ -1,4 +1,4 @@
-/** Decorative assistant mark supplied by the application owner. */
+/** 应用方提供的助手品牌 SVG 装饰图标（无业务语义）。 */
 export function AssistantBrandIcon() {
     return (
         <svg

@@ -1,5 +1,4 @@
-/** reasoning模块，负责 src/components 下的实现。 */
-
+/** 执行/推理区折叠面板与打字机文本容器。 */
 "use client";
 
 import {
@@ -127,7 +126,6 @@ const ReasoningRoot = forwardRef<HTMLDivElement, Omit<ReasoningRootProps, "ref">
     },
 );
 
-/** 渲染ReasoningFade组件。 */
 function ReasoningFade({
     side = "bottom",
     className,
@@ -166,7 +164,6 @@ function ReasoningFade({
     );
 }
 
-/** 渲染ReasoningTrigger组件。 */
 function ReasoningTrigger({
     active,
     duration,
@@ -221,7 +218,6 @@ function ReasoningTrigger({
     );
 }
 
-/** 渲染Reasoning内容组件。 */
 function ReasoningContent({
     className,
     children,
@@ -252,7 +248,6 @@ function ReasoningContent({
     );
 }
 
-/** 渲染Reasoning文本组件。 */
 function ReasoningText({ className, children, ...props }: React.ComponentProps<"div">) {
     const isPreview = useContext(ReasoningPreviewContext);
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -268,20 +263,18 @@ function ReasoningText({ className, children, ...props }: React.ComponentProps<"
         let lastScrollTop = scrollEl.scrollTop;
         let lastScrollHeight = scrollEl.scrollHeight;
 
-        /** 判断AtBottom。 */
         const isAtBottom = () =>
             Math.abs(scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight) <= 1 ||
             scrollEl.scrollHeight <= scrollEl.clientHeight;
 
-        /** 提供pin。 */
+        /** pinned 为真时将预览区滚到底，跟随流式 token。 */
         const pin = () => {
             if (!pinned) return;
             scrollEl.scrollTop = scrollEl.scrollHeight;
         };
 
-        // A pin's own scroll event can arrive after new content grew the scroll
-        // height and read as "not at bottom"; only an upward move at unchanged
-        // scroll height is user intent.
+        // 程序触发的 scroll 可能在内容增高后误判“不在底部”；
+        // 仅在 scrollHeight 不变且 scrollTop 上移时视为用户上滑。
         const onScroll = () => {
             if (isAtBottom()) {
                 pinned = true;

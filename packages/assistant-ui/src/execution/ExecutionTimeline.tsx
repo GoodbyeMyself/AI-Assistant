@@ -1,4 +1,4 @@
-/** 执行Timeline模块，负责 src/execution 下的实现。 */
+/** 可折叠的公开执行时间线：工具步骤 Trace 与 Run 级状态摘要。 */
 
 import { useState } from "react";
 
@@ -10,7 +10,6 @@ import { Trace } from "../components/ui/trace.js";
 import { ToolExecutionStep } from "./ToolExecutionStep.js";
 import { executionPresentation } from "./presentation.js";
 
-/** 渲染执行Timeline组件。 */
 export function ExecutionTimeline({
     steps,
     status,
@@ -23,6 +22,8 @@ export function ExecutionTimeline({
     approvals?: readonly ApprovalRequest[];
 }) {
     const view = executionPresentation(approvalExecutionSteps(steps, approvals), status, answering);
+
+    // phase 变化时回到默认展开策略；用户手动折叠/展开在同 phase 内保留。
     const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();
     const open = disclosure?.phase === view.phase ? disclosure.open : view.defaultOpen;
     const historyNote =

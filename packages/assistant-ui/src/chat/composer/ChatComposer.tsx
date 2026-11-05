@@ -1,4 +1,7 @@
-/** ChatComposer模块，负责 chat/composer 下的实现。 */
+/**
+ * Ant Design X Sender 输入区：快捷 `/` 指令、分析模板 skill 槽、附件上传与 Run 提交。
+ * 提交结果由父组件 `onSubmit` 决定；`accepted === false` 时保留草稿与附件。
+ */
 
 import {
     CloudUploadOutlined,
@@ -22,7 +25,7 @@ import type { AttachmentPolicy, AttachmentDto, AttachmentSummary } from "@assist
 const SenderSwitch = Sender.Switch;
 type ComposerAttachment = NonNullable<AttachmentsProps<AttachmentDto>["items"]>[number];
 
-// These are editable writing prompts, not MCP tools or grants of permission.
+// 可编辑的写作提示模板，不是 MCP Tool，也不代表已授予业务权限。
 const quickCommands = [
     { value: "/summarize", label: "总结内容", prompt: "请总结以下内容，提炼要点：\n" },
     { value: "/explain", label: "解释说明", prompt: "请解释以下内容，并给出易懂的示例：\n" },
@@ -43,6 +46,7 @@ interface AnalysisMode {
     readonly slotConfig: NonNullable<SenderProps["slotConfig"]>;
 }
 
+/** 预置分析模板：通过 Sender skill + slotConfig 填充结构化提问，非服务端技能注册。 */
 const analysisModes: Record<AnalysisModeKey, AnalysisMode> = {
     quality: {
         icon: <SafetyCertificateOutlined />,
@@ -111,7 +115,7 @@ const analysisModes: Record<AnalysisModeKey, AnalysisMode> = {
 
 const iconButtonStyle = { fontSize: 16 };
 
-/** 渲染ChatComposer组件。 */
+/** 底部 Composer：校验附件与策略后调用 `onSubmit`，Run 进行中由 `loading` 展示取消。 */
 export function ChatComposer({
     loading,
     disabled,
@@ -145,18 +149,20 @@ export function ChatComposer({
     const reservedFiles = useRef(new Set<string>());
     const uploadQueue = useRef<Promise<void>>(Promise.resolve());
 
-    /** 提供upload文件。 */
+    /** 串行上传队列，避免并发上传突破会话附件策略。 */
     const uploadFile = (file: File, signal: AbortSignal) => {
         const result = uploadQueue.current.then(() => {
             if (signal.aborted || !onUploadAttachment) throw new Error("上传已取消。");
             return onUploadAttachment(file, signal);
         });
+        // 队列链路上吞掉 rejection，保证后续文件仍能继续 uploadFile。
         uploadQueue.current = result.then(
             () => undefined,
             () => undefined,
         );
         return result;
     };
+
     const mounted = useRef(true);
     const [submitting, setSubmitting] = useState(false);
     const [attachmentsOpen, setAttachmentsOpen] = useState(false);
@@ -164,6 +170,8 @@ export function ChatComposer({
         NonNullable<AttachmentsProps<AttachmentDto>["items"]>
     >([]);
     const [attachmentError, setAttachmentError] = useState("");
+
+    // 卸载时 abort 进行中的上传，避免 setState on unmounted。
     useEffect(() => {
         mounted.current = true;
         const controllers = uploads.current;
@@ -174,6 +182,8 @@ export function ChatComposer({
         };
     }, []);
     const [suggestionOpen, setSuggestionOpen] = useState(false);
+
+    // 输入为 `/` 或 `/xxx` 时匹配 quickCommands，与活动分析模板互斥。
     const commandQuery = /^\/([^\s/]*)$/.exec(value)?.[1]?.toLowerCase();
     const commandItems = useMemo(
         () =>
@@ -190,6 +200,7 @@ export function ChatComposer({
 
     const activeMode = activeModeKey === null ? undefined : analysisModes[activeModeKey];
 
+    // 活动模板时展示 skill 标签；关闭 skill 即退出 slotConfig 结构化输入。
     const skill = useMemo(() => {
         if (!activeMode) return undefined;
         return {
@@ -222,6 +233,8 @@ export function ChatComposer({
                     if (!canSuggest) return;
                     const command = quickCommands.find((item) => item.value === commandValue);
                     if (!command) return;
+
+                    // 选中快捷指令后整段替换为预置 prompt，便于用户在其后粘贴正文。
                     setValue(command.prompt);
                     setSuggestionOpen(false);
                     senderRef.current?.focus({ cursor: "end" });
@@ -232,6 +245,7 @@ export function ChatComposer({
                         ref={senderRef}
                         value={value}
                         loading={loading}
+                        // submitting 覆盖父级 disabled 未涵盖的「发送中」窗口，防止连点。
                         disabled={Boolean(disabled || submitting)}
                         allowSpeech={!loading && !disabled}
                         header={
@@ -256,6 +270,7 @@ export function ChatComposer({
                                         type="text"
                                         disabled={Boolean(disabled || loading || submitting)}
                                         onClick={() => {
+                                            // 失败项先标记 uploading，再串行走 uploadFile 重试。
                                             const failed = attachments.filter(
                                                 (file) => file.status === "error",
                                             );
@@ -277,6 +292,7 @@ export function ChatComposer({
                                                 uploads.current.set(file.uid, controller);
                                                 void (async () => {
                                                     try {
+                                                        // 重试前先删服务端已登记附件，避免同一文件重复占用配额。
                                                         if (file.response?.id)
                                                             await onRemoveAttachment?.(
                                                                 file.response.id,
@@ -359,6 +375,8 @@ export function ChatComposer({
                                         : {})}
                                     beforeUpload={(file) => {
                                         setAttachmentsOpen(true);
+
+                                        // 扩展名、单文件大小、数量均在客户端预检；超限返回 LIST_IGNORE。
                                         if (
                                             disabled ||
                                             loading ||
@@ -396,11 +414,14 @@ export function ChatComposer({
                                             );
                                             return Upload.LIST_IGNORE;
                                         }
+
+                                        // 通过预检后占位 uid，与 onRemove 释放、提交后 clear 配对。
                                         reservedFiles.current.add(file.uid);
                                         setAttachmentError("");
                                         return true;
                                     }}
                                     customRequest={({ file, onSuccess, onError }) => {
+                                        // Ant Upload 走 customRequest；AbortController 登记在 uploads 供 onRemove 取消。
                                         if (
                                             typeof file === "string" ||
                                             !(file instanceof File) ||
@@ -435,6 +456,7 @@ export function ChatComposer({
                                         return { abort: () => controller.abort() };
                                     }}
                                     onRemove={async (file: ComposerAttachment) => {
+                                        // Run 进行中或本地 submitting 时不允许改附件列表。
                                         if (submitting || loading) return false;
                                         try {
                                             uploads.current.get(file.uid)?.abort();
@@ -452,6 +474,7 @@ export function ChatComposer({
                                     }: {
                                         fileList: ComposerAttachment[];
                                     }) => {
+                                        // fileList 可能超过 maxFiles，截断以与 beforeUpload 计数一致。
                                         const nextFiles = fileList.slice(
                                             0,
                                             attachmentPolicy?.maxFiles ?? 0,
@@ -488,6 +511,8 @@ export function ChatComposer({
                         onPasteFile={(files) => {
                             if (disabled || loading) return;
                             setAttachmentsOpen(true);
+
+                            // 粘贴文件走 Attachments.upload，与拖拽共用 beforeUpload/customRequest。
                             Array.from(files).forEach((file) =>
                                 attachmentsRef.current?.upload(file),
                             );
@@ -500,22 +525,29 @@ export function ChatComposer({
                             disabled
                                 ? (placeholder ?? "当前暂不可发送")
                                 : activeMode
-                                  ? ""
+                                  ? // 结构化 slot 由 Sender 渲染，占位符留空避免与模板文案重叠。
+                                    ""
                                   : (placeholder ?? "提问或输入 / 使用技能")
                         }
                         onChange={(nextValue) => {
                             setValue(nextValue);
+
+                            // 仅当整行仍是 `/` 或 `/前缀` 时展开 Suggestion，避免普通问题误触发。
                             setSuggestionOpen(/^\/[^\s/]*$/.test(nextValue));
                         }}
                         onKeyDown={(event) => {
                             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                             onKeyDown(event);
-                            // Sender uses a false return value to suppress its own Enter submission.
+
+                            // 快捷指令面板打开时 Enter 选中指令，返回 false 阻止 Sender 默认发送。
                             if (open && event.key === "Enter") return false;
                         }}
                         onCancel={onCancel}
                         onSubmit={(message) => {
+                            // Suggestion 打开时 Enter 用于选指令；submitting 防重入。
                             if (disabled || loading || open || submitting) return;
+
+                            // 仅 status=ready 的 AttachmentDto 可随 Run 提交；总大小再对照 policy。
                             if (
                                 attachments.some(
                                     (file) =>
@@ -542,6 +574,7 @@ export function ChatComposer({
                             setSubmitting(true);
                             void Promise.resolve(onSubmit(trimmed, selected))
                                 .then((accepted) => {
+                                    // 父组件返回 false 表示未创建 Run，不清空输入与附件。
                                     if (accepted === false || !mounted.current) return;
                                     setValue("");
                                     reservedFiles.current.clear();
@@ -589,6 +622,7 @@ export function ChatComposer({
                                             }
                                         />
                                     </Badge>
+                                    {/* 仅 Composer 内 UI 状态；当前不参与 onSubmit 参数。 */}
                                     <SenderSwitch
                                         className="assistant-composer-optional-control"
                                         value={trustedEvidence}
@@ -599,6 +633,7 @@ export function ChatComposer({
                                     >
                                         可信模式
                                     </SenderSwitch>
+                                    {/* 选中模板后 Sender 使用 slotConfig；与 `/` 快捷指令互斥（canSuggest）。 */}
                                     <Dropdown
                                         menu={{
                                             selectedKeys: activeModeKey ? [activeModeKey] : [],
@@ -626,6 +661,7 @@ export function ChatComposer({
                     />
                 )}
             </Suggestion>
+            {/* 合规提示：与 Evidence 引用能力互补，不构成授权说明。 */}
             <p>回答可能包含模型生成内容；已验证事实会附带可追溯证据。</p>
         </div>
     );

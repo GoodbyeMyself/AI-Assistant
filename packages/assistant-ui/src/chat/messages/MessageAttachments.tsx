@@ -1,12 +1,10 @@
-/** 消息附件模块，负责 chat/messages 下的实现。 */
-
+/** 用户消息附件列表与下载入口。 */
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, AttachmentSection, AttachmentSummary } from "@assistant/contracts";
 import { FileCard } from "@ant-design/x";
 import { Alert, Button, Empty, Flex, Modal, Spin } from "antd";
 import { useState } from "react";
 
-/** 渲染消息附件组件。 */
 export function MessageAttachments({
     files,
     sessionId,

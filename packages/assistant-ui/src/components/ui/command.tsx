@@ -1,5 +1,4 @@
-/** command模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui Command 命令面板。 */
 import type * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
@@ -8,7 +7,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { InputGroup, InputGroupAddon } from "./input-group.js";
 import { SearchIcon, CheckIcon } from "lucide-react";
 
-/** 渲染Command组件。 */
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
     return (
         <CommandPrimitive
@@ -22,7 +20,6 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
     );
 }
 
-/** 渲染CommandDialog组件。 */
 function CommandDialog({
     title = "Command Palette",
     description = "Search for a command to run...",
@@ -53,7 +50,6 @@ function CommandDialog({
     );
 }
 
-/** 渲染Command输入组件。 */
 function CommandInput({
     className,
     ...props
@@ -77,7 +73,6 @@ function CommandInput({
     );
 }
 
-/** 渲染Command列表组件。 */
 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
     return (
         <CommandPrimitive.List
@@ -91,7 +86,6 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
     );
 }
 
-/** 渲染Command空组件。 */
 function CommandEmpty({
     className,
     ...props
@@ -105,7 +99,6 @@ function CommandEmpty({
     );
 }
 
-/** 渲染CommandGroup组件。 */
 function CommandGroup({
     className,
     ...props
@@ -122,7 +115,6 @@ function CommandGroup({
     );
 }
 
-/** 渲染CommandSeparator组件。 */
 function CommandSeparator({
     className,
     ...props
@@ -136,7 +128,6 @@ function CommandSeparator({
     );
 }
 
-/** 渲染Command项组件。 */
 function CommandItem({
     className,
     children,
@@ -157,7 +148,6 @@ function CommandItem({
     );
 }
 
-/** 渲染CommandShortcut组件。 */
 function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
     return (
         <span

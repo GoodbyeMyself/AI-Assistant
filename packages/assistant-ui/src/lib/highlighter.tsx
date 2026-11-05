@@ -1,10 +1,10 @@
-/** highlighter模块，负责 src/lib 下的实现。 */
+/** Shiki 按需加载语言与主题，供 CodeBlock 与流式高亮 Hook 使用。 */
 
 import * as React from "react";
 import { createHighlighterCore, type GrammarState, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
-// Add the languages you need. Each one loads the first time it is used.
+// 按需注册语言；首次使用时动态 import 对应 grammar。
 const languages = {
     bash: () => import("shiki/langs/shellscript.mjs"),
     css: () => import("shiki/langs/css.mjs"),
@@ -35,7 +35,6 @@ const aliases: Record<string, keyof typeof languages> = {
 
 let highlighter: Promise<HighlighterCore> | undefined;
 
-/** 获取Highlighter。 */
 function getHighlighter() {
     highlighter ??= createHighlighterCore({
         themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
@@ -46,7 +45,6 @@ function getHighlighter() {
     return highlighter;
 }
 
-/** 获取语言。 */
 function getLanguage(language: string) {
     const name = language.toLowerCase();
 
@@ -61,8 +59,7 @@ function getLanguage(language: string) {
     return aliases[name] ?? null;
 }
 
-// Loads a language and returns a highlighter for it, or null for a language
-// that is not listed.
+/** 加载指定语言的高亮器；未支持的语言返回 null。 */
 export async function loadHighlighter(language: string) {
     const lang = getLanguage(language);
 
@@ -77,10 +74,11 @@ export async function loadHighlighter(language: string) {
     }
 
     return {
-        // Returns one React node per line, and the grammar state after the last
-        // line. Pass that state back to continue where the code left off.
+        /**
+         * 返回每行 React 节点及末行 grammar state，
+         * 传入 state 可从流式截断处继续 tokenize。
+         */
         highlight(code: string, state?: GrammarState) {
-            /** 提供tokenize。 */
             const tokenize = (text: string) =>
                 shiki.codeToTokens(text, {
                     lang,
@@ -89,8 +87,7 @@ export async function loadHighlighter(language: string) {
                     ...(state === undefined ? {} : { grammarState: state }),
                 }).tokens;
 
-            // ANSI has no grammar state, so each line is tokenized on its own and
-            // gets the same colors whether it arrives in one piece or streams.
+            // ANSI 无 grammar state，按行独立着色，适合流式日志。
             const tokens =
                 lang === "ansi"
                     ? code.split("\n").flatMap((line) => tokenize(line))
@@ -114,7 +111,7 @@ export async function loadHighlighter(language: string) {
     };
 }
 
-// Returns one React node per line, or null for a language that is not listed.
+/** 一次性高亮完整代码；不支持的语言返回 null。 */
 export async function highlightCode(code: string, language: string) {
     const highlighter = await loadHighlighter(language);
 

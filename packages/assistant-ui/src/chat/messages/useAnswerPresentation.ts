@@ -1,8 +1,7 @@
-/** useAnswer展示模块，负责 chat/messages 下的实现。 */
+/** 助手回答打字机效果：仅对首次以 loading 挂载的实时消息生效，历史还原不动画。 */
 
 import { useEffect, useState } from "react";
 
-/** Animate only answers first mounted as live messages, never restored history. */
 export function useAnswerPresentation(content: string, status: string) {
     const [animate] = useState(
         () =>
@@ -15,13 +14,14 @@ export function useAnswerPresentation(content: string, status: string) {
 
     useEffect(() => {
         if (!enabled || visible === content) return;
-        // Continue after RUN_FINISHED: the validated answer and terminal event may
-        // arrive in the same browser batch. Bound the duration for long answers.
+
+        // RUN_FINISHED 与最终正文可能在同一浏览器任务批次到达；长回答需限制每帧增量。
         const timer = globalThis.setTimeout(() => {
             const remaining = Array.from(content.slice(visible.length));
             const count = Math.max(2, Math.ceil(Array.from(content).length / 120));
             setDisplayed(visible + remaining.slice(0, count).join(""));
         }, 24);
+
         return () => globalThis.clearTimeout(timer);
     }, [content, enabled, visible]);
 

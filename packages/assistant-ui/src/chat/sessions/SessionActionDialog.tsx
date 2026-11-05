@@ -1,4 +1,4 @@
-/** 会话ActionDialog模块，负责 chat/sessions 下的实现。 */
+/** 会话重命名与删除的确认对话框，删除前需用户显式确认。 */
 
 import type { SessionDto } from "@assistant/assistant-transport";
 import { AssistantApiError } from "@assistant/assistant-transport";
@@ -10,7 +10,6 @@ export interface SessionAction {
     readonly session: SessionDto;
 }
 
-/** Explicit user confirmation is required before the existing soft-delete API is called. */
 export function SessionActionDialog({
     action,
     onRename,
@@ -27,7 +26,6 @@ export function SessionActionDialog({
     const [error, setError] = useState<string>();
     const renaming = action.type === "rename";
 
-    /** 提供confirm。 */
     const confirm = async () => {
         if (saving) return;
         const trimmed = title.trim();
@@ -51,6 +49,7 @@ export function SessionActionDialog({
             setSaving(false);
         }
     };
+
     return (
         <Modal
             open

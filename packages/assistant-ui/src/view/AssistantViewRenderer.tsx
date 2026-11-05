@@ -1,4 +1,4 @@
-/** 助手视图Renderer模块，负责 src/view 下的实现。 */
+/** 按 assistantViewSchema 安全渲染图表、指标、表格与宿主导航等结构化 View。 */
 
 import { assistantViewSchema, type HostNavigationAction } from "@assistant/contracts";
 import { ArrowRightOutlined } from "@ant-design/icons";
@@ -8,14 +8,13 @@ import { useMemo } from "react";
 import { EChartsView } from "./charts/EChartsView.js";
 import { SafeContent } from "./SafeContent.js";
 
-/** 提供展示Scalar。 */
+/** 将 schema 允许的标量字段格式化为表格单元格展示文本。 */
 function displayScalar(value: unknown): string {
     return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
         ? String(value)
         : "—";
 }
 
-/** 渲染助手视图Renderer组件。 */
 export function AssistantViewRenderer({
     value,
     onHostAction,

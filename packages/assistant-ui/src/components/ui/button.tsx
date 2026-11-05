@@ -1,5 +1,4 @@
-/** 按钮模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui Button，助手主题主色与变体。 */
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
@@ -40,7 +39,6 @@ const buttonVariants = cva(
     },
 );
 
-/** 渲染按钮组件。 */
 function Button({
     className,
     variant = "default",

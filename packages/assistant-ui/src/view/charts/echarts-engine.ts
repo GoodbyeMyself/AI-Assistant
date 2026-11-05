@@ -1,4 +1,4 @@
-/** echartsengine模块，负责 view/charts 下的实现。 */
+/** ECharts 按需注册模块与 init 导出，供 EChartsView 动态 import。 */
 
 import { init, use } from "echarts/core";
 import { BarChart, LineChart, PieChart } from "echarts/charts";

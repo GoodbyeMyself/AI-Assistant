@@ -1,5 +1,4 @@
-/** collapsible根模块，负责 src/components 下的实现。 */
-
+/** 带样式的 Collapsible 根包装。 */
 "use client";
 
 import { Collapsible } from "radix-ui";
@@ -12,14 +11,12 @@ export const CollapsibleRoot = forwardRef<
     return <Collapsible.Root ref={ref} data-slot="collapsible" {...props} />;
 });
 
-/** 渲染CollapsibleTrigger组件。 */
 export function CollapsibleTrigger({
     ...props
 }: React.ComponentProps<typeof Collapsible.CollapsibleTrigger>) {
     return <Collapsible.CollapsibleTrigger data-slot="collapsible-trigger" {...props} />;
 }
 
-/** 渲染Collapsible内容组件。 */
 export function CollapsibleContent({
     ...props
 }: React.ComponentProps<typeof Collapsible.CollapsibleContent>) {

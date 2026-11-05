@@ -1,5 +1,4 @@
-/** 输入group模块，负责 components/ui 下的实现。 */
-
+/** shadcn/ui InputGroup 组合输入框。 */
 "use client";
 
 import type * as React from "react";
@@ -10,7 +9,6 @@ import { Button } from "./button.js";
 import { Input } from "./input.js";
 import { Textarea } from "./textarea.js";
 
-/** 渲染输入Group组件。 */
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
@@ -45,7 +43,6 @@ const inputGroupAddonVariants = cva(
     },
 );
 
-/** 渲染输入GroupAddon组件。 */
 function InputGroupAddon({
     className,
     align = "inline-start",
@@ -82,7 +79,6 @@ const inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-non
     },
 });
 
-/** 渲染输入Group按钮组件。 */
 function InputGroupButton({
     className,
     type = "button",
@@ -104,7 +100,6 @@ function InputGroupButton({
     );
 }
 
-/** 渲染输入Group文本组件。 */
 function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
     return (
         <span
@@ -117,7 +112,6 @@ function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
     );
 }
 
-/** 渲染输入Group输入组件。 */
 function InputGroupInput({ className, ...props }: React.ComponentProps<"input">) {
     return (
         <Input
@@ -131,7 +125,6 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<"input">)
     );
 }
 
-/** 渲染输入GroupTextarea组件。 */
 function InputGroupTextarea({ className, ...props }: React.ComponentProps<"textarea">) {
     return (
         <Textarea

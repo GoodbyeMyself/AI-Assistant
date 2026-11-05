@@ -1,7 +1,12 @@
-/** 集中导出当前模块的公共 API。 */
+/**
+ * `@assistant/assistant-ui` 包公共入口。
+ * 供嵌入宿主、独立 Web 与 Demo 引用；业务 MCP 能力不在此包导出。
+ */
 
 export { AssistantViewRenderer } from "./view/AssistantViewRenderer.js";
 export { AssistantBrandIcon } from "./AssistantBrandIcon.js";
+
+// shadcn 包装；Assistant 前缀便于与宿主 Design System 共存。
 export { Button as AssistantButton } from "./components/ui/button.js";
 export { Input as AssistantInput } from "./components/ui/input.js";
 export {
@@ -10,6 +15,8 @@ export {
     InputGroupButton,
     InputGroupInput,
 } from "./components/ui/input-group.js";
+
+// 聊天工作区、消息列表、Evidence 与执行时间线。
 export { ChatComposer } from "./chat/composer/ChatComposer.js";
 export { ChatWorkspace, type SelectedBusinessObject } from "./chat/ChatWorkspace.js";
 export { SessionActionDialog, type SessionAction } from "./chat/sessions/SessionActionDialog.js";
@@ -17,6 +24,8 @@ export { EvidencePanel } from "./evidence/EvidencePanel.js";
 export { ExecutionTimeline } from "./execution/ExecutionTimeline.js";
 export { MessageList } from "./chat/messages/MessageList.js";
 export { SafeContent } from "./view/SafeContent.js";
+
+// 与 SSE 共用的 chatReducer；自定义 Shell 可单独引用。
 export { chatReducer, initialChatState } from "./chat/state/store.js";
 export type {
     ApprovalRequest,
@@ -24,6 +33,8 @@ export type {
     ChatState,
     PublicExecutionStep,
 } from "./chat/state/types.js";
+
+// 品牌色、浮层 z-index 与 Ant Design X Provider。
 export {
     ASSISTANT_OVERLAY_Z_INDEX,
     DEFAULT_ASSISTANT_COLOR_PRIMARY,

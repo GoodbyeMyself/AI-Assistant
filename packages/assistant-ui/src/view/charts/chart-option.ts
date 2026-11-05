@@ -1,10 +1,4 @@
-/** 图表选项模块，负责 view/charts 下的实现。 */
-
-import type { ChartData } from "@assistant/contracts";
-import type { BarSeriesOption, EChartsOption, LineSeriesOption, PieSeriesOption } from "echarts";
-
-/** Build options from validated data. Never spread model input into ECharts options. */
-export function buildChartOption(
+/** 从已通过 schema 校验的 ChartData 构造 EChartsOption，不展开未验证的模型输入。 */
     data: ChartData,
     colors: { text: string; border: string; primary: string },
 ): EChartsOption {

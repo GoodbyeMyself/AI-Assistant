@@ -1,4 +1,7 @@
-/** A2ui表单卡片模块，负责 chat/approvals 下的实现。 */
+/**
+ * urn:assistant:a2ui:forms:1 的原生表单渲染。
+ * 不注入 HTML、URL、脚本或可调用函数，仅使用 contracts 中的组件类型。
+ */
 
 import { Alert, Button, Checkbox, Form, Input, InputNumber, Select, Space, Tag } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -10,7 +13,10 @@ import {
 } from "@assistant/contracts";
 import type { ApprovalRequest } from "../state/types.js";
 
-/** Native renderer for urn:assistant:a2ui:forms:1. No HTML, URLs, scripts or callable functions. */
+/**
+ * 将 interrupt 附带的 A2UI surface 渲染为 Ant Design Form，
+ * 提交时产出 A2uiFormAction 供 resumeRun 使用。
+ */
 export function A2uiFormCard({
     approval,
     onDecision,
@@ -26,9 +32,13 @@ export function A2uiFormCard({
     const [error, setError] = useState<string>();
     const sending = useRef(false);
     const [now, setNow] = useState(Date.now);
+
+    // 审批回到 pending 时允许再次提交（例如 resume 失败回滚）。
     useEffect(() => {
         if (approval.status === "pending") sending.current = false;
     }, [approval.status]);
+
+    // expiresAt 到达后刷新 now，使 expired 与 Tag 状态无需轮询。
     useEffect(() => {
         if (approval.expiresAt === undefined) return;
         const remaining = Date.parse(approval.expiresAt) - Date.now();
@@ -36,9 +46,11 @@ export function A2uiFormCard({
         const timer = window.setTimeout(() => setNow(Date.now()), remaining + 1);
         return () => window.clearTimeout(timer);
     }, [approval.expiresAt]);
+
     const result = a2uiFormSchema.safeParse(approval.form);
     if (!result.success)
         return <Alert type="error" title="表单格式不受支持，请在业务页面完成操作。" />;
+
     const surface = result.data;
     const componentMessage = surface.messages.find((message) => "updateComponents" in message);
     const dataMessage = surface.messages.find((message) => "updateDataModel" in message);
@@ -50,12 +62,13 @@ export function A2uiFormCard({
         dataMessage && "updateDataModel" in dataMessage
             ? dataMessage.updateDataModel.value.values
             : {};
+
     const pending = approval.status === "pending";
     const expired =
         pending && approval.expiresAt !== undefined && Date.parse(approval.expiresAt) <= now;
     const disabled = !pending || expired;
 
-    /** 提供submit。 */
+    /** 校验通过后构造 A2uiFormAction；sending 防止双击与重复 onFinish。 */
     const submit = (values: unknown) => {
         if (sending.current || disabled) return;
         try {
@@ -82,11 +95,14 @@ export function A2uiFormCard({
         }
     };
 
-    /** 渲染当前状态。 */
+    /**
+     * 按 A2UI 组件树从 root 递归渲染；ancestors 限制深度并防止环引用。
+     */
     const render = (id: string, ancestors: readonly string[] = []): ReactNode => {
         if (ancestors.includes(id) || ancestors.length > 5) return null;
         const component = components.find((item) => item.id === id);
         if (component === undefined) return null;
+
         switch (component.component) {
             case "Column":
                 return (
@@ -130,13 +146,17 @@ export function A2uiFormCard({
                 );
             case "FormField": {
                 const field = component.definition;
+
+                // 字段必须在 schema.properties 中且 value.path 固定为 /values/{field}，防止伪造路径。
                 if (
                     !Object.hasOwn(surface.schema.properties, component.field) ||
                     component.value.path !== `/values/${component.field}`
                 )
                     return null;
+
                 const label = field.title ?? component.field;
                 let control: ReactNode;
+
                 if (field.enum)
                     control = (
                         <Select
@@ -165,6 +185,7 @@ export function A2uiFormCard({
                                     : { maxLength: field.maxLength })}
                             />
                         );
+
                 return (
                     <Form.Item
                         key={id}
@@ -178,6 +199,7 @@ export function A2uiFormCard({
                                 validator: (_rule, value: unknown) => {
                                     if (value === undefined) return Promise.resolve();
                                     try {
+                                        // 单字段校验与提交时同一套 schema 规则（partial=true）。
                                         validateFormValues(
                                             surface.schema,
                                             { [component.field]: value },
@@ -199,6 +221,7 @@ export function A2uiFormCard({
             }
         }
     };
+
     return (
         <section className="assistant-approval assistant-a2ui-form" aria-label="业务信息填写表单">
             <Tag>
@@ -225,6 +248,7 @@ export function A2uiFormCard({
                 disabled={disabled}
                 onFinish={submit}
                 onKeyDown={(event) => {
+                    // 仅在单行 Input 上 Enter 提交；Select/combobox 与 IME 组合输入不拦截。
                     if (
                         disabled ||
                         event.key !== "Enter" ||
