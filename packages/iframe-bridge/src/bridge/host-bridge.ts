@@ -1,4 +1,4 @@
-/** 宿主桥接模块，负责 src/bridge 下的实现。 */
+/** 业务宿主侧 postMessage 桥接：握手、上下文推送与 iframe 生命周期指令。 */
 
 import { rawHostContextSchema, type RawHostContext } from "@assistant/context";
 import type { HostNavigationAction } from "@assistant/contracts";
@@ -26,14 +26,15 @@ export function createIframeHostBridge(options: {
     let helloSent = false;
     const seenRequestIds = new Set<string>();
 
-    /** 发送当前状态。 */
+    /** 向 iframe 内容窗口投递已校验的桥接消息。 */
     const send = (message: BridgeMessage) =>
         options.iframe.contentWindow?.postMessage(message, options.targetOrigin);
 
-    /** 提供hello。 */
+    /** 发送一次 `host.hello`（embed ticket + 初始 Context）；重复调用会被 helloSent 短路。 */
     const hello = async () => {
         if (helloSent) return;
         helloSent = true;
+
         send({
             ...createBridgeEnvelope(options.channelId),
             type: "host.hello",
@@ -44,7 +45,7 @@ export function createIframeHostBridge(options: {
         });
     };
 
-    /** 请求Hello。 */
+    /** 触发握手；失败时重置 helloSent 并上报 BOOTSTRAP_FAILED。 */
     const requestHello = () => {
         void hello().catch(() => {
             helloSent = false;
@@ -52,29 +53,37 @@ export function createIframeHostBridge(options: {
         });
     };
 
-    /** 提供listener。 */
+    /** 处理 iframe 侧 postMessage：去重后按 type 分发回调。 */
     const listener = (event: MessageEvent) => {
         const message = parseTrustedBridgeEvent(event, {
             origin: options.targetOrigin,
             source: options.iframe.contentWindow,
             channelId: options.channelId,
         });
+
+        // 同一 requestId 只处理一次，避免重放或重复监听导致重复 bootstrap。
         if (message !== undefined && seenRequestIds.has(message.requestId)) return;
         if (message !== undefined) seenRequestIds.add(message.requestId);
+
         if (message?.type === "assistant.loaded") requestHello();
+
+        // iframe 内会话过期或需重新鉴权时，允许再次发送 host.hello。
         if (message?.type === "assistant.bootstrap-required") {
             helloSent = false;
             requestHello();
         }
+
         if (message?.type === "assistant.overlay") options.onOverlayChange?.(message.payload.open);
         if (message?.type === "assistant.loaded") options.onOverlayChange?.(false);
         if (message?.type === "assistant.ready") options.onReady?.();
         if (message?.type === "assistant.host-action") options.onHostAction?.(message.payload);
         if (message?.type === "assistant.error") options.onError?.(message.payload);
     };
+
     const loadListener = requestHello;
+
     return {
-        /** 启动当前状态。 */
+        /** 注册 window message 与 iframe load 监听，开始握手流程。 */
         start() {
             if (started) return;
             started = true;
@@ -82,7 +91,7 @@ export function createIframeHostBridge(options: {
             options.iframe.addEventListener("load", loadListener, { once: true });
         },
 
-        /** 更新上下文。 */
+        /** 推送更新后的 RawHostContext，不重新发放 ticket。 */
         updateContext(context: RawHostContext) {
             send({
                 ...createBridgeEnvelope(options.channelId),
@@ -91,17 +100,17 @@ export function createIframeHostBridge(options: {
             });
         },
 
-        /** 打开当前状态。 */
+        /** 通知 iframe 展开宿主侧约定的浮层/面板状态。 */
         open() {
             send({ ...createBridgeEnvelope(options.channelId), type: "host.open", payload: {} });
         },
 
-        /** 关闭当前状态。 */
+        /** 通知 iframe 收起宿主侧约定的浮层/面板状态。 */
         close() {
             send({ ...createBridgeEnvelope(options.channelId), type: "host.close", payload: {} });
         },
 
-        /** 提供destroy。 */
+        /** 移除监听并重置 started，供 mount 销毁时调用。 */
         destroy() {
             started = false;
             window.removeEventListener("message", listener);

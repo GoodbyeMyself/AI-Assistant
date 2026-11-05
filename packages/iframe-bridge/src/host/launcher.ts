@@ -1,8 +1,8 @@
-/** 启动按钮模块，负责 src/host 下的实现。 */
+/** Shadow DOM 内浮层助手的圆形启动按钮（与 panel 锚点分离，可拖拽）。 */
 
 import { createAssistantBrandIcon } from "./brand-icon.js";
 
-/** Native launcher component shared by iframe hosts, isolated by the host Shadow DOM. */
+/** 创建带品牌图标与 tooltip 的启动按钮，channelId 用于无障碍描述关联。 */
 export function createAssistantLauncher(channelId: string): HTMLButtonElement {
     const launcher = document.createElement("button");
     launcher.type = "button";
@@ -10,10 +10,12 @@ export function createAssistantLauncher(channelId: string): HTMLButtonElement {
     launcher.setAttribute("aria-label", "打开智能助手");
     launcher.setAttribute("aria-expanded", "false");
     launcher.title = "点击打开助手，按住拖动位置";
+
     const mark = document.createElement("span");
     mark.className = "assistant-loader-mark";
     mark.setAttribute("aria-hidden", "true");
     mark.append(createAssistantBrandIcon());
+
     const name = document.createElement("span");
     name.className = "assistant-loader-name";
     name.id = `assistant-launcher-name-${channelId}`;

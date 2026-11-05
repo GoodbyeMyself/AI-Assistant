@@ -1,4 +1,6 @@
-/** Press and move the launcher immediately; the panel keeps its own anchor. */
+/** 启动按钮指针拖拽：限制在视口内，拖动结束抑制误触 click。 */
+
+/** 绑定启动按钮拖拽；返回 detach 函数供 destroy 调用。 */
 export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
     let pointerId: number | undefined;
     let suppressClick = false;
@@ -8,7 +10,7 @@ export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
     let top = 0;
     let positioned = false;
 
-    /** 提供place。 */
+    /** 将按钮定位到 (x,y)，并钳制在视口安全边距内。 */
     const place = (x: number, y: number) => {
         const gutter = 8;
         const maxLeft = Math.max(0, window.innerWidth - (launcher.offsetWidth || 56) - gutter);
@@ -22,7 +24,7 @@ export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
         positioned = true;
     };
 
-    /** 结束当前状态。 */
+    /** 结束拖拽态并释放 pointer capture。 */
     const finish = () => {
         launcher.classList.remove("is-dragging");
         const captured = pointerId;
@@ -32,7 +34,7 @@ export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
         }
     };
 
-    /** 提供down。 */
+    /** 主键按下时开始拖拽，从当前布局位置转为 left/top 定位。 */
     const down = (event: PointerEvent) => {
         if (event.button !== 0 || !event.isPrimary || pointerId !== undefined) return;
         suppressClick = false;
@@ -45,7 +47,7 @@ export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
         place(rect.left, rect.top);
     };
 
-    /** 提供move。 */
+    /** 按指针位移更新位置；有移动则标记 suppressClick 防止松手触发打开面板。 */
     const move = (event: PointerEvent) => {
         if (event.pointerId !== pointerId) return;
         const dx = event.clientX - startX;
@@ -58,12 +60,11 @@ export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
         startY = event.clientY;
     };
 
-    /** 提供up。 */
     const up = (event: PointerEvent) => {
         if (event.pointerId === pointerId) finish();
     };
 
-    /** 提供click。 */
+    /** 捕获阶段拦截拖拽后的 click，避免误开浮层。 */
     const click = (event: MouseEvent) => {
         if (suppressClick && event.detail !== 0) {
             event.preventDefault();
@@ -72,14 +73,14 @@ export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
         suppressClick = false;
     };
 
-    /** 调整尺寸当前状态。 */
+    /** 视口 resize 时重新钳制位置；隐藏时 offset 为 0，仍用 56px 估算。 */
     const resize = () => {
         finish();
-        // Hidden buttons have zero dimensions; use the launcher's fixed 56px size.
         if (positioned) {
             place(Math.min(left, window.innerWidth - 64), Math.min(top, window.innerHeight - 64));
         }
     };
+
     launcher.addEventListener("pointerdown", down);
     launcher.addEventListener("pointermove", move);
     launcher.addEventListener("pointerup", up);
@@ -88,6 +89,7 @@ export function attachLauncherDrag(launcher: HTMLButtonElement): () => void {
     launcher.addEventListener("click", click, true);
     window.addEventListener("blur", finish);
     window.addEventListener("resize", resize);
+
     return () => {
         finish();
         launcher.removeEventListener("pointerdown", down);

@@ -1,4 +1,4 @@
-/** 信封模块，负责 src/protocol 下的实现。 */
+/** 为每条出站桥接消息生成公共信封字段（protocol / version / channelId / requestId）。 */
 
 import { BRIDGE_PROTOCOL, BRIDGE_VERSION } from "./constants.js";
 

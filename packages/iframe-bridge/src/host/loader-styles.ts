@@ -1,8 +1,8 @@
-/** 加载器styles模块，负责 src/host 下的实现。 */
+/** 注入 Shadow DOM 的浮层助手样式（启动钮、面板、加载态与响应式规则）。 */
 
 import { ASSISTANT_PANEL_DEFAULT_WIDTH } from "./panel-resize.js";
 
-/** 提供加载器Stylesheet。 */
+/** 生成 `:host` 与浮层 UI 的完整 CSS 字符串（accent / zIndex 由宿主配置）。 */
 export function loaderStylesheet(accent: string, zIndex: number): string {
     return `
     :host { display: contents; pointer-events: none; color-scheme: light; --assistant-accent: ${accent}; }

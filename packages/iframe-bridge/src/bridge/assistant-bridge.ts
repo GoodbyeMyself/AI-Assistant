@@ -1,4 +1,4 @@
-/** 助手桥接模块，负责 src/bridge 下的实现。 */
+/** iframe 内助手侧 postMessage 桥接：loaded 信号、hello 消费与宿主指令响应。 */
 
 import type { RawHostContext } from "@assistant/context";
 import { hostNavigationActionSchema, type HostNavigationAction } from "@assistant/contracts";
@@ -22,11 +22,11 @@ export function createIframeAssistantBridge(options: {
 }) {
     const seenRequestIds = new Set<string>();
 
-    /** 发送当前状态。 */
+    /** 向父窗口（宿主）投递桥接消息。 */
     const send = (message: BridgeMessage) =>
         options.hostWindow.postMessage(message, options.hostOrigin);
 
-    /** 提供listener。 */
+    /** 解析宿主 postMessage，去重后处理 hello / context / open / close。 */
     const listener = (event: MessageEvent) => {
         const message = parseTrustedBridgeEvent(event, {
             origin: options.hostOrigin,
@@ -36,7 +36,9 @@ export function createIframeAssistantBridge(options: {
         if (message === undefined) return;
         if (seenRequestIds.has(message.requestId)) return;
         seenRequestIds.add(message.requestId);
+
         if (message.type === "host.hello") {
+            // ticket 与 context 应用层消费成功后才宣告 ready；失败则回 assistant.error。
             void Promise.resolve(options.onHello(message.payload.ticket, message.payload.context))
                 .then(() =>
                     send({
@@ -57,12 +59,14 @@ export function createIframeAssistantBridge(options: {
                     });
                 });
         }
+
         if (message.type === "host.context") options.onContext(message.payload);
         if (message.type === "host.open") options.onOpen?.();
         if (message.type === "host.close") options.onClose?.();
     };
+
     return {
-        /** 启动当前状态。 */
+        /** 监听宿主消息并发送 `assistant.loaded` 触发 host.hello。 */
         start() {
             window.addEventListener("message", listener);
             send({
@@ -72,7 +76,7 @@ export function createIframeAssistantBridge(options: {
             });
         },
 
-        /** 设置OverlayOpen。 */
+        /** 同步 iframe 内 overlay 状态，供宿主隐藏关闭按钮等 chrome。 */
         setOverlayOpen(open: boolean) {
             send({
                 ...createBridgeEnvelope(options.channelId),
@@ -81,7 +85,7 @@ export function createIframeAssistantBridge(options: {
             });
         },
 
-        /** 请求宿主Action。 */
+        /** 请求宿主执行经 Schema 校验的导航类动作（权限由宿主 allowlist 决定）。 */
         requestHostAction(action: HostNavigationAction) {
             send({
                 ...createBridgeEnvelope(options.channelId),
@@ -90,7 +94,7 @@ export function createIframeAssistantBridge(options: {
             });
         },
 
-        /** 请求Bootstrap。 */
+        /** 通知宿主重新发放 ticket 并发送 host.hello（例如会话失效后）。 */
         requestBootstrap() {
             send({
                 ...createBridgeEnvelope(options.channelId),
@@ -99,7 +103,7 @@ export function createIframeAssistantBridge(options: {
             });
         },
 
-        /** 提供destroy。 */
+        /** 移除 message 监听。 */
         destroy() {
             window.removeEventListener("message", listener);
         },

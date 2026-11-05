@@ -22,6 +22,8 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
         options.standaloneUrl === undefined
             ? undefined
             : new URL(options.standaloneUrl, location.href);
+
+    // 独立页只允许无凭证的 HTTP(S)，避免 handoff 目标被嵌入不可信 scheme。
     if (
         standaloneUrl !== undefined &&
         (!/^https?:$/.test(standaloneUrl.protocol) ||
@@ -31,6 +33,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
         throw new Error(
             "The independent assistant page must use an HTTP(S) URL without credentials.",
         );
+
     const channelId = crypto.randomUUID();
     const assistantTitle = options.title?.trim().slice(0, 80) || "企业业务智能助手";
     let context = rawHostContextSchema.parse(options.initialContext ?? {});
@@ -82,11 +85,13 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     iframe.title = assistantTitle;
     iframe.src = iframeUrl.href;
     iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads");
+
     const resizeHandle = document.createElement("button");
     resizeHandle.type = "button";
     resizeHandle.className = "assistant-panel-resize-handle";
     resizeHandle.setAttribute("aria-label", "拖拽调整助手宽度");
     panel.append(resizeHandle, closeButton, status, iframe);
+
     if (standaloneUrl !== undefined) {
         const standaloneButton = document.createElement("a");
         standaloneButton.className = "assistant-loader-standalone";
@@ -96,9 +101,12 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
         standaloneButton.setAttribute("aria-label", "打开独立助手（新标签页）");
         standaloneButton.title = "打开独立助手";
         let opening = false;
+
         standaloneButton.addEventListener("click", (event) => {
             event.preventDefault();
             if (opening) return;
+
+            // 先开空白页再导航，避免 handoff 请求完成前泄露 referrer。
             const popup = window.open("about:blank", "_blank");
             if (!popup) {
                 status.hidden = false;
@@ -107,6 +115,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
             }
             popup.opener = null;
             opening = true;
+
             void createWebHandoff(options, standaloneUrl.origin)
                 .then((ticket) => {
                     const destination = new URL(standaloneUrl.href);
@@ -128,6 +137,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
                     opening = false;
                 });
         });
+
         const externalIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         externalIcon.setAttribute("fill", "none");
         externalIcon.setAttribute("stroke", "currentColor");
@@ -145,13 +155,14 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
         standaloneButton.append(externalIcon);
         panel.append(standaloneButton);
     }
+
     shadow.append(style, launcher, panel);
     document.body.append(host);
 
     const detachPanelResize = attachPanelWidthResize(panel, resizeHandle);
     const detachLauncherDrag = attachLauncherDrag(launcher);
 
-    /** 设置Open。 */
+    /** 同步面板开合、启动钮可见性与 ARIA 状态。 */
     const setOpen = (next: boolean) => {
         open = next;
         panel.classList.toggle("is-open", next);
@@ -183,16 +194,17 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     });
     bridge.start();
 
-    /** 更新上下文。 */
+    /** 校验并缓存 Context，经桥接推送至 iframe。 */
     const updateContext = (next: RawHostContext) => {
         context = rawHostContextSchema.parse(next);
         bridge.updateContext(context);
     };
 
-    /** 提供上下文Listener。 */
+    /** 响应宿主页面派发的 Context CustomEvent。 */
     const contextListener = (event: Event) => {
         if (event instanceof CustomEvent) updateContext(event.detail as RawHostContext);
     };
+
     window.addEventListener(ASSISTANT_CONTEXT_EVENT, contextListener);
     launcher.addEventListener("click", () => setOpen(true));
     closeButton.addEventListener("click", () => setOpen(false));
@@ -202,7 +214,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
         close: () => setOpen(false),
         updateContext,
 
-        /** 提供destroy。 */
+        /** 卸载 DOM、拖拽/调宽监听与桥接。 */
         destroy() {
             detachLauncherDrag();
             detachPanelResize();

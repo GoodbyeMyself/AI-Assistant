@@ -1,4 +1,5 @@
-/** Static paths from the supplied assistant SVG; no external SVG markup is executed. */
+/** 启动钮品牌 SVG 路径常量；仅使用内联 path，不执行外部 SVG  markup。 */
+
 const paths = [
     {
         d: "M96.042667 585.6q27.306667 152.96 120.661333 233.984 50.688 39.765333 119.893333 61.141333 69.205333 21.418667 156.928 24.448c344.064 11.861333 403.328-212.053333 410.922667-240.810666l0.426667-1.493334c5.717333-21.205333 20.096-187.733333 8.618666-266.496-5.76-39.381333-43.178667-112.085333-111.829333-174.933333-17.152-15.701333-1.621333-51.84 62.378667-51.84 6.314667 0 0-32-96-16-31.573333 5.290667-32 0 0-16-64-32-99.242667 0.682667-111.914667-4.053333-32.085333-11.946667-88.533333-18.346667-153.941333-18.346667C240.426667 115.2 110.933333 338.773333 110.933333 414.506667q0 36.352-14.933333 171.093333z",
@@ -42,12 +43,13 @@ const paths = [
     },
 ];
 
-/** 创建助手品牌图标。 */
+/** 组装内联 SVG 品牌图标节点。 */
 export function createAssistantBrandIcon(): SVGSVGElement {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 1024 1024");
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("focusable", "false");
+
     for (const item of paths) {
         const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
         path.setAttribute("d", item.d);
@@ -55,5 +57,6 @@ export function createAssistantBrandIcon(): SVGSVGElement {
         if (item.opacity) path.setAttribute("fill-opacity", item.opacity);
         svg.append(path);
     }
+
     return svg;
 }

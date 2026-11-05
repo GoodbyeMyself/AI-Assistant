@@ -1,4 +1,4 @@
-/** 结构模块，负责 src/protocol 下的实现。 */
+/** Host ↔ iframe 双向 postMessage 的 Zod 判别联合 Schema 与推导类型。 */
 
 import { rawHostContextSchema } from "@assistant/context";
 import { hostNavigationActionSchema } from "@assistant/contracts";
