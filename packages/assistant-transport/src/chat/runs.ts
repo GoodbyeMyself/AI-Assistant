@@ -1,4 +1,4 @@
-/** runs模块，负责 src/chat 下的实现。 */
+/** Run、上下文快照与 Evidence 的 REST 客户端。 */
 
 import type { ResumeRunRequest } from "@assistant/contracts";
 
@@ -8,10 +8,13 @@ import type { HttpClient } from "../client/http-client.js";
 
 type JsonObject = Record<string, unknown>;
 
-/** 创建Runs客户端。 */
+/** 创建绑定 HttpClient 的 Run 域 API 门面。 */
 export function createRunsClient(http: HttpClient) {
     return {
-        /** 创建上下文快照。 */
+        /**
+         * 将页面 Context 固化为快照。
+         * x-assistant-mode 告知服务端当前为嵌入助手或独立 Shell，影响策略校验。
+         */
         createContextSnapshot(
             context: JsonObject,
             mode: "assistant" | "standalone" = "standalone",
@@ -23,7 +26,7 @@ export function createRunsClient(http: HttpClient) {
             });
         },
 
-        /** 创建运行。 */
+        /** 在会话下创建 Run；路径参数对 sessionId 做 URL 编码。 */
         createRun(
             sessionId: string,
             input: {
@@ -39,17 +42,17 @@ export function createRunsClient(http: HttpClient) {
             });
         },
 
-        /** 获取运行。 */
+        /** 按 runId 查询 Run 状态，供轮询或 SSE 断线后的终态判断。 */
         getRun(runId: string): Promise<RunDto> {
             return http.request(`/runs/${encodeURIComponent(runId)}`);
         },
 
-        /** 取消运行。 */
+        /** 向服务端发起取消；返回体中的 status 反映受理结果。 */
         cancelRun(runId: string): Promise<{ status: string }> {
             return http.request(`/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
         },
 
-        /** 提供恢复运行。 */
+        /** 中断恢复：提交用户决策等 ResumeRunRequest 载荷后继续执行。 */
         resumeRun(runId: string, input: ResumeRunRequest): Promise<RunDto> {
             return http.request(`/runs/${encodeURIComponent(runId)}/resume`, {
                 method: "POST",
@@ -57,7 +60,7 @@ export function createRunsClient(http: HttpClient) {
             });
         },
 
-        /** 解析证据。 */
+        /** 按 referenceId 拉取 Evidence；权限与脱敏由服务端按当前 Bearer 主体执行。 */
         resolveEvidence(referenceId: string): Promise<EvidenceDto> {
             return http.request(`/evidence/${encodeURIComponent(referenceId)}`);
         },

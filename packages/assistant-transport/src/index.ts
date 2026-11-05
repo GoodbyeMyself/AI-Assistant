@@ -1,4 +1,4 @@
-/** 集中导出当前模块的公共 API。 */
+/** 浏览器侧助手平台 HTTP/SSE 传输层，向 SDK 与 Shell 导出 Transport 与 Chat 端口。 */
 
 export type * from "./types/resources.js";
 export type * from "./chat/port.js";

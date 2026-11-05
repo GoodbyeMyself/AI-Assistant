@@ -1,18 +1,18 @@
-/** 模型模块，负责 src/management 下的实现。 */
+/** 平台与个人模型配置的 REST 客户端。 */
 
 import type { ModelDto, ModelInput, ModelConfigurationDto } from "@assistant/contracts";
 
 import type { HttpClient } from "../client/http-client.js";
 
-/** 创建模型客户端。 */
+/** 创建绑定 HttpClient 的模型 API 门面。 */
 export function createModelsClient(http: HttpClient) {
     return {
-        /** 列出模型。 */
+        /** 列出平台模型目录（供 Shell 与管理台选型）。 */
         listModels(): Promise<{ items: ModelDto[] }> {
             return http.request("/models");
         },
 
-        /** 获取模型配置。 */
+        /** 读取 platform 或 personal 维度的模型配置集合。 */
         getModelConfiguration(
             scope: "platform" | "personal" = "platform",
         ): Promise<ModelConfigurationDto> {
@@ -21,7 +21,10 @@ export function createModelsClient(http: HttpClient) {
             );
         },
 
-        /** 保存模型。 */
+        /**
+         * 新建或更新单条模型配置。
+         * edit 为 true 时对 input.id 发 PUT，否则 POST 到集合路径。
+         */
         saveModel(
             input: ModelInput,
             edit = false,
@@ -35,7 +38,7 @@ export function createModelsClient(http: HttpClient) {
             );
         },
 
-        /** 验证模型。 */
+        /** 对指定 id 与 revision 发起连通性/凭证校验。 */
         testModel(
             id: string,
             revision: number,

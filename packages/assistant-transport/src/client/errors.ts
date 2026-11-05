@@ -1,7 +1,7 @@
-/** 错误模块，负责 src/client 下的实现。 */
+/** 平台 HTTP 错误体映射为可判别的 Error 子类。 */
 
 export class AssistantApiError extends Error {
-    /** 初始化实例依赖与状态。 */
+    /** 保留 HTTP 状态、业务 code 与可选 traceId，供日志与界面分流展示。 */
     constructor(
         readonly status: number,
         readonly code: string,

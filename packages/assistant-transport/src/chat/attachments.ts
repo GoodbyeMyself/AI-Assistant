@@ -1,4 +1,4 @@
-/** 附件模块，负责 src/chat 下的实现。 */
+/** 会话附件上传、策略与二进制下载。 */
 
 import {
     attachmentPolicySchema,
@@ -10,15 +10,16 @@ import {
 
 import type { HttpClient } from "../client/http-client.js";
 
-/** 创建附件客户端。 */
+/** 创建绑定 HttpClient 的附件 API 门面。 */
 export function createAttachmentsClient(http: HttpClient) {
     return {
-        /** 提供附件策略。 */
         async attachmentPolicy(): Promise<AttachmentPolicy> {
             return attachmentPolicySchema.parse(await http.request("/attachments/policy"));
         },
 
-        /** 提供upload附件。 */
+        /**
+         * 以 octet-stream 上传文件；禁用 401 重试，避免大文件重复上传。
+         */
         async uploadAttachment(
             sessionId: string,
             file: File,
@@ -41,7 +42,6 @@ export function createAttachmentsClient(http: HttpClient) {
             );
         },
 
-        /** 移除附件。 */
         removeAttachment(sessionId: string, id: string): Promise<void> {
             return http.request(
                 `/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}`,
@@ -49,21 +49,23 @@ export function createAttachmentsClient(http: HttpClient) {
             );
         },
 
-        /** 提供附件文本。 */
         attachmentText(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }> {
             return http.request(
                 `/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}/text`,
             );
         },
 
-        /** 提供download附件。 */
+        /** 二进制内容不走 JSON request，直接 fetch 后取 Blob。 */
         async downloadAttachment(sessionId: string, id: string): Promise<Blob> {
             const token = await http.credential();
+
             const response = await http.fetch(
                 `${http.baseUrl}/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}/content`,
                 { headers: { authorization: `Bearer ${token}` } },
             );
+
             if (!response.ok) await http.throwResponse(response);
+
             return response.blob();
         },
     };

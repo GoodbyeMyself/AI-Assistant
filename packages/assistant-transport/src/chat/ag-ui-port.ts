@@ -1,4 +1,4 @@
-/** AG界面端口模块，负责 src/chat 下的实现。 */
+/** AG-UI 事件版 ChatAgentPort，REST 与流式均委托同一 AssistantApiTransport。 */
 
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type { AgUiEvent, ModelDto, ResumeRunRequest } from "@assistant/contracts";
@@ -8,52 +8,55 @@ import type { AssistantApiTransport } from "../client/api-transport.js";
 
 type JsonObject = Record<string, unknown>;
 
-/** AG-UI 事件版本的 Chat 端口；REST 资源操作继续复用同一受控 Transport。 */
+/**
+ * 供 AG-UI Chat Shell 使用的端口适配器。
+ * REST 与凭证行为与 AssistantApiTransport 一致，仅 Run 订阅走 ag-ui/events。
+ */
 export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
-    /** 初始化实例依赖与状态。 */
+    /** 注入已配置的 Transport，不在此层重复实现 HTTP 或 SSE。 */
     constructor(private readonly transport: AssistantApiTransport) {}
 
-    /** 提供附件策略。 */
+    /** 查询当前主体可用的附件类型与大小限制。 */
     attachmentPolicy() {
         return this.transport.attachmentPolicy();
     }
 
-    /** 提供upload附件。 */
+    /** 向指定会话上传附件，可选 AbortSignal 取消上传。 */
     uploadAttachment(sessionId: string, file: File, signal?: AbortSignal) {
         return this.transport.uploadAttachment(sessionId, file, signal);
     }
 
-    /** 移除附件。 */
+    /** 移除会话中尚未随消息发送的附件。 */
     removeAttachment(sessionId: string, id: string) {
         return this.transport.removeAttachment(sessionId, id);
     }
 
-    /** 提供附件文本。 */
+    /** 获取附件解析后的文本分段，供预览或引用。 */
     attachmentText(sessionId: string, id: string) {
         return this.transport.attachmentText(sessionId, id);
     }
 
-    /** 提供download附件。 */
+    /** 下载附件原始二进制内容。 */
     downloadAttachment(sessionId: string, id: string) {
         return this.transport.downloadAttachment(sessionId, id);
     }
 
-    /** 列出模型。 */
+    /** 列出当前可用的对话模型。 */
     listModels(): Promise<{ items: ModelDto[] }> {
         return this.transport.listModels();
     }
 
-    /** 列出会话。 */
+    /** 列出当前用户的会话摘要。 */
     listSessions(): Promise<{ items: SessionDto[] }> {
         return this.transport.listSessions();
     }
 
-    /** 列出会话分页。 */
+    /** 按游标分页列出会话，适合长列表 Shell。 */
     listSessionPage(options: SessionPageOptions = {}): Promise<SessionPageDto> {
         return this.transport.listSessionPage(options);
     }
 
-    /** 更新会话。 */
+    /** 更新会话标题、归档状态或绑定模型。 */
     updateSession(
         id: string,
         input: { title?: string; archived?: boolean; modelId?: string },
@@ -61,12 +64,12 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
         return this.transport.updateSession(id, input);
     }
 
-    /** 删除会话。 */
+    /** 删除指定会话。 */
     deleteSession(id: string): Promise<void> {
         return this.transport.deleteSession(id);
     }
 
-    /** 创建会话。 */
+    /** 创建 assistant 嵌入或 standalone 独立会话。 */
     createSession(input: {
         title?: string;
         modelId?: string;
@@ -75,12 +78,12 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
         return this.transport.createSession(input);
     }
 
-    /** 列出消息。 */
+    /** 加载会话消息列表及待处理的中断项。 */
     listMessages(sessionId: string): Promise<MessageListDto> {
         return this.transport.listMessages(sessionId);
     }
 
-    /** 创建上下文快照。 */
+    /** 将页面 Context 固化为快照，供 createRun 引用。 */
     createContextSnapshot(
         context: JsonObject,
         mode?: "assistant" | "standalone",
@@ -88,7 +91,7 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
         return this.transport.createContextSnapshot(context, mode);
     }
 
-    /** 创建运行。 */
+    /** 在会话下发起新的 Agent Run。 */
     createRun(
         sessionId: string,
         input: {
@@ -101,27 +104,30 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
         return this.transport.createRun(sessionId, input);
     }
 
-    /** 获取运行。 */
+    /** 查询 Run 当前状态与错误码。 */
     getRun(runId: string): Promise<RunDto> {
         return this.transport.getRun(runId);
     }
 
-    /** 取消运行。 */
+    /** 请求取消进行中的 Run。 */
     cancelRun(runId: string): Promise<{ status: string }> {
         return this.transport.cancelRun(runId);
     }
 
-    /** 提供恢复运行。 */
+    /** 从中断恢复 Run，携带用户对工具或表单的决策。 */
     resumeRun(runId: string, input: ResumeRunRequest): Promise<RunDto> {
         return this.transport.resumeRun(runId, input);
     }
 
-    /** 解析证据。 */
+    /** 按 opaque reference 解析 Evidence，具体内容由服务端按当前主体鉴权。 */
     resolveEvidence(referenceId: string): Promise<EvidenceDto> {
         return this.transport.resolveEvidence(referenceId);
     }
 
-    /** 监听运行。 */
+    /**
+     * 满足 ChatAgentPort.watchRun 契约，实际订阅 AG-UI SSE。
+     * 平台 AssistantEvent 流请直接使用 AssistantApiTransport.watchRun。
+     */
     watchRun(runId: string, signal?: AbortSignal): AsyncGenerator<AgUiEvent> {
         return this.transport.watchRunAgUi(runId, signal);
     }

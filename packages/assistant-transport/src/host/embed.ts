@@ -1,11 +1,10 @@
-/** 嵌入模块，负责 src/host 下的实现。 */
+/** iframe 嵌入场景的票据签发与兑换；兑换端点使用 ticket 而非 Bearer。 */
 
 import type { HttpClient } from "../client/http-client.js";
 
-/** 创建嵌入客户端。 */
+/** 创建绑定 HttpClient 的 embed API 门面。 */
 export function createEmbedClient(http: HttpClient) {
     return {
-        /** 创建嵌入票据。 */
         createEmbedTicket(targetOrigin: string): Promise<{ ticket: string; expiresAt: string }> {
             return http.request("/embed/tickets", {
                 method: "POST",
@@ -13,7 +12,10 @@ export function createEmbedClient(http: HttpClient) {
             });
         },
 
-        /** 提供exchange嵌入票据。 */
+        /**
+         * 子页面用短期 ticket 换取 accessCredential。
+         * 不经 HttpClient.request，避免携带宿主 Bearer 且允许服务端校验 Origin。
+         */
         async exchangeEmbedTicket(
             ticket: string,
             origin?: string,
@@ -27,7 +29,9 @@ export function createEmbedClient(http: HttpClient) {
                 },
                 body: JSON.stringify({ ticket }),
             });
+
             if (!response.ok) await http.throwResponse(response);
+
             return (await response.json()) as { accessCredential: string; expiresIn: number };
         },
     };

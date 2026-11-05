@@ -1,4 +1,4 @@
-/** 追踪模块，负责 src/management 下的实现。 */
+/** Run 追踪运维、归档、密钥轮换与保留策略的 REST 客户端。 */
 
 import type {
     RunTracePage,
@@ -17,47 +17,56 @@ import type {
 
 import type { HttpClient } from "../client/http-client.js";
 
-/** 创建追踪客户端。 */
+/**
+ * 创建追踪 API 门面。
+ * /trace-operations/* 面向运维与归档；/run-traces/* 面向 Run 级治理与查询。
+ */
 export function createTracesClient(http: HttpClient) {
     return {
-        /** 提供追踪操作策略。 */
+        // --- trace-operations：策略、指标与告警 ---
+
+        /** 读取追踪运维策略。 */
         traceOperationsPolicy(): Promise<TraceOperationsPolicy> {
             return http.request("/trace-operations/policy");
         },
 
-        /** 提供追踪Metrics。 */
+        /** 按 ISO 时间范围查询指标；from/to 写入查询串。 */
         traceMetrics(from?: string, to?: string): Promise<TraceMetrics> {
             const q = new URLSearchParams();
+
             if (from) q.set("from", from);
             if (to) q.set("to", to);
+
             return http.request(`/trace-operations/metrics?${q}`);
         },
 
-        /** 提供追踪Alerts。 */
+        /** 列出活动告警；truncated 表示结果被截断。 */
         traceAlerts(): Promise<{ items: TraceAlert[]; truncated: boolean }> {
             return http.request("/trace-operations/alerts");
         },
 
-        /** 提供acknowledge追踪Alert。 */
+        /** 确认单条告警。 */
         acknowledgeTraceAlert(id: string): Promise<{ status: string }> {
             return http.request(`/trace-operations/alerts/${encodeURIComponent(id)}/ack`, {
                 method: "POST",
             });
         },
 
-        /** 提供evaluate追踪Alerts。 */
+        /** 触发服务端重新评估告警健康度。 */
         evaluateTraceAlerts(): Promise<{ healthy: boolean }> {
             return http.request("/trace-operations/evaluate", { method: "POST" });
         },
 
-        /** 提供追踪Archives。 */
+        // --- trace-operations：归档 ---
+
+        /** 游标分页列出历史归档。 */
         traceArchives(cursor?: string): Promise<{ items: TraceArchive[]; nextCursor?: string }> {
             return http.request(
                 `/trace-operations/archives${cursor ? "?cursor=" + encodeURIComponent(cursor) : ""}`,
             );
         },
 
-        /** 创建追踪归档。 */
+        /** 为指定 Run 创建归档；requestId 供幂等。 */
         createTraceArchive(
             runId: string,
             includeContent: boolean,
@@ -69,12 +78,12 @@ export function createTracesClient(http: HttpClient) {
             });
         },
 
-        /** 提供download追踪归档。 */
+        /** 下载归档文档 payload。 */
         downloadTraceArchive(id: string): Promise<unknown> {
             return http.request(`/trace-operations/archives/${encodeURIComponent(id)}/document`);
         },
 
-        /** 提供purge追踪归档。 */
+        /** purge 请求体携带 confirm=id，与服务端二次确认约定一致。 */
         purgeTraceArchive(id: string): Promise<{ status: string }> {
             return http.request(`/trace-operations/archives/${encodeURIComponent(id)}/purge`, {
                 method: "POST",
@@ -82,24 +91,26 @@ export function createTracesClient(http: HttpClient) {
             });
         },
 
-        /** 提供rotate追踪归档。 */
+        /** 对归档执行密钥或封装轮换。 */
         rotateTraceArchive(id: string): Promise<TraceArchive> {
             return http.request(`/trace-operations/archives/${encodeURIComponent(id)}/rotate`, {
                 method: "POST",
             });
         },
 
-        /** 提供追踪键Inventory。 */
+        // --- trace-operations：加密密钥轮换 ---
+
+        /** 列出追踪加密密钥清单。 */
         traceKeyInventory(): Promise<TraceKeyInventory> {
             return http.request("/trace-operations/keys");
         },
 
-        /** 提供prepare追踪Rotation。 */
+        /** 预览密钥轮换影响范围与确认摘要。 */
         prepareTraceRotation(): Promise<TraceRotationPlan> {
             return http.request("/trace-operations/keys/preview", { method: "POST" });
         },
 
-        /** 执行追踪Rotation。 */
+        /** 执行轮换计划；confirmationDigest 来自 preview。 */
         executeTraceRotation(
             id: string,
             confirmationDigest: string,
@@ -110,17 +121,19 @@ export function createTracesClient(http: HttpClient) {
             });
         },
 
-        /** 提供追踪Governance策略。 */
+        // --- run-traces：保留治理与 Run 级查询 ---
+
+        /** 读取 run-traces 治理与脱敏策略。 */
         traceGovernancePolicy(): Promise<TraceGovernancePolicy> {
             return http.request("/run-traces/policy");
         },
 
-        /** 提供preview追踪Cleanup。 */
+        /** 预览保留期到期数据的清理计划。 */
         previewTraceCleanup(): Promise<TraceCleanupPlan> {
             return http.request("/run-traces/retention/preview", { method: "POST" });
         },
 
-        /** 执行追踪Cleanup。 */
+        /** 执行清理；confirmationDigest 来自 preview。 */
         executeTraceCleanup(id: string, confirmationDigest: string): Promise<TraceCleanupResult> {
             return http.request(`/run-traces/retention/${encodeURIComponent(id)}/execute`, {
                 method: "POST",
@@ -128,7 +141,7 @@ export function createTracesClient(http: HttpClient) {
             });
         },
 
-        /** 提供导出运行追踪。 */
+        /** 导出单次 Run 的追踪包，可选包含 span 内容。 */
         exportRunTrace(id: string, includeContent: boolean): Promise<TraceExportDocument> {
             return http.request(`/run-traces/${encodeURIComponent(id)}/export`, {
                 method: "POST",
@@ -136,22 +149,24 @@ export function createTracesClient(http: HttpClient) {
             });
         },
 
-        /** 列出运行追踪。 */
+        /** 分页索引 Run 追踪；可按 sessionId 过滤。 */
         listRunTraces(query: { cursor?: string; sessionId?: string } = {}): Promise<RunTracePage> {
             const params = new URLSearchParams();
+
             if (query.cursor) params.set("cursor", query.cursor);
             if (query.sessionId) params.set("sessionId", query.sessionId);
+
             return http.request(`/run-traces?${params}`);
         },
 
-        /** 获取运行追踪。 */
+        /** 获取 Run 追踪详情；cursor 用于 span 分页。 */
         getRunTrace(id: string, cursor?: string): Promise<RunTraceDetail> {
             return http.request(
                 `/run-traces/${encodeURIComponent(id)}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
             );
         },
 
-        /** 获取运行追踪内容。 */
+        /** 读取 span 的 input/output 侧内容；受 policyVersion 与 digest 约束。 */
         getRunTraceContent(
             runId: string,
             spanId: string,

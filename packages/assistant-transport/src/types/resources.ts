@@ -1,4 +1,4 @@
-/** 资源模块，负责 src/types 下的实现。 */
+/** Transport 层使用的会话、消息、Run 与 Evidence DTO；契约类型自 @assistant/contracts 再导出。 */
 
 import type {
     AssistantEvent,
@@ -7,6 +7,7 @@ import type {
     AttachmentSummary,
 } from "@assistant/contracts";
 
+/** 会话摘要；status 反映归档/删除，不含消息正文。 */
 export interface SessionDto {
     id: string;
     title: string;
@@ -17,18 +18,21 @@ export interface SessionDto {
 }
 
 export type { SessionPageOptions } from "@assistant/contracts";
+
+/** 会话列表游标分页结果。 */
 export interface SessionPageDto {
     items: SessionDto[];
     hasMore: boolean;
     nextCursor?: string;
 }
 
+/** MCP Tool 调用防护审计单条记录（脱敏/拦截结果）。 */
 export interface ProtectionAuditRecord {
     id: string;
     timestamp: string;
     tool: string;
     policyDigest: string;
-    /** Historical MCP-owned display metadata; never grants permissions. */
+    /** MCP 侧历史展示用策略快照；不构成授权依据。 */
     policySnapshot: {
         version: string;
         rules: { target: string; action: string; description: string }[];
@@ -38,6 +42,8 @@ export interface ProtectionAuditRecord {
     masked: number;
     actorRef: string;
 }
+
+/** 防护审计列表筛选条件。 */
 export interface ProtectionAuditQuery {
     serverId?: string;
     limit?: number;
@@ -48,8 +54,12 @@ export interface ProtectionAuditQuery {
     to?: string;
 }
 
+/**
+ * 会话消息（面向 UI 的公开字段）。
+ * 不含 Tool 参数、原始结果或内部 Prompt；Evidence 仅保留 opaque reference。
+ */
 export interface MessageDto {
-    /** Public metadata only; no tool arguments, results or internal prompts. */
+    /** 可选的执行事件摘要；同样不包含敏感 Tool 载荷。 */
     executionEvents?: readonly AssistantEvent[];
     executionRecorded?: boolean;
     runStatus?: RunDto["status"];
@@ -65,6 +75,7 @@ export interface MessageDto {
     views?: readonly AssistantView[];
 }
 
+/** Run 中断待用户决策（如 Tool 审批、A2UI 表单）。 */
 export interface PendingInterruptDto {
     id: string;
     toolCallId?: string;
@@ -75,11 +86,16 @@ export interface PendingInterruptDto {
     form?: A2uiForm;
 }
 
+/** 会话消息列表；pendingInterrupts 与 items 并列返回便于 Shell 渲染审批态。 */
 export interface MessageListDto {
     items: MessageDto[];
     pendingInterrupts?: PendingInterruptDto[];
 }
 
+/**
+ * Agent Run 状态。
+ * id / runId 兼容不同 API 版本字段名；eventsUrl 供调试或非 SDK 消费。
+ */
 export interface RunDto {
     id?: string;
     runId?: string;
@@ -90,6 +106,10 @@ export interface RunDto {
     errorCode?: string;
 }
 
+/**
+ * Evidence 解析结果；referenceId 与 resolveEvidence 请求一致。
+ * result 等内容以服务端当前主体权限为准，客户端不得缓存为授权依据。
+ */
 export interface EvidenceDto {
     referenceId: string;
     source: { type: string; id?: string; name?: string; title?: string };
