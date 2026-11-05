@@ -1,5 +1,12 @@
 /* global Request */
 
+/**
+ * Node 侧 AG-UI 协议回归。
+ *
+ * 验证 @ag-ui/client 与 CopilotKit 内置客户端版本声明，
+ * 以及 HttpAgent 经受治理 POST /api/v1/ag-ui 完成 Run 与消息落库。
+ */
+
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -21,11 +28,14 @@ const principal = {
     authorizationRef: "mock-auth:user-a",
 };
 
-/** 创建Fixture。 */
+/**
+ * 构造内存版 agent-server 栈：固定 Snapshot、Mock Runner 与 Bearer 校验。
+ */
 function createFixture() {
     const store = new InMemoryAgentStore();
     const session = store.createSession(principal, "standalone", "CopilotKit Spike");
     const snapshotId = "33333333-3333-4333-8333-333333333333";
+
     store.saveSnapshot({
         id: snapshotId,
         version: 1,
@@ -41,7 +51,7 @@ function createFixture() {
     });
 
     const runner = {
-        /** 启动当前状态。 */
+        /** 模拟模型 Run：写入 AG-UI 事件序列并标记 completed。 */
         start(run) {
             store.setRunStatus(run.id, "running");
             store.appendEvent(run.id, "run.started", { modelConfigVersion: "mock@1" });
@@ -50,14 +60,17 @@ function createFixture() {
             store.setRunStatus(run.id, "completed");
         },
 
-        /** 取消当前状态。 */
+        /** Spike 测试不验证 cancel 路径，留空即可。 */
         cancel() {},
     };
+
     const service = new AgentService(store, {}, runner);
+
     const identity = {
-        /** 提供authenticate。 */
+        /** 仅接受测试约定的 Bearer，与 HttpAgent headers 对齐。 */
         authenticate(authorization) {
             assert.equal(authorization, "Bearer token-a");
+
             return Promise.resolve(principal);
         },
     };
@@ -70,9 +83,12 @@ function createFixture() {
     };
 }
 
-/** 验证HTTPAgent。 */
+/**
+ * 用指定 HttpAgent 实现走完整 AG-UI run，并断言消息与 Snapshot 绑定。
+ */
 async function verifyHttpAgent(HttpAgentClass) {
     const { handler, session, snapshotId, store } = createFixture();
+
     const agent = new HttpAgentClass({
         agentId: "enterprise-assistant",
         threadId: session.id,
@@ -80,6 +96,7 @@ async function verifyHttpAgent(HttpAgentClass) {
         headers: { authorization: "Bearer token-a" },
         fetch: (url, init) => handler(new Request(url, init)),
     });
+
     agent.setMessages([{ id: "message-1", role: "user", content: "Show quality trend" }]);
 
     const result = await agent.runAgent({
@@ -99,7 +116,9 @@ async function verifyHttpAgent(HttpAgentClass) {
         ),
         true,
     );
+
     const storedMessage = store.listMessages(session.id, principal)[0];
+
     assert.equal(storedMessage?.content, "Show quality trend");
     assert.equal(store.requireRun(storedMessage.runId, principal).contextSnapshotId, snapshotId);
 }
@@ -115,6 +134,7 @@ test("CopilotKit 1.79.1 keeps its bundled client on the AG-UI 1.0 line", async (
             "utf8",
         ),
     );
+
     assert.equal(packageJson.version, "1.79.1");
     assert.equal(packageJson.dependencies?.["@ag-ui/client"], "1.0.2");
 });

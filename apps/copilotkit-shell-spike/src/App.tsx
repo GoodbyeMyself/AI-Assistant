@@ -1,4 +1,9 @@
-/** App模块，负责 copilotkit-shell-spike/src 下的实现。 */
+/**
+ * CopilotKit Shell Spike 根组件。
+ *
+ * 以 Mock 身份驱动平台 REST 创建 Session 与 ContextSnapshot，
+ * 再通过 HttpAgent 挂载 CopilotKit v2 对话壳，验证 AG-UI 受治理端点与 Shell 可替换性。
+ */
 
 import { AssistantApiError, AssistantApiTransport } from "@assistant/assistant-transport";
 import { CopilotChat, CopilotKit, HttpAgent } from "@copilotkit/react-core/v2";
@@ -21,6 +26,7 @@ interface RuntimeBinding {
     agent: HttpAgent;
 }
 
+/** Spike 演示用 Mock 身份；Token 仅内存使用，与 MockIdentityProvider 约定一致。 */
 const profiles: readonly Profile[] = [
     {
         id: "user-a",
@@ -46,19 +52,21 @@ const profileById: Record<ProfileId, Profile> = Object.fromEntries(
     profiles.map((profile) => [profile.id, profile]),
 ) as Record<ProfileId, Profile>;
 
-/** 提供错误消息。 */
+/** 将初始化失败原因格式化为 UI 可展示的短文本。 */
 function errorMessage(error: unknown): string {
     if (error instanceof AssistantApiError) return `${error.code}: ${error.message}`;
+
     return error instanceof Error ? error.message : "初始化失败";
 }
 
-/** 提供short标识。 */
+/** 在状态条中展示 Session / Snapshot 标识，长 UUID 截断以免挤占布局。 */
 function shortId(value: string | undefined): string {
     if (value === undefined) return "pending";
+
     return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-5)}` : value;
 }
 
-/** 渲染协议步骤组件。 */
+/** 协议链路步骤的只读展示项。 */
 function ProtocolStep({ index, title, detail }: { index: string; title: string; detail: string }) {
     return (
         <li className="protocol-step">
@@ -71,12 +79,15 @@ function ProtocolStep({ index, title, detail }: { index: string; title: string; 
     );
 }
 
-/** 渲染App组件。 */
+/**
+ * 兼容性控制台：切换 Mock 身份并驱动 CopilotKit 与受治理 AG-UI 链路。
+ */
 export function App() {
     const [profileId, setProfileId] = useState<ProfileId>("user-a");
     const [binding, setBinding] = useState<RuntimeBinding>();
     const [setupError, setSetupError] = useState<string>();
     const profile = profileById[profileId];
+
     const transport = useMemo(
         () => new AssistantApiTransport({ getAccessCredential: () => profile.token }),
         [profile.token],
@@ -84,9 +95,12 @@ export function App() {
 
     useEffect(() => {
         let disposed = false;
+
+        // 身份或 Transport 变化时清空旧 binding，避免 CopilotKit 继续引用上一用户的 Session。
         setBinding(undefined);
         setSetupError(undefined);
 
+        // 并行创建 Session 与 ContextSnapshot；快照携带 Spike 页面类型与当前 Mock 业务对象。
         void Promise.all([
             transport.createSession({
                 title: `CopilotKit Spike · ${profile.label}`,
@@ -111,6 +125,8 @@ export function App() {
         ])
             .then(([session, snapshot]) => {
                 if (disposed) return;
+
+                // HttpAgent 的 threadId 与 Session 对齐；AG-UI 请求携带当前 Mock Bearer。
                 setBinding({
                     sessionId: session.id,
                     snapshotId: snapshot.id,
@@ -217,6 +233,7 @@ export function App() {
                             </div>
                         )}
                         {binding !== undefined && (
+                            // key 含 profile 与 sessionId，切换 Mock 身份时强制 remount，避免复用旧 thread。
                             <CopilotKit
                                 key={`${profile.id}:${binding.sessionId}`}
                                 agentId={AGENT_ID}
