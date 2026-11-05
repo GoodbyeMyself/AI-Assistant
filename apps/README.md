@@ -34,8 +34,8 @@ apps/
 | `agent-server/` | 唯一服务端 Composition Root；装配身份、Session、Run、ContextSnapshot、MCP Tools、Agent Runtime、REST/SSE 和 Evidence |
 | `assistant-web/` | 独立 React 助手 Web，提供聊天、会话和少量管理页面 |
 | `assistant-embed/` | iframe 内的 Assistant Shell，以及声明式 `assistant-loader.js` 发布入口 |
-| `dev-host/` | 仅本地使用的 Token 调试壳，复用现有 Embed 与完整 Web 页面；见 [启动说明](./dev-host/README.md) |
-| `copilotkit-shell-spike/` | 隔离的 AG-UI / CopilotKit 兼容性实验；可选 Shell，不替换默认 Ant Design X。详见 [copilotkit-shell-spike/README.md](./copilotkit-shell-spike/README.md) |
+| `dev-host/` | 仅本地使用的 Token 调试壳，复用现有 Embed 与完整 Web 页面；见 [启动说明](dev-host/README.md) |
+| `copilotkit-shell-spike/` | 隔离的 AG-UI / CopilotKit 兼容性实验；可选 Shell，不替换默认 Ant Design X。详见 [copilotkit-shell-spike/README.md](copilotkit-shell-spike/README.md) |
 
 业务产品演示不放在主仓，统一位于独立仓库 `E:\Deep-Agents-AI-Assistant-Demo`。
 
@@ -65,4 +65,4 @@ pnpm dev:copilotkit-spike   # 需 agent-server（默认 :3000）；见 copilotki
 正式部署使用发行产物，操作方式见 [deploy/README.md](../deploy/README.md)。当前已实现 HTTP 身份接入、
 PostgreSQL/官方 Checkpoint、动态 MCP 与模型管理、附件及审计。未配置身份接口/数据库的源码开发模式
 分别使用 Mock 身份/内存存储；业务能力仍来自外部 MCP。实现、Mock 与真实环境验收的边界见
-[实施状态](../docs/实施状态.md)。所有 pnpm 命令由用户执行。
+[实施状态](../docs/04、验证状态.md)。所有 pnpm 命令由用户执行。

@@ -27,6 +27,6 @@ extensions/
   并在重启后生效。
 - PEX-1 只开放只读 Platform Tool 和受审核 Skill；其他扩展点需要新的契约、安全评审和 ADR。
 
-参考实现见 [`platform-easter-egg/`](./platform-easter-egg/README.md)；声明式宿主导航见
-[`host-navigation/`](./host-navigation/README.md)。运行时契约位于
+参考实现见 [`platform-easter-egg/`](platform-easter-egg/README.md)；声明式宿主导航见
+[`host-navigation/`](host-navigation/README.md)。运行时契约位于
 [`packages/platform-extension-runtime/`](../packages/platform-extension-runtime/README.md)。

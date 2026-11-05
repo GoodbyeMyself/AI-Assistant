@@ -15,7 +15,7 @@ apps/assistant-embed            →  iframe 内使用 AssistantReact
 Deep-Agents-AI-Assistant-Demo/sdk-host → React 内联接入联调示例
 ```
 
-设计约束见 `docs/architecture-v2.0/07-前端与SDK设计.md`：Transport 只面向平台 HTTP 契约，不暴露 LangGraph / Deep Agents 类型；宿主传入的 Context 经 Schema 校验后上传，**不构成授权依据**（鉴权在服务端与原业务系统）。
+设计约束见 `docs/03、功能设计/03、页面上下文与宿主集成/02、功能设计.md`：Transport 只面向平台 HTTP 契约，不暴露 LangGraph / Deep Agents 类型；宿主传入的 Context 经 Schema 校验后上传，**不构成授权依据**（鉴权在服务端与原业务系统）。
 
 ## 目录结构
 

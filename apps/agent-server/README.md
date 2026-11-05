@@ -68,7 +68,7 @@ agent-server/
 │   │   │   │   └── collector.ts  # 模型、工具及编排回调采集
 │   │   │   ├── governance/  # 保留或人机协同治理规则
 │   │   │   │   └── retention.ts  # 到期判定与清理规则
-│   │   │   ├── operations/  # 归档、告警及密钥运维
+│   │   │   ├── 部署运维/  # 归档、告警及密钥运维
 │   │   │   │   ├── config.ts
 │   │   │   │   ├── repository.ts
 │   │   │   │   └── service.ts  # 归档、告警与轮换操作协调
