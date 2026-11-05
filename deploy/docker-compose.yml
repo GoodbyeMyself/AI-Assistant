@@ -1,28 +1,29 @@
 name: assistant-mcp
 services:
-  product-a-mcp:
+  product-a:
     build:
       context: .
       dockerfile: product-a.Dockerfile
-    image: assistant-product-a-mcp:local
+    image: assistant-mcp-product-a:local
     environment:
       PRODUCT_A_MCP_REQUIRE_AUTH: "true"
-      PRODUCT_A_MCP_ALLOWED_HOSTS: product-a-mcp,localhost,127.0.0.1
+      PRODUCT_A_MCP_ALLOWED_HOSTS: product-a,product-a-mcp,localhost,127.0.0.1
       PRODUCT_A_AUTH_MODE: business
-      PRODUCT_A_MCP_DELEGATION_SECRET: ${MCP_DELEGATION_SECRET:?Configure this MCP deployment environment first}
+      # Local-only index secret; retain the old value on upgrades to preserve audit history.
+      PRODUCT_A_AUDIT_REFERENCE_SECRET: ${PRODUCT_A_AUDIT_REFERENCE_SECRET:-${MCP_DELEGATION_SECRET:-}}
       PRODUCT_A_MCP_TOOLS_DIR: /opt/mcp/tools
       PRODUCT_A_MCP_SKILLS_DIR: /opt/mcp/skills
       PRODUCT_A_GATEWAY_BASE_URL: http://product-a-gateway:8080
       PRODUCT_A_GATEWAY_ALLOWED_ORIGIN: http://product-a-gateway:8080
       PRODUCT_A_GATEWAY_ALLOW_LOCAL_HTTP: "true"
       PRODUCT_A_TENANT_ID: product-a
-      PRODUCT_A_WRITE_RECEIPTS_DIR: /var/lib/product-a-mcp/receipts
-      PRODUCT_A_PROTECTION_AUDIT_DIR: /var/lib/product-a-mcp/protection-audit
-      PRODUCT_A_AUDIT_AUDIENCE: ${MCP_AUDIT_SERVER_ID:-}
-      PRODUCT_A_AUDIT_SHARED_SECRET: ${MCP_AUDIT_SHARED_SECRET:-}
+      PRODUCT_A_WRITE_RECEIPTS_DIR: /var/lib/product-a/receipts
+      PRODUCT_A_PROTECTION_AUDIT_DIR: /var/lib/product-a/protection-audit
     volumes:
-      - write-receipts:/var/lib/product-a-mcp
-    networks: [integration]
+      - write-receipts:/var/lib/product-a
+    networks:
+      integration:
+        aliases: [product-a-mcp]
     init: true
     restart: unless-stopped
 networks:

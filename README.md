@@ -5,30 +5,24 @@
 本目录用于开发多个彼此独立的业务系统 MCP。架构原则是：**一个业务系统，一个完整 MCP**。
 
 当前仅维护 Product A MCP；未来其他系统按需新增独立项目，不通过共享 Domain、标准 Capability 或 Adapter 层归一化。
+所有 MCP 项目统一放在 `mcp/<系统名>`，例如 `mcp/product-a`、后续的 `mcp/product-b`。
 每个 MCP 自行拥有 Tool、Schema、业务语义、权限、Evidence、Prompt/Resource 和原系统 API 集成。
 
 ## 当前结构
 
 ```text
 Deep-Agents-AI-Assistant-MCP/
-├─ product-a-mcp/          # Product A 的完整 MCP 项目
-│  ├─ src/
-│  │  ├─ configured-tools/ # YAML 工具配置、注册与执行
-│  │  ├─ api/              # 原业务网关访问
-│  │  ├─ http/             # HTTP、身份与管理路由
-│  │  ├─ mcp/              # 协议上下文与治理常量
-│  │  ├─ security/         # 脱敏与写治理
-│  │  ├─ audit/            # 审计存储与查询
-│  │  ├─ tools/               # 按微服务分组的工具 YAML
-│  ├─ skills/           # 业务 Skill 加载与发布
-│  │  ├─ server.ts         # 仅组装 McpServer
-│  │  └─ stdio.ts          # 本地开发入口
-│  ├─ tools/               # 按微服务分组的工具 YAML
-│  ├─ skills/              # Product A 业务 Skill 文档
-│  ├─ tests/
-│  └─ package.json
-├─ docs/architecture.md
-└─ package.json
+mcp/
+  product-a/
+    src/
+    tools/
+    skills/
+    tests/
+    package.json
+scripts/
+deploy/
+docs/
+package.json
 ```
 
 本仓不创建根级 `domains/`、`servers/`、`adapters/` 或共享业务契约包。
@@ -50,7 +44,7 @@ Tool 参数。Evidence 只返回 opaque reference，解析时必须按当前主�
 
 ## 当前状态
 
-- `product-a-mcp/` 仅封装真实 Product A 网关，提供七个 YAML 只读 Tool；旧四个 Mock 工具和实现已移除，详见 product-a-mcp/README.md。
+- `mcp/product-a/` 仅封装真实 Product A 网关，提供七个 YAML 只读 Tool；旧四个 Mock 工具和实现已移除，详见 mcp/product-a/README.md。
 - stdio 仅用于本地开发与协议测试；生产目标仍是带 TLS 的 Streamable HTTP。
 - 当前本地部署使用真实业务身份与网关，平台通过批准快照调用；尚无 Evidence Resolver，不伪造引用。
 - 依赖结构已变化，lockfile 需要用户重新执行 `pnpm install` 更新。
@@ -74,9 +68,9 @@ pnpm build
 构建后的 Product A stdio 入口：
 
 ```text
-E:\Deep-Agents-AI-Assistant-MCP\product-a-mcp\dist\stdio.js
+E:\Deep-Agents-AI-Assistant-MCP\mcp\product-a\dist\stdio.js
 ```
 
 Product A 的当前工具、批准配置和部署验证步骤见 [部署说明](deploy/README.md)；工具清单以当前配置及发现结果为准。
 
-业务 Skills 首期接入与验证见 [Product A Skills](product-a-mcp/docs/skills.md)。
+业务 Skills 首期接入与验证见 [Product A Skills](mcp/product-a/docs/skills.md)。

@@ -1,5 +1,5 @@
 packages:
-  - "*-mcp"
+  - "mcp/*"
 
 catalog:
   "@modelcontextprotocol/client": 2.3.1

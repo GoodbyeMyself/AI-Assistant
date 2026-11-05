@@ -15,7 +15,7 @@ AGENTS.md
 README.md
 docs/**
 skills/**
-product-a-mcp/skills/**
+mcp/*/skills/**
 extensions/*/skills/**
 **/*.yaml
 **/*.yml

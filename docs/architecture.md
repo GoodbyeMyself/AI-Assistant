@@ -1,5 +1,15 @@
 # 一系统一 MCP 架构基线
 
+## 项目目录与部署命名（2026-11-05，主仓 ADR-094，待验证/未部署）
+
+所有独立 MCP 项目统一位于 `mcp/<系统名>`。Product A 源码为 `mcp/product-a`，包名保留 `@business-mcp/product-a`，Compose 服务、服务器展示名和平台连接目标为 `product-a`。构建产物为 `deploy/out/product-a`。现有命名卷与业务认证保持不变；旧连接通过主仓通用停服维护工具迁移，不硬编码产品路由、不建立跨仓包依赖。详细步骤见部署说明。
+
+## 正常认证独立接入（2026-11-04，主仓 ADR-090，待验证/未部署）
+
+Product A 工具发现、业务调用和可选审计使用正常业务 Bearer，经批准的原网关验证真实身份。取消平台签名发现令牌及写证明的强制要求；写调用只接受可选幂等键用于持久回执，原业务 API 校验最终权限，不声称 MCP 验证平台人工确认。平台仍强制自己的写确认。
+
+脱敏审计正常校验业务管理员角色及来源租户，不接受平台独立签名。平台 admin 不自动获得业务管理员权限。MCP 本地审计索引秘密自动持久生成，不共享给平台；升级保留旧索引秘密，不删除或迁移历史。兼容旧环境变量仅用于本地索引，不再用于认证。当前只修改源码，新增/调整 Mock 测试待用户执行，未发布；两仓需协调更新，不能混用旧写签名协议。历史下文与本条冲突时以本条为准。
+
 ## 审计规则快照（2026-11-02，待验证/未部署；主仓 ADR-072）
 
 Product A 每次配置脱敏处理的成功/阻止事件携带必填 policySnapshot：版本及规则 target/action/description 列表，从当时配置生成并随 SQLite record JSON 保存。字段规则、通用匹配规则和处理说明全部由本 MCP 定义；平台仅展示，不解释或执行规则。快照不含原始业务值，普通日志仍只写摘要与数量，规则声明不代表逐条命中。
@@ -15,7 +25,7 @@ Product A 每次配置脱敏处理的成功/阻止事件携带必填 policySnaps
 当前目标为 Demo 仓替换后的治理业务工程；business 模式通过原网关 /api/auth-center/me 校验当前用户 JWT，
 注册 tools/ 下四个微服务 YAML 的 22 个受治理 Tool（10 查询、8 新增/修改、4 删除；ADR-039），不注册旧 Mock。发现签名凭证只准发现、不准执行业务。
 Schema 支持 successPath、数组包装和显式递归输出字段投影，移除连接地址、用户名与任务 configJson。
-独立部署分组 assistant-mcp，仅包含 product-a-mcp；业务与平台分别为 assistant-product-a 和 assistant-agents。
+独立部署分组 assistant-mcp，仅包含 product-a；业务与平台分别为 assistant-product-a 和 assistant-agents。
 旧 demo_ 配置已删除；旧四个 Mock Tool、client、service 和契约实现已从 Product A 移除；测试中的 Mock fetch 只用于安全及协议测试。
 网关Java、MCP类型检查及测试、平台门禁和上轮真实工作台查询已通过；本轮补充真实路由导航联动验收。
 
@@ -27,7 +37,7 @@ PRODUCT_A_LOCAL_DEMO=true 时必须配置至少 64 字符的 PRODUCT_A_MCP_DELEG
 主体与租户从验签后的 claims 恢复，discovery 用途不得执行业务 Tool；不允许 production 关闭 Bearer 校验。
 这只用于 Mock 演示，尚未接入企业 IdP、真实业务网关 Token 或 Evidence 再鉴权。
 
-用户运行 pnpm pack:product-a 生成 deploy/out/product-a-mcp，主仓本地编排器只复制该独立产物。
+用户运行 pnpm pack:product-a 生成 deploy/out/product-a，主仓本地编排器只复制该独立产物。
 镜像不执行 pnpm、不包含模型密钥、不导入平台业务包。认证专项与 HTTP 容器验收待用户实际执行。
 
 > 状态：V2.2 S1 implemented / validation pending
@@ -43,7 +53,7 @@ PRODUCT_A_LOCAL_DEMO=true 时必须配置至少 64 字符的 PRODUCT_A_MCP_DELEG
 
 ```text
 Deep-Agents-AI-Assistant-MCP/
-└─ product-a-mcp/       # 当前唯一维护的业务 MCP
+└─ mcp/product-a/       # 当前唯一维护的业务 MCP
 ```
 
 禁止新建以下跨系统抽象：
@@ -107,7 +117,7 @@ Product A 的 create_data_source 在原生 inputSchema 中显式声明表单和�
 
 ## MCP 业务 Skill 首期（2026-10-31，主仓 ADR-063，待验证）
 
-Product A 独占业务 Skill 内容与依赖声明，使用标准 Resources 承载 assistant-mcp-skills-v1 自有协议；不声明已实现官方 Skills 扩展。平台按部署批准的 Server/endpoint/catalogDigest 和当前用户身份读取，校验已批准的只读工具依赖后生成 Run 私有快照，交给官方 Deep Agents。平台不保存产品业务目录或解释业务语义，不授予权限、不替代 Evidence。目录迁移与详细接入见 product-a-mcp/docs/skills.md。所有 pnpm 与真实环境验收待用户执行，未部署。
+Product A 独占业务 Skill 内容与依赖声明，使用标准 Resources 承载 assistant-mcp-skills-v1 自有协议；不声明已实现官方 Skills 扩展。平台按部署批准的 Server/endpoint/catalogDigest 和当前用户身份读取，校验已批准的只读工具依赖后生成 Run 私有快照，交给官方 Deep Agents。平台不保存产品业务目录或解释业务语义，不授予权限、不替代 Evidence。目录迁移与详细接入见 mcp/product-a/docs/skills.md。所有 pnpm 与真实环境验收待用户执行，未部署。
 
 ## 工具内容目录简化（2026-10-31，待验证）
 

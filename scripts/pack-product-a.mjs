@@ -5,7 +5,7 @@ import { productAApprovals } from "./product-a-approvals.mjs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const out = resolve(root, "deploy/out/product-a-mcp");
+const out = resolve(root, "deploy/out/product-a");
 
 /** 运行当前状态。 */
 function run(args) {
@@ -23,8 +23,8 @@ rmSync(out, { recursive: true, force: true });
 run(["--filter", "@business-mcp/product-a", "--prod", "--legacy", "deploy", out]);
 if (!existsSync(resolve(out, "dist/http.js")))
     throw new Error("Product A HTTP build artifact is missing.");
-cpSync(resolve(root, "product-a-mcp/tools"), resolve(out, "tools"), { recursive: true });
-const { loadProductASkills } = await import("../product-a-mcp/dist/skills/load.js");
+cpSync(resolve(root, "mcp/product-a/tools"), resolve(out, "tools"), { recursive: true });
+const { loadProductASkills } = await import("../mcp/product-a/dist/skills/load.js");
 const skillCatalog = loadProductASkills(resolve(out, "skills"));
 writeFileSync(
     resolve(out, "skills-review.json"),

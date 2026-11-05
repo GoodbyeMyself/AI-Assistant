@@ -1,10 +1,10 @@
 FROM node:22-bookworm-slim
 WORKDIR /opt/mcp
-COPY out/product-a-mcp/ ./
+COPY out/product-a/ ./
 COPY normalize-links.cjs /opt/normalize-links.cjs
 RUN node /opt/normalize-links.cjs /opt/mcp
 ENV NODE_ENV=production PRODUCT_A_MCP_HTTP_HOST=0.0.0.0 PRODUCT_A_MCP_HTTP_PORT=3101
-RUN mkdir -p /var/lib/product-a-mcp && chown node:node /var/lib/product-a-mcp
+RUN mkdir -p /var/lib/product-a && chown node:node /var/lib/product-a
 USER node
 EXPOSE 3101
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=12 CMD node -e "fetch('http://127.0.0.1:3101/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
