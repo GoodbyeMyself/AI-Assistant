@@ -1,4 +1,4 @@
-/** 模型配置与访问范围；本文件实现 model-repository.ts。 */
+/** 模型配置与访问范围。 */
 
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -23,7 +23,7 @@ export interface ModelRepository {
     ): Promise<void>;
 }
 
-/** 提供模型Conflict。 */
+/** 模型配置乐观锁冲突。 */
 export const modelConflict = () =>
     new ServiceError("MODEL_CONFIGURATION_CONFLICT", "模型配置已变化，请刷新后重试。", 409);
 

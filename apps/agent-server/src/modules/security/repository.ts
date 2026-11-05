@@ -1,4 +1,4 @@
-/** 安全策略、额度预留与运行准入；本文件实现 repository.ts。 */
+/** 安全策略、额度预留与运行准入。 */
 
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -30,7 +30,7 @@ export interface SecurityAudit {
     after: SecurityConfiguration;
 }
 
-/** 提供初始。 */
+/** 默认安全策略与空计数器/预留表。 */
 const initial = (): SecurityState => ({
     configuration: securityConfigurationSchema.parse({ revision: 0, policy: {} }),
     counters: {},
@@ -94,9 +94,9 @@ export class SecurityRepository {
         }
     }
 
-    /** 提供transaction。 */
+    /** 串行化读写安全状态；Postgres 行锁，内存单进程队列。 */
     transaction<T>(operation: (state: SecurityState) => T, audit?: SecurityAudit): Promise<T> {
-        /** 执行当前状态。 */
+        /** 在内存克隆或 Postgres 行锁事务中应用 operation。 */
         const execute = async (): Promise<T> => {
             if (!this.pool) {
                 const next = structuredClone(this.state);

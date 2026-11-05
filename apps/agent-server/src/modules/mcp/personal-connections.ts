@@ -1,4 +1,4 @@
-/** MCP 连接、账号绑定与调用交互；本文件实现 personal-connections.ts。 */
+/** 用户私有 MCP 连接 registry，不进入部署级全局 MCP 配置。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -20,16 +20,14 @@ interface Owner {
     userId: string;
 }
 
-/** 提供键For。 */
 const keyFor = (owner: Owner) => JSON.stringify([owner.tenantId, owner.userId]);
 
-/** 提供ownerFor。 */
 const ownerFor = (principal: VerifiedPrincipal): Owner => ({
     tenantId: principal.tenantId,
     userId: principal.id,
 });
 
-/** 提供prefixFor。 */
+/** 个人 MCP serverId 前缀，与平台连接 namespace 隔离。 */
 const prefixFor = (owner: Owner) =>
     `p_${createHash("sha256").update(keyFor(owner)).digest("hex").slice(0, 16)}_`;
 
@@ -43,7 +41,7 @@ class PersonalRepository implements McpConnectionRepository {
         private readonly owner: Owner,
     ) {}
 
-    /** 提供范围。 */
+    /** 加密 registry 的 AAD：personal-mcp + tenant + user。 */
     private scope() {
         return JSON.stringify(["personal-mcp", this.owner.tenantId, this.owner.userId]);
     }
@@ -111,7 +109,7 @@ class PersonalRepository implements McpConnectionRepository {
         }
     }
 
-    /** 提供审计防护读取。 */
+    /** 个人 MCP 不提供平台级 protection-audit 代理。 */
     auditProtectionRead(): Promise<void> {
         return Promise.reject(
             new ServiceError("FORBIDDEN", "Personal MCP does not expose platform audit.", 403),
@@ -119,7 +117,7 @@ class PersonalRepository implements McpConnectionRepository {
     }
 }
 
-/** Private configurations and runtimes are never added to the deployment's global MCP registry. */
+/** 按用户懒加载 Personal McpConnectionService 与 DynamicMcpRuntime。 */
 export class PersonalMcpConnections {
     private readonly entries = new Map<
         string,
@@ -188,19 +186,19 @@ export class PersonalMcpConnections {
         return loading;
     }
 
-    /** 提供for用户。 */
+    /** 返回当前主体的个人 MCP 管理 Service。 */
     async forUser(principal: VerifiedPrincipal) {
         return (await this.load(ownerFor(principal))).service;
     }
 
-    /** 提供快照。 */
+    /** 个人 MCP Tool 快照；未加载 registry 时返回空 tools。 */
     async snapshot(principal: VerifiedPrincipal) {
         const entry = this.entries.get(keyFor(ownerFor(principal)));
         if (!entry) return { tools: [], version: "personal:none" };
         return (await entry).runtime.snapshot();
     }
 
-    /** 提供owns服务端。 */
+    /** Evidence 查询的 serverId 是否属于该用户的 prefix 命名空间。 */
     ownsServer(serverId: string, principal: VerifiedPrincipal) {
         return serverId.startsWith(prefixFor(ownerFor(principal)));
     }

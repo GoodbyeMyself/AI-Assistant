@@ -1,4 +1,4 @@
-/** MCP技能快照模块，负责 src/composition 下的实现。 */
+/** Run 级 MCP Skill 快照与权限投影，供 Agent 输入 metadata 使用。 */
 
 import { copyFile, lstat, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

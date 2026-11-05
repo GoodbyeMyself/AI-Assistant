@@ -1,4 +1,4 @@
-/** MCP 连接、账号绑定与调用交互；本文件实现 connection-repository.ts。 */
+/** MCP 连接、账号绑定与调用交互。 */
 
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -37,7 +37,7 @@ export interface McpConnectionRepository {
     auditProtectionRead(principal: VerifiedPrincipal, serverId: string): Promise<void>;
 }
 
-/** 提供连接Conflict。 */
+/** MCP 配置乐观锁冲突（revision 不匹配）。 */
 export const connectionConflict = () =>
     new ServiceError("MCP_CONFIGURATION_CONFLICT", "配置已被修改，请刷新后重试。", 409);
 
@@ -58,7 +58,7 @@ export class MemoryMcpConnectionRepository implements McpConnectionRepository {
         return Promise.resolve();
     }
 
-    /** 提供审计防护读取。 */
+    /** 内存实现：防护审计读取为 no-op。 */
     auditProtectionRead(): Promise<void> {
         return Promise.resolve();
     }
@@ -94,7 +94,7 @@ export class PostgresMcpConnectionRepository implements McpConnectionRepository 
         return copy;
     }
 
-    /** 提供审计防护读取。 */
+    /** 记录 MCP 防护审计读取尝试（不含业务数据）。 */
     async auditProtectionRead(principal: VerifiedPrincipal, serverId: string): Promise<void> {
         await this.pool.query(
             "INSERT INTO assistant.audit_events(id,owner_id,tenant_id,action,resource_id,outcome) VALUES($1,$2,$3,'mcp.protection_audit.read',$4,'attempt')",

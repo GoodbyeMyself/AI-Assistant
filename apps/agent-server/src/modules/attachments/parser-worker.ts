@@ -1,4 +1,4 @@
-/** 附件上传、解析与私有存储；本文件实现 parser-worker.ts。 */
+/** 附件上传、解析与私有存储。 */
 
 import { parentPort, workerData } from "node:worker_threads";
 import { parseDocument, type ParseDocumentInput } from "./parser.js";

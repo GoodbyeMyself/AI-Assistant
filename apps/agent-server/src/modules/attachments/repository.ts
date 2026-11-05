@@ -1,4 +1,4 @@
-/** 附件上传、解析与私有存储；本文件实现 repository.ts。 */
+/** 附件上传、解析与私有存储。 */
 
 import type { Pool } from "pg";
 import { randomUUID } from "node:crypto";
@@ -72,7 +72,7 @@ export class AttachmentRepository {
         return result.rows[0]?.record;
     }
 
-    /** 提供forOwner。 */
+    /** 列出某用户在某租户下的附件（上限 1001，供配额/清理）。 */
     async forOwner(ownerId: string, tenantId: string): Promise<AttachmentRecord[]> {
         if (!this.pool)
             return [...this.records.values()]
@@ -95,7 +95,7 @@ export class AttachmentRepository {
         await this.pool.query("DELETE FROM assistant.attachments WHERE id=$1", [id]);
     }
 
-    /** 提供审计。 */
+    /** 写入附件相关审计事件（仅 Postgres）。 */
     async audit(record: AttachmentRecord, action: string) {
         if (!this.pool) return;
         await this.pool.query(
@@ -104,7 +104,7 @@ export class AttachmentRepository {
         );
     }
 
-    /** 提供all。 */
+    /** 按 id 游标扫描全部附件（后台任务用）。 */
     async *all(): AsyncGenerator<AttachmentRecord> {
         if (!this.pool) {
             yield* [...this.records.values()];

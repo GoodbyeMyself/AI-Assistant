@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 service.ts。 */
+/** Trace 查询 API：Run 列表/步骤、加密正文读取、保留期清理与导出。 */
 
 import type { VerifiedPrincipal } from "@assistant/context";
 import { protectSensitiveOutput } from "@assistant/contracts";
@@ -45,13 +45,13 @@ export class TraceService {
         retentionDaysSchema.parse(retentionDays);
     }
 
-    /** 开始当前状态。 */
+    /** 为 Run 注册 trace 根并返回写入 span 的 TraceCollector。 */
     async begin(run: RunRecord): Promise<TraceCollector> {
         await this.repository.startRun(run);
         return new TraceCollector(this.repository, this.codec, run.id, run.tenantId);
     }
 
-    /** 提供authorize。 */
+    /** 写审计后再校验 list/detail 或 platform:admin 正文类权限。 */
     private async authorize(
         principal: VerifiedPrincipal,
         action: string,
@@ -66,7 +66,7 @@ export class TraceService {
             throw new ServiceError("FORBIDDEN", "没有运行审计权限或审计正文权限。", 403);
     }
 
-    /** 提供当前。 */
+    /** 加载 Run 并 enforce 租户/owner 与会话未删除边界。 */
     private async current(id: string, principal: VerifiedPrincipal): Promise<RunRecord> {
         const root = await this.repository.root(id);
         if (!root || root.run.tenantId !== principal.tenantId) throw notFound();
@@ -128,7 +128,7 @@ export class TraceService {
         };
     }
 
-    /** 提供详情。 */
+    /** 分页返回 Run 步骤元数据（不含加密正文，含保留期 state 投影）。 */
     async detail(
         id: string,
         cursor: string | null,
@@ -164,7 +164,7 @@ export class TraceService {
         };
     }
 
-    /** 提供内容。 */
+    /** 管理员解密 span 单侧 payload，过期或密钥不可用则拒绝。 */
     async content(
         runId: string,
         spanId: string,
@@ -196,7 +196,7 @@ export class TraceService {
         return { value, policyVersion: payload.policyVersion, digest: payload.digest };
     }
 
-    /** 提供governance策略。 */
+    /** 返回当前部署的 payload 保留天数与管理员能力开关。 */
     async governancePolicy(principal: VerifiedPrincipal): Promise<TraceGovernancePolicy> {
         await this.authorize(principal, "trace.policy", "policy");
         return {
@@ -208,7 +208,7 @@ export class TraceService {
         };
     }
 
-    /** 提供保留策略运行状态。 */
+    /** 供 cleanup 判断 Run 是否已达可清理 payload 的终态。 */
     private async retentionRunStatus(
         root: TraceRoot,
         principal: VerifiedPrincipal,
@@ -217,7 +217,7 @@ export class TraceService {
         return this.store.getRunRetentionStatus(root.run.id, principal);
     }
 
-    /** 提供previewCleanup。 */
+    /** 管理员预览保留期外 captured payload 清理计划。 */
     async previewCleanup(principal: VerifiedPrincipal): Promise<TraceCleanupPlan> {
         await this.authorize(principal, "trace.cleanup.preview", "payloads");
         const now = this.now();
@@ -254,7 +254,7 @@ export class TraceService {
         );
     }
 
-    /** 提供导出运行。 */
+    /** 导出 Run trace 文档（可选含正文），带 checksum 与并发状态复检。 */
     async exportRun(
         id: string,
         body: unknown,

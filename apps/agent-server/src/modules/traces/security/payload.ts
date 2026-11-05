@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 payload.ts。 */
+/** 运行追踪、归档与审计。 */
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import {
@@ -51,7 +51,7 @@ export class TracePayloadCodec {
         this.activeKeyId = ring?.activeKeyId ?? null;
     }
 
-    /** 提供键标识。 */
+    /** 已加载的 trace 密钥版本 id 列表（轮换与引用统计用）。 */
     keyIds(): string[] {
         return [...this.keys.keys()];
     }
@@ -64,7 +64,7 @@ export class TracePayloadCodec {
         return this.encrypt(serialized, binding, "archive-v1");
     }
 
-    /** 提供capture。 */
+    /** 脱敏后加密快照；无密钥、阻断或超限时返回对应 state。 */
     capture(value: unknown, binding: string, maxBytes = 65_536): StoredTracePayload {
         const policyVersion = SENSITIVE_POLICY_VERSION;
         if (!this.activeKeyId) return { state: "disabled", policyVersion };
@@ -121,7 +121,7 @@ export class TracePayloadCodec {
     reencrypt(value: EncryptedTracePayload, binding: string): EncryptedTracePayload;
     reencrypt(value: StoredTracePayload, binding: string): StoredTracePayload;
 
-    /** 提供reencrypt。 */
+    /** 校验 digest 后用当前 active 密钥重加密已捕获载荷。 */
     reencrypt(value: StoredTracePayload, binding: string): StoredTracePayload {
         if (value.state !== "captured") return value;
         const decoded = this.decode(value, binding);
@@ -135,7 +135,7 @@ export class TracePayloadCodec {
     }
 }
 
-/** 提供载荷Info。 */
+/** 对外 API 只暴露载荷元数据，不含密文。 */
 export function payloadInfo(payload: StoredTracePayload): TracePayloadInfo {
     return {
         state: payload.state,

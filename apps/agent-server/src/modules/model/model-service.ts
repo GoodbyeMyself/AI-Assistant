@@ -1,4 +1,4 @@
-/** 模型配置与访问范围；本文件实现 model-service.ts。 */
+/** 平台与个人模型的配置持久化、密钥加解密及连接探测。 */
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { UsageCollector } from "../usage/usage-collector.js";
@@ -39,7 +39,6 @@ const schema = z
     })
     .strict();
 
-/** 提供无效。 */
 const invalid = (message: string) => new ServiceError("MODEL_CONFIGURATION_INVALID", message, 400);
 
 /** 校验平台管理员权限，不满足时拒绝访问。 */
@@ -48,13 +47,13 @@ function admin(principal: VerifiedPrincipal): void {
         throw new ServiceError("FORBIDDEN", "需要平台管理员权限。", 403);
 }
 
-/** 提供安全。 */
+/** 对外 DTO：永不返回明文密钥，仅暴露 keyConfigured。 */
 const safe = ({ encryptedKey, ...record }: ModelRecord): ModelDto => ({
     ...record,
     keyConfigured: encryptedKey.length > 0,
 });
 
-/** Credentials are encrypted with authenticated, model-id-bound AES-256-GCM. */
+/** 模型 API Key 使用 AES-256-GCM 加密，AAD 绑定 credentialScope 以防密文挪用到其他模型。 */
 export class ModelService {
     private state!: ModelState;
     outputTokenLimit: (() => number) | undefined;
@@ -109,7 +108,7 @@ export class ModelService {
         this.key = Buffer.from(value, "hex");
     }
 
-    /** 提供authorize。 */
+    /** 个人模型实例限定 owner；management 操作需平台管理员。 */
     private authorize(principal?: VerifiedPrincipal, management = false) {
         if (this.owner) {
             if (
@@ -124,13 +123,13 @@ export class ModelService {
         }
     }
 
-    /** 提供prepare。 */
+    /** Run 前校验调用方有权使用本 ModelService 实例。 */
     prepare(principal: VerifiedPrincipal): Promise<void> {
         this.authorize(principal);
         return Promise.resolve();
     }
 
-    /** 提供credential范围。 */
+    /** 加密 AAD：个人模型绑定 tenant/user/id，共享 registry 仅绑定 model id。 */
     private credentialScope(id: string) {
         return this.owner
             ? JSON.stringify(["personal-model", this.owner.tenantId, this.owner.userId, id])
@@ -221,13 +220,13 @@ export class ModelService {
         return record;
     }
 
-    /** 提供version。 */
+    /** 返回指定或默认模型的配置版本标识（id@version），供 Run 绑定与变更检测。 */
     version(id?: string, principal?: VerifiedPrincipal): string {
         const m = this.select(id, principal);
         return `${m.id}@${m.version}`;
     }
 
-    /** 提供describeVersion。 */
+    /** 按 Run 记录的 version 字符串解析模型 DTO（不含密钥）。 */
     describeVersion(version: string, principal?: VerifiedPrincipal): ModelDto {
         this.authorize(principal);
         const record = this.state.items.find((m) => m.id + "@" + m.version === version);
@@ -236,7 +235,7 @@ export class ModelService {
         return safe(record);
     }
 
-    /** 提供模型ForVersion。 */
+    /** 按 version 字符串实例化 ChatOpenAI；配置变化或未启用时拒绝服务 Run。 */
     modelForVersion(version: string, principal?: VerifiedPrincipal): ChatOpenAI {
         this.authorize(principal);
         const record = this.state.items.find((m) => `${m.id}@${m.version}` === version);
@@ -249,7 +248,7 @@ export class ModelService {
         return this.client(record);
     }
 
-    /** 提供客户端。 */
+    /** 按 provider/region 选择官方兼容 baseURL，并应用输出 Token 上限与 thinking 关闭策略。 */
     private client(record: ModelRecord): ChatOpenAI {
         const baseURL =
             record.provider === "deepseek"

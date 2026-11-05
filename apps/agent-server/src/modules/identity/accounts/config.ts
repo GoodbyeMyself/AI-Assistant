@@ -1,4 +1,4 @@
-/** 平台身份与账号认证；本文件实现 config.ts。 */
+/** 平台身份与账号认证。 */
 
 import { httpProfileConfigSchema } from "../http-profile-identity.js";
 import { z } from "zod";

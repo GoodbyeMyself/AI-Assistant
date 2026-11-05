@@ -1,4 +1,4 @@
-/** 附件上传、解析与私有存储；本文件实现 config.ts。 */
+/** 附件上传、解析与私有存储。 */
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

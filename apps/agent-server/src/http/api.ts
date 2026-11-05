@@ -1,4 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 api.ts。 */
+/** HTTP API：身份解析、Session/Run、MCP 管理与 AG-UI SSE 路由。 */
 
 import { isPlatformAccount } from "../modules/identity/accounts/service.js";
 import type { PersonalMcpConnections } from "../modules/mcp/personal-connections.js";
@@ -35,12 +35,12 @@ const JSON_HEADERS = {
     "cache-control": "no-store",
 };
 
-/** 提供JSON。 */
+/** 构造带安全头的 JSON Response。 */
 function json(body: unknown, status = 200, headers?: Record<string, string>): Response {
     return new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...headers } });
 }
 
-/** 提供正文。 */
+/** 流式读取 JSON 请求体，上限 64KiB。 */
 async function body(request: Request): Promise<unknown> {
     const declared = Number(request.headers.get("content-length") ?? "0");
     if (Number.isFinite(declared) && declared > 64 * 1024)
@@ -73,12 +73,12 @@ async function body(request: Request): Promise<unknown> {
     }
 }
 
-/** 提供SSE框架。 */
+/** 单条 SSE 帧：id、event、data 三行格式。 */
 function sseFrame(eventId: string, eventType: string, data: unknown): string {
     return `id: ${eventId}\nevent: ${eventType}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-/** 提供事件流响应。 */
+/** 将 AsyncGenerator 封装为 text/event-stream Response，取消时触发 onCancel。 */
 function eventStreamResponse<T>(
     events: AsyncGenerator<T>,
     serialize: (event: T) => string,

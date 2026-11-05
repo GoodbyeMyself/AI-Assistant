@@ -1,4 +1,4 @@
-/** 模型配置与访问范围；本文件实现 personal-model-schema.ts。 */
+/** 模型配置与访问范围。 */
 
 import type { Pool } from "pg";
 

@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 service.ts。 */
+/** 会话与 Run 的创建、恢复、Evidence 解析及 Runner 调度入口。 */
 
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
@@ -22,7 +22,7 @@ import type { AgentStore } from "./persistence/agent-store.js";
 import type { McpEvidenceQuery } from "@assistant/evidence";
 import { digestMcpResult } from "@assistant/mcp-client-runtime";
 
-/** 解析OrThrow。 */
+/** 解析 API 契约；失败统一为 INVALID_INPUT。 */
 function parseOrThrow<T>(
     schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
     value: unknown,
@@ -55,7 +55,7 @@ export class AgentService {
           ) => Promise<{ release: () => void; started: (runId: string) => void }>)
         | undefined;
 
-    /** 提供admitted。 */
+    /** 在 Security 准入 lease 内创建 Run 并启动 Runner；未真正开跑时释放 lease。 */
     private async admitted<T extends { run: { id: string }; created: boolean }>(
         principal: VerifiedPrincipal,
         create: () => T | Promise<T>,
@@ -169,7 +169,7 @@ export class AgentService {
         return this.store.createSession(principal, input.mode, input.title, modelId);
     }
 
-    /** 提供patch会话。 */
+    /** 更新会话标题、模型或归档状态。 */
     async patchSession(id: string, body: unknown, principal: VerifiedPrincipal) {
         const input = parseOrThrow(patchSessionRequestSchema, body);
         if (input.title !== undefined) requireSafeInput(input.title);
@@ -231,7 +231,7 @@ export class AgentService {
         return this.attachments ? this.attachments.withOwnerLock(principal, create) : create();
     }
 
-    /** 提供恢复运行。 */
+    /** 从中断 Run 恢复执行（审批表单等 resume payload）。 */
     async resumeRun(runId: string, body: unknown, principal: VerifiedPrincipal) {
         const input = parseOrThrow(resumeRunRequestSchema, body);
         const previous = await this.store.requireRun(runId, principal);

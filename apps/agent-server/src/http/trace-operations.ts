@@ -1,10 +1,10 @@
-/** HTTP 请求与可信身份处理；本文件实现 trace-operations.ts。 */
+/** HTTP 请求与可信身份处理。 */
 
 import type { VerifiedPrincipal } from "@assistant/context";
 import type { TraceOperationsService } from "../modules/traces/operations/service.js";
 import { ServiceError } from "../shared/errors.js";
 
-/** 处理追踪操作。 */
+/** 路由 `/api/v1/trace-operations` 审计运维 HTTP API。 */
 export async function handleTraceOperations(
     request: Request,
     url: URL,

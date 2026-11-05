@@ -1,4 +1,4 @@
-/** 平台扩展bootstrap模块，负责 src/composition 下的实现。 */
+/** 注册平台扩展 Tool（宿主导航等）到 Agent Runtime。 */
 
 import type {
     PlatformExtensionModule,

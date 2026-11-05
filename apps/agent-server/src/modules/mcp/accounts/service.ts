@@ -1,4 +1,4 @@
-/** MCP 连接、账号绑定与调用交互；本文件实现 service.ts。 */
+/** 平台账号与 current-user MCP 的绑定、加密票证、Run 钉扎与 credentialFor 供给。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -60,19 +60,18 @@ const inputSchema = z.discriminatedUnion("mode", [
         .strict(),
 ]);
 
-/** 提供哈希。 */
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-/** 提供必需。 */
+/** 用户尚未绑定或授权失效时的统一 403。 */
 const required = () =>
     new ServiceError("MCP_AUTH_REQUIRED", "请在“我的 MCP 连接”中绑定或重新授权此业务账号。", 403);
 
-/** 提供绑定范围。 */
+/** AES-GCM AAD：绑定 tenant/user/server/bindingId/fingerprint，防止密文挪绑。 */
 export const bindingScope = (
     row: Pick<BindingRow, "tenant_id" | "user_id" | "server_id" | "id" | "fingerprint">,
 ) => JSON.stringify([row.tenant_id, row.user_id, row.server_id, row.id, row.fingerprint]);
 
-/** Owner-scoped, target-bound grants; business roles never replace platform identity. */
+/** 平台主体维度的 MCP 绑定；业务角色不替代平台 identity。 */
 export class McpAccountBindings {
     private readonly providers = new Map<
         string,
@@ -134,7 +133,7 @@ export class McpAccountBindings {
         }
     }
 
-    /** 提供供应商。 */
+/** 按 server 目标指纹匹配已配置的业务身份 HttpProfile 提供者。 */
     private provider(target: Target) {
         const value = this.providers.get(target.server.serverId);
         return value && (!value.targetFingerprint || value.targetFingerprint === target.fingerprint)
@@ -142,17 +141,17 @@ export class McpAccountBindings {
             : undefined;
     }
 
-    /** 提供same宿主供应商。 */
+    /** 判断管理员配置的 identity 是否与遗留单 MCP 宿主 profile 同源。 */
     private sameHostProvider(provider: Provider) {
         if (!this.legacyProfile) return false;
 
-        /** 规范化当前状态。 */
+        /** 比较 identity 时忽略 browserOrigins 差异。 */
         const normalize = (identity: Provider["identity"]) =>
             httpProfileConfigSchema.parse({ ...identity, browserOrigins: [] });
         return hash(normalize(provider.identity)) === hash(normalize(this.legacyProfile));
     }
 
-    /** Only the server composition can supply this verified host actor and its original credential. */
+    /** 宿主登录成功后，为同源 current-user MCP 写入 host 来源绑定（不覆盖用户手动绑定）。 */
     async prepareHostGrants(business: VerifiedPrincipal, readCredential: () => Promise<string>) {
         const candidates = this.targets().filter((target) => {
             const provider = this.provider(target);
@@ -238,7 +237,7 @@ export class McpAccountBindings {
         };
     }
 
-    /** 提供revoke宿主Grants。 */
+    /** 账号删除或禁用时撤销 source=host 的 MCP 绑定并 bump epoch。 */
     async revokeHostGrants(client: PoolClient, accountId: string) {
         const rows = await client.query<BindingRow>(
             "SELECT * FROM assistant.mcp_user_bindings WHERE user_id=$1",
@@ -309,7 +308,7 @@ export class McpAccountBindings {
         });
     }
 
-    /** 提供setup。 */
+    /** 创建绑定相关表、加载持久化 provider，并校验已有密文可解密。 */
     async setup() {
         await this.pool.query(`CREATE TABLE IF NOT EXISTS assistant.mcp_user_bindings (
       tenant_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES assistant.platform_accounts(id), server_id TEXT NOT NULL,
@@ -367,14 +366,14 @@ export class McpAccountBindings {
         for (const row of rows.rows) this.read(row);
     }
 
-    /** 提供target。 */
+    /** 按 serverId 解析当前 registry 中的连接目标。 */
     private target(serverId: string) {
         const target = this.targets().find((t) => t.server.serverId === serverId);
         if (!target) throw new ServiceError("NOT_FOUND", "MCP 连接不存在。", 404);
         return target;
     }
 
-    /** 提供fingerprint。 */
+    /** 绑定有效性指纹：连接目标指纹 + 当前 provider 配置摘要。 */
     private fingerprint(target: Target) {
         return hash([target.fingerprint, this.provider(target)?.config]);
     }
@@ -386,7 +385,7 @@ export class McpAccountBindings {
         );
     }
 
-    /** 提供owner。 */
+    /** 要求 principal 为有效平台账号会话（非 embed 匿名主体）。 */
     private async owner(principal: VerifiedPrincipal) {
         if (!isPlatformAccount(principal)) throw required();
         const session = principal.authorizationRef.slice("platform-account:".length);
@@ -398,7 +397,7 @@ export class McpAccountBindings {
             throw new ServiceError("UNAUTHENTICATED", "平台登录已失效，请重新登录。", 401);
     }
 
-    /** 提供行。 */
+    /** 读取当前平台账号的全部 MCP 绑定行。 */
     private async rows(principal: VerifiedPrincipal) {
         return (
             await this.pool.query<BindingRow>(
@@ -414,7 +413,7 @@ export class McpAccountBindings {
             throw new ServiceError("FORBIDDEN", "需要平台管理员权限。", 403);
     }
 
-    /** 提供供应商设置。 */
+    /** 管理员查看某连接的 HttpProfile 认证配置（含 legacy 回退）。 */
     async providerSettings(serverId: string, principal: VerifiedPrincipal) {
         await this.owner(principal);
         this.admin(principal);
@@ -434,7 +433,7 @@ export class McpAccountBindings {
         };
     }
 
-    /** 提供configure。 */
+    /** 管理员保存 current-user 连接的业务 identity 映射（事务 + 审计）。 */
     async configure(serverId: string, input: unknown, principal: VerifiedPrincipal) {
         await this.owner(principal);
         this.admin(principal);
@@ -548,7 +547,7 @@ export class McpAccountBindings {
         return { items };
     }
 
-    /** 提供bind。 */
+    /** 用户通过业务 session 或 token 绑定 MCP，探测通过后加密存票证。 */
     async bind(serverId: string, input: unknown, principal: VerifiedPrincipal, request: Request) {
         await this.owner(principal);
         const parsed = inputSchema.safeParse(input);
@@ -656,7 +655,7 @@ export class McpAccountBindings {
         return { ok: true };
     }
 
-    /** 提供revokeFor账号。 */
+    /** 平台账号删除流程中撤销该 userId 下全部 MCP 绑定。 */
     async revokeForAccount(client: PoolClient, userId: string) {
         await client.query("UPDATE assistant.mcp_binding_epochs SET version=$2 WHERE user_id=$1", [
             userId,
@@ -701,7 +700,7 @@ export class McpAccountBindings {
         return { ok: true };
     }
 
-    /** 提供for运行。 */
+    /** Run 开始前钉扎当前有效 binding_id，供 credentialFor 与 Run 生命周期对齐。 */
     async forRun(principal: VerifiedPrincipal, runId: string) {
         await this.owner(principal);
         const rows = await this.rows(principal);
@@ -739,7 +738,7 @@ export class McpAccountBindings {
         return { serverIds: ids, version: hash(versions.sort()) };
     }
 
-    /** 提供legacyCredentialFor。 */
+    /** 遗留单 MCP 场景：同源 issuer 时复用宿主传入的业务 Token。 */
     async legacyCredentialFor(serverId: string, read: () => Promise<string>) {
         const target = this.target(serverId);
         const provider = this.provider(target);
@@ -754,7 +753,7 @@ export class McpAccountBindings {
         return read();
     }
 
-    /** 提供credentialFor。 */
+    /** MCP 运行时按 Run 上下文取出已验证的业务 Bearer（含 Run 钉扎校验）。 */
     async credentialFor(context: {
         principalId: string;
         tenantId: string;
@@ -774,7 +773,7 @@ export class McpAccountBindings {
         return result.payload.token;
     }
 
-    /** 提供可信。 */
+    /** 校验绑定未过期、指纹匹配，并重新向 IdP 验票；失败则标记 expired。 */
     private async verified(principal: VerifiedPrincipal, serverId: string, runId?: string) {
         await this.owner(principal);
         const target = this.target(serverId);
@@ -829,7 +828,7 @@ export class McpAccountBindings {
         return { business, payload, bindingId: row.id };
     }
 
-    /** 提供审计身份For。 */
+    /** 脱敏审计 API：要求平台管理员且绑定业务账号具备业务侧审计权限。 */
     async auditCredentialFor(principal: VerifiedPrincipal, serverId: string) {
         this.admin(principal);
         const { business, payload } = await this.verified(principal, serverId);

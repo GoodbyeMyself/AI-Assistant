@@ -1,4 +1,4 @@
-/** 模型配置与访问范围；本文件实现 scoped-model-service.ts。 */
+/** 平台共享模型 registry 与个人模型 registry 的路由；u: 前缀隔离 owner。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -19,16 +19,14 @@ interface Owner {
     userId: string;
 }
 
-/** 提供owner键。 */
 const ownerKey = (owner: Owner) => JSON.stringify([owner.tenantId, owner.userId]);
 
-/** 提供ownerFor。 */
 const ownerFor = (principal: VerifiedPrincipal): Owner => ({
     tenantId: principal.tenantId,
     userId: principal.id,
 });
 
-/** 提供prefixFor。 */
+/** 个人模型 id 在 LangChain/Run 中的全局前缀，避免与平台 id 冲突。 */
 const prefixFor = (owner: Owner) =>
     `u:${createHash("sha256").update(ownerKey(owner)).digest("hex").slice(0, 24)}:`;
 
@@ -94,7 +92,7 @@ class PersonalModelRepository implements ModelRepository {
     }
 }
 
-/** Shared deployment models plus owner-isolated private registries; never grant platform roles. */
+/** 部署级共享模型 + 按用户懒加载的个人 ModelService；不授予平台角色。 */
 export class ScopedModelService {
     private readonly users = new Map<string, Promise<ModelService>>();
 
@@ -106,32 +104,27 @@ export class ScopedModelService {
         private readonly probe?: ConstructorParameters<typeof ModelService>[2],
     ) {}
 
-    /** 提供输出令牌上限。 */
+    /** 代理平台 outputTokenLimit 到共享 ModelService。 */
     get outputTokenLimit() {
         return this.platform.outputTokenLimit;
     }
 
-    /** 提供输出令牌上限。 */
     set outputTokenLimit(value: ModelService["outputTokenLimit"]) {
         this.platform.outputTokenLimit = value;
     }
 
-    /** 提供acquireTest。 */
     get acquireTest() {
         return this.platform.acquireTest;
     }
 
-    /** 提供acquireTest。 */
     set acquireTest(value: ModelService["acquireTest"]) {
         this.platform.acquireTest = value;
     }
 
-    /** 提供用量ForTest。 */
     get usageForTest() {
         return this.platform.usageForTest;
     }
 
-    /** 提供用量ForTest。 */
     set usageForTest(value: ModelService["usageForTest"]) {
         this.platform.usageForTest = value;
     }
@@ -204,18 +197,18 @@ export class ScopedModelService {
         return loading;
     }
 
-    /** 提供prepare。 */
+    /** 若用户已有个人 registry 缓存则等待其 initialize 完成。 */
     async prepare(principal: VerifiedPrincipal) {
         const existing = this.users.get(ownerKey(ownerFor(principal)));
         if (existing) await existing;
     }
 
-    /** 提供personalFor。 */
+    /** 返回（或懒加载）当前主体的个人 ModelService 实例。 */
     async personalFor(principal: VerifiedPrincipal) {
         return this.load(ownerFor(principal));
     }
 
-    /** 提供ready。 */
+    /** initialize/prepare 之后才可选用个人模型；否则 MODEL_UNAVAILABLE。 */
     private ready(principal: VerifiedPrincipal) {
         // initialize/prepare are awaited before every selection entry. Store the resolved registry separately.
         const registry = this.resolved.get(ownerKey(ownerFor(principal)));
@@ -248,7 +241,7 @@ export class ScopedModelService {
         };
     }
 
-    /** 提供target。 */
+    /** 按 id 前缀路由到平台或个人 ModelService，并剥离 u: 前缀。 */
     private target(id: string, principal?: VerifiedPrincipal) {
         if (!id.startsWith("u:")) return { service: this.platform, id };
         if (!principal || !id.startsWith(prefixFor(ownerFor(principal))))
@@ -273,13 +266,13 @@ export class ScopedModelService {
         };
     }
 
-    /** 提供version。 */
+    /** 返回带 scope 前缀的 model 版本字符串。 */
     version(id?: string, principal?: VerifiedPrincipal) {
         const record = this.select(id, principal);
         return `${record.id}@${record.version}`;
     }
 
-    /** 提供describeVersion。 */
+    /** 解析 id@version 并标注 platform/personal scope。 */
     describeVersion(version: string, principal?: VerifiedPrincipal): ModelDto {
         const index = version.lastIndexOf("@");
         const target = this.target(version.slice(0, index), principal);
@@ -294,7 +287,7 @@ export class ScopedModelService {
         };
     }
 
-    /** 提供模型ForVersion。 */
+    /** 按 version 字符串从对应 registry 构建 ChatOpenAI。 */
     modelForVersion(version: string, principal?: VerifiedPrincipal) {
         const index = version.lastIndexOf("@");
         const target = this.target(version.slice(0, index), principal);

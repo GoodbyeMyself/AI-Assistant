@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 repository.ts。 */
+/** Run Trace 根与 span 持久化、导出、保留期清理与密钥轮换候选。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -109,7 +109,7 @@ export class TraceRepository {
         );
     }
 
-    /** 提供根。 */
+    /** 按 run_id 读取 trace 根元数据（不含用户消息正文）。 */
     async root(id: string): Promise<TraceRoot | undefined> {
         if (!this.pool) return structuredClone(this.roots.get(id));
         const result = await this.pool.query<{ record: TraceRoot }>(
@@ -155,7 +155,7 @@ export class TraceRepository {
         return result.rows.map((row) => row.record);
     }
 
-    /** 提供put。 */
+    /** upsert span record（含加密 payload 元数据）。 */
     async put(span: StoredSpan): Promise<void> {
         if (!this.pool) {
             this.spans.set(span.id, structuredClone(span));
@@ -168,7 +168,7 @@ export class TraceRepository {
         );
     }
 
-    /** 提供span。 */
+    /** 按 span id 与 runId 读取单条 span。 */
     async span(id: string, runId: string): Promise<StoredSpan | undefined> {
         if (!this.pool) {
             const span = this.spans.get(id);
@@ -195,7 +195,7 @@ export class TraceRepository {
         return result.rows.map((row) => row.record);
     }
 
-    /** 提供访问。 */
+    /** 记录 trace 读/写/清理等审计事件；失败时通知 failureObserver。 */
     async access(
         tenantId: string,
         actorId: string,
@@ -218,7 +218,7 @@ export class TraceRepository {
         }
     }
 
-    /** 提供导出Spans。 */
+    /** 导出 Run 的 span 列表，可选含加密正文并受字节预算限制。 */
     async exportSpans(runId: string, includeContent: boolean): Promise<StoredSpan[]> {
         if (!this.pool) {
             const rows = [...this.spans.values()]
@@ -265,7 +265,7 @@ export class TraceRepository {
         return result.rows.map((row) => row.record);
     }
 
-    /** 提供prepareCleanup。 */
+    /** 预览保留期外可清理的 captured payload，生成带 confirmationDigest 的计划。 */
     async prepareCleanup(
         tenantId: string,
         actorId: string,
@@ -344,7 +344,7 @@ export class TraceRepository {
         now: () => number,
         readStatus: ReadRunStatus,
     ): Promise<TraceCleanupResult> {
-        /** 校验当前状态。 */
+        /** 校验 cleanup job 存在、digest 匹配且预览未过期。 */
         const validate = (job: CleanupJob | undefined): CleanupJob => {
             if (!job || job.tenantId !== tenantId || job.actorId !== actorId) throw notFound();
             if (job.plan.confirmationDigest !== digest)
@@ -361,7 +361,7 @@ export class TraceRepository {
             return job;
         };
 
-        /** 验证当前状态。 */
+        /** 确认候选 span 指纹与 Run 终态仍满足过期清理条件。 */
         const verify = (job: CleanupJob, spans: StoredSpan[], statuses: Map<string, string>) => {
             const actual = new Map(spans.map((span) => [span.id, span]));
             for (const candidate of job.candidates) {
@@ -383,7 +383,7 @@ export class TraceRepository {
             }
         };
 
-        /** 提供结果For。 */
+        /** 从 CleanupJob 构造对外 TraceCleanupResult。 */
         const resultFor = (job: CleanupJob): TraceCleanupResult => ({
             id,
             completedAt: new Date(now()).toISOString(),
@@ -403,7 +403,7 @@ export class TraceRepository {
                     if (status) statuses.set(c.runId, status);
                 }
 
-                /** 提供当前。 */
+                /** 内存模式下按 job 候选 id 收集当前 span 快照。 */
                 const current = () =>
                     job.candidates.flatMap((c) => {
                         const span = this.spans.get(c.id);
@@ -477,7 +477,7 @@ export class TraceRepository {
         }
     }
 
-    /** 提供reportFailure。 */
+    /** span 写入失败时尽力通知租户 persistence 告警（不掩盖原错误）。 */
     async reportFailure(runId: string, knownTenant?: string): Promise<void> {
         try {
             const tenant = knownTenant ?? (await this.root(runId))?.run.tenantId;
@@ -487,7 +487,7 @@ export class TraceRepository {
         }
     }
 
-    /** 提供metricSamples。 */
+    /** 内存 store 上按时间窗抽取 metrics 样本（无 PG 时运维指标用）。 */
     metricSamples(tenantId: string, from: string, to: string): MetricSample[] {
         return [...this.spans.values()].flatMap((span) => {
             const root = this.roots.get(span.runId);
@@ -517,12 +517,12 @@ export class TraceRepository {
         });
     }
 
-    /** 提供内存租户标识。 */
+    /** 无 PG 时返回内存 roots 中的 tenantId 列表。 */
     memoryTenantIds(): string[] {
         return [...new Set([...this.roots.values()].map((root) => root.run.tenantId))];
     }
 
-    /** 提供live键引用。 */
+    /** 统计各 keyId 在 captured payload 中的引用次数（轮换/退役用）。 */
     async liveKeyReferences(tenantId?: string): Promise<Map<string, number>> {
         if (this.pool) {
             const result = await this.pool.query<{ id: string | null; count: string }>(
@@ -543,7 +543,7 @@ export class TraceRepository {
         return counts;
     }
 
-    /** 提供rotationCandidates。 */
+    /** 列出已结束 Run 中 keyId 非 active 的 span（批量 reencrypt 候选）。 */
     async rotationCandidates(tenantId: string, active: string): Promise<StoredSpan[]> {
         if (this.pool) {
             const result = await this.pool.query<{ record: StoredSpan }>(

@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 postgres-store.ts。 */
+/** PostgreSQL 实现的 AgentStore：会话/Run/事件/Evidence 持久化，无内存回退。 */
 
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -25,7 +25,6 @@ import { POSTGRES_SCHEMA_V1 } from "./postgres-schema.js";
 type Db = Pool | PoolClient;
 const TERMINAL = new Set(["interrupted", "completed", "failed", "cancelled"]);
 
-/** 提供transaction。 */
 async function transaction<T>(pool: Pool, operation: (db: PoolClient) => Promise<T>): Promise<T> {
     const db = await pool.connect();
     try {
@@ -41,13 +40,12 @@ async function transaction<T>(pool: Pool, operation: (db: PoolClient) => Promise
     }
 }
 
-/** 提供记录。 */
 async function records<T>(db: Db, sql: string, values: readonly unknown[] = []): Promise<T[]> {
     const result = await db.query<{ record: T }>(sql, [...values]);
     return result.rows.map((row) => row.record);
 }
 
-/** 提供审计。 */
+/** 写入 assistant.audit_events，供平台与 Run 侧审计追溯。 */
 async function audit(
     db: Db,
     principal: Pick<VerifiedPrincipal, "id" | "tenantId">,
@@ -61,7 +59,7 @@ async function audit(
     );
 }
 
-/** Durable single-runner store. No database operation falls back to process memory. */
+/** 单 Runner 部署的 durable store；所有读写走 PostgreSQL。 */
 export class PostgresAgentStore implements AgentStore {
     /** 初始化实例依赖与状态。 */
     constructor(
@@ -69,7 +67,7 @@ export class PostgresAgentStore implements AgentStore {
         private readonly modelConfigVersion = "configured-model@1",
     ) {}
 
-    /** 提供setup。 */
+    /** 迁移 schema（advisory lock 防并发 DDL）。 */
     async setup(): Promise<void> {
         await transaction(this.pool, async (db) => {
             await db.query("SELECT pg_advisory_xact_lock(74102831)");
@@ -77,7 +75,7 @@ export class PostgresAgentStore implements AgentStore {
         });
     }
 
-    /** Called only after the deployment's exclusive runner lease has been acquired. */
+    /** 独占 Runner lease 取得后：将 queued/running Run 标为 SERVER_RESTARTED 失败。 */
     async recoverAbandonedRuns(): Promise<void> {
         await transaction(this.pool, async (db) => {
             const runs = await records<RunRecord>(
@@ -115,7 +113,7 @@ export class PostgresAgentStore implements AgentStore {
         return this.snapshot(this.pool, id, principal);
     }
 
-    /** 提供快照。 */
+    /** 按 owner/tenant 加载 Context 快照，不存在则 404。 */
     private async snapshot(
         db: Db,
         id: string,
@@ -190,7 +188,7 @@ export class PostgresAgentStore implements AgentStore {
         );
     }
 
-    /** 提供会话。 */
+    /** 加载会话 record，可选 FOR UPDATE；deleted 视为不存在。 */
     private async session(
         db: Db,
         id: string,
@@ -211,7 +209,7 @@ export class PostgresAgentStore implements AgentStore {
         return this.session(this.pool, id, principal);
     }
 
-    /** 提供patch会话。 */
+    /** 更新标题/归档/模型 id；运行或 pending interrupt 期间禁止换模型。 */
     async patchSession(
         id: string,
         principal: VerifiedPrincipal,
@@ -240,7 +238,7 @@ export class PostgresAgentStore implements AgentStore {
         });
     }
 
-    /** 判断是否包含Unfinished模型Runs。 */
+    /** 该 model id 是否存在 queued/running Run 或 pending interrupt。 */
     async hasUnfinishedModelRuns(modelId: string): Promise<boolean> {
         const result = await this.pool.query(
             "SELECT 1 FROM assistant.runs r WHERE split_part(r.record->>'modelConfigVersion','@',1)=$1 AND (r.status IN ('queued','running') OR EXISTS(SELECT 1 FROM assistant.interrupts i WHERE i.run_id=r.id AND i.status='pending')) LIMIT 1",
@@ -284,7 +282,7 @@ export class PostgresAgentStore implements AgentStore {
             throw new ServiceError("RUN_CONFLICT", "The session already has an active run.", 409);
     }
 
-    /** 提供insert运行。 */
+    /** 插入 runs 行并写 run.created 审计。 */
     private async insertRun(db: Db, run: RunRecord, requestKey: string): Promise<void> {
         await db.query(
             "INSERT INTO assistant.runs(id,session_id,owner_id,tenant_id,request_key,status,record) VALUES($1,$2,$3,$4,$5,$6,$7)",
@@ -405,7 +403,7 @@ export class PostgresAgentStore implements AgentStore {
         return traceSummary(row.run, row.title, row.session_status);
     }
 
-    /** Internal retention metadata lookup; includes deleted sessions, never returns content. */
+    /** 管理员查询 Run 终态（含已删会话），不返回消息正文。 */
     async getRunRetentionStatus(
         id: string,
         principal: VerifiedPrincipal,
@@ -438,7 +436,7 @@ export class PostgresAgentStore implements AgentStore {
         return this.run(this.pool, id, principal);
     }
 
-    /** 判断是否包含附件引用。 */
+    /** 附件是否仍被某 Run 引用（删除附件前检查）。 */
     async hasAttachmentReference(id: string): Promise<boolean> {
         const result = await this.pool.query(
             "SELECT 1 FROM assistant.attachment_run_refs WHERE attachment_id=$1 LIMIT 1",
@@ -458,7 +456,7 @@ export class PostgresAgentStore implements AgentStore {
         return run;
     }
 
-    /** 提供locked运行。 */
+    /** FOR UPDATE 加载 Run，供状态迁移与事件写入。 */
     private async lockedRun(db: PoolClient, id: string): Promise<RunRecord> {
         const [run] = await records<RunRecord>(
             db,
@@ -656,7 +654,7 @@ export class PostgresAgentStore implements AgentStore {
         return record;
     }
 
-    /** 提供add消息。 */
+    /** 插入 assistant.messages（Runner 流式 delta 与最终消息）。 */
     addMessage(input: Omit<MessageRecord, "id" | "createdAt">): Promise<MessageRecord> {
         return this.writeMessage(this.pool, input);
     }
@@ -769,7 +767,7 @@ export class PostgresAgentStore implements AgentStore {
         );
     }
 
-    /** 提供流事件。 */
+    /** SSE 轮询：Run 未终态时每 200ms 拉取新 events。 */
     async *streamEvents(
         runId: string,
         principal: VerifiedPrincipal,
@@ -798,7 +796,7 @@ export class PostgresAgentStore implements AgentStore {
         }
     }
 
-    /** 提供add证据。 */
+    /** 插入 Evidence（reference_id 冲突时不覆盖，保证引用不可劫持）。 */
     async addEvidence(run: RunRecord, evidence: Evidence): Promise<void> {
         const record: EvidenceRecord = {
             referenceId: evidence.referenceId,
@@ -824,7 +822,7 @@ export class PostgresAgentStore implements AgentStore {
         });
     }
 
-    /** 提供证据。 */
+    /** 按 referenceId 加载 Evidence 并校验 object 授权范围。 */
     private async evidence(
         referenceId: string,
         principal: VerifiedPrincipal,

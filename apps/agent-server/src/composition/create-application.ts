@@ -1,4 +1,4 @@
-/** createapplication模块，负责 src/composition 下的实现。 */
+/** 组装 agent-server 依赖图：身份、MCP 运行时、Session/Run、模型、追踪与 HTTP API。 */
 
 import { PersonalMcpConnections } from "../modules/mcp/personal-connections.js";
 import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
@@ -74,7 +74,7 @@ import {
     PostgresMcpConnectionRepository,
 } from "../modules/mcp/connection-repository.js";
 
-/** 创建AgentApplication。 */
+/** 按部署选项组装 agent-server 依赖并返回 HTTP handler。 */
 export async function createAgentApplication(options: {
     traceEncryptionKey?: string | TraceKeyring;
     traceOperations?: TraceOperationsConfig;
@@ -184,11 +184,11 @@ export async function createAgentApplication(options: {
         await security.initialize();
         const runPolicies = new Map<string, AgentRuntimePolicy>();
 
-        /** 提供策略For。 */
+        /** 按 Run 绑定的 modelConfigVersion 解析 AgentRuntimePolicy（含 per-run 覆盖）。 */
         const policyFor = (id: string) =>
             runPolicies.get(id) ?? resolveAgentRuntimePolicy(options.runtimePolicy);
 
-        /** 提供预算For。 */
+        /** 单 Run 内模型调用次数与输出 Token 硬上限（与 Security 策略联动）。 */
         const budgetFor = (principal: VerifiedPrincipal, maxCalls: number): UsageBudgetGuard => {
             let calls = 0;
             const started = new Set<string>();
@@ -443,12 +443,12 @@ export async function createAgentApplication(options: {
             {
                 models: [{ ...modelConfig, enabled: true }],
 
-                /** 提供MCPServers。 */
+                /** 动态 MCP 连接状态或静态配置，供 Shell 展示 Server 列表。 */
                 get mcpServers() {
                     return dynamicMcp?.serverStatuses ?? options.mcpServers ?? [];
                 },
 
-                /** 提供MCP工具。 */
+                /** 运行时 Tool 批准状态，供 Shell 展示 MCP 能力清单。 */
                 get mcpTools() {
                     return dynamicMcp?.toolStatuses ?? options.mcpTools ?? [];
                 },

@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 metrics.ts。 */
+/** 运行追踪、归档与审计。 */
 
 import type { TraceMetricGroup } from "@assistant/contracts";
 export interface MetricSample {
@@ -10,7 +10,7 @@ export interface MetricSample {
     usage?: { inputTokens: number; outputTokens: number; totalTokens: number };
 }
 
-/** 提供percentile。 */
+/** 对已排序样本做线性插值分位数。 */
 const percentile = (values: number[], p: number): number | null => {
     if (!values.length) return null;
     const index = (values.length - 1) * p,
@@ -19,7 +19,7 @@ const percentile = (values: number[], p: number): number | null => {
     return values[lo]! + (values[hi]! - values[lo]!) * (index - lo);
 };
 
-/** 提供aggregateMetrics。 */
+/** 将内存中的 span 样本按 kind/name 聚合为 TraceMetricGroup。 */
 export function aggregateMetrics(samples: MetricSample[]): TraceMetricGroup[] {
     const groups = new Map<string, MetricSample[]>();
     for (const sample of samples) {

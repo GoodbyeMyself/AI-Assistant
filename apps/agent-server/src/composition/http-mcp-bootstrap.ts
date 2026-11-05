@@ -1,4 +1,4 @@
-/** HTTPMCPbootstrap模块，负责 src/composition 下的实现。 */
+/** 从部署环境解析 Streamable HTTP MCP 列表，并校验演示模式与 delegation 密钥约束。 */
 
 import { createHmac } from "node:crypto";
 import { protectSensitiveOutput } from "@assistant/contracts";
@@ -72,7 +72,7 @@ const serverSchema = z
     })
     .strict();
 
-/** 读取HTTPMCPDeployment配置。 */
+/** 读取并校验 MCP_HTTP_SERVERS JSON 配置。 */
 export function readHttpMcpDeploymentConfig(environment: NodeJS.ProcessEnv) {
     const raw = environment["MCP_HTTP_SERVERS"]?.trim();
     if (!raw) return undefined;
@@ -100,7 +100,7 @@ export function readHttpMcpDeploymentConfig(environment: NodeJS.ProcessEnv) {
     return { servers, secret };
 }
 
-/** 提供令牌For。 */
+/** 为 local-delegation 或发现流程签发短期 HS256 JWT（audience 绑定 serverId）。 */
 function tokenFor(
     secret: string,
     audience: string,
@@ -137,7 +137,7 @@ export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDepl
 };
 export type HttpMcpServer = HttpMcpConfiguration["servers"][number];
 
-/** Discovery only: never invokes a business tool or exposes credential values. */
+/** 仅做工具/Skill 发现：建立连接、执行 read 回调后立即关闭，不调用业务 Tool。 */
 async function withDiscoveryConnection<T>(
     config: HttpMcpConfiguration,
     read: (client: Awaited<ReturnType<typeof connectApprovedHttpMcp>>["client"]) => Promise<T>,
@@ -146,7 +146,7 @@ async function withDiscoveryConnection<T>(
     if (!server || config.servers.length !== 1)
         throw new Error("One discovery target is required.");
 
-    /** 提供environment令牌。 */
+    /** 从进程环境读取 MCP 凭据变量，拒绝空值、过长或含换行的值。 */
     const environmentToken = (name: string) => {
         const value = process.env[name]?.trim();
         if (!value || value.length > 16384 || /[\r\n]/.test(value))
@@ -194,7 +194,7 @@ async function withDiscoveryConnection<T>(
     }
 }
 
-/** 提供discoverHTTPMCP连接。 */
+/** 对单一已配置连接执行 Tool 列表发现（管理员测试连接用）。 */
 export async function discoverHttpMcpConnection(config: HttpMcpConfiguration) {
     return withDiscoveryConnection(config, async (client) => {
         const server = config.servers[0]!;
@@ -207,7 +207,7 @@ export async function discoverHttpMcpConnection(config: HttpMcpConfiguration) {
     });
 }
 
-/** 提供discoverHTTPMCP技能。 */
+/** 发现 MCP 上发布的 Skills 并完成与已批准 Tool 快照的契约审查。 */
 export async function discoverHttpMcpSkills(config: HttpMcpConfiguration) {
     return withDiscoveryConnection(config, async (client) => {
         const server = config.servers[0]!;
@@ -229,7 +229,7 @@ export async function discoverHttpMcpSkills(config: HttpMcpConfiguration) {
     });
 }
 
-/** Each invocation owns an authenticated connection; credentials never cross principals. */
+/** 每次 Tool 调用独立建连；凭据按 principal 解析，不跨主体复用连接。 */
 export async function connectApprovedHttpMcps(
     config: HttpMcpConfiguration,
     credentialFor?: (context: {
@@ -257,7 +257,7 @@ export async function connectApprovedHttpMcps(
         if (server.authentication === "current-user" && !credentialFor)
             throw new Error("Current-user MCP requires a trusted credential provider.");
 
-        /** 提供environment令牌。 */
+        /** 从进程环境读取 MCP 凭据变量，拒绝空值、过长或含换行的值。 */
         const environmentToken = (name: string): Promise<string> => {
             const value = process.env[name]?.trim();
             if (!value || value.length > 16384 || /[\r\n]/.test(value))
@@ -265,7 +265,7 @@ export async function connectApprovedHttpMcps(
             return Promise.resolve(value);
         };
 
-        /** 提供credential。 */
+        /** 按当前连接解析单次调用所需的 Bearer/delegation 凭据工厂。 */
         const credential = (identity: {
             principalId: string;
             tenantId: string;
@@ -296,7 +296,7 @@ export async function connectApprovedHttpMcps(
             serverId: server.serverId,
         }));
 
-        /** 校验当前状态。 */
+        /** 发现远端 Tool 并与持久化 approvals 求交集，未批准 Tool 对运行时不可见。 */
         const validate = async (client: Parameters<typeof discoverMcpTools>[0]) => {
             const candidates = await discoverMcpTools(client, {
                 serverId: server.serverId,
@@ -454,7 +454,7 @@ export async function connectApprovedHttpMcps(
                             await validate(connection.client);
                             hooks.assertCurrent?.();
 
-                            /** 提供调用当前。 */
+                            /** 在 abort 与 assertCurrent 钩子之间执行单次 callTool。 */
                             const callCurrent = async (callRequest: typeof request) => {
                                 options.signal?.throwIfAborted();
                                 hooks.assertCurrent?.();

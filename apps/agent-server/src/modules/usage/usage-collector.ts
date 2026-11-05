@@ -1,4 +1,4 @@
-/** Token 用量统计；本文件实现 usage-collector.ts。 */
+/** Token 用量统计。 */
 
 import {
     BaseCallbackHandler,
@@ -11,13 +11,13 @@ import type { LLMResult } from "@langchain/core/outputs";
 import type { TokenUsageCall } from "@assistant/contracts";
 import type { UsageRepository } from "./usage-repository.js";
 
-/** 提供对象。 */
+/** 将 LangChain 输出规范为 plain object（非数组）。 */
 const object = (value: unknown): Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : {};
 
-/** 统计当前状态。 */
+/** 解析 provider 上报的非负 token 数；非法则 undefined。 */
 const count = (value: unknown): number | undefined =>
     typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 type Tokens = Pick<
@@ -140,7 +140,7 @@ export class UsageCollector extends BaseCallbackHandler {
         return task;
     }
 
-    /** 启动Once。 */
+    /** 同一 LangChain run id 只登记一次用量（并发 handler 去重）。 */
     private async startOnce(
         id: string,
         parent?: string,
@@ -165,7 +165,7 @@ export class UsageCollector extends BaseCallbackHandler {
         this.active.set(id, record);
     }
 
-    /** 处理Chat模型起始。 */
+    /** Chat 模型调用开始：登记 running 用量并触发预算预留。 */
     override handleChatModelStart(
         _llm: Serialized,
         messages: BaseMessage[][],
@@ -176,7 +176,7 @@ export class UsageCollector extends BaseCallbackHandler {
         return this.start(id, parent, messages, extra);
     }
 
-    /** 处理LLM起始。 */
+    /** 文本 LLM 调用开始。 */
     override handleLLMStart(
         _llm: Serialized,
         prompts: string[],
@@ -187,7 +187,7 @@ export class UsageCollector extends BaseCallbackHandler {
         return this.start(id, parent, prompts, extra);
     }
 
-    /** 处理LLM结束。 */
+    /** 模型成功返回：写入 provider 上报 token 并释放预算。 */
     override async handleLLMEnd(output: LLMResult, id: string): Promise<void> {
         const tokens = readTokenUsage(output);
         await this.end(
@@ -197,7 +197,7 @@ export class UsageCollector extends BaseCallbackHandler {
         );
     }
 
-    /** 处理LLMNew令牌。 */
+    /** 流式 chunk 携带 usage 时缓存，供 end 时补全。 */
     override handleLLMNewToken(
         _token: string,
         _indices: NewTokenIndices,
@@ -210,7 +210,7 @@ export class UsageCollector extends BaseCallbackHandler {
         if (tokens.totalTokens !== undefined) this.reported.set(id, tokens);
     }
 
-    /** 处理LLM错误。 */
+    /** 模型失败或取消：尽量附带最后一次 partial usage。 */
     override async handleLLMError(
         error: Error,
         id: string,
@@ -247,7 +247,7 @@ export class UsageCollector extends BaseCallbackHandler {
         this.reported.delete(id);
     }
 
-    /** 提供finalize。 */
+    /** Run 结束时将仍 running 的 model call 记为 unknown 并结算预算。 */
     async finalize(): Promise<void> {
         for (const id of this.active.keys())
             await this.end(id, "unknown", this.reported.get(id) ?? {});

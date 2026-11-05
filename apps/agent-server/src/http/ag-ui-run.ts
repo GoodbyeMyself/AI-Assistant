@@ -1,4 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 ag-ui-run.ts。 */
+/** AG-UI Run 请求解析、Context 绑定与 SSE 事件流桥接。 */
 
 import type { VerifiedPrincipal } from "@assistant/context";
 import {
@@ -23,12 +23,11 @@ const enterpriseForwardedPropsSchema = z
     })
     .passthrough();
 
-/** 提供无效输入。 */
 function invalidInput(message: string): ServiceError {
     return new ServiceError("INVALID_AG_UI_INPUT", message, 400);
 }
 
-/** 提取Latest用户文本。 */
+/** 取 AG-UI messages 最后一条 user 文本（仅支持 text part）。 */
 function extractLatestUserText(input: AgUiRunAgentInput): string {
     const message = input.messages.at(-1);
     if (message?.role !== "user")
@@ -55,7 +54,7 @@ function extractLatestUserText(input: AgUiRunAgentInput): string {
     return text;
 }
 
-/** 提供上下文快照标识。 */
+/** 从 forwardedProps 读取企业 Context 快照 id（Run 授权边界）。 */
 function contextSnapshotId(input: AgUiRunAgentInput): string {
     const parsed = enterpriseForwardedPropsSchema.safeParse(input.forwardedProps);
     if (!parsed.success)
@@ -89,7 +88,7 @@ function validateSupportedInput(input: AgUiRunAgentInput): void {
         );
 }
 
-/** 提供exposeRequested运行身份。 */
+/** RUN_STARTED/RUN_FINISHED 事件回填客户端 threadId/runId 便于对账。 */
 function exposeRequestedRunIdentity(
     event: AgUiEvent,
     input: Pick<AgUiRunAgentInput, "threadId" | "runId">,

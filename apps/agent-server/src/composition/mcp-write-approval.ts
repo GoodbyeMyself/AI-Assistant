@@ -1,8 +1,8 @@
-/** MCP写入批准模块，负责 src/composition 下的实现。 */
+/** MCP 写入 Tool 的用户确认与 write-key 持久化桥接。 */
 
 import { createHash, createHmac } from "node:crypto";
 
-/** 提供canonical。 */
+/** 稳定序列化对象/数组，供 write 审批 HMAC 摘要。 */
 function canonical(value: unknown): string {
     if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
     if (value !== null && typeof value === "object")

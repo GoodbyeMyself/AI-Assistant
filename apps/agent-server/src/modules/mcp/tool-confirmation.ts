@@ -1,4 +1,4 @@
-/** MCP 连接、账号绑定与调用交互；本文件实现 tool-confirmation.ts。 */
+/** MCP 连接、账号绑定与调用交互。 */
 
 import { createHash } from "node:crypto";
 import { interrupt } from "@langchain/langgraph";

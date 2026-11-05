@@ -1,4 +1,4 @@
-/** 服务端main模块，负责 agent-server/src 下的实现。 */
+/** Agent Server 进程入口：读环境、装配应用并监听 HTTP。 */
 
 import { platformAccountsConfigSchema } from "./modules/identity/accounts/config.js";
 import { readOperationsConfig, readTraceKeyring } from "./modules/traces/operations/config.js";
@@ -21,7 +21,7 @@ import { readAttachmentConfiguration } from "./modules/attachments/config.js";
 import { readHttpMcpDeploymentConfig } from "./composition/http-mcp-bootstrap.js";
 import { HttpProfileIdentityProvider } from "./modules/identity/http-profile-identity.js";
 
-/** 提供env值。 */
+/** 读取 trim 后的环境变量；空串视为未配置。 */
 function envValue(name: string): string | undefined {
     const value = process.env[name]?.trim();
     return value === undefined || value.length === 0 ? undefined : value;
@@ -149,7 +149,7 @@ async function dispose(): Promise<void> {
     await Promise.all([application.dispose(), mcpRuntime?.close(), extensionRuntime?.close()]);
 }
 
-/** 释放Safely。 */
+/** 触发优雅关闭；失败时记录错误并设置 exitCode。 */
 function disposeSafely(): void {
     void dispose().catch((error: unknown) => {
         console.error("Agent Server shutdown failed.", error);

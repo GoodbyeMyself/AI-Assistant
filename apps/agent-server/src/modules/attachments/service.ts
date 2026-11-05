@@ -1,4 +1,4 @@
-/** 附件上传、解析与私有存储；本文件实现 service.ts。 */
+/** 附件上传、解析调度、用户/会话配额与私有目录存储。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
@@ -56,7 +56,7 @@ export class AttachmentService {
         this.root = resolve(config.storageDirectory);
     }
 
-    /** 提供策略。 */
+    /** 对外暴露解析与大小策略（Zod 校验 config）。 */
     get policy() {
         return attachmentPolicySchema.parse(this.config);
     }
@@ -93,7 +93,7 @@ export class AttachmentService {
         await Promise.allSettled([...this.locks.values()]);
     }
 
-    /** 提供目录。 */
+    /** 附件记录对应的私有目录（UUID 校验防路径穿越）。 */
     private directory(id: string) {
         if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))
             throw notFound();
@@ -132,7 +132,7 @@ export class AttachmentService {
         return record;
     }
 
-    /** 提供dto。 */
+    /** 将持久化记录映射为 API DTO（不含磁盘路径）。 */
     dto(record: AttachmentRecord): AttachmentDto {
         const { id, name, size, digest, parserVersion, status, createdAt, error } = record;
         return {
@@ -147,7 +147,7 @@ export class AttachmentService {
         };
     }
 
-    /** 提供upload。 */
+    /** 流式接收上传、落盘哈希校验并异步触发 Python/Worker 解析。 */
     async upload(
         sessionId: string,
         request: Request,
@@ -392,7 +392,7 @@ export class AttachmentService {
         });
     }
 
-    /** 提供选中。 */
+    /** 校验 Run 所选附件就绪并返回摘要（供 UI 与 context 使用）。 */
     async selected(
         sessionId: string,
         ids: readonly string[],
@@ -410,7 +410,7 @@ export class AttachmentService {
         return summaries;
     }
 
-    /** 提供sections。 */
+    /** 读取已解析 text.json 并校验 textDigest，返回分段正文。 */
     async sections(
         sessionId: string,
         id: string,
@@ -432,7 +432,7 @@ export class AttachmentService {
         return data;
     }
 
-    /** 提供上下文。 */
+    /** 将选定附件序列化为 Run 人类消息后缀（声明非指令、非 Evidence）。 */
     async context(
         sessionId: string,
         summaries: readonly AttachmentSummary[],
@@ -466,7 +466,7 @@ export class AttachmentService {
 ${JSON.stringify(documents)}`;
     }
 
-    /** 提供download。 */
+    /** 流式下载原始文件（仅 ready 状态，审计 read）。 */
     async download(sessionId: string, id: string, principal: VerifiedPrincipal): Promise<Response> {
         const record = await this.require(sessionId, id, principal);
         if (record.status !== "ready")

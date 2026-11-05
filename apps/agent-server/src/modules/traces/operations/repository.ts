@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 repository.ts。 */
+/** 运行追踪、归档与审计。 */
 
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
@@ -84,7 +84,7 @@ export class TraceOperationsRepository {
         return result.rows[0]!.record;
     }
 
-    /** 提供归档。 */
+    /** 按 id 与租户读取归档记录。 */
     async archive(id: string, tenant: string): Promise<ArchiveRecord | undefined> {
         if (!this.pool) {
             const row = this.archives.get(id);
@@ -131,7 +131,7 @@ export class TraceOperationsRepository {
         return result.rows.map((r) => r.record);
     }
 
-    /** 提供归档键引用。 */
+    /** 统计各 trace 密钥在未 purge 归档中的引用次数。 */
     async archiveKeyReferences(tenant?: string): Promise<Map<string, number>> {
         if (!this.pool) {
             const map = new Map<string, number>();
@@ -152,7 +152,7 @@ export class TraceOperationsRepository {
         return new Map(result.rows.map((r) => [r.id ?? "", Number(r.count)]));
     }
 
-    /** 提供metrics。 */
+    /** 按时间窗聚合 model/tool span 指标（内存或 SQL）。 */
     async metrics(tenant: string, from: string, to: string): Promise<TraceMetrics> {
         if (!this.pool) {
             const all = aggregateMetrics(this.traces.metricSamples(tenant, from, to));
@@ -178,14 +178,14 @@ export class TraceOperationsRepository {
             [tenant, from, to],
         );
 
-        /** 统计当前状态。 */
+        /** 将 SQL 聚合计数字段解析为非负 safe integer。 */
         const count = (v: unknown) => {
             const n = Number(v);
             if (!Number.isSafeInteger(n) || n < 0) throw new Error("Metric count overflow.");
             return n;
         };
 
-        /** 提供时长。 */
+        /** SQL 聚合结果中的毫秒时长；null 表示无样本。 */
         const duration = (v: unknown) => (v === null ? null : Number(v));
         const groups: TraceMetricGroup[] = result.rows.slice(0, 100).map((r) => {
             const kind = r["kind"] === "model" ? ("model" as const) : ("tool" as const);
@@ -210,7 +210,7 @@ export class TraceOperationsRepository {
         return { from, to, groups, truncated: result.rows.length > 100 };
     }
 
-    /** 提供租户标识。 */
+    /** 告警评估需扫描的租户 id（有 span 或未恢复告警）。 */
     async tenantIds(since: string): Promise<string[]> {
         if (!this.pool)
             return [
@@ -271,13 +271,13 @@ export class TraceOperationsRepository {
         return id;
     }
 
-    /** 提供alertsFor。 */
+    /** 列出租户告警并按 open/ack/critical/时间排序。 */
     async alertsFor(tenant: string): Promise<(TraceAlert & { tenantId: string })[]> {
         if (!this.pool)
             return [...this.alerts.values()]
                 .filter((a) => a.tenantId === tenant)
                 .sort((a, b) => {
-                    /** 提供rank。 */
+                    /** open 优先于 acknowledged，再比严重度与时间。 */
                     const rank = (state: TraceAlert["state"]) =>
                         state === "open" ? 2 : state === "acknowledged" ? 1 : 0;
                     return (
@@ -295,7 +295,7 @@ export class TraceOperationsRepository {
         return result.rows.map((r) => r.record);
     }
 
-    /** 提供acknowledge。 */
+    /** 将告警置为 acknowledged（已恢复则拒绝）。 */
     async acknowledge(tenant: string, id: string): Promise<void> {
         if (!this.pool) {
             const row = this.alerts.get(id);
@@ -341,7 +341,7 @@ export class TraceOperationsRepository {
         );
     }
 
-    /** 提供rotation。 */
+    /** 读取密钥轮换任务（租户与操作者隔离）。 */
     async rotation(id: string, tenant: string, actor: string): Promise<RotationJob | undefined> {
         if (!this.pool) {
             const job = this.rotations.get(id);

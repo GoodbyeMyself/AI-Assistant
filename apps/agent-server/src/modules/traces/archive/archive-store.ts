@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 archive-store.ts。 */
+/** 运行追踪、归档与审计。 */
 
 import { mkdir, realpath, lstat, open, rename, unlink, readFile } from "node:fs/promises";
 import { resolve, join, dirname } from "node:path";
@@ -43,7 +43,7 @@ export class TraceArchiveStore {
         await realpath(this.root);
     }
 
-    /** 提供路径。 */
+    /** 归档文件绝对路径（id 必须为 UUID）。 */
     private path(id: string): string {
         z.string().uuid().parse(id);
         return join(this.root, `${id}.json`);
@@ -106,7 +106,7 @@ export class TraceArchiveStore {
         if (await this.exists(id)) await unlink(this.path(id));
     }
 
-    /** 提供exists。 */
+    /** 归档文件是否存在且为普通文件（非 symlink）。 */
     async exists(id: string): Promise<boolean> {
         let stat;
         try {

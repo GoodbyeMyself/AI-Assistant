@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 restore.ts。 */
+/** 会话运行、历史恢复与持久化。 */
 
 import { assistantViewSchema, type AssistantEvent } from "@assistant/contracts";
 import type { MessageRecord, RunRecord } from "../persistence/store.js";

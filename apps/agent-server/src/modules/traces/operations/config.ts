@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 config.ts。 */
+/** 运行追踪、归档与审计。 */
 
 import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";

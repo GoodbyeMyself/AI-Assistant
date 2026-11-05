@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 collector.ts。 */
+/** 运行追踪、归档与审计。 */
 
 import {
     BaseCallbackHandler,
@@ -13,11 +13,11 @@ import type { TraceRepository, StoredSpan } from "../persistence/repository.js";
 import type { TracePayloadCodec } from "../security/payload.js";
 import { readTokenUsage } from "../../usage/usage-collector.js";
 
-/** 提供对象。 */
+/** 将未知值规范为可安全读取的对象字面量。 */
 const object = (value: unknown): Record<string, unknown> =>
     typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 
-/** 提供内容。 */
+/** 多模态内容只保留文本块；其余块仅记录类型以免泄露二进制。 */
 function content(value: unknown): unknown {
     if (!Array.isArray(value)) return value;
     return value.map((block) => {
@@ -30,7 +30,7 @@ function content(value: unknown): unknown {
     });
 }
 
-/** 提供消息。 */
+/** 从 LangChain 消息结构提取可追踪的 content 与 tool_calls。 */
 function message(value: unknown): unknown {
     const m = object(value);
     return {
@@ -39,7 +39,7 @@ function message(value: unknown): unknown {
     };
 }
 
-/** 提供parameters。 */
+/** 从 invocation_params 截取允许写入 trace 的模型参数子集。 */
 function parameters(extra?: Record<string, unknown>): unknown {
     const params = object(extra?.["invocation_params"]);
     return Object.fromEntries(
@@ -76,7 +76,7 @@ export class TraceCollector extends BaseCallbackHandler {
         }
     }
 
-    /** 提供绑定。 */
+    /** span 载荷加解密用的 AAD 绑定串（租户、Run、span、方向）。 */
     private binding(id: string, side: string): string {
         return `${this.tenantId}:${this.runId}:${id}:${side}`;
     }
@@ -135,7 +135,7 @@ export class TraceCollector extends BaseCallbackHandler {
         this.active.delete(id);
     }
 
-    /** 处理Custom事件。 */
+    /** 响应 platform.mcp.* 事件，更新 tool span 的 MCP 入参/结果快照。 */
     override async handleCustomEvent(name: string, value: unknown, id: string): Promise<void> {
         const span = this.active.get(id);
         if (!span || span.kind !== "tool") return;
@@ -165,7 +165,7 @@ export class TraceCollector extends BaseCallbackHandler {
         this.active.set(id, updated);
     }
 
-    /** 处理Chain起始。 */
+    /** LangChain chain 开始：chain 输入按策略不快照，仅 metadata。 */
     override handleChainStart(
         chain: Serialized,
         _inputs: unknown,
@@ -179,12 +179,12 @@ export class TraceCollector extends BaseCallbackHandler {
         return this.start(id, "chain", undefined, parent, runName ?? chain?.name);
     }
 
-    /** 处理Chain结束。 */
+    /** chain 正常结束。 */
     override handleChainEnd(_output: unknown, id: string): Promise<void> {
         return this.end(id, "completed");
     }
 
-    /** 处理Chain错误。 */
+    /** chain 失败或 GraphInterrupt。 */
     override handleChainError(error: Error, id: string): Promise<void> {
         return this.end(
             id,
@@ -194,7 +194,7 @@ export class TraceCollector extends BaseCallbackHandler {
         );
     }
 
-    /** 处理Chat模型起始。 */
+    /** Chat 模型调用开始：快照消息结构与 invocation 参数。 */
     override handleChatModelStart(
         _llm: Serialized,
         messages: BaseMessage[][],
@@ -215,7 +215,7 @@ export class TraceCollector extends BaseCallbackHandler {
         );
     }
 
-    /** 处理LLM起始。 */
+    /** 文本 LLM 调用开始：快照 prompts 与参数。 */
     override handleLLMStart(
         _llm: Serialized,
         prompts: string[],
@@ -226,7 +226,7 @@ export class TraceCollector extends BaseCallbackHandler {
         return this.start(id, "model", { prompts, parameters: parameters(extra) }, parent);
     }
 
-    /** 处理LLM结束。 */
+    /** 模型返回：记录 generations 并合并 token 用量。 */
     override handleLLMEnd(output: LLMResult, id: string): Promise<void> {
         this.recordUsage(id, readTokenUsage(output));
         return this.end(id, "completed", {
@@ -258,7 +258,7 @@ export class TraceCollector extends BaseCallbackHandler {
             });
     }
 
-    /** 处理LLMNew令牌。 */
+    /** 流式 token：从 chunk metadata 增量更新 span 用量。 */
     override handleLLMNewToken(
         _token: string,
         _indices: NewTokenIndices,
@@ -270,7 +270,7 @@ export class TraceCollector extends BaseCallbackHandler {
         this.recordUsage(id, readTokenUsage({ generations: [[fields?.chunk]] }));
     }
 
-    /** 处理LLM错误。 */
+    /** 模型错误或 Abort：附带 HTTP status（若 provider 提供）。 */
     override handleLLMError(
         error: Error,
         id: string,
@@ -291,7 +291,7 @@ export class TraceCollector extends BaseCallbackHandler {
         );
     }
 
-    /** 处理工具起始。 */
+    /** 工具调用开始：解析 JSON 入参并关联 toolCallId。 */
     override handleToolStart(
         tool: Serialized,
         input: string,
@@ -311,7 +311,7 @@ export class TraceCollector extends BaseCallbackHandler {
         return this.start(id, "tool", parsed, parent, runName ?? tool.name ?? "tool", toolCallId);
     }
 
-    /** 处理工具结束。 */
+    /** 工具返回：只快照 content，不含 artifact 内证据查询参数。 */
     override handleToolEnd(output: unknown, id: string): Promise<void> {
         // ToolMessage.artifact may contain internal evidence query parameters; never snapshot it.
         const m = object(output);
@@ -322,7 +322,7 @@ export class TraceCollector extends BaseCallbackHandler {
         );
     }
 
-    /** 处理工具错误。 */
+    /** 工具失败、图中断或 Abort。 */
     override handleToolError(error: Error, id: string): Promise<void> {
         const interrupted =
             error.name === "GraphInterrupt" ||
@@ -336,7 +336,7 @@ export class TraceCollector extends BaseCallbackHandler {
         );
     }
 
-    /** 提供finalize。 */
+    /** Run 结束时将仍活跃的 span 标记为 unknown 并落库。 */
     async finalize(): Promise<void> {
         for (const id of this.active.keys()) await this.end(id, "unknown");
     }

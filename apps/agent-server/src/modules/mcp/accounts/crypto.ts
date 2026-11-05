@@ -1,4 +1,4 @@
-/** MCP 连接、账号绑定与调用交互；本文件实现 crypto.ts。 */
+/** MCP 连接、账号绑定与调用交互。 */
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 

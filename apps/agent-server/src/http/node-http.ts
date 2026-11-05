@@ -1,4 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 node-http.ts。 */
+/** HTTP 请求与可信身份处理。 */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -16,7 +16,7 @@ class NodeRequestError extends Error {
 
 /** Backpressure without buffering the full upload. Cancelling drains HTTP input so errors can return. */
 function requestStream(request: IncomingMessage): ReadableStream<Uint8Array> {
-    /** 提供detach。 */
+    /** 移除 Node 请求监听器，避免 stream 关闭后泄漏。 */
     let detach = () => {};
     return new ReadableStream<Uint8Array>({
         /** 启动当前状态。 */
@@ -52,7 +52,7 @@ function requestStream(request: IncomingMessage): ReadableStream<Uint8Array> {
             request.once("aborted", onError);
         },
 
-        /** 提供pull。 */
+        /** 下游拉取时恢复 HTTP 请求体读取（背压）。 */
         pull() {
             request.resume();
         },

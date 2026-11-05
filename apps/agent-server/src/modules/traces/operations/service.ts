@@ -1,4 +1,4 @@
-/** 运行追踪、归档与审计；本文件实现 service.ts。 */
+/** 追踪运维：归档导出、告警评估、密钥轮换与租户级串行锁。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -21,10 +21,9 @@ import type { TraceOperationsConfig } from "./config.js";
 import type { ArchiveRecord, TraceOperationsRepository } from "./repository.js";
 import { spanFingerprint } from "../governance/retention.js";
 
-/** 提供哈希。 */
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-/** 提供公开归档。 */
+/** 列表 API 脱敏：去掉 tenant/actor/request/fileHash 等内部字段。 */
 function publicArchive({
     tenantId: _tenant,
     actorId: _actor,
@@ -58,7 +57,7 @@ export class TraceOperationsService {
         private readonly now: () => number = Date.now,
     ) {}
 
-    /** 提供locked。 */
+    /** 按 key 串行化归档/轮换等 mutating 操作，避免并发破坏对象存储状态。 */
     private async locked<T>(key: string, work: () => Promise<T>): Promise<T> {
         const result = (this.locks.get(key) ?? Promise.resolve()).catch(() => undefined).then(work);
         this.locks.set(key, result);
@@ -69,7 +68,7 @@ export class TraceOperationsService {
         }
     }
 
-    /** 提供authorize。 */
+    /** 写审计访问记录并校验 platform:admin scope。 */
     private async authorize(p: VerifiedPrincipal, action: string, resource: string): Promise<void> {
         try {
             await this.traces.access(p.tenantId, p.id, action, resource);
@@ -81,7 +80,7 @@ export class TraceOperationsService {
             throw new ServiceError("FORBIDDEN", "没有此审计操作权限。", 403);
     }
 
-    /** 提供策略。 */
+    /** 返回当前租户可用的追踪运维能力开关与评估健康状态。 */
     async policy(p: VerifiedPrincipal): Promise<TraceOperationsPolicy> {
         await this.authorize(p, "trace.operations.policy", "policy");
         return {
@@ -98,7 +97,7 @@ export class TraceOperationsService {
         };
     }
 
-    /** 提供metrics。 */
+    /** 按时间窗口聚合 Run/Tool/Model 调用指标（最多 31 天）。 */
     async metrics(params: URLSearchParams, p: VerifiedPrincipal) {
         await this.authorize(p, "trace.metrics", "metrics");
         for (const key of params.keys())
@@ -125,7 +124,7 @@ export class TraceOperationsService {
         );
     }
 
-    /** 提供alerts。 */
+    /** 列出未确认告警（最多 100 条，可截断）。 */
     async alerts(p: VerifiedPrincipal) {
         await this.authorize(p, "trace.alerts.list", "alerts");
         const rows = await this.repository.alertsFor(p.tenantId);
@@ -138,21 +137,21 @@ export class TraceOperationsService {
         };
     }
 
-    /** 提供acknowledge。 */
+    /** 管理员确认指定告警 id。 */
     async acknowledge(id: string, p: VerifiedPrincipal) {
         await this.authorize(p, "trace.alerts.acknowledge", id);
         await this.repository.acknowledge(p.tenantId, id);
         return { status: "acknowledged" as const };
     }
 
-    /** 提供evaluateAuthorized。 */
+    /** 管理员手动触发一轮告警评估。 */
     async evaluateAuthorized(p: VerifiedPrincipal) {
         await this.authorize(p, "trace.alerts.evaluate", "alerts");
         await this.evaluate();
         return { healthy: this.healthy };
     }
 
-    /** 提供persistenceFailure。 */
+    /** Trace 持久化失败时标记租户 unhealthy 并写入 TRACE_PERSISTENCE_FAILURE 告警。 */
     async persistenceFailure(tenantId: string): Promise<void> {
         this.failures.set(tenantId, this.now());
         this.healthy = false;
@@ -170,7 +169,7 @@ export class TraceOperationsService {
         }
     }
 
-    /** 启动当前状态。 */
+    /** 启动后台定时告警评估。 */
     start(): void {
         if (this.timer) return;
         this.timer = setInterval(() => {
@@ -180,14 +179,14 @@ export class TraceOperationsService {
         void this.evaluate();
     }
 
-    /** 关闭当前状态。 */
+    /** 停止定时器并等待进行中的 evaluate 结束。 */
     async close(): Promise<void> {
         if (this.timer) clearInterval(this.timer);
         this.timer = undefined;
         await this.evaluation;
     }
 
-    /** 提供evaluate。 */
+    /** 启动定时评估；若已有 evaluate 任务在跑则复用同一 Promise。 */
     evaluate(): Promise<void> {
         if (this.evaluation) return this.evaluation;
         const task = this.evaluateNow()
@@ -201,7 +200,7 @@ export class TraceOperationsService {
         return task;
     }
 
-    /** 提供evaluateNow。 */
+    /** 扫描各租户近 5 分钟指标，生成失败率/慢调用/持久化类告警并 resolve 过期项。 */
     private async evaluateNow(): Promise<void> {
         const now = this.now(),
             from = new Date(now - 300000).toISOString(),
@@ -266,7 +265,7 @@ export class TraceOperationsService {
         this.healthy = true;
     }
 
-    /** 提供archives。 */
+    /** 分页列出 trace 归档元数据（游标为 base64url JSON）。 */
     async archives(params: URLSearchParams, p: VerifiedPrincipal) {
         await this.authorize(p, "trace.archives.list", "archives");
         let before: [string, string] | undefined;
@@ -297,7 +296,7 @@ export class TraceOperationsService {
         };
     }
 
-    /** 提供绑定。 */
+    /** 归档 payload 加密 AAD：tenant + archiveId。 */
     private binding(tenant: string, id: string): string {
         return `${tenant}:archive:${id}`;
     }
@@ -419,7 +418,7 @@ export class TraceOperationsService {
         return value as TraceExportDocument;
     }
 
-    /** 提供归档Document。 */
+    /** 下载 ready 归档：解密后按当前脱敏策略处理 span 正文再返回。 */
     async archiveDocument(id: string, p: VerifiedPrincipal): Promise<unknown> {
         await this.authorize(p, "trace.archives.download", id);
         const row = await this.requireArchive(id, p);
@@ -467,7 +466,7 @@ export class TraceOperationsService {
         });
     }
 
-    /** 提供purge归档。 */
+    /** 到期或 failed 且无文件时删除对象存储并标记 purged。 */
     async purgeArchive(id: string, body: unknown, p: VerifiedPrincipal) {
         await this.authorize(p, "trace.archives.purge", id);
         if (
@@ -499,7 +498,7 @@ export class TraceOperationsService {
         });
     }
 
-    /** 提供键Inventory。 */
+    /** 统计各 keyId 在 live span 与归档中的引用，辅助退役决策。 */
     async keyInventory(p: VerifiedPrincipal): Promise<TraceKeyInventory> {
         await this.authorize(p, "trace.keys.inventory", "keys");
         const live = await this.traces.liveKeyReferences(p.tenantId),
@@ -533,7 +532,7 @@ export class TraceOperationsService {
         };
     }
 
-    /** 提供prepareRotation。 */
+    /** 预览可轮换的已结束 Run span，生成带 confirmationDigest 的短期计划。 */
     async prepareRotation(p: VerifiedPrincipal): Promise<TraceRotationPlan> {
         await this.authorize(p, "trace.keys.preview", "keys");
         const active = this.codec.activeKeyId;
@@ -570,7 +569,7 @@ export class TraceOperationsService {
         return plan;
     }
 
-    /** 执行Rotation。 */
+    /** 确认 digest 后对已结束 Run 的 span payload 批量 reencrypt 到 active key。 */
     async executeRotation(id: string, body: unknown, p: VerifiedPrincipal) {
         await this.authorize(p, "trace.keys.rotate", id);
         const parsed = z
@@ -646,7 +645,7 @@ export class TraceOperationsService {
         });
     }
 
-    /** 提供rotate归档。 */
+    /** 将 ready 归档文件 envelope 用当前 active key 重新密封。 */
     async rotateArchive(id: string, p: VerifiedPrincipal) {
         await this.authorize(p, "trace.archives.rotate", id);
         return this.locked(`archive:${id}`, async () => {

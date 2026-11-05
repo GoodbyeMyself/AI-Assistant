@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 runner.ts。 */
+/** 单次 Agent Run：LangGraph 流式执行、Run 事件落库、Evidence 与视图收集、答案校验与终态写入。 */
 
 import { evidenceSchema, type Evidence } from "@assistant/evidence";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
@@ -43,7 +43,7 @@ export interface StreamingAgent {
     }>;
 }
 
-/** 提供tuple。 */
+/** 解析 subgraphs 流式输出中的 [namespace, [message]] 元组；格式不符则跳过该 chunk。 */
 function tuple(value: unknown): { namespace: string[]; message: unknown } | undefined {
     if (
         !Array.isArray(value) ||
@@ -58,7 +58,7 @@ function tuple(value: unknown): { namespace: string[]; message: unknown } | unde
     };
 }
 
-/** 提供JSON内容。 */
+/** ToolMessage 的 content 常为 JSON 字符串；解析失败时视为非结构化结果。 */
 function jsonContent(content: unknown): unknown {
     if (typeof content !== "string") return content;
     try {
@@ -68,7 +68,7 @@ function jsonContent(content: unknown): unknown {
     }
 }
 
-/** 提供capability结果。 */
+/** 从 MCP/平台工具结构化返回值中提取 status 与 evidence 列表。 */
 function capabilityResult(value: unknown):
     | {
           status?: string;
@@ -88,7 +88,7 @@ function capabilityResult(value: unknown):
     };
 }
 
-/** 提供平台宿主Action。 */
+/** 平台导航工具返回的 hostAction 须与当前 Context 快照中已声明的 hostActions 一致。 */
 function platformHostAction(
     value: unknown,
     toolName: string,
@@ -104,7 +104,7 @@ function platformHostAction(
     return { ...parsed, label: advertised.label };
 }
 
-/** 提供消息With上下文。 */
+/** 在用户消息前注入服务端背景（时间、当前对象、可用宿主动作），不构成授权依据。 */
 function messageWithContext(message: string, snapshot: ContextSnapshot, createdAt: string): string {
     const object = snapshot.context.object;
     const hostActions = snapshot.context.hostActions;
@@ -148,17 +148,17 @@ export class AgentRunner {
         ) => UsageCollector,
     ) {}
 
-    /** 启动当前状态。 */
+    /** 以用户消息启动 Run，异步执行并登记 AbortController。 */
     start(run: RunRecord, principal: VerifiedPrincipal): void {
         this.#start(run, principal, { type: "message" });
     }
 
-    /** 提供恢复。 */
+    /** 从中断（审批/表单）恢复 Run，通过 LangGraph Command 提交 resume 载荷。 */
     resume(run: RunRecord, principal: VerifiedPrincipal, response: ResumeRunRequest): void {
         this.#start(run, principal, { type: "resume", response });
     }
 
-    /** 启动当前状态。 */
+    /** 注册取消信号并 fire-and-forget 执行；完成或失败后从控制器映射中移除。 */
     #start(
         run: RunRecord,
         principal: VerifiedPrincipal,
@@ -177,18 +177,18 @@ export class AgentRunner {
         void completion.then(() => this.#completions.delete(run.id));
     }
 
-    /** 等待当前状态。 */
+    /** 等待指定 Run 的执行 Promise 结束（含失败路径）。 */
     wait(runId: string): Promise<void> {
         return this.#completions.get(runId) ?? Promise.resolve();
     }
 
-    /** 关闭当前状态。 */
+    /** 中止所有进行中的 Run 并等待其收尾。 */
     async close(): Promise<void> {
         for (const controller of this.#controllers.values()) controller.abort();
         await Promise.all(this.#completions.values());
     }
 
-    /** 取消当前状态。 */
+    /** 用户取消：触发 Abort 并将 Run 标记为 cancelled。 */
     async cancel(runId: string, principal: VerifiedPrincipal): Promise<void> {
         const run = await this.store.requireRun(runId, principal);
         if (run.status !== "queued" && run.status !== "running") return;
@@ -196,7 +196,7 @@ export class AgentRunner {
         await this.store.finishRun(runId, "cancelled", { reason: "user_requested" });
     }
 
-    /** 执行当前状态。 */
+    /** Run 主流程：流式消费 Agent 输出、落库事件与 Evidence，校验后写入助手消息与终态。 */
     async #execute(
         run: RunRecord,
         principal: VerifiedPrincipal,
@@ -206,6 +206,8 @@ export class AgentRunner {
             | { readonly type: "resume"; readonly response: ResumeRunRequest },
     ): Promise<void> {
         if (signal.aborted) return;
+
+        // 加载会话、Context 快照并进入 running，便于 SSE 与追溯关联 model 版本。
         const session = await this.store.requireSession(run.sessionId, principal);
         const snapshot = await this.store.requireSnapshot(run.contextSnapshotId, principal);
         await this.store.setRunStatus(run.id, "running");
@@ -229,6 +231,8 @@ export class AgentRunner {
         let runAgent: StreamingAgent | undefined;
         try {
             trace = await this.traceForRun?.(run);
+
+            // 按 Run 解析专用 Agent 实例（如动态 MCP 快照），并合并用户取消与策略超时。
             const agent =
                 this.agentForRun === undefined
                     ? this.agent
@@ -283,6 +287,7 @@ export class AgentRunner {
                       });
             const stream = await agent.stream(agentInput, config);
 
+            // 逐 chunk 解析主图与子图消息，累积主 Agent 正文并处理工具/Evidence/视图副作用。
             for await (const raw of stream) {
                 if (executionSignal.aborted) break;
                 const item = tuple(raw);
@@ -420,6 +425,8 @@ export class AgentRunner {
             }
             if (signal.aborted) return;
             if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
+
+            // 图结束后检查 LangGraph interrupt；有中断时可能仍先发布已生成的部分正文。
             const interrupts = await this.#readInterrupts(config, agent);
             if (interrupts.length > 0) {
                 if (assistantText.length > 0) {
@@ -509,7 +516,7 @@ export class AgentRunner {
         }
     }
 
-    /** 校验Answer。 */
+    /** 发布前校验敏感内容与 Evidence 归属，再按 runtimePolicy 做可信答案契约检查。 */
     async #validateAnswer(
         run: RunRecord,
         principal: VerifiedPrincipal,
@@ -531,7 +538,7 @@ export class AgentRunner {
         );
     }
 
-    /** 提供classifyFailure。 */
+    /** 将底层异常映射为 Run 终态 error code；沿 cause 链识别配额、MCP 业务拒绝与图限制。 */
     #classifyFailure(error: unknown): { readonly code: string; readonly message: string } {
         if (
             error instanceof ServiceError &&
@@ -590,7 +597,7 @@ export class AgentRunner {
         return { code: "AGENT_EXECUTION_FAILED", message: "The agent run failed." };
     }
 
-    /** 读取中断。 */
+    /** 从 Agent 状态读取 enterprise interrupt；并行 interrupt 不在受治理审批流支持范围内。 */
     async #readInterrupts(
         config: unknown,
         agent: StreamingAgent = this.agent,

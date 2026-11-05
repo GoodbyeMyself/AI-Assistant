@@ -1,4 +1,4 @@
-/** 平台身份与账号认证；本文件实现 http-profile-identity.ts。 */
+/** 通过受信 HTTP Profile 端点解析 Bearer/Cookie，映射为 VerifiedPrincipal。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -29,7 +29,7 @@ export const httpProfileConfigSchema = z
     })
     .strict();
 
-/** 提供值At。 */
+/** 按点分路径从 Profile JSON 取值（缺省则 undefined）。 */
 function valueAt(raw: unknown, path: string): unknown {
     let value = raw;
     for (const key of path.split(".")) {
@@ -39,7 +39,7 @@ function valueAt(raw: unknown, path: string): unknown {
     return value;
 }
 
-/** Deployment-configured trusted profile endpoint; credentials remain in server memory only. */
+/** 部署配置的受信 Profile URL；Token 仅驻留服务端内存缓存。 */
 export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
     readonly #credentials = new Map<
         string,
@@ -66,12 +66,12 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
             throw new Error("Invalid approved identity endpoint.");
     }
 
-    /** 提供denied。 */
+    /** 统一 401，不泄露 Profile 失败细节。 */
     #denied(): never {
         throw new ServiceError("UNAUTHENTICATED", "Authentication required.", 401);
     }
 
-    /** 提供profile。 */
+    /** 带 Bearer 拉取 Profile，校验 active 状态并映射 permissionScopes。 */
     async #profile(token: string): Promise<VerifiedPrincipal> {
         try {
             const response = await this.fetchProfile(this.config.endpoint, {
@@ -157,7 +157,7 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
         }
     }
 
-    /** 提供authenticate。 */
+    /** Bearer、embed 临时票或同源 Cookie 解析为业务主体。 */
     async authenticate(
         authorization: string | null,
         request?: Request,
@@ -196,7 +196,7 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
         return this.#profile(token);
     }
 
-    /** 提供issueTemporaryCredential。 */
+    /** 为 iframe/embed 签发短期 embed_ 票，映射回已缓存的 authorizationRef。 */
     issueTemporaryCredential(principal: VerifiedPrincipal, ttlMs = 5 * 60_000): string {
         if (!this.#credentials.has(principal.authorizationRef)) return this.#denied();
         for (const [key, entry] of this.#temporary)
@@ -210,7 +210,7 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
         return token;
     }
 
-    /** 提供credentialFor。 */
+    /** MCP current-user 模式：按 Run 上下文重新验 Profile 并返回 Bearer。 */
     async credentialFor(context: {
         principalId: string;
         tenantId: string;

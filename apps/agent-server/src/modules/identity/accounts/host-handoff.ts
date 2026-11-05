@@ -1,4 +1,4 @@
-/** 平台身份与账号认证；本文件实现 host-handoff.ts。 */
+/** 平台身份与账号认证。 */
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -8,10 +8,10 @@ import type { PlatformAccountService } from "./service.js";
 import { ServiceError } from "../../../shared/errors.js";
 import { addHostHomeAccount } from "./migrations/20261103-host-direct-login.js";
 
-/** 提供哈希。 */
+/** SHA-256 摘要，用于 ticket 存储键与 subject_key。 */
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
-/** 提供无效。 */
+/** 宿主登录交接无效或过期时的统一 401。 */
 const invalid = () =>
     new ServiceError("INVALID_HANDOFF", "登录交接已失效，请从宿主助手重新打开。", 401);
 interface Handoff {
@@ -42,7 +42,7 @@ export class HostHandoffService {
         private readonly sourceName: string,
     ) {}
 
-    /** 提供setup。 */
+    /** 建表并执行 home_account_id 等宿主账号迁移。 */
     async setup() {
         await this.pool.query(`CREATE TABLE IF NOT EXISTS assistant.platform_host_identities (
       subject_key TEXT PRIMARY KEY, issuer TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES assistant.platform_accounts(id),
@@ -51,7 +51,7 @@ export class HostHandoffService {
         await addHostHomeAccount(this.pool);
     }
 
-    /** 提供subject。 */
+    /** 由 issuer、租户与宿主用户 id 生成稳定的 subject_key。 */
     private subject(principal: VerifiedPrincipal) {
         return hash(JSON.stringify([this.issuer, principal.tenantId, principal.id]));
     }
@@ -102,7 +102,7 @@ export class HostHandoffService {
         return { key, record, principal };
     }
 
-    /** 提供inspect。 */
+    /** 预览 ticket：是否已关联、是否与当前 Cookie 会话冲突。 */
     async inspect(ticket: unknown, request: Request) {
         const { record, principal } = await this.read(ticket, request);
         const result = await this.pool.query<HostIdentityRow>(
@@ -127,7 +127,7 @@ export class HostHandoffService {
         };
     }
 
-    /** 提供当前。 */
+    /** 从平台 Cookie 解析当前账号；纯 401 视为未登录。 */
     private async current(request: Request) {
         if (!this.accounts.hasSessionCookie(request)) return undefined;
         try {
@@ -139,7 +139,7 @@ export class HostHandoffService {
         }
     }
 
-    /** 提供exchange。 */
+    /** 一次性 ticket 换平台会话（关联/切换/新建宿主账号）。 */
     async exchange(ticket: unknown, request: Request, link: boolean, switchAccount = false) {
         const { key, record, principal } = await this.read(ticket, request);
         const current = await this.current(request);
@@ -303,7 +303,7 @@ export class HostHandoffService {
         };
     }
 
-    /** 提供unlink。 */
+    /** 解除宿主身份关联并清理会话（保留独立 MCP 授权）。 */
     async unlink(principal: VerifiedPrincipal) {
         const client = await this.pool.connect();
         try {

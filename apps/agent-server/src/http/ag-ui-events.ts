@@ -1,4 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 ag-ui-events.ts。 */
+/** HTTP 请求与可信身份处理。 */
 
 import type { VerifiedPrincipal } from "@assistant/context";
 import {
@@ -19,7 +19,7 @@ interface PreparedProjection {
     readonly anchorEventId?: string;
 }
 
-/** 提供游标Unavailable。 */
+/** AG-UI 事件游标无效或过期。 */
 function cursorUnavailable(): ServiceError {
     return new ServiceError("EVENT_CURSOR_EXPIRED", "Event cursor is unavailable.", 409);
 }

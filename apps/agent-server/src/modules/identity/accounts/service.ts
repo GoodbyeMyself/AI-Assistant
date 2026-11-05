@@ -1,4 +1,4 @@
-/** 平台身份与账号认证；本文件实现 service.ts。 */
+/** 独立 Web 平台账号：本地/宿主登录、会话 Cookie 与管理员 CRUD。 */
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -30,7 +30,7 @@ const createSchema = z
     .strict();
 const cookieName = "assistant_platform_session";
 
-/** 计算摘要：当前状态。 */
+/** 会话 digest 的 SHA-256（Cookie 仅存明文 token 一次）。 */
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 interface PublicUserRow {
     id: string;
@@ -51,14 +51,13 @@ interface UserRow {
     account_type: "local" | "host";
 }
 
-/** 提供denied。 */
 const denied = () => new ServiceError("UNAUTHENTICATED", "账号、密码不正确或账号不可用。", 401);
 
 /** 判断平台账号。 */
 export const isPlatformAccount = (principal: VerifiedPrincipal) =>
     principal.authorizationRef.startsWith("platform-account:");
 
-/** Persistent platform identity only. These sessions never become business MCP credentials. */
+/** 平台账号会话与 MCP 业务凭据分离，Cookie 不充当 MCP Token。 */
 export class PlatformAccountService {
     revokeMcpBindings?: (client: PoolClient, userId: string) => Promise<void>;
     private dummyHash = "";
@@ -70,7 +69,7 @@ export class PlatformAccountService {
         readonly config: PlatformAccountsConfig,
     ) {}
 
-    /** 提供setup。 */
+    /** 建表、宿主账号类型迁移，并在空库时 bootstrap 首个 admin。 */
     async setup() {
         await this.pool
             .query(`CREATE SCHEMA IF NOT EXISTS assistant; CREATE TABLE IF NOT EXISTS assistant.platform_accounts (
@@ -130,7 +129,7 @@ export class PlatformAccountService {
             throw new ServiceError("FORBIDDEN", "请求来源不受信任。", 403);
     }
 
-    /** 提供会话令牌。 */
+    /** 从 Cookie 解析 assistant_platform_session（须唯一且为 64 位 hex）。 */
     private sessionToken(request: Request): string | undefined {
         const matches = (request.headers.get("cookie") ?? "")
             .split(";")
@@ -150,12 +149,12 @@ export class PlatformAccountService {
             .some((p) => p.trim().startsWith(cookieName + "="));
     }
 
-    /** 提供cookie。 */
+    /** Set-Cookie 头：/api/ 路径、HttpOnly、SameSite=Strict。 */
     cookie(token: string, clear = false) {
         return `${cookieName}=${token}; Path=/api/; HttpOnly; SameSite=Strict; Max-Age=${clear ? 0 : this.config.sessionHours * 3600}${this.config.localHttp ? "" : "; Secure"}`;
     }
 
-    /** 提供主体。 */
+    /** 将 DB 用户行映射为 VerifiedPrincipal（authorizationRef 含 session digest）。 */
     private principal(user: UserRow, sessionDigest: string): VerifiedPrincipal {
         return {
             id: user.id,
@@ -167,7 +166,7 @@ export class PlatformAccountService {
         };
     }
 
-    /** 提供authenticate。 */
+    /** 校验平台 session Cookie 并返回当前登录主体。 */
     async authenticate(request: Request): Promise<VerifiedPrincipal> {
         this.assertOrigin(request, !["GET", "HEAD", "OPTIONS"].includes(request.method));
         const token = this.sessionToken(request);
@@ -182,7 +181,7 @@ export class PlatformAccountService {
         return this.principal(user, hash);
     }
 
-    /** 提供哈希。 */
+    /** 限制并发 bcrypt 操作，防止登录风暴占满 CPU。 */
     private async hash<T>(operation: () => Promise<T>): Promise<T> {
         if (this.hashing >= 4)
             throw new ServiceError("RATE_LIMITED", "登录请求较多，请稍后重试。", 429);
@@ -194,7 +193,7 @@ export class PlatformAccountService {
         }
     }
 
-    /** 提供throttle。 */
+    /** 按 key 递增登录/改密尝试计数，超限则 RATE_LIMITED。 */
     private async throttle(key: string, limit: number, seconds = 900) {
         await this.pool.query(
             "DELETE FROM assistant.platform_login_attempts WHERE expires_at<=NOW()",
@@ -208,7 +207,7 @@ export class PlatformAccountService {
             throw new ServiceError("RATE_LIMITED", "登录尝试过多，请稍后重试。", 429);
     }
 
-    /** 提供login。 */
+    /** 用户名密码登录，签发新 session 并返回 Set-Cookie 值。 */
     async login(raw: unknown, request: Request): Promise<string> {
         this.assertOrigin(request, true);
         const parsed = z
@@ -277,7 +276,7 @@ export class PlatformAccountService {
         return this.cookie(token);
     }
 
-    /** 提供logout。 */
+    /** 删除 session digest 并清除 Cookie。 */
     async logout(request: Request) {
         this.assertOrigin(request, true);
         const token = this.sessionToken(request);
@@ -295,7 +294,7 @@ export class PlatformAccountService {
             throw new ServiceError("FORBIDDEN", "需要平台账号管理员权限。", 403);
     }
 
-    /** 提供账号Type。 */
+    /** 当前主体是 local 还是 host 直连账号。 */
     async accountType(principal: VerifiedPrincipal): Promise<"local" | "host"> {
         const result = await this.pool.query<{ account_type: "local" | "host" }>(
             "SELECT account_type FROM assistant.platform_accounts WHERE id=$1 AND NOT disabled",
@@ -431,7 +430,7 @@ export class PlatformAccountService {
         }
     }
 
-    /** 提供change密码。 */
+    /** 已登录用户修改密码：验证旧密码、撤销 MCP 绑定与会话。 */
     async changePassword(raw: unknown, principal: VerifiedPrincipal) {
         const input = z
             .object({ currentPassword: z.string().min(1).max(128), password: passwordSchema })
@@ -481,12 +480,12 @@ export class PlatformAccountService {
     }
 }
 
-/** Explicit credentials win; an invalid platform cookie never falls back to a business account. */
+/** 平台 Cookie 优先于 legacy embed 身份；无效 Cookie 不回退为业务账号。 */
 export function withPlatformAccounts(
     legacy: EmbedIdentityProvider,
     accounts: PlatformAccountService,
 ): EmbedIdentityProvider {
-    /** 提供business身份。 */
+    /** 宿主/embed 路径：走 legacy IdP，并剥离 platform:* 管理 scope。 */
     const businessIdentity = async (authorization: string | null, request?: Request) => {
         const principal = await legacy.authenticate(authorization, request);
         // Business roles do not grant deployment administration in account mode.

@@ -1,4 +1,4 @@
-/** dynamicMCP运行时模块，负责 src/composition 下的实现。 */
+/** 按 registry revision 懒连接各 HTTP MCP Server，失败隔离且支持按主体分片。 */
 
 import { parseMcpSkillApprovals } from "@assistant/mcp-client-runtime";
 import { createHash } from "node:crypto";
@@ -15,7 +15,7 @@ type Connector = (
     hooks: Hooks,
 ) => Promise<ConfiguredMcpRuntime>;
 
-/** 计算摘要：当前状态。 */
+/** 对配置或主体键做稳定 SHA-256 摘要，用于 runtime revision 与分片键。 */
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 interface Entry {
     serverId: string;
@@ -27,7 +27,7 @@ interface Entry {
     pending?: Promise<void>;
 }
 
-/** No network I/O during construction. Each configured server is an independent failure boundary. */
+/** 构造阶段不做网络 I/O；每个 server 独立重连与失败边界。 */
 export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     readonly #principals = new Map<string, DynamicMcpRuntime>();
     readonly #entries = new Map<string, Entry>();
@@ -98,7 +98,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         );
     }
 
-    /** 提供retire。 */
+    /** 异步 close 旧 MCP runtime，失败忽略以免阻塞 sync。 */
     private retire(runtime: ConfiguredMcpRuntime | undefined) {
         if (!runtime) return;
         const closing = Promise.resolve()
@@ -108,7 +108,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         void closing.then(() => this.#retiring.delete(closing));
     }
 
-    /** 提供sync。 */
+    /** 加载 registry 并比对 revision；配置变更时退役全部 entry 并重置连接状态。 */
     private sync(): Config | undefined {
         if (this.#closed) throw new Error("MCP runtime is closed.");
         let config: Config | undefined;
@@ -145,12 +145,12 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         return config;
     }
 
-    /** 提供工具。 */
+    /** 当前已连接 server 暴露的全部 LangChain MCP tools。 */
     get tools() {
         return [...this.#entries.values()].flatMap((entry) => entry.runtime?.tools ?? []);
     }
 
-    /** 提供服务端Statuses。 */
+    /** 各 server 连接状态摘要，供 Shell/MCP 管理 UI 展示。 */
     get serverStatuses(): ConfiguredMcpRuntime["serverStatuses"] {
         try {
             this.sync();
@@ -168,7 +168,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         }));
     }
 
-    /** 提供工具Statuses。 */
+    /** 各 server 已批准 Tool 的 schema/risk 元数据列表。 */
     get toolStatuses(): ConfiguredMcpRuntime["toolStatuses"] {
         try {
             this.sync();
@@ -178,7 +178,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         return [...this.#entries.values()].flatMap((entry) => entry.runtime?.toolStatuses ?? []);
     }
 
-    /** 提供快照。 */
+    /** 按 serverIds 懒连接并返回 tools 与 revision；principal 存在时分片到子 runtime。 */
     async snapshot(
         serverIds?: readonly string[],
         principal?: VerifiedPrincipal,

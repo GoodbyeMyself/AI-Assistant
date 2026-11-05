@@ -1,4 +1,4 @@
-/** Token 用量统计；本文件实现 usage-service.ts。 */
+/** Token 用量统计。 */
 
 import { z } from "zod";
 import type { VerifiedPrincipal } from "@assistant/context";
@@ -36,12 +36,12 @@ export class UsageService {
         return this.repository.initialize();
     }
 
-    /** 提供collector。 */
+    /** 创建绑定 Run/模型的 LangChain 用量回调。 */
     collector(binding: UsageBinding, budget?: UsageBudgetGuard): UsageCollector {
         return new UsageCollector(this.repository, binding, budget);
     }
 
-    /** 提供report。 */
+    /** 校验查询参数、授权范围并返回含零填充 trend 的报表。 */
     async report(
         input: TokenUsageQuery | Record<string, unknown>,
         principal: VerifiedPrincipal,

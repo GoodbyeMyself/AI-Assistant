@@ -1,4 +1,4 @@
-/** 运行时bootstrap模块，负责 src/composition 下的实现。 */
+/** 创建 Deep Agents 平台 Runtime（模型、Tool、Checkpointer 与 Policy 注入）。 */
 
 import {
     createAgentRuntime,

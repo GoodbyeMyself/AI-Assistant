@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 trace-summary.ts。 */
+/** 会话运行、历史恢复与持久化。 */
 
 import { protectSensitiveOutput, type RunTraceSummary } from "@assistant/contracts";
 import type { RunRecord, SessionRecord } from "../persistence/store.js";

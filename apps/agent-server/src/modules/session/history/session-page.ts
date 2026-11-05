@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 session-page.ts。 */
+/** 会话运行、历史恢复与持久化。 */
 
 import { sessionPageQuerySchema, type SessionPageOptions } from "@assistant/contracts";
 import { z } from "zod";
@@ -29,7 +29,7 @@ export function readSessionPage(options: SessionPageOptions) {
     }
 }
 
-/** 提供会话分页。 */
+/** 将查询行切片为分页 DTO（含 nextCursor）。 */
 export function sessionPage(
     rows: readonly { record: SessionRecord; cursorTime: string }[],
     limit: number,

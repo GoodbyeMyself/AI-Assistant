@@ -1,4 +1,4 @@
-/** MCPbootstrap模块，负责 src/composition 下的实现。 */
+/** 从环境变量引导 stdio/静态 MCP Server 与 Tool 批准清单。 */
 
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
 import { collectMcpToolForm } from "../modules/mcp/tool-form.js";
@@ -53,7 +53,7 @@ interface ConnectedMcpServer {
     close(): Promise<void>;
 }
 
-/** 提供可选Env。 */
+/** 读取 trim 后的可选环境变量。 */
 function optionalEnv(environment: NodeJS.ProcessEnv, name: string): string | undefined {
     const value = environment[name]?.trim();
     return value === undefined || value.length === 0 ? undefined : value;

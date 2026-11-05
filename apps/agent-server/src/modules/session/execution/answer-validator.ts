@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 answer-validator.ts。 */
+/** 服务端可验证的答案发布门禁：长度、工具标记剥离、Evidence 引用与部分结果披露。 */
 
 import type { AgentRuntimePolicy } from "@assistant/agent-runtime";
 
@@ -57,8 +57,7 @@ function stripToolMarkup(text: string): string {
 }
 
 /**
- * Validates only server-verifiable answer properties. It deliberately does not
- * ask another model to decide whether its own prose is authorized or factual.
+ * 仅校验服务端可证明的属性，不另调模型评判正文是否“属实”或“有权说明”。
  */
 export function validateAnswer(
     input: AnswerValidationInput,
@@ -68,6 +67,7 @@ export function validateAnswer(
     const draft = input.text.trim();
     if (draft.length > policy.maxAnswerCharacters)
         throw new AnswerValidationError("ANSWER_TOO_LARGE");
+
     const text = stripToolMarkup(draft);
     if (text.length === 0) throw new AnswerValidationError("ANSWER_EMPTY");
 
@@ -79,6 +79,7 @@ export function validateAnswer(
         (marker: string, referenceId: string) => (evidenceRefs.includes(referenceId) ? marker : ""),
     );
     if (citedText.trim().length === 0) throw new AnswerValidationError("ANSWER_EMPTY");
+
     try {
         for (const referenceId of evidenceRefs) validateEvidenceRef(referenceId);
     } catch {

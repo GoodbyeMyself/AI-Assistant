@@ -1,4 +1,4 @@
-/** 平台身份与账号认证；本文件实现 identity.ts。 */
+/** 平台身份与账号认证。 */
 
 import type { VerifiedPrincipal } from "@assistant/context";
 import { ServiceError } from "../../shared/errors.js";
@@ -13,14 +13,14 @@ export interface EmbedIdentityProvider extends IdentityProvider {
 
 /** Missing identity configuration always denies access; there are no built-in users. */
 export class UnauthenticatedIdentityProvider implements EmbedIdentityProvider {
-    /** 提供authenticate。 */
+    /** 未配置身份时一律拒绝，无内置用户。 */
     authenticate(): Promise<VerifiedPrincipal> {
         return Promise.reject(
             new ServiceError("UNAUTHENTICATED", "Identity provider is not configured.", 401),
         );
     }
 
-    /** 提供issueTemporaryCredential。 */
+    /** 未配置业务身份时不签发临时凭证。 */
     issueTemporaryCredential(): string {
         throw new ServiceError("FORBIDDEN", "Business identity is not configured.", 403);
     }

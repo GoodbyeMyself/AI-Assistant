@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 store.ts。 */
+/** 进程内 AgentStore，用于无 PostgreSQL 的本地/测试；SSE 通过 listener 推送。 */
 
 import type { Evidence } from "@assistant/evidence";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
@@ -77,6 +77,7 @@ export interface MessageRecord {
     readonly resumedFromRunId?: string;
 }
 
+/** 内存 Map 实现的 AgentStore，语义对齐 PostgresAgentStore。 */
 export class InMemoryAgentStore {
     readonly #sessions = new Map<string, SessionRecord>();
     readonly #runs = new Map<string, RunRecord>();
@@ -178,7 +179,7 @@ export class InMemoryAgentStore {
         return value;
     }
 
-    /** 提供patch会话。 */
+    /** 更新标题/归档/模型；有 active Run 或 pending interrupt 时禁止换模型。 */
     patchSession(
         id: string,
         principal: VerifiedPrincipal,
@@ -200,7 +201,7 @@ export class InMemoryAgentStore {
         return structuredClone(session);
     }
 
-    /** 判断是否包含Unfinished模型Runs。 */
+    /** 该 model id 是否仍有 queued/running Run 或 pending interrupt。 */
     hasUnfinishedModelRuns(modelId: string): boolean {
         return [...this.#runs.values()].some(
             (run) =>
@@ -510,7 +511,7 @@ export class InMemoryAgentStore {
         };
     }
 
-    /** 提供add消息。 */
+    /** 追加助手/用户消息到内存列表。 */
     addMessage(record: Omit<MessageRecord, "id" | "createdAt">): MessageRecord {
         const message = { ...record, id: randomUUID(), createdAt: new Date().toISOString() };
         this.#messages.push(message);
@@ -581,7 +582,7 @@ export class InMemoryAgentStore {
         return structuredClone(events.slice(index + 1));
     }
 
-    /** 提供流事件。 */
+    /** 先回放已有 events，再通过 listener 等待 appendEvent 直至 Run 终态。 */
     async *streamEvents(
         runId: string,
         principal: VerifiedPrincipal,
@@ -591,7 +592,7 @@ export class InMemoryAgentStore {
         const queue: AssistantEvent[] = [];
         let wake: (() => void) | undefined;
 
-        /** 提供listener。 */
+        /** appendEvent 时唤醒 streamEvents 等待循环。 */
         const listener = (event: AssistantEvent) => {
             queue.push(event);
             wake?.();
@@ -631,7 +632,7 @@ export class InMemoryAgentStore {
         }
     }
 
-    /** 提供add证据。 */
+    /** 按 referenceId 写入 Evidence Map（内存无 ON CONFLICT，单进程假设）。 */
     addEvidence(run: RunRecord, evidence: Evidence): void {
         this.#evidence.set(evidence.referenceId, {
             referenceId: evidence.referenceId,

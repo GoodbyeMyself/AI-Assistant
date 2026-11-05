@@ -1,4 +1,4 @@
-/** 嵌入票据模块，负责 modules/embed 下的实现。 */
+/** iframe/embed 一次性 ticket 签发与换票。 */
 
 import type { VerifiedPrincipal } from "@assistant/context";
 import { randomBytes } from "node:crypto";
@@ -44,7 +44,7 @@ export class EmbedTicketService {
         return { ticket, expiresAt: new Date(expiresAt).toISOString() };
     }
 
-    /** 提供exchange。 */
+    /** 单次 ticket 换短期 Bearer（校验 Origin 后销毁 ticket）。 */
     exchange(
         ticket: string,
         requestOrigin: string | null,

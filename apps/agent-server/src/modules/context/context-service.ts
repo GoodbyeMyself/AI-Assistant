@@ -1,4 +1,4 @@
-/** 上下文服务模块，负责 modules/context 下的实现。 */
+/** 宿主页面 Context 校验与 Run 快照创建。 */
 
 import {
     rawHostContextSchema,
@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import { forbidden, ServiceError } from "../../shared/errors.js";
 
 export class MockContextAuthorizer implements ContextAuthorizer {
-    /** 规范化当前状态。 */
+    /** 开发/测试：objectId 必须在 principal 授权列表内。 */
     normalize(raw: RawHostContext, principal: VerifiedPrincipal): Promise<NormalizedContext> {
         const objectId = raw.object?.rawId;
         if (objectId !== undefined && !principal.authorizedObjectIds.includes(objectId)) {
@@ -58,10 +58,10 @@ export class MockContextAuthorizer implements ContextAuthorizer {
 }
 
 export class ContextService {
-    /** 初始化实例依赖与状态。 */
+    /** 注入平台 Context 授权器（生产为真实业务校验实现）。 */
     constructor(private readonly authorizer: ContextAuthorizer) {}
 
-    /** 创建当前状态。 */
+    /** 校验宿主上报并生成带 owner/tenant 的 Context 快照。 */
     async create(
         body: unknown,
         mode: "assistant" | "standalone",

@@ -1,4 +1,4 @@
-/** PostgreSQL存储模块，负责 src/composition 下的实现。 */
+/** PostgreSQL 连接池与 AgentStore/Repository 共享存储入口。 */
 
 import pg from "pg";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";

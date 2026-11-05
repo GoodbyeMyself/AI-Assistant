@@ -1,4 +1,4 @@
-/** Token 用量统计；本文件实现 usage-repository.ts。 */
+/** 按租户/用户/模型等维度聚合 Token 调用记录并分页查询。 */
 
 import type { Pool } from "pg";
 import type {
@@ -31,11 +31,9 @@ export interface UsageRepository {
     query(filter: UsageFilter): Promise<TokenUsageReport>;
 }
 
-/** 提供用户键。 */
 const userKey = (r: TokenUsageCall) =>
     `[${JSON.stringify(r.tenantId)}, ${JSON.stringify(r.userId)}]`;
 
-/** 提供zero。 */
 const zero = (): TokenUsageTotals => ({
     calls: 0,
     knownCalls: 0,
@@ -49,7 +47,7 @@ const zero = (): TokenUsageTotals => ({
     reasoningTokens: 0,
 });
 
-/** 提供sum。 */
+/** 将多条 TokenUsageCall 累加为 TokenUsageTotals。 */
 function sum(rows: TokenUsageCall[]): TokenUsageTotals {
     const result = zero();
     for (const row of rows) {
@@ -67,7 +65,7 @@ function sum(rows: TokenUsageCall[]): TokenUsageTotals {
     return result;
 }
 
-/** 提供bucket。 */
+/** 按 interval 将 UTC+8 日历对齐到 day/week/month 桶键。 */
 function bucket(iso: string, interval: UsageFilter["interval"]): string {
     const d = new Date(Date.parse(iso) + 8 * 3600000);
     if (interval === "week") d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
@@ -75,7 +73,7 @@ function bucket(iso: string, interval: UsageFilter["interval"]): string {
     return d.toISOString().slice(0, 10);
 }
 
-/** 提供aggregate用量。 */
+/** 内存中过滤、分组并分页，生成 TokenUsageReport（Postgres 与 Memory 共用）。 */
 export function aggregateUsage(all: TokenUsageCall[], f: UsageFilter): TokenUsageReport {
     const base = all.filter(
         (r) =>
@@ -89,7 +87,7 @@ export function aggregateUsage(all: TokenUsageCall[], f: UsageFilter): TokenUsag
         (r) => (!f.userId || r.userId === f.userId) && (!f.modelId || r.modelId === f.modelId),
     );
 
-    /** 分组当前状态。 */
+    /** 按 key 函数分组 rows 并计算每组 sum。 */
     const group = (
         key: (r: TokenUsageCall) => string,
         label: (r: TokenUsageCall) => string,
@@ -170,7 +168,7 @@ export class MemoryUsageRepository implements UsageRepository {
         return Promise.resolve();
     }
 
-    /** 提供查询。 */
+    /** 在内存 records 上执行 aggregateUsage。 */
     query(filter: UsageFilter): Promise<TokenUsageReport> {
         return Promise.resolve(
             aggregateUsage(
@@ -251,7 +249,7 @@ export class PostgresUsageRepository implements UsageRepository {
         }
     }
 
-    /** 提供查询。 */
+    /** PostgreSQL CTE 聚合 trend/models/users 与分页明细。 */
     async query(f: UsageFilter): Promise<TokenUsageReport> {
         const sql = `WITH base AS MATERIALIZED (
       SELECT * FROM assistant.token_usage WHERE ($11::boolean OR tenant_id=$1) AND ($2::text IS NULL OR owner_id=$2)

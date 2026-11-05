@@ -1,4 +1,4 @@
-/** 安全策略、额度预留与运行准入；本文件实现 service.ts。 */
+/** 安全策略、额度预留与运行准入。 */
 
 import type { VerifiedPrincipal } from "@assistant/context";
 import {
@@ -53,7 +53,7 @@ export class SecurityService {
         this.currentPolicy = await this.policy();
     }
 
-    /** 提供配置。 */
+    /** 管理员读取安全配置；userOverrides 仅返回当前租户项。 */
     async configuration(principal: VerifiedPrincipal): Promise<SecurityConfiguration> {
         admin(principal);
         return this.repository.read((s) => ({
@@ -67,7 +67,7 @@ export class SecurityService {
         }));
     }
 
-    /** 提供策略。 */
+    /** 读取持久化中的当前 SecurityPolicy（含并发与 Token 预算）。 */
     policy(): Promise<SecurityPolicy> {
         return this.repository.read((s) => structuredClone(s.configuration.policy));
     }
@@ -124,14 +124,14 @@ export class SecurityService {
         };
     }
 
-    /** 提供日期。 */
+    /** 按 policy.timezone 计算 UTC 日历日，用于日预算 counter 键。 */
     private day(policy: SecurityPolicy) {
         return new Date(this.now() + (policy.timezone === "Asia/Shanghai" ? 8 * 3600000 : 0))
             .toISOString()
             .slice(0, 10);
     }
 
-    /** 提供用户上限。 */
+    /** 用户级 dailyTokens：优先 tenant+user override，否则租户默认。 */
     private userLimit(policy: SecurityPolicy, principal: VerifiedPrincipal) {
         return (
             policy.userOverrides.find(
@@ -140,7 +140,7 @@ export class SecurityService {
         );
     }
 
-    /** 提供sum。 */
+    /** 汇总指定日/租户/用户的 BudgetCounter 字段。 */
     private sum(
         state: SecurityState,
         day: string,
@@ -173,7 +173,7 @@ export class SecurityService {
         throw new ServiceError(code, message, status);
     }
 
-    /** 提供acquire。 */
+    /** Run 启动前获取并发 lease 与 policy；release 在 Run 结束或创建失败时调用。 */
     async acquire(
         principal: VerifiedPrincipal,
     ): Promise<{ policy: SecurityPolicy; release: () => void }> {
@@ -306,13 +306,13 @@ export class SecurityService {
         });
     }
 
-    /** 提供状态。 */
+    /** 返回当前用户（及管理员可见的平台/租户）Token 预算与告警文案。 */
     async status(principal: VerifiedPrincipal): Promise<SecurityStatus> {
         return this.repository.read((s) => {
             const p = s.configuration.policy,
                 day = this.day(p);
 
-            /** 提供范围。 */
+            /** 在 counter 汇总上附加 limit 与 remaining 字段。 */
             const scope = (t: SecurityBudgetTotals, limit: number) => ({
                 ...t,
                 limit,

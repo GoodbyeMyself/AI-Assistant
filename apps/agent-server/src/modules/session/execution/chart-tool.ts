@@ -1,4 +1,4 @@
-/** 会话运行、历史恢复与持久化；本文件实现 chart-tool.ts。 */
+/** 平台 chart 工具：仅基于本轮 Run 内已验签的 MCP 查询 Evidence 生成 ECharts 视图 artifact。 */
 
 import {
     assistantViewSchema,
@@ -14,7 +14,7 @@ import { ToolMessage } from "@langchain/core/messages";
 import { tool, type ToolRuntime } from "@langchain/core/tools";
 import { randomUUID } from "node:crypto";
 
-/** Uses official injected ToolRuntime state/context; there is no shared result cache. */
+/** 依赖 LangChain 注入的 ToolRuntime；不共享跨 Run 的结果缓存。 */
 export function createChartTool() {
     return tool(
         (input, runtime: ToolRuntime) => {
@@ -25,6 +25,8 @@ export function createChartTool() {
             try {
                 const request = chartRequestSchema.parse(input);
                 assertSensitiveInputSafe(request);
+
+                // 在当前 Run 的消息历史中定位与 sourceReferenceId 匹配的 MCP 查询回执。
                 for (const message of state.messages) {
                     if (!ToolMessage.isInstance(message) || message.status === "error") continue;
                     const artifact = message.artifact as Record<string, unknown> | undefined;

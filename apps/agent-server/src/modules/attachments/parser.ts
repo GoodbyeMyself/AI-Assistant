@@ -1,4 +1,4 @@
-/** 附件上传、解析与私有存储；本文件实现 parser.ts。 */
+/** 附件上传、解析与私有存储。 */
 
 import { readFile } from "node:fs/promises";
 import { Unzip, UnzipInflate } from "fflate";

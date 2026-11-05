@@ -1,4 +1,4 @@
-/** MCP 连接、账号绑定与调用交互；本文件实现 connection-service.ts。 */
+/** MCP 连接注册表：管理员 CRUD、发现/批准 Tool 与 Skill、运行时快照与脱敏审计代理。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -55,7 +55,6 @@ const profileSchema = z
     })
     .strict();
 
-/** 提供哈希。 */
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 /** 认证绑定与维护迁移共用地址指纹，避免加密票证脱离原目标。 */
@@ -74,7 +73,6 @@ export function mcpTargetFingerprint(
     });
 }
 
-/** 提供无效。 */
 const invalid = (message: string) => new ServiceError("MCP_CONFIGURATION_INVALID", message, 400);
 const auditQuerySchema = z
     .object({
@@ -130,7 +128,7 @@ const auditResponseSchema = z
     })
     .strict();
 
-/** Administrator control plane. Configuration is persisted before publishing a new runtime snapshot. */
+/** 管理员控制面：变更先持久化再发布 runtime 快照，避免运行中读到半套配置。 */
 export class McpConnectionService {
     private state!: McpRegistryState;
     private readonly discoveries = new Map<
@@ -262,7 +260,7 @@ export class McpConnectionService {
         this.runtimeConfiguration();
     }
 
-    /** 提供profiles。 */
+    /** 合并持久化 profile 与部署 MCP_AUTH_PROFILES，供 effective 校验 Origin。 */
     private profiles() {
         const profiles = new Map(this.state.profiles.map((p) => [p.id, p]));
         for (const profile of this.deploymentProfiles) profiles.set(profile.id, profile);
@@ -281,7 +279,7 @@ export class McpConnectionService {
     }
     auditCredentialFor?: (principal: VerifiedPrincipal, serverId: string) => Promise<string>;
 
-    /** 提供防护审计。 */
+    /** 代理查询 MCP Server 侧 data_protection 审计（需管理员与有效 Bearer）。 */
     async protectionAudit(input: Record<string, unknown>, principal: VerifiedPrincipal) {
         this.admin(principal);
         const parsed = auditQuerySchema.safeParse(input);
@@ -352,26 +350,26 @@ export class McpConnectionService {
         }
     }
 
-    /** 解析当前状态。 */
+    /** Zod 解析管理 API 入参，失败统一为 MCP_CONFIGURATION_INVALID。 */
     private parse<T>(schema: z.ZodType<T>, input: unknown): T {
         const parsed = schema.safeParse(input);
         if (!parsed.success) throw invalid("配置参数不合法，请检查输入。");
         return parsed.data;
     }
 
-    /** 提供version。 */
+    /** 乐观锁：请求 revision 须与 registry 当前 revision 一致。 */
     private version(revision: number) {
         if (revision !== this.state.revision) throw connectionConflict();
     }
 
-    /** 提供条目。 */
+    /** 按 serverId 查找连接条目，不存在则 404。 */
     private entry(id: string) {
         const entry = this.state.connections.find((c) => c.config.serverId === id);
         if (!entry) throw new ServiceError("NOT_FOUND", "MCP 连接不存在。", 404);
         return entry;
     }
 
-    /** 提供effective。 */
+    /** 将存储的连接与 authProfile 合并为 HttpMcpServer（含 allowedHosts 与认证模式）。 */
     private effective(config: HttpMcpServer, profileId: string): HttpMcpServer {
         const url = new URL(config.endpoint);
         if (this.owner && !["public", "personal-token"].includes(profileId))
@@ -445,7 +443,7 @@ export class McpConnectionService {
         return authenticated;
     }
 
-    /** 提供账号Targets。 */
+    /** 列出各连接的运行时 server 配置及目标指纹，供账号绑定迁移比对。 */
     accountTargets() {
         return this.state.connections.map((entry) => {
             const server = this.runtimeServer(entry.config, entry.authProfileId);
@@ -456,7 +454,7 @@ export class McpConnectionService {
         });
     }
 
-    /** 提供配置。 */
+    /** 由 registry 连接列表构造 HttpMcpConfiguration，并注入 readCredential 等回调。 */
     private configuration(
         servers: HttpMcpServer[],
         state = this.state,
@@ -533,7 +531,7 @@ export class McpConnectionService {
         };
     }
 
-    /** 提供运行时配置。 */
+    /** 当前进程可见的 MCP 运行时配置（含个人连接 serverId 前缀）。 */
     runtimeConfiguration(): HttpMcpConfiguration {
         const servers = this.state.connections.map((c) =>
             this.runtimeServer(c.config, c.authProfileId),
@@ -553,7 +551,7 @@ export class McpConnectionService {
         this.admin(principal);
         const statuses = this.statusProvider(principal);
 
-        /** 提供observed状态。 */
+        /** 结合最近测试结果与 statusProvider 返回连接展示状态。 */
         const observedStatus = (id: string, enabled: boolean) => {
             if (!enabled) return "disabled";
             const tested = this.testStatuses.get(
@@ -627,7 +625,7 @@ export class McpConnectionService {
         };
     }
 
-    /** 提供commit。 */
+    /** 递增 revision 并持久化；提交前校验 LangChain Tool 名唯一与 HTTP 配置可解析。 */
     private async commit(
         next: McpRegistryState,
         principal: VerifiedPrincipal,
@@ -851,7 +849,7 @@ export class McpConnectionService {
         }
     }
 
-    /** 提供技能配置。 */
+    /** 构造单连接 Skill 发现用的 HttpMcpConfiguration。 */
     private skillConfiguration(id: string, principal: VerifiedPrincipal): HttpMcpConfiguration {
         const entry = this.entry(id);
         const config = this.runtimeServer({ ...entry.config, enabled: true }, entry.authProfileId);
@@ -860,7 +858,7 @@ export class McpConnectionService {
         return this.configuration([config], this.state, principal);
     }
 
-    /** 提供blocked技能。 */
+    /** Skill 依赖的 Tool 须已全部以 read 风险级别批准，否则列入 blockedNames。 */
     private blockedSkills(review: McpSkillReview, config: HttpMcpServer) {
         return review.skills
             .filter((skill) =>
@@ -1001,7 +999,7 @@ export class McpConnectionService {
         return this.commit(next, principal, "mcp.skills.approved", id);
     }
 
-    /** 提供revoke技能。 */
+    /** 撤销已批准的 Skill 目录绑定（显式 null，不回退环境变量）。 */
     async revokeSkills(id: string, input: unknown, principal: VerifiedPrincipal) {
         this.admin(principal);
         const value = this.parse(z.object({ revision: revisionSchema }).strict(), input);
