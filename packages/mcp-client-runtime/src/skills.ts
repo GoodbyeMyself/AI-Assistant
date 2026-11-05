@@ -1,4 +1,7 @@
-/** 技能模块，负责 mcp-client-runtime/src 下的实现。 */
+/**
+ * MCP Skill 目录：解析平台批准绑定、只读固定 catalog URI 与声明内文件，
+ * 校验 digest/依赖 Tool/ frontmatter，禁止任意 Resource 浏览。
+ */
 
 import { createHash } from "node:crypto";
 import type { Client } from "@modelcontextprotocol/client";
@@ -18,30 +21,30 @@ export interface VerifiedMcpSkill {
     files: readonly { path: string; text: string }[];
 }
 
-/** 提供哈希。 */
+/** SHA-256 十六进制摘要，用于 catalog 与单文件内容绑定校验。 */
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** 提供对象。 */
+/** 要求值为非数组对象，否则 Skill JSON 结构不可信。 */
 const object = (value: unknown): Record<string, unknown> => {
     if (!value || typeof value !== "object" || Array.isArray(value))
         throw new Error("Invalid MCP Skill metadata.");
     return value as Record<string, unknown>;
 };
 
-/** 提供keys。 */
+/** 拒绝未知顶层键，缩小 Skill metadata 注入面。 */
 const keys = (value: Record<string, unknown>, expected: string[]) => {
     if (Object.keys(value).some((key) => !expected.includes(key)))
         throw new Error("Unknown MCP Skill metadata.");
 };
 
-/** 提供标识。 */
+/** Skill 名称须为 kebab-case 小写段，长度受限。 */
 const id = (value: unknown): string => {
     if (typeof value !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) || value.length > 64)
         throw new Error("Invalid MCP Skill name.");
     return value;
 };
 
-/** 解析MCP技能Approvals。 */
+/** 从环境变量或配置 JSON 解析 Skill 批准列表，含体积与条目上限。 */
 export function parseMcpSkillApprovals(raw: string | undefined): readonly McpSkillApproval[] {
     if (!raw) return [];
     if (Buffer.byteLength(raw) > 65536) throw new Error("MCP Skill approvals exceed budget.");
@@ -82,7 +85,10 @@ export function parseMcpSkillApprovals(raw: string | undefined): readonly McpSki
     });
 }
 
-/** No arbitrary resource browser: only a pinned catalog and its exact text files are read. */
+/**
+ * 按批准绑定读取并校验 Skill 文档；仅 catalog 与 catalog 声明的路径可读，
+ * 依赖 Tool 须为同 server 已批准 read Tool。
+ */
 export async function readApprovedMcpSkills(options: {
     client: Pick<Client, "readResource">;
     approval: McpSkillApproval;
@@ -94,7 +100,7 @@ export async function readApprovedMcpSkills(options: {
     let totalBytes = 0;
     let totalFiles = 0;
 
-    /** 读取当前状态。 */
+    /** 单次 readResource：校验 URI 一致、纯文本、无 NUL，并累计全局读预算。 */
     const read = async (uri: string, maxBytes: number): Promise<string> => {
         options.assertCurrent?.();
         const result = await client.readResource({ uri }, { timeout: 5000, signal });
@@ -114,8 +120,10 @@ export async function readApprovedMcpSkills(options: {
         if (totalBytes > 655360) throw new Error("MCP Skill read budget exceeded.");
         return content.text;
     };
+
     const text = await read(MCP_SKILL_CATALOG_URI, 131072);
     if (hash(text) !== approval.catalogDigest) throw new Error("MCP Skill catalog approval drift.");
+
     const catalog = object(JSON.parse(text));
     keys(catalog, ["protocol", "skills"]);
     if (
@@ -124,9 +132,11 @@ export async function readApprovedMcpSkills(options: {
         catalog["skills"].length > 32
     )
         throw new Error("Unsupported MCP Skill profile.");
+
     const names = new Set<string>();
     const selected = options.approval.skillNames ? new Set(options.approval.skillNames) : undefined;
     const skills: VerifiedMcpSkill[] = [];
+
     for (const raw of catalog["skills"]) {
         const entry = object(raw);
         keys(entry, ["name", "description", "tools", "files"]);
@@ -134,6 +144,7 @@ export async function readApprovedMcpSkills(options: {
         if (names.has(name)) throw new Error("Duplicate MCP Skill name.");
         names.add(name);
         if (selected && !selected.has(name)) continue;
+
         if (
             typeof entry["description"] !== "string" ||
             /[\r\n]/.test(entry["description"]) ||
@@ -145,6 +156,8 @@ export async function readApprovedMcpSkills(options: {
             !entry["files"].length
         )
             throw new Error("Invalid MCP Skill declaration.");
+
+        // 声明依赖的 MCP Tool 必须已批准且为 read，并映射为模型 Tool 名供文档占位符替换。
         const bindings = new Map<string, string>();
         for (const toolName of entry["tools"]) {
             const tool = approvedTools.find(
@@ -160,6 +173,7 @@ export async function readApprovedMcpSkills(options: {
                 `mcp_${approval.serverId}_${toolName}`.replaceAll(/[^a-zA-Z0-9_-]/g, "_"),
             );
         }
+
         const paths = new Set<string>();
         const files: { path: string; text: string }[] = [];
         for (const rawFile of entry["files"]) {
@@ -180,10 +194,12 @@ export async function readApprovedMcpSkills(options: {
             )
                 throw new Error("Invalid MCP Skill file path or digest.");
             paths.add(relative.toLowerCase());
+
             const content = await read(`assistant-skill://${name}/${relative}`, 32768);
             if (hash(content) !== file["digest"]) throw new Error("MCP Skill content drift.");
+
             if (relative === "SKILL.md") {
-                // This v1 profile deliberately restricts the frontmatter; extra fields cannot inject runtime tool grants.
+                // v1 刻意限制 frontmatter 字段，禁止通过额外字段注入运行时 Tool 授权。
                 const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
                 const documentName = frontmatter?.match(/^name: ([a-z0-9-]+)\r?$/m)?.[1];
                 const description = frontmatter?.match(/^description: (.+)\r?$/m)?.[1];
@@ -194,28 +210,34 @@ export async function readApprovedMcpSkills(options: {
                 )
                     throw new Error("MCP Skill frontmatter disagrees with catalog.");
             }
+
             let rendered = content.replace(/\{\{tool:([^}]+)\}\}/g, (_match, toolName: string) => {
                 const binding = bindings.get(toolName);
                 if (!binding) throw new Error("Unknown MCP Skill Tool reference.");
                 return binding;
             });
+
             if (relative === "SKILL.md") {
                 const body = rendered.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
                 rendered = `---\nname: ${name}\ndescription: ${JSON.stringify(entry["description"])}\n---\n${body}`;
             }
             files.push({ path: relative, text: rendered });
         }
+
         if (!files.some((file) => file.path === "SKILL.md"))
             throw new Error("MCP Skill entrypoint missing.");
         skills.push({ serverId: approval.serverId, name, files });
     }
+
     if (selected && skills.length !== selected.size)
         throw new Error("Approved MCP Skill is missing.");
     options.assertCurrent?.();
     return skills;
 }
 
-/** Read and validate all published documents for review, without granting runtime approval. */
+/**
+ * 管理/审查用：读取 catalog 并走与运行时相同的校验链，收集全文供 UI 展示，不授予运行时批准。
+ */
 export async function reviewMcpSkills(options: {
     client: Pick<Client, "readResource">;
     serverId: string;
@@ -238,6 +260,8 @@ export async function reviewMcpSkills(options: {
         throw new Error("Invalid MCP Skill catalog.");
     const catalogDigest = hash(first.text);
     const files = new Map<string, string>();
+
+    // 复用 readApprovedMcpSkills 校验逻辑；catalog 已读入则短路，其余 URI 走真实 read 并缓存文本。
     await readApprovedMcpSkills({
         approval: { serverId: options.serverId, endpoint: options.endpoint, catalogDigest },
         approvedTools: options.tools,
@@ -254,7 +278,7 @@ export async function reviewMcpSkills(options: {
             },
         },
     });
-    // The complete catalog and every document have passed the same runtime validator above.
+
     const catalog = JSON.parse(first.text) as {
         skills: {
             name: string;

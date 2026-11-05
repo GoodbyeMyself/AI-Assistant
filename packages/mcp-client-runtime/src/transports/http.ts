@@ -1,4 +1,7 @@
-/** HTTP模块，负责 src/transports 下的实现。 */
+/**
+ * 已批准 HTTP MCP 端点连接与受限 fetch：主机白名单、HTTPS 策略、
+ * DNS 解析 pinning、禁止重定向与 SSRF 目标扩张。
+ */
 
 import { lookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
@@ -15,7 +18,7 @@ export interface ApprovedHttpMcpEndpoint {
     readonly localDemoHttp?: boolean;
 }
 
-/** 提供本地Address。 */
+/** 判定解析地址是否属于私网/环回，用于 localDemoHttp 模式下的 DNS 约束。 */
 function localAddress(address: string): boolean {
     return (
         address === "::1" ||
@@ -27,7 +30,7 @@ function localAddress(address: string): boolean {
     );
 }
 
-/** 提供公开Address。 */
+/** 判定是否为可接受的公网单播地址，排除链路本地、CGNAT 与文档网段等。 */
 function publicAddress(address: string): boolean {
     if (isIP(address) === 6) return /^[23][0-9a-f]{0,3}:/i.test(address);
     const first = Number(address.split(".")[0]);
@@ -42,7 +45,7 @@ function publicAddress(address: string): boolean {
     );
 }
 
-/** 校验HTTPMCP端点。 */
+/** 校验 endpoint URL 与 allowedHosts、传输协议及 credential/query 禁令。 */
 export function validateHttpMcpEndpoint(config: ApprovedHttpMcpEndpoint): URL {
     const url = new URL(config.endpoint);
     if (
@@ -62,12 +65,17 @@ export function validateHttpMcpEndpoint(config: ApprovedHttpMcpEndpoint): URL {
     return url;
 }
 
-/** DNS-pinned, bounded HTTP fetch; never follows redirects, proxies, or OAuth-discovered URLs. */
+/**
+ * 返回绑定单一已批准 origin/path 的 fetch：DNS 解析后 pinning 首地址、
+ * 不跟随重定向、限制请求/响应体大小。
+ */
 export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeof fetch {
     const endpoint = validateHttpMcpEndpoint(config);
     return async (input, init) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
+
+        // 只允许与批准 endpoint 完全一致的 origin 与 pathname，禁止 query 换目标。
         if (
             url.origin !== endpoint.origin ||
             url.pathname !== endpoint.pathname ||
@@ -76,10 +84,13 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
         )
             throw new Error("MCP request target is outside its approved endpoint.");
         request.signal.throwIfAborted();
+
         const hostname = url.hostname.replace(/^\[|\]$/g, "");
         const addresses = isIP(hostname)
             ? [{ address: hostname, family: isIP(hostname) }]
             : await lookup(hostname, { all: true });
+
+        // localDemoHttp 仅允许解析到私网；否则要求公网且非特殊保留段，降低 SSRF 风险。
         if (
             addresses.length === 0 ||
             addresses.some(({ address }) =>
@@ -87,6 +98,7 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
             )
         )
             throw new Error("MCP DNS resolution is outside the approved network scope.");
+
         const address = addresses[0]!;
         const body =
             request.method === "GET" || request.method === "HEAD"
@@ -94,6 +106,7 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
                 : Buffer.from(await request.arrayBuffer());
         if (body !== undefined && body.length > 256 * 1024)
             throw new Error("MCP request is too large.");
+
         const headers = Object.fromEntries(request.headers.entries());
         return new Promise<Response>((resolve, reject) => {
             const send = url.protocol === "https:" ? httpsRequest : httpRequest;
@@ -105,6 +118,7 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
                     family: address.family,
                     signal: request.signal,
                     timeout: 30_000,
+                    // 强制使用 DNS 校验通过的首个地址，避免运行时二次解析指向内网。
                     lookup: (_host, _options, callback) =>
                         callback(null, address.address, address.family),
                 },
@@ -116,6 +130,7 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
                         reject(new Error("MCP redirects are forbidden."));
                         return;
                     }
+
                     const responseHeaders = new Headers();
                     for (const [key, value] of Object.entries(incoming.headers)) {
                         if (value !== undefined)
@@ -124,6 +139,7 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
                                 Array.isArray(value) ? value.join(", ") : value,
                             );
                     }
+
                     const chunks: Buffer[] = [];
                     let bytes = 0;
                     incoming.on("data", (chunk: Buffer) => {
@@ -159,7 +175,7 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
     };
 }
 
-/** 连接已批准HTTPMCP。 */
+/** 使用受限 fetch 建立 Streamable HTTP MCP 连接；失败时关闭 client 避免泄漏。 */
 export async function connectApprovedHttpMcp(
     config: ApprovedHttpMcpEndpoint,
     token?: () => Promise<string>,

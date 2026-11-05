@@ -1,4 +1,7 @@
-/** 集中导出当前模块的公共 API。 */
+/**
+ * MCP 客户端运行时公共入口：工具发现与批准、LangChain 工具封装、
+ * HTTP/stdio 传输连接、平台执行策略、查询 Evidence 与 Skill 目录。
+ */
 
 export {
     createApprovedMcpToolSnapshot,

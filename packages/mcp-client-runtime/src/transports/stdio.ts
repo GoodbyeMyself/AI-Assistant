@@ -1,4 +1,4 @@
-/** stdio模块，负责 src/transports 下的实现。 */
+/** 本地开发用 stdio MCP 连接：仅允许绝对路径子进程，不参与生产 HTTP 治理路径。 */
 
 import { isAbsolute } from "node:path";
 
@@ -14,6 +14,7 @@ export interface DevelopmentStdioMcpConfig {
     readonly connectTimeoutMs?: number;
 }
 
+/** 已建立连接的 MCP 客户端句柄，含协商后的协议代际供上层分支。 */
 export interface McpClientConnection {
     readonly client: Client;
     readonly serverId: string;
@@ -21,7 +22,9 @@ export interface McpClientConnection {
     close(): Promise<void>;
 }
 
-/** 连接DevelopmentStdioMCP。 */
+/**
+ * 启动子进程 stdio 传输并连接 MCP；命令与工作目录必须为绝对路径以防 PATH 劫持。
+ */
 export async function connectDevelopmentStdioMcp(
     config: DevelopmentStdioMcpConfig,
 ): Promise<McpClientConnection> {

@@ -1,16 +1,19 @@
-/** 查询证据模块，负责 mcp-client-runtime/src 下的实现。 */
+/** 只读 MCP 查询的 Evidence 记录与结果摘要，供引用追溯而非授权证明。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import type { ApprovedMcpTool } from "./tool-discovery.js";
 import { SENSITIVE_POLICY_VERSION } from "@assistant/contracts";
 
+/** LangChain Tool 返回 artifact 中挂载查询 Evidence 的键名。 */
 export const MCP_QUERY_EVIDENCE_ARTIFACT = "com.deep-agents.platform/query-evidence";
 
-/** 计算摘要：MCP结果。 */
+/** 对 MCP structured 结果做 SHA-256，写入 Evidence 供后续核对是否被篡改。 */
 export const digestMcpResult = (result: unknown): string =>
     createHash("sha256").update(JSON.stringify(result)).digest("hex");
 
-/** Generated from the authenticated tool return, never from model-written citations. */
+/**
+ * 基于已认证 Tool 返回构造查询 Evidence；引用 ID 由平台生成，不采纳模型自写 citation。
+ */
 export function createMcpQueryEvidence(
     tool: ApprovedMcpTool,
     input: Record<string, unknown>,
