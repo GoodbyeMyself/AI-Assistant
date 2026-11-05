@@ -1,4 +1,4 @@
-/** 模型分页模块，负责 pages/models 下的实现。 */
+/** 个人与平台模型配置的列表、编辑、连通性测试与默认模型设置。 */
 
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
@@ -27,13 +27,13 @@ import type { ModelConfigurationDto, ModelDto, ModelInput } from "@assistant/con
 
 import "./models.css";
 
-/** 提供错误消息。 */
+/** 将 AssistantApiError 转为页面可读文案，其余错误用通用提示。 */
 const errorMessage = (error: unknown) =>
     error instanceof AssistantApiError ? error.message : "操作失败，请刷新后重试。";
 const owners = new WeakMap<AssistantApiTransport, number>();
 let ownerId = 0;
 
-/** 渲染模型分页组件。 */
+/** 管理员只维护平台模型；普通用户在「我的模型」与「平台共享」两个 Tab 间切换。 */
 export function ModelsPage({
     transport,
     isAdmin,
@@ -77,7 +77,7 @@ export function ModelsPage({
     );
 }
 
-/** 渲染Shared模型组件。 */
+/** 只读展示 scope 非 personal 的平台共享模型，供普通用户聊天选用。 */
 function SharedModels({ transport }: { transport: AssistantApiTransport }) {
     const [items, setItems] = useState<ModelDto[]>([]);
     const [error, setError] = useState<string>();
@@ -113,7 +113,7 @@ function SharedModels({ transport }: { transport: AssistantApiTransport }) {
     );
 }
 
-/** 渲染模型Manager组件。 */
+/** 编辑指定 scope 的模型列表：拉配置、弹窗表单、保存 revision 与连通性测试。 */
 function ModelManager({
     transport,
     personal,
@@ -144,7 +144,7 @@ function ModelManager({
         };
     }, [transport, scope]);
 
-    /** 刷新当前状态。 */
+    /** 手动刷新配置 revision 与列表，保存/测试失败后可重试。 */
     const refresh = async () => {
         setBusy(true);
         setError(undefined);
@@ -157,7 +157,7 @@ function ModelManager({
         }
     };
 
-    /** 打开当前状态。 */
+    /** 打开编辑弹窗；新建时预填供应商默认值，并在尚无默认模型时勾选 isDefault。 */
     const open = (model: ModelDto | "new") => {
         setEditing(model);
         form.resetFields();
@@ -175,7 +175,7 @@ function ModelManager({
         );
     };
 
-    /** 保存当前状态。 */
+    /** 校验表单后带 revision 提交；空 apiKey 表示保留服务端已有密钥。 */
     const save = async () => {
         const values = await form.validateFields();
         if (!configuration) return;
@@ -200,7 +200,7 @@ function ModelManager({
         }
     };
 
-    /** 验证当前状态。 */
+    /** 用当前 configuration revision 向服务端探测模型与工具调用能力。 */
     const test = async (model: ModelDto) => {
         if (!configuration) return;
         setBusy(true);

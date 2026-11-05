@@ -1,11 +1,10 @@
-/** 安全AlertBanner模块，负责 pages/security 下的实现。 */
+/** 壳层顶栏：轮询额度/暂停状态，有告警时展示跳转入口。 */
 
 import { useEffect, useState } from "react";
 import { Alert, Button } from "antd";
 import { Link } from "react-router-dom";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 
-/** 渲染安全AlertBanner组件。 */
 export function SecurityAlertBanner({ transport }: { transport: AssistantApiTransport }) {
     const [platformAvailable, setPlatformAvailable] = useState(false);
     const [warning, setWarning] = useState<string>();
@@ -13,7 +12,7 @@ export function SecurityAlertBanner({ transport }: { transport: AssistantApiTran
         let disposed = false;
         let pending = false;
 
-        /** 检查当前状态。 */
+        /** 串行拉取状态，避免快速切换 transport 时并发写 state。 */
         const check = async () => {
             if (pending) return;
             pending = true;

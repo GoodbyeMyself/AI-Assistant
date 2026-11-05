@@ -1,4 +1,4 @@
-/** 平台扩展分页模块，负责 pages/platform-extensions 下的实现。 */
+/** 管理员查看当前部署已批准的平台扩展列表（只读）。 */
 
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
@@ -8,7 +8,6 @@ import { Tag } from "antd";
 
 import { ResourcePanel, resourceStatus, resourceValue } from "../runtime/ResourcePanel.js";
 
-/** 渲染平台扩展分页组件。 */
 export function PlatformExtensionsPage({
     transport,
     isAdmin,

@@ -1,4 +1,4 @@
-/** 额度Overview分页模块，负责 pages/security 下的实现。 */
+/** 管理员额度概览：平台/租户/用户预算卡片与近期用量趋势。 */
 
 import { TokenUsageStatistics } from "../token-usage/TokenUsagePage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
@@ -15,7 +15,7 @@ import "./quota-overview.css";
 const owners = new WeakMap<AssistantApiTransport, number>();
 let nextOwner = 0;
 
-/** 渲染额度Overview分页组件。 */
+/** 为 transport 分配稳定 key，避免 React 在父级重渲染时错误复用子树状态。 */
 export function QuotaOverviewPage(props: { transport: AssistantApiTransport; isAdmin: boolean }) {
     if (!owners.has(props.transport)) owners.set(props.transport, ++nextOwner);
     return (
@@ -23,7 +23,7 @@ export function QuotaOverviewPage(props: { transport: AssistantApiTransport; isA
     );
 }
 
-/** 渲染额度OverviewManager组件。 */
+/** 拉取 SecurityStatus、展示 BudgetCard，并嵌入 Token 用量统计区块。 */
 function QuotaOverviewManager({
     transport,
     isAdmin,
@@ -51,7 +51,7 @@ function QuotaOverviewManager({
         };
     }, [transport, isAdmin]);
 
-    /** 刷新当前状态。 */
+    /** 用户点击刷新时重新拉取额度快照，覆盖轮询/初次加载失败。 */
     const refresh = async () => {
         setBusy(true);
         setError(undefined);

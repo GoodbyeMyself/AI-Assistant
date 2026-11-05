@@ -1,4 +1,4 @@
-/** 账号分页模块，负责 pages/accounts 下的实现。 */
+/** 平台管理员维护本地账号：列表、创建、重置密码与启停。 */
 
 import { useCallback, useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
@@ -6,7 +6,6 @@ import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Ta
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { accountRequest, type AccountRow, type PlatformUser } from "./api.js";
 
-/** 渲染账号分页组件。 */
 export function AccountsPage({ user }: { user: PlatformUser }) {
     const [rows, setRows] = useState<AccountRow[]>([]);
     const [error, setError] = useState<string>();
@@ -32,6 +31,7 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
             setBusy(false);
         }
     }, []);
+    // 非管理员不请求用户列表，避免无权限接口报错。
     useEffect(() => {
         if (user.isAdmin) void load();
     }, [load, user.isAdmin]);

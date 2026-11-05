@@ -1,4 +1,4 @@
-/** 防护Rules分页模块，负责 pages/security 下的实现。 */
+/** 平台安全防护策略表单：频率、额度、单次运行上限与告警阈值。 */
 
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { useEffect, useState } from "react";
@@ -159,7 +159,7 @@ const tabDescriptions: Record<PolicyTab, { title: string; description: string }>
     },
 };
 
-/** 提供字段Tab。 */
+/** 校验失败时根据字段名切换到对应 Tab，便于用户定位表单项。 */
 function fieldTab(name: string): PolicyTab {
     if (name === "timezone" || name === "userOverrides") return "quotas";
     return (
@@ -169,14 +169,13 @@ function fieldTab(name: string): PolicyTab {
     );
 }
 
-/** 提供消息。 */
+/** 安全配置 API 错误的统一文案。 */
 const message = (error: unknown) =>
     error instanceof AssistantApiError ? error.message : "操作失败，请刷新后重试。";
 
 const owners = new WeakMap<AssistantApiTransport, number>();
 let nextOwner = 0;
 
-/** 渲染防护Rules分页组件。 */
 export function ProtectionRulesPage(props: { transport: AssistantApiTransport; isAdmin: boolean }) {
     if (!props.isAdmin)
         return (
@@ -191,7 +190,7 @@ export function ProtectionRulesPage(props: { transport: AssistantApiTransport; i
     return <SecurityManager key={owners.get(props.transport)} transport={props.transport} />;
 }
 
-/** 渲染安全Manager组件。 */
+/** 带 revision 的策略编辑：脏检查、分 Tab 表单与保存/放弃修改。 */
 function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
     const [configuration, setConfiguration] = useState<SecurityConfiguration>();
     const [error, setError] = useState<string>();
@@ -204,7 +203,7 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
     useEffect(() => {
         let disposed = false;
 
-        /** 加载当前状态。 */
+        /** 挂载时拉取当前 revision 与 policy 填入表单。 */
         const load = async () => {
             try {
                 const config = await transport.getSecurityConfiguration();
@@ -221,7 +220,7 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
         };
     }, [transport, form]);
 
-    /** 保存当前状态。 */
+    /** 校验 + Zod 解析通过后带 revision 提交，成功则清 dirty 并提示生效范围。 */
     const save = async () => {
         if (!configuration) return;
         let values: SecurityPolicy;
@@ -260,7 +259,7 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
         }
     };
 
-    /** 提供reload。 */
+    /** 放弃未保存编辑，用服务端最新配置覆盖表单。 */
     const reload = async () => {
         setBusy(true);
         setError(undefined);

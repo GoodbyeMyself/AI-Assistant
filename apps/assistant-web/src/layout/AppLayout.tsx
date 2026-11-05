@@ -1,4 +1,4 @@
-/** AppLayout模块，负责 src/layout 下的实现。 */
+/** 桌面壳布局：侧栏导航、身份解析、API transport 与子路由 Outlet 上下文。 */
 
 import { PlatformAccountMenu } from "../pages/accounts/PlatformAccountMenu.js";
 import { sessionExpiredEvent, type PlatformUser } from "../pages/accounts/api.js";
@@ -17,7 +17,6 @@ import { normalizePathname, visibleNavigation, ADMIN_PAGE_PATHS } from "../confi
 import type { AppOutletContext } from "./outlet-context.js";
 import { IdentityGate } from "./IdentityGate.js";
 
-/** 渲染AppLayout组件。 */
 export function AppLayout({
     getAccessCredential,
     platformUser,
@@ -34,6 +33,8 @@ export function AppLayout({
         (legacyIdentity?.source === getAccessCredential ? legacyIdentity : undefined);
     const [identityError, setIdentityError] = useState(false);
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+    // 无平台用户时走 /identity；Bearer 模式不带 Cookie，须与当前 credential 来源绑定。
     useEffect(() => {
         if (platformUser) return;
         setIdentityError(false);
@@ -73,6 +74,8 @@ export function AppLayout({
             });
         return () => abort.abort();
     }, [getAccessCredential, platformUser]);
+
+    // 平台账号会话用 Cookie + x-platform-request；legacy 仍可通过 Bearer 调 API。
     const transport = useMemo(
         () =>
             new AssistantApiTransport({
@@ -115,6 +118,8 @@ export function AppLayout({
     );
 
     if (!identity) return <IdentityGate failed={identityError} />;
+
+    // 非管理员直接访问管理路径时回退到助手，避免仅 UI 隐藏而后端仍可调。
     if (!outletContext.isAdmin && ADMIN_PAGE_PATHS.has(pathname))
         return <Navigate to="/assistant" replace />;
 

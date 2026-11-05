@@ -1,11 +1,10 @@
-/** 追踪AlertBanner模块，负责 pages/run-traces 下的实现。 */
+/** 顶栏轮询未处理运行告警；页签重新可见时立即刷新。 */
 
 import { Alert } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 
-/** 渲染追踪AlertBanner组件。 */
 export function TraceAlertBanner({ transport }: { transport: AssistantApiTransport }) {
     const [count, setCount] = useState(0),
         [critical, setCritical] = useState(false),
@@ -16,7 +15,7 @@ export function TraceAlertBanner({ transport }: { transport: AssistantApiTranspo
         setCount(0);
         setFailed(false);
 
-        /** 刷新当前状态。 */
+        /** 隐藏页签时不请求；合并告警列表与运维策略健康度。 */
         const refresh = async () => {
             if (pending || document.visibilityState === "hidden") return;
             pending = true;
@@ -42,7 +41,7 @@ export function TraceAlertBanner({ transport }: { transport: AssistantApiTranspo
             void refresh();
         }, 30000);
 
-        /** 提供可见。 */
+        /** 用户切回页签时立刻拉一次，不必等 30s 定时器。 */
         const visible = () => {
             void refresh();
         };

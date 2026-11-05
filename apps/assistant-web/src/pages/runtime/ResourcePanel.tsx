@@ -1,4 +1,4 @@
-/** 资源面板模块，负责 pages/runtime 下的实现。 */
+/** 运行时资源只读面板：按 resource 调用不同 list API，身份切换时丢弃旧 rows。 */
 
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
@@ -9,14 +9,13 @@ import { useEffect, useState, type ReactNode } from "react";
 type Resource = "servers" | "tools" | "extensions";
 type Row = Record<string, unknown>;
 
-/** 提供值。 */
+/** 将表格单元格原始值格式化为展示字符串。 */
 function value(input: unknown): string {
     return typeof input === "string" || typeof input === "number" || typeof input === "boolean"
         ? String(input)
         : "—";
 }
 
-/** Each panel owns its request; identity changes immediately hide stale privileged data. */
 export function ResourcePanel({
     title,
     resource,
@@ -40,11 +39,13 @@ export function ResourcePanel({
     }>();
     const current = state?.owner === transport && state.revision === revision ? state : undefined;
     const loading = allowed && current === undefined;
+
     useEffect(() => {
         if (!allowed) return;
+
         let disposed = false;
 
-        /** 加载当前状态。 */
+        /** 按 revision 触发重新拉取；owner+revision 匹配才展示，防止 transport 切换串数据。 */
         const load = async () => {
             try {
                 const result =
@@ -121,13 +122,13 @@ export function ResourcePanel({
     );
 }
 
-/** 提供资源状态。 */
+/** 已知就绪/已批准状态用绿色，其余待处理状态用金色 Tag。 */
 export function resourceStatus(input: unknown) {
     const known = input === "ready" || input === "approved";
     return known ? "green" : "gold";
 }
 
-/** 提供资源值。 */
+/** 导出与表格列共用的单元格格式化。 */
 export function resourceValue(input: unknown): string {
     return value(input);
 }

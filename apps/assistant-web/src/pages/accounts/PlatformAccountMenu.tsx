@@ -1,4 +1,4 @@
-/** 平台账号Menu模块，负责 pages/accounts 下的实现。 */
+/** 壳层账户菜单：MCP 入口、改密（本地账号）与退出，并处理会话失效事件。 */
 
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -13,7 +13,6 @@ import {
 } from "@ant-design/icons";
 import { accountRequest, sessionExpiredEvent, type PlatformUser } from "./api.js";
 
-/** 渲染平台账号Menu组件。 */
 export function PlatformAccountMenu({
     user,
     onAction,

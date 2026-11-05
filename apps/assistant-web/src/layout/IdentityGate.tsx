@@ -1,4 +1,4 @@
-/** 身份Gate模块，负责 src/layout 下的实现。 */
+/** legacy / Bearer 模式下身份未就绪时的全屏等待与失败引导页。 */
 
 import { AssistantBrandIcon } from "@assistant/assistant-ui";
 import {
@@ -12,7 +12,6 @@ import { Button, Spin } from "antd";
 import { assistantAppName } from "../config/brand.js";
 import "./identity-gate.css";
 
-/** 渲染身份Gate组件。 */
 export function IdentityGate({ failed }: { failed: boolean }) {
     return (
         <div className="identity-gate">

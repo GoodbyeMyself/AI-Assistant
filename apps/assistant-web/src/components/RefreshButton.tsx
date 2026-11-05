@@ -1,9 +1,8 @@
-/** Refresh按钮模块，负责 src/components 下的实现。 */
+/** 仅图标+Tooltip 的刷新操作，不改变筛选条件，只重拉当前列表数据。 */
 
 import { ReloadOutlined } from "@ant-design/icons";
 import { Button, Tooltip, type ButtonProps } from "antd";
 
-/** Secondary action for reloading displayed data without changing filters. */
 export function RefreshButton({
     label,
     ...props

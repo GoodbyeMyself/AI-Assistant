@@ -1,4 +1,4 @@
-/** App模块，负责 src/app 下的实现。 */
+/** 应用路由树：平台账号门禁、布局壳与各管理/助手页面的路径映射。 */
 
 import { MyMcpConnectionsPage } from "../pages/mcp-accounts/MyMcpConnectionsPage.js";
 import { PlatformAccountGate } from "../pages/accounts/PlatformAccountGate.js";
@@ -21,19 +21,19 @@ import { SessionsPage } from "../pages/sessions/SessionsPage.js";
 import { TokenUsagePage } from "../pages/token-usage/TokenUsagePage.js";
 import { ProtectionAuditPage } from "../pages/protection-audit/ProtectionAuditPage.js";
 
-/** 渲染助手路由组件。 */
+/** 从 Outlet 注入 transport 与 profile，供助手聊天页复用同一 API 客户端。 */
 function AssistantRoute() {
     const { transport, profile } = useAppOutletContext();
     return <AssistantChatPage transport={transport} profileKey={profile} />;
 }
 
-/** 渲染会话路由组件。 */
+/** 会话列表页仅依赖 transport，不区分 profile 缓存键。 */
 function SessionsRoute() {
     const { transport } = useAppOutletContext();
     return <SessionsPage transport={transport} />;
 }
 
-/** 渲染安全路由组件。 */
+/** 安全子路由：overview 与 rules 共用 Outlet 上下文，切换页时用 profile 强制重挂载。 */
 function SecurityRoute({ page }: { page: "overview" | "rules" }) {
     const { transport, isAdmin, profile } = useAppOutletContext();
     return page === "overview" ? (
@@ -43,35 +43,39 @@ function SecurityRoute({ page }: { page: "overview" | "rules" }) {
     );
 }
 
-/** 渲染令牌用量路由组件。 */
+/** 个人 Token 用量；管理员改走安全总览，避免与个人视图重复。 */
 function TokenUsageRoute() {
     const { transport, isAdmin } = useAppOutletContext();
     if (isAdmin) return <Navigate to="/security/overview" replace />;
     return <TokenUsagePage transport={transport} isAdmin={isAdmin} />;
 }
 
-/** 渲染追踪操作路由组件。 */
+/** Run 追踪治理操作页，随 profile 变化丢弃旧 transport 下的缓存 UI。 */
 function TraceOperationsRoute() {
     const { transport, isAdmin, profile } = useAppOutletContext();
     return <TraceOperationsPage key={profile} transport={transport} isAdmin={isAdmin} />;
 }
 
-/** 运行追踪路由。 */
+/** 运行追踪只读列表，管理员与普通用户共用 transport 权限边界。 */
 function RunTracesRoute() {
     const { transport, isAdmin } = useAppOutletContext();
     return <RunTracesPage transport={transport} isAdmin={isAdmin} />;
 }
 
-/** 渲染防护审计路由组件。 */
+/** 防护审计记录查询，权限由后端按当前身份过滤。 */
 function ProtectionAuditRoute() {
     const { transport, isAdmin } = useAppOutletContext();
     return <ProtectionAuditPage transport={transport} isAdmin={isAdmin} />;
 }
 
-/** 渲染Deployment路由组件。 */
+/**
+ * 部署类页面：非管理员的 MCP 路径展示个人连接，
+ * 其余仍走平台级 MCP 或模型/扩展配置。
+ */
 function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
     const { transport, isAdmin, platformAccount } = useAppOutletContext();
     if (page === "models") return <ModelsPage transport={transport} isAdmin={isAdmin} />;
+
     if (page === "mcp")
         return platformAccount && !isAdmin ? (
             <MyMcpConnectionsPage isAdmin={false} />
@@ -84,7 +88,10 @@ function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
 const credentialKeys = new WeakMap<() => string, number>();
 let nextCredentialKey = 0;
 
-/** 渲染App组件。 */
+/**
+ * 根组件：可选 Bearer 凭证用于嵌入/开发宿主；
+ * 凭证函数引用变化时递增 key，避免 StrictMode 下复用旧门禁状态。
+ */
 export function App({ getAccessCredential }: { getAccessCredential?: () => string } = {}) {
     if (getAccessCredential && !credentialKeys.has(getAccessCredential))
         credentialKeys.set(getAccessCredential, ++nextCredentialKey);
@@ -105,7 +112,7 @@ export function App({ getAccessCredential }: { getAccessCredential?: () => strin
     );
 }
 
-/** 渲染App路由组件。 */
+/** 已通过平台门禁后注册全部业务路由，并统一收紧表格内边距主题。 */
 function AppRoutes({
     getAccessCredential,
     platformUser,

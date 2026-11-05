@@ -1,4 +1,4 @@
-/** 导航模块，负责 src/config 下的实现。 */
+/** 侧边栏路由常量、完整菜单树，以及按管理员/平台账号裁剪可见项。 */
 
 import type { ReactNode } from "react";
 import {
@@ -33,7 +33,7 @@ export const PAGE_PATHS = [
 
 export type PagePath = (typeof PAGE_PATHS)[number];
 
-/** 规范化Pathname。 */
+/** 未注册路径回落到默认智能对话页，避免壳层路由落到空白页。 */
 export function normalizePathname(pathname: string): PagePath {
     if (PAGE_PATHS.includes(pathname as PagePath)) return pathname as PagePath;
     return "/assistant";
@@ -72,7 +72,7 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
     ],
 };
 
-/** 提供可见导航。 */
+/** 普通用户隐藏平台治理项；非平台账号将 MCP 管理改为「我的连接」。 */
 export function visibleNavigation(isAdmin: boolean, platformAccount: boolean): SidebarItem[] {
     if (isAdmin) return shellRoute.routes.filter((item) => item.path !== "/token-usage");
     return shellRoute.routes.flatMap<SidebarItem>((item) => {

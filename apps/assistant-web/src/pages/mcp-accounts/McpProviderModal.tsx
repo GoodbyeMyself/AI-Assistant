@@ -1,4 +1,4 @@
-/** MCP供应商Modal模块，负责 pages/mcp-accounts 下的实现。 */
+/** 管理员配置 MCP 业务登录提供方（Cookie/Token 绑定与身份 JSONPath）。 */
 
 import { useEffect, useState } from "react";
 import { Alert, Checkbox, Collapse, Form, Input, InputNumber, Modal, Typography } from "antd";
@@ -27,7 +27,6 @@ interface ProviderSettings {
     };
 }
 
-/** 渲染MCP供应商Modal组件。 */
 export function McpProviderModal({
     connection,
     onClose,
@@ -43,6 +42,7 @@ export function McpProviderModal({
     useEffect(() => {
         if (!connection) return;
         let active = true;
+        // 每次打开 Modal 按 serverId 拉取已保存的 provider 表单初值。
         setBusy(true);
         setError(undefined);
         form.resetFields();

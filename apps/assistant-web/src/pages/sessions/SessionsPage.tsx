@@ -1,4 +1,4 @@
-/** 会话分页模块，负责 pages/sessions 下的实现。 */
+/** 当前用户会话列表：搜索、归档/恢复/删除，并跳转运行追踪。 */
 
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
@@ -16,7 +16,6 @@ import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Alert, Button, Input, Space, Tooltip } from "antd";
 import { useEffect, useState } from "react";
 
-/** 渲染会话分页组件。 */
 export function SessionsPage({ transport }: { transport: AssistantApiTransport }) {
     const navigate = useNavigate();
     const [sessions, setSessions] = useState<SessionDto[]>([]);
@@ -26,7 +25,7 @@ export function SessionsPage({ transport }: { transport: AssistantApiTransport }
     const [keyword, setKeyword] = useState("");
     const [page, setPage] = useState(1);
 
-    /** 加载当前状态。 */
+    /** transport 就绪或切换身份后重新拉取会话列表。 */
     const load = () =>
         void transport
             .listSessions()

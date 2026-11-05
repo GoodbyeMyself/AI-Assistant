@@ -1,11 +1,10 @@
-/** 预算卡片模块，负责 pages/security 下的实现。 */
+/** 单 scope（平台/租户/用户）的每日额度占用卡片。 */
 
 import { Progress } from "antd";
 import type { SecurityStatus } from "@assistant/contracts";
 
 export type BudgetScope = "platform" | "tenant" | "user";
 
-/** 渲染预算卡片组件。 */
 export function BudgetCard({
     label,
     scope,

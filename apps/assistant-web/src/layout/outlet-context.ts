@@ -1,4 +1,4 @@
-/** outlet上下文模块，负责 src/layout 下的实现。 */
+/** AppLayout 向子路由注入的 transport、身份与页面选中业务对象类型。 */
 
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 import type { SelectedBusinessObject } from "@assistant/assistant-ui";
@@ -12,7 +12,7 @@ export type AppOutletContext = {
     selectedObject: SelectedBusinessObject | undefined;
 };
 
-/** 管理AppOutlet上下文。 */
+/** 必须在 AppLayout 内使用；缺失上下文时立即抛错，便于发现路由挂载错误。 */
 export function useAppOutletContext(): AppOutletContext {
     const context = useOutletContext<AppOutletContext>();
     if (context === undefined) {

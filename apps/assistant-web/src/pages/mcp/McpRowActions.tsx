@@ -1,9 +1,8 @@
-/** MCP行Actions模块，负责 pages/mcp 下的实现。 */
+/** 工具/Skill 表格行内的批准与详情按钮，文案由父组件传入。 */
 
 import { CheckOutlined, FileSearchOutlined } from "@ant-design/icons";
 import { Button, Space, Tooltip } from "antd";
 
-/** 渲染MCP行Actions组件。 */
 export function McpRowActions({
     name,
     disabled,

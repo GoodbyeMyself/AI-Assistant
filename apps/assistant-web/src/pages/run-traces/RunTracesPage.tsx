@@ -1,4 +1,4 @@
-/** 运行追踪分页模块，负责 pages/run-traces 下的实现。 */
+/** 按会话/Run 浏览追踪列表、Span 树与可选正文载荷。 */
 
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
@@ -31,7 +31,7 @@ import type {
 } from "@assistant/contracts";
 import "./run-traces.css";
 
-/** 渲染追踪会话名称组件。 */
+/** 列表列展示会话标题，已删除会话附加 Tag 提示。 */
 function TraceSessionName({ run }: { run: RunTraceSummary }) {
     return (
         <Space size={6} wrap>
@@ -60,7 +60,7 @@ const payloadLabels: Record<TracePayloadInfo["state"], string> = {
     expired: "已过保留期",
 };
 
-/** 提供错误消息。 */
+/** 追踪 API 失败时的统一提示文案。 */
 const errorMessage = (error: unknown) =>
     error instanceof AssistantApiError ? error.message : "读取失败，请稍后重试。";
 
@@ -70,7 +70,7 @@ interface TraceNode {
     children: TraceNode[];
 }
 
-/** 提供追踪树。 */
+/** 将扁平 span 列表按 parentId 组装为 Ant Design Tree 数据。 */
 function traceTree(spans: RunTraceSpan[]): TraceNode[] {
     const nodes = new Map(
         spans.map((span) => [
@@ -92,7 +92,6 @@ function traceTree(spans: RunTraceSpan[]): TraceNode[] {
     return roots;
 }
 
-/** 运行追踪分页。 */
 export function RunTracesPage({
     transport,
     isAdmin,

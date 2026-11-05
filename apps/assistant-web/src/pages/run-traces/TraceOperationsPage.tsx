@@ -1,4 +1,4 @@
-/** 追踪操作分页模块，负责 pages/run-traces 下的实现。 */
+/** 管理员审计运维：指标、告警、加密归档与密钥轮换。 */
 
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
@@ -32,11 +32,11 @@ import type {
 } from "@assistant/contracts";
 import "./run-traces.css";
 
-/** 提供错误文本。 */
+/** 运维 API 错误的统一提示。 */
 const errorText = (e: unknown) =>
     e instanceof AssistantApiError ? e.message : "请求未完成，请稍后重试。";
 
-/** 提供ms。 */
+/** 延迟指标 null 时展示占位符。 */
 const ms = (value: number | null) => (value === null ? "—" : `${value.toFixed(1)} ms`);
 const alertNames: Record<string, string> = {
     MODEL_FAILURE_RATE: "模型失败率",
@@ -56,7 +56,6 @@ const stateNames: Record<string, string> = {
     purged: "已移除",
 };
 
-/** 渲染追踪操作分页组件。 */
 export function TraceOperationsPage({
     transport,
     isAdmin,
@@ -106,7 +105,7 @@ export function TraceOperationsPage({
         setLoading(true);
         setError(undefined);
 
-        /** 加载当前状态。 */
+        /** 按当前 Tab 拉取指标/告警/归档/密钥清单；归档与密钥受 policy 能力开关约束。 */
         const load = async () => {
             if (tab === "metrics") {
                 const count = Number(hours);
@@ -165,7 +164,7 @@ export function TraceOperationsPage({
         [transport, isAdmin],
     );
 
-    /** 提供action。 */
+    /** 包装 mutating 操作：成功后 bump version 触发数据 Tab 重载。 */
     const action = async (work: () => Promise<void>) => {
         const current = generation.current;
         setBusy(true);
@@ -181,7 +180,7 @@ export function TraceOperationsPage({
         }
     };
 
-    /** 创建当前状态。 */
+    /** 为指定 runId 创建加密归档，幂等键防重复提交。 */
     const create = () =>
         action(async () => {
             requestId.current ??= crypto.randomUUID();
@@ -195,7 +194,7 @@ export function TraceOperationsPage({
             setArchiveCursors([undefined]);
         });
 
-    /** 提供download。 */
+    /** 下载已就绪归档 JSON 到本地文件。 */
     const download = (id: string) =>
         action(async () => {
             const current = generation.current;

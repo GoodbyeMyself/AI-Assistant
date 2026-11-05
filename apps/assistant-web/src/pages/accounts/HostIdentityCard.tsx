@@ -1,11 +1,10 @@
-/** 宿主身份卡片模块，负责 pages/accounts 下的实现。 */
+/** 展示宿主 SSO 关联身份；启用 hostHandoff 时才加载，解除关联会清会话。 */
 
 import { useEffect, useState } from "react";
 import { Alert, Button, Popconfirm, Descriptions, Tag, Typography } from "antd";
 import { ProCard } from "@ant-design/pro-components";
 import { accountRequest, sessionExpiredEvent } from "./api.js";
 
-/** 渲染宿主身份卡片组件。 */
 export function HostIdentityCard() {
     const [enabled, setEnabled] = useState(false);
     const [items, setItems] = useState<
@@ -15,6 +14,7 @@ export function HostIdentityCard() {
     const [busy, setBusy] = useState(false);
     useEffect(() => {
         let active = true;
+        // 先读 config 是否开启交接，再拉 host-identity，避免未启用时多余请求。
         void accountRequest<{ hostHandoff?: boolean }>("config")
             .then(async (config) => {
                 if (!active || !config.hostHandoff) return;

@@ -1,4 +1,4 @@
-/** API模块，负责 pages/accounts 下的实现。 */
+/** 平台账号 REST 客户端类型与 /api/v1/auth 请求封装。 */
 
 export interface PlatformUser {
     id: string;
@@ -16,7 +16,7 @@ export interface AccountRow {
     accountType: "local" | "host";
 }
 
-/** 提供账号请求。 */
+/** 携带平台 Cookie 与 JSON 头；非登录类接口 401 时广播会话过期供壳层跳转。 */
 export async function accountRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(`/api/v1/auth/${path}`, {
         ...init,

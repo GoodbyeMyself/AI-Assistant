@@ -1,4 +1,4 @@
-/** MCP工具面板模块，负责 pages/mcp 下的实现。 */
+/** 连接详情内工具发现、风险展示与批准/替换批准范围。 */
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -23,7 +23,6 @@ import { toolApprovalNames } from "./tool-approval-selection.js";
 type ToolRow = McpDiscoveryDto["tools"][number];
 const riskLabels = { read: "查询", write: "新增 / 编辑", destructive: "删除 / 破坏性操作" };
 
-/** 渲染MCP工具面板组件。 */
 export function McpToolsPanel({
     connection,
     revision,
@@ -44,6 +43,7 @@ export function McpToolsPanel({
     const active = useRef(true);
     useEffect(() => {
         active.current = true;
+        // 挂载后异步 discover，卸载时取消 in-flight 结果写入。
         const timer = setTimeout(() => void discover(), 0);
         return () => {
             clearTimeout(timer);
@@ -51,7 +51,7 @@ export function McpToolsPanel({
         };
     }, []);
 
-    /** 提供discover。 */
+    /** 调用 testMcpConnection 拉取工具清单；429 时短暂退避再试一次。 */
     const discover = async () => {
         setWorking(true);
         setError(undefined);
@@ -88,7 +88,7 @@ export function McpToolsPanel({
                 !review.tools.some((tool) => tool.toolName === approval.toolName && tool.approved),
         );
 
-    /** 批准当前状态。 */
+    /** 二次确认后提交批准列表；replace 模式会撤销未勾选的既有批准。 */
     const approve = (toolName?: string, mode: "add" | "replace" = "add") => {
         if (!review) return;
         const current = review;

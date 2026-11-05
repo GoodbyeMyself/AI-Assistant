@@ -1,4 +1,4 @@
-/** 追踪Governance面板模块，负责 pages/run-traces 下的实现。 */
+/** 运行追踪页的导出与过期正文清理（策略来自 traceGovernancePolicy）。 */
 
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { Alert, Button, Descriptions, Modal, Space, Tooltip, Typography } from "antd";
@@ -6,11 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { TraceCleanupPlan, TraceGovernancePolicy } from "@assistant/contracts";
 
-/** 提供消息For。 */
+/** 将治理/导出 API 错误转为面板 Alert 文案。 */
 const messageFor = (error: unknown) =>
     error instanceof AssistantApiError ? error.message : "操作未完成，请稍后重试。";
 
-/** 渲染追踪Governance面板组件。 */
 export function TraceGovernancePanel({
     transport,
     runId,
@@ -28,6 +27,7 @@ export function TraceGovernancePanel({
     const version = useRef(0);
     useEffect(() => {
         const current = ++version.current;
+        // runId 或 transport 变化时重置本地状态并重新拉治理策略。
         setError(undefined);
         setNotice(undefined);
         setPlan(undefined);
@@ -46,7 +46,7 @@ export function TraceGovernancePanel({
         };
     }, [transport, runId]);
 
-    /** 提供preview。 */
+    /** 拉取待清理 span/正文数量，不直接删除数据。 */
     const preview = async () => {
         const current = version.current;
         setBusy(true);
@@ -62,7 +62,7 @@ export function TraceGovernancePanel({
         }
     };
 
-    /** 提供confirm。 */
+    /** 用户确认 digest 后执行清理，403/404/409 时关闭预览计划。 */
     const confirm = async () => {
         if (!plan) return;
         const current = version.current;
@@ -88,7 +88,7 @@ export function TraceGovernancePanel({
         }
     };
 
-    /** 提供download。 */
+    /** 将单次 Run 导出为浏览器下载的 JSON（可选含 span 正文）。 */
     const download = async (includeContent: boolean) => {
         if (!runId) return;
         const current = version.current;

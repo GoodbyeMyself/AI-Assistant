@@ -1,4 +1,4 @@
-/** MCP分页模块，负责 pages/mcp 下的实现。 */
+/** 平台/个人 MCP 连接目录、连接测试与工具/Skill 批准管理页。 */
 
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
@@ -38,7 +38,7 @@ const authenticationLabels: Record<string, string> = {
     "local-delegation": "本地委托",
 };
 
-/** 提供连接状态。 */
+/** 将后端 connection.status 映射为可读 Tag 颜色与文案。 */
 function connectionStatus(status: string) {
     const labels: Record<string, string> = {
         ready: "最近连接正常",
@@ -62,11 +62,13 @@ function connectionStatus(status: string) {
     );
 }
 
-/** 提供错误消息。 */
 const errorMessage = (error: unknown) =>
     error instanceof AssistantApiError ? error.message : "操作失败，请稍后重试。";
 
-/** Remount on identity/transport changes so old privileged results and dialogs disappear immediately. */
+/**
+ * transport 或身份切换时递增 key 重挂载管理器，
+ * 避免旧连接上的弹窗与 privileged 配置残留。
+ */
 export function McpPage({
     transport,
     isAdmin,
@@ -91,13 +93,13 @@ export function McpPage({
     );
 }
 
-/** 渲染PersonalMCPManager组件。 */
+/** 个人 MCP 工作区入口，逻辑与平台管理共用 McpManager。 */
 export function PersonalMcpManager({ transport }: { transport: AssistantApiTransport }) {
     if (!transportKeys.has(transport)) transportKeys.set(transport, ++nextTransportKey);
     return <McpManager key={transportKeys.get(transport)} transport={transport} personal />;
 }
 
-/** 渲染MCPManager组件。 */
+/** 连接 CRUD、测试与工具/Skill 标签页的主面板。 */
 function McpManager({
     transport,
     personal = false,
@@ -124,10 +126,12 @@ function McpManager({
     const [modal, modalContext] = Modal.useModal();
     useEffect(() => {
         let disposed = false;
+
         transport
             .getMcpConfiguration()
             .then((value) => {
                 if (!disposed) {
+                    // 并发刷新时只接受 revision 不低于本地的配置，避免回退。
                     setConfiguration((previous) =>
                         !previous || value.revision >= previous.revision ? value : previous,
                     );
@@ -147,7 +151,7 @@ function McpManager({
         };
     }, [transport, revision, personal]);
 
-    /** 更新当前状态。 */
+    /** 带 revision 乐观锁的写操作；失败时保留原 configuration。 */
     const update = async (
         key: string,
         operation: () => Promise<McpConfigurationDto>,
@@ -171,7 +175,7 @@ function McpManager({
         }
     };
 
-    /** 提供edit。 */
+    /** 打开连接编辑弹窗；新建时默认 public 认证配置。 */
     const edit = (row?: McpConnectionDto) => {
         setReplacingToken(false);
         form.resetFields();
@@ -189,7 +193,7 @@ function McpManager({
         setEditor(row ? { row } : {});
     };
 
-    /** 验证当前状态。 */
+    /** 测试连通性与工具发现；结束后仍拉最新配置以反映 status 变化。 */
     const test = async (row: McpConnectionDto) => {
         if (!configuration) return;
         setWorking(`test:${row.serverId}`);
@@ -215,7 +219,7 @@ function McpManager({
         }
     };
 
-    /** 提供连接Action。 */
+    /** 启用/停用/删除前二次确认，写操作走 revision 校验。 */
     const connectionAction = (row: McpConnectionDto, action: string) => {
         if (!configuration || working) return;
         const remove = action === "remove";

@@ -1,4 +1,4 @@
-/** RailSubmenu模块，负责 src/layout 下的实现。 */
+/** 侧栏带子菜单的分组项：悬浮或点击在右侧弹出子路由菜单。 */
 
 import { useState } from "react";
 import { Menu, Popover } from "antd";
@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { SidebarItem } from "../config/navigation.js";
 import "./rail-submenu.css";
 
-/** Sidebar groups share the same flyout behavior and selected-page treatment. */
+/** 当前 pathname 命中子项或分组路径时高亮触发按钮。 */
 export function RailSubmenu({ item }: { item: SidebarItem }) {
     const [open, setOpen] = useState(false);
     const { pathname } = useLocation();
@@ -18,8 +18,7 @@ export function RailSubmenu({ item }: { item: SidebarItem }) {
     return (
         <Popover
             placement="rightTop"
-            // The focus trigger closes on the rail button's blur, before a popup item
-            // receives its click. Open on focus explicitly without blur-to-close.
+            // 仅用 focus 触发会在按钮失焦时先关闭弹层，子项收不到点击；故配合 hover/click 显式控 open。
             trigger={["hover", "click"]}
             mouseEnterDelay={0.15}
             mouseLeaveDelay={0.3}

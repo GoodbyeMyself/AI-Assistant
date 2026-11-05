@@ -1,4 +1,4 @@
-/** MyMCP连接分页模块，负责 pages/mcp-accounts 下的实现。 */
+/** 普通用户「我的 MCP 连接」与管理员个人 MCP 工作区的 Tab 容器。 */
 
 import { useAppOutletContext } from "../../layout/outlet-context.js";
 import { PersonalMcpManager } from "../mcp/McpPage.js";
@@ -54,7 +54,6 @@ const labels = {
     removed: "连接已移除",
 };
 
-/** 渲染MyMCP连接分页组件。 */
 export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
     const { transport } = useAppOutletContext();
     const personalTransport = useMemo(() => transport.forPersonalMcp(), [transport]);
@@ -77,6 +76,7 @@ export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
             setBusy(false);
         }
     }, []);
+    // 进入页时加载当前用户可绑定的 MCP 连接列表。
     useEffect(() => {
         void load();
     }, [load]);

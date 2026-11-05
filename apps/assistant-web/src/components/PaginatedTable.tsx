@@ -1,11 +1,10 @@
-/** PaginatedTable模块，负责 src/components 下的实现。 */
+/** 表格隐藏内置分页条，改用统一的 ListPagination 控件。 */
 
 import { useState } from "react";
 import { Table, type TableProps } from "antd";
 import { PAGE_SIZE } from "../config/pagination.js";
 import { ListPagination } from "./ListPagination.js";
 
-/** Local and server-paged tables share the same navigation controls. */
 export function PaginatedTable<T extends object>({
     pagination,
     dataSource = [],
@@ -19,7 +18,7 @@ export function PaginatedTable<T extends object>({
         Math.min(config?.current ?? localPage, Math.max(1, Math.ceil(total / PAGE_SIZE))),
     );
 
-    /** 提供change分页。 */
+    /** 受控分页走外部 onChange；否则只更新组件内 localPage。 */
     const changePage = (next: number) => {
         setLocalPage(next);
         config?.onChange?.(next, PAGE_SIZE);
@@ -41,6 +40,7 @@ export function PaginatedTable<T extends object>({
                           }
                 }
                 onChange={(pageInfo, filters, sorter, extra) => {
+                    // 排序/筛选变更时回到第一页，避免本地页码超出过滤后条数。
                     if (extra.action !== "paginate" && config?.current === undefined)
                         setLocalPage(1);
                     props.onChange?.(pageInfo, filters, sorter, extra);

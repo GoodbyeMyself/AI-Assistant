@@ -1,4 +1,4 @@
-/** 用量图表模块，负责 pages/security 下的实现。 */
+/** 额度概览页的 SVG 趋势与环形图组件。 */
 
 import { useId } from "react";
 import { Empty, Tooltip } from "antd";
@@ -7,7 +7,7 @@ import type { SecurityStatus, TokenUsageGroup } from "@assistant/contracts";
 /** 格式化额度数值。 */
 export const formatQuotaNumber = (value: number) => value.toLocaleString("zh-CN");
 
-/** 提供axis数值。 */
+/** Y 轴刻度压缩为 k/m，避免长数字挤占绘图区。 */
 const axisNumber = (value: number) =>
     value >= 1_000_000
         ? `${Number((value / 1_000_000).toFixed(1))}m`
@@ -15,7 +15,7 @@ const axisNumber = (value: number) =>
           ? `${Number((value / 1000).toFixed(1))}k`
           : String(Math.round(value));
 
-/** 渲染用量Trend组件。 */
+/** 折线图：按日展示输入/输出 Token，无调用时显示 Empty。 */
 export function UsageTrend({ rows }: { rows: TokenUsageGroup[] }) {
     const id = useId().replaceAll(":", "");
     const width = 720,
@@ -28,15 +28,13 @@ export function UsageTrend({ rows }: { rows: TokenUsageGroup[] }) {
         plotHeight = height - top - bottom;
     const max = Math.max(4, ...rows.flatMap((r) => [r.inputTokens, r.outputTokens]));
 
-    /** 提供x。 */
     const x = (i: number) =>
         left + (rows.length === 1 ? plotWidth / 2 : (i / (rows.length - 1)) * plotWidth);
 
-    /** 提供y。 */
     const y = (value: number) => top + plotHeight * (1 - value / max);
     const baseline = height - bottom;
 
-    /** 提供路径。 */
+    /** 将各点连成折线路径。 */
     const path = (key: "inputTokens" | "outputTokens") =>
         rows.map((r, i) => `${i ? "L" : "M"}${x(i)},${y(r[key])}`).join(" ");
     if (!rows.some((r) => r.calls > 0))
@@ -225,7 +223,7 @@ export function UsageTrend({ rows }: { rows: TokenUsageGroup[] }) {
     );
 }
 
-/** 渲染预算Composition组件。 */
+/** 环形图展示 charged 额度中实际/预留/未知/剩余占比。 */
 export function BudgetComposition({ scope }: { scope: SecurityStatus["user"] }) {
     const segments = [
         {

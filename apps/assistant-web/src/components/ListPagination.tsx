@@ -1,9 +1,8 @@
-/** 列表分页模块，负责 src/components 下的实现。 */
+/** 表格外置分页条：首页/上一页/下一页，与助手列表样式一致。 */
 
 import { Button, Space, Typography } from "antd";
 import { PAGE_SIZE } from "../config/pagination.js";
 
-/** 列出分页。 */
 export function ListPagination({
     page,
     hasNext,

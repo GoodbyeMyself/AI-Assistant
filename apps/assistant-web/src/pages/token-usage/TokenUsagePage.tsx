@@ -1,4 +1,4 @@
-/** 令牌用量分页模块，负责 pages/token-usage 下的实现。 */
+/** Token 用量报表：趋势图、分组统计与单次调用明细（管理员可看全平台）。 */
 
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION, PAGE_SIZE } from "../../config/pagination.js";
@@ -48,15 +48,15 @@ const metricIcons: Record<string, ReactNode> = {
 };
 let nextOwner = 0;
 
-/** 提供数值。 */
+/** 缺失数值时展示「未知」，避免表格出现 undefined。 */
 const number = (value: number | undefined) =>
     value === undefined ? "未知" : value.toLocaleString("zh-CN");
 
-/** 提供时间。 */
+/** 统一按上海时区格式化 API 返回的 ISO 时间。 */
 const time = (value: string) =>
     new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
 
-/** 提供错误文本。 */
+/** 用量接口错误优先展示服务端 message。 */
 const errorText = (error: unknown) =>
     error instanceof AssistantApiError ? error.message : "用量加载失败，请稍后重试。";
 const outcome = {
@@ -75,7 +75,6 @@ type Filters = {
     source?: "conversation" | "connection-test";
 };
 
-/** 渲染令牌用量分页组件。 */
 export function TokenUsagePage({
     transport,
     isAdmin,
@@ -104,7 +103,7 @@ export function TokenUsagePage({
     );
 }
 
-/** 渲染Trend组件。 */
+/** 按时间桶绘制输入/输出 Token 柱状趋势，容器宽度变化时重算 SVG。 */
 function Trend({ rows }: { rows: TokenUsageGroup[] }) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [containerWidth, setContainerWidth] = useState(0);
@@ -112,6 +111,7 @@ function Trend({ rows }: { rows: TokenUsageGroup[] }) {
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
+        // ResizeObserver 驱动柱宽，避免固定宽度在小屏溢出。
         const observer = new ResizeObserver(([entry]) => {
             if (entry) setContainerWidth(Math.floor(entry.contentRect.width));
         });
@@ -183,7 +183,7 @@ function Trend({ rows }: { rows: TokenUsageGroup[] }) {
     );
 }
 
-/** 分组Table。 */
+/** 按维度（用户/模型等）聚合后的用量表格。 */
 function GroupTable({ rows, dimension }: { rows: TokenUsageGroup[]; dimension: string }) {
     return (
         <Table<TokenUsageGroup>
@@ -223,7 +223,7 @@ function GroupTable({ rows, dimension }: { rows: TokenUsageGroup[]; dimension: s
     );
 }
 
-/** 渲染令牌用量Statistics组件。 */
+/** 筛选表单、汇总指标、趋势与明细 Tab；scope 区分本人与平台全量。 */
 export function TokenUsageStatistics({
     transport,
     scope,

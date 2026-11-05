@@ -1,8 +1,7 @@
-/** 安全Explanation模块，负责 pages/security 下的实现。 */
+/** 可折叠说明：安全占额计算方式与规则生效边界。 */
 
 import { Collapse, Space, Typography } from "antd";
 
-/** 渲染安全Explanation组件。 */
 export function SecurityExplanation() {
     return (
         <Collapse

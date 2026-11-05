@@ -1,4 +1,4 @@
-/** MCP技能面板模块，负责 pages/mcp 下的实现。 */
+/** 连接详情内 Skill 发现、批准与撤销（需 current-user 认证）。 */
 
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +24,6 @@ import { AssistantApiError, type AssistantApiTransport } from "@assistant/assist
 import { McpRowActions } from "./McpRowActions.js";
 import { PaginatedTable } from "../../components/PaginatedTable.js";
 
-/** 渲染MCP技能面板组件。 */
 export function McpSkillsPanel({
     connection,
     revision,
@@ -45,6 +44,7 @@ export function McpSkillsPanel({
     const active = useRef(true);
     useEffect(() => {
         active.current = true;
+        // 仅 current-user 连接自动发现 Skill；服务授权连接无用户态可测。
         const timer = setTimeout(() => {
             if (connection.authentication === "current-user") void discover();
         }, 0);
@@ -54,7 +54,7 @@ export function McpSkillsPanel({
         };
     }, []);
 
-    /** 标记失败的当前状态。 */
+    /** 将 API 失败映射为面板内 Alert，忽略已卸载组件的 setState。 */
     const fail = (failure: unknown) => {
         if (active.current)
             setError(
@@ -64,7 +64,7 @@ export function McpSkillsPanel({
             );
     };
 
-    /** 提供discover。 */
+    /** 拉取 Skill 清单；遇 429 限流时退避后重试一次。 */
     const discover = async () => {
         setWorking(true);
         setError(undefined);
@@ -83,7 +83,7 @@ export function McpSkillsPanel({
                 });
             if (!active.current) return;
             setReview(result);
-            // Approval status is informational; batch selection must be explicit each discovery.
+            // 发现结果里的批准状态仅供参考，批量勾选仍需用户每次显式选择。
         } catch (failure) {
             fail(failure);
         } finally {
@@ -96,7 +96,7 @@ export function McpSkillsPanel({
         (connection.skillApproval.catalogDigest !== review.catalogDigest ||
             review.approvedNames.some((name) => review.blockedNames.includes(name)));
 
-    /** 批准当前状态。 */
+    /** 确认后将选中 Skill 写入连接配置并回调父级刷新 revision。 */
     const approve = (skillName?: string) => {
         if (!review) return;
         const current = review;
@@ -133,7 +133,7 @@ export function McpSkillsPanel({
         });
     };
 
-    /** 提供revoke。 */
+    /** 清空该连接上已批准的 Skill 列表。 */
     const revoke = async () => {
         setWorking(true);
         setError(undefined);

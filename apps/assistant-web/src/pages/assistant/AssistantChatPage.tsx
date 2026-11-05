@@ -1,4 +1,4 @@
-/** 助手Chat分页模块，负责 pages/assistant 下的实现。 */
+/** 独立 Web 壳中的主对话页，将 transport 适配为 AG-UI ChatWorkspace。 */
 
 import { AgUiChatAgentPort, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { ChatWorkspace } from "@assistant/assistant-ui";
@@ -6,7 +6,6 @@ import { useMemo } from "react";
 
 import { assistantAppName } from "../../config/brand.js";
 
-/** 渲染助手Chat分页组件。 */
 export function AssistantChatPage({
     transport,
     profileKey,
@@ -14,6 +13,7 @@ export function AssistantChatPage({
     transport: AssistantApiTransport;
     profileKey: string;
 }) {
+    // transport 引用变化时才重建 AG-UI 端口，避免 ChatWorkspace 无意义 remount。
     const chatTransport = useMemo(() => new AgUiChatAgentPort(transport), [transport]);
     return (
         <div className="assistant-web-chat-host">

@@ -1,4 +1,4 @@
-/** 平台账号Gate模块，负责 pages/accounts 下的实现。 */
+/** 平台账号门禁：legacy Cookie 身份、宿主交接与表单登录的统一入口。 */
 
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -31,7 +31,7 @@ import {
 } from "./host-handoff.js";
 import "./accounts.css";
 
-/** 渲染Login密码输入组件。 */
+/** 登录表单密码框，支持显隐切换且不改变原生 input 属性透传。 */
 function LoginPasswordInput(props: ComponentProps<"input">) {
     const [visible, setVisible] = useState(false);
     return (
@@ -56,7 +56,7 @@ function LoginPasswordInput(props: ComponentProps<"input">) {
     );
 }
 
-/** 渲染平台账号Gate组件。 */
+/** 登录门禁：在平台用户就绪前渲染登录/交接 UI，就绪后交给子路由。 */
 export function PlatformAccountGate({
     enabled,
     getAccessCredential,
@@ -80,7 +80,7 @@ export function PlatformAccountGate({
         if (!enabled) return;
         let active = true;
 
-        /** 提供expired。 */
+        /** 会话 Cookie 失效时回到登录页，并清掉宿主交接中间态。 */
         const expired = () => {
             setUser(undefined);
             setHandoff(undefined);
@@ -94,7 +94,10 @@ export function PlatformAccountGate({
                     platformAccounts: boolean;
                     hostHandoff?: boolean;
                 }>("config");
+
                 if (!active) return;
+
+                // 未启用平台账号时走 legacy 布局；嵌入模式必须报错而非静默降级。
                 if (!config.platformAccounts) {
                     if (getAccessCredential)
                         throw new Error(
@@ -103,6 +106,8 @@ export function PlatformAccountGate({
                     setState("legacy");
                     return;
                 }
+
+                // Bearer 嵌入：先换 web-ticket，再走宿主 inspect/choice 流程。
                 if (getAccessCredential) {
                     if (!config.hostHandoff)
                         throw new Error("当前后端未配置宿主身份交接，请检查真实业务身份提供方。");
@@ -121,6 +126,8 @@ export function PlatformAccountGate({
                     }
                     return;
                 }
+
+                // 独立 Web 打开且 URL 带一次性 hash 时，优先完成宿主交接。
                 if (initialHostHandoff) {
                     if (!config.hostHandoff)
                         throw new Error("当前部署尚未启用宿主登录，请使用平台账号登录。");
@@ -135,6 +142,7 @@ export function PlatformAccountGate({
                     }
                     return;
                 }
+
                 const response = await fetch("/api/v1/auth/session", {
                     credentials: "same-origin",
                     redirect: "error",
@@ -164,7 +172,7 @@ export function PlatformAccountGate({
         };
     }, [enabled, form, getAccessCredential]);
 
-    /** 结束交接。 */
+    /** 用户在冲突页选择切换宿主身份或关联到当前平台账号。 */
     const finishHandoff = (action: "switch" | "link") => {
         if (!handoffTicket || busy) return;
         setBusy(true);
@@ -184,7 +192,7 @@ export function PlatformAccountGate({
             .finally(() => setBusy(false));
     };
 
-    /** 管理平台账号。 */
+    /** 放弃宿主身份，复用已有平台 Cookie 会话进入工作台。 */
     const usePlatformAccount = () => {
         setBusy(true);
         setError(undefined);

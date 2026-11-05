@@ -1,4 +1,4 @@
-/** 防护审计分页模块，负责 pages/protection-audit 下的实现。 */
+/** 脱敏审计入口与按 MCP 来源分页查询保护处理记录。 */
 
 import { ListPagination } from "../../components/ListPagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
@@ -25,7 +25,7 @@ import "./protection-audit.css";
 
 const snapshotError = "审计记录缺少有效的规则快照，请确认平台后端与 MCP 已更新并使用新格式记录。";
 
-/** 判断是否包含Rule快照。 */
+/** 记录需携带可解析的 policySnapshot，否则详情页无法还原当时规则。 */
 function hasRuleSnapshot(record: ProtectionAuditRecord): boolean {
     const snapshot = record.policySnapshot;
     return Boolean(
@@ -43,7 +43,6 @@ function hasRuleSnapshot(record: ProtectionAuditRecord): boolean {
     );
 }
 
-/** 渲染防护审计分页组件。 */
 export function ProtectionAuditPage({
     transport,
     isAdmin,
@@ -62,7 +61,7 @@ export function ProtectionAuditPage({
     );
 }
 
-/** 渲染审计记录组件。 */
+/** 筛选、游标分页加载审计行，并在抽屉展示规则快照与处理结果。 */
 function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
     const [sources, setSources] = useState<{ value: string; label: string }[]>([]);
     const [serverId, setServerId] = useState<string>();
