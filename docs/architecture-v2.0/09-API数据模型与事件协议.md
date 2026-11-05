@@ -2,7 +2,7 @@
 
 # 09 · 平台 HTTP API、数据模型及流式协议
 
-> ADR-064 补充（2026-10-31，待验证）：MCP 连接管理增加管理员 Skill 发现、选择批准与撤销接口，继续使用当前身份、受控目标、修订号和审计。完整路径、输入及 Run 自动加载流程见 [MCP 工具与 Skills 管理](../mcp-skills-management.md)；不改变业务工具权限、Context 或 Evidence 协议。
+> ADR-064 补充（2026-10-31，待验证）：MCP 连接管理增加管理员 Skill 发现、选择批准与撤销接口，继续使用当前身份、受控目标、修订号和审计。完整路径、输入及 Run 自动加载流程见 [MCP 工具与 Skills 管理](../MCP工具与Skills管理.md)；不改变业务工具权限、Context 或 Evidence 协议。
 
 > 以下是自研平台协议设计（V1 草案），不是 Deep Agents 内置 HTTP 路由。M2 实现时以 OpenAPI + Zod + 集成测试作为契约权威。
 

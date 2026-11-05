@@ -25,6 +25,29 @@ import { ServiceError } from "../../apps/agent-server/dist/shared/errors.js";
 
 const initial = Date.parse("2026-10-30T12:00:00Z");
 
+test("platform admin can manage operations without extra deployment roles; ordinary users cannot", async () => {
+    const f = await fixture();
+    try {
+        const policy = await f.operations.policy(f.admin);
+        for (const key of [
+            "canArchive",
+            "canExport",
+            "canReadContent",
+            "canManageAlerts",
+            "canRotateKeys",
+        ])
+            assert.equal(policy[key], true);
+        await f.operations.keyInventory(f.admin);
+        await f.operations.archives(new URLSearchParams(), f.admin);
+        await assert.rejects(f.operations.policy(f.user), { code: "FORBIDDEN" });
+        await assert.rejects(f.operations.archives(new URLSearchParams(), f.user), {
+            code: "FORBIDDEN",
+        });
+    } finally {
+        await f.close();
+    }
+});
+
 /** 提供fixture。 */
 async function fixture(backend = "memory") {
     if (backend === "postgres")
@@ -55,15 +78,7 @@ async function fixture(backend = "memory") {
     const admin = { ...user, id: randomUUID(), permissionScopes: ["platform:admin"] };
     const actor = {
         ...admin,
-        permissionScopes: [
-            "platform:admin",
-            "platform:trace-content",
-            "platform:trace-export",
-            "platform:trace-retention",
-            "platform:trace-archive",
-            "platform:trace-alerts",
-            "platform:trace-keys",
-        ],
+        permissionScopes: ["platform:admin"],
     };
     let now = initial;
     const config = operationsConfigSchema.parse({
@@ -265,7 +280,7 @@ for (const backend of ["memory", "postgres"]) {
                     (await f.operations.archives(new URLSearchParams(), f.actor)).items.length,
                     1,
                 );
-                await assert.rejects(f.operations.archiveDocument(archive.id, f.admin), {
+                await assert.rejects(f.operations.archiveDocument(archive.id, f.user), {
                     code: "FORBIDDEN",
                 });
                 await assert.rejects(
@@ -342,7 +357,7 @@ for (const backend of ["memory", "postgres"]) {
                 assert.equal(incidents.length, 2);
                 const failure = incidents.find((a) => a.code === "MODEL_FAILURE_RATE");
                 assert.equal(failure.value, 0.5);
-                await assert.rejects(f.operations.acknowledge(failure.id, f.admin), {
+                await assert.rejects(f.operations.acknowledge(failure.id, f.user), {
                     code: "FORBIDDEN",
                 });
                 await f.operations.acknowledge(failure.id, f.actor);
@@ -545,7 +560,7 @@ test("key inventory gates retirement globally and unversioned references fail cl
             { code: "TRACE_KEYS_UNAVAILABLE" },
         );
         assert.equal((await f.traces.span(span.id, f.run.id)).output.keyId, "old");
-        await assert.rejects(f.operations.keyInventory(f.admin), { code: "FORBIDDEN" });
+        await assert.rejects(f.operations.keyInventory(f.user), { code: "FORBIDDEN" });
         assert.equal(
             spanFingerprint(span),
             spanFingerprint(Object.fromEntries(Object.entries(span).reverse())),

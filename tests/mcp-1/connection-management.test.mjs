@@ -4,9 +4,11 @@ import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
-import { createHash, createHmac } from "node:crypto";
 import { McpConnectionService } from "../../apps/agent-server/dist/modules/mcp/connection-service.js";
-import { MemoryMcpConnectionRepository } from "../../apps/agent-server/dist/modules/mcp/connection-repository.js";
+import {
+    MemoryMcpConnectionRepository,
+    PostgresMcpConnectionRepository,
+} from "../../apps/agent-server/dist/modules/mcp/connection-repository.js";
 import { readHttpMcpDeploymentConfig } from "../../apps/agent-server/dist/composition/http-mcp-bootstrap.js";
 import { discoverMcpTools } from "../../packages/mcp-client-runtime/dist/index.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
@@ -63,45 +65,24 @@ async function fixture(options = {}) {
     return service;
 }
 
-test("audit query requires platform admin and signs a bounded request to the approved MCP", async (t) => {
-    const secret = "test-audit-shared-secret-".repeat(4);
-    const delegation = "test-delegation-secret-".repeat(4);
-    let calls = 0;
-    let auditItems = [];
-    const signedClaims = [];
+test("audit reads use normal MCP credentials and preserve platform authorization", async (t) => {
+    let status = 200;
+    let body = { items: [] };
     const server = createServer(async (request, response) => {
-        calls++;
-        const chunks = [];
-        for await (const chunk of request) chunks.push(chunk);
-        const body = Buffer.concat(chunks).toString("utf8");
-        const [payload, signature] = request.headers.authorization
-            .slice("Bearer ".length)
-            .split(".");
-        assert.equal(signature, createHmac("sha256", secret).update(payload).digest("base64url"));
-        const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
-        signedClaims.push(claims);
-        assert.equal(claims.iss, "assistant-audit");
-        assert.equal(claims.aud, "business-mcp");
-        assert.equal(claims.exp - claims.iat, 30);
-        assert.ok(claims.jti);
-        assert.equal(claims.tenant, admin.tenantId);
-        assert.equal(claims.digest, createHash("sha256").update(body).digest("hex"));
-        response.writeHead(200, { "content-type": "application/json" });
-        response.end(JSON.stringify({ items: auditItems }));
+        assert.equal(request.headers.authorization, "Bearer test-business-token");
+        let raw = "";
+        for await (const part of request) raw += part;
+        assert.equal(JSON.parse(raw).serverId, undefined);
+        response.writeHead(status, { "content-type": "application/json" });
+        response.end(JSON.stringify(body));
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     t.after(() => new Promise((resolve) => server.close(resolve)));
     const port = server.address().port;
-    const environment = {
-        ASSISTANT_LOCAL_DEMO: "true",
-        MCP_AUDIT_SERVER_ID: "business-mcp",
-        MCP_AUDIT_SHARED_SECRET: secret,
-        MCP_DELEGATION_SECRET: delegation,
-    };
     const service = await fixture({
-        environment,
+        environment: { ASSISTANT_LOCAL_DEMO: "true", TEST_MCP_TOKEN: "test-business-token" },
         seed: () => ({
-            secret: delegation,
+            secret: "",
             servers: [
                 {
                     serverId: "business-mcp",
@@ -109,68 +90,68 @@ test("audit query requires platform admin and signs a bounded request to the app
                     allowedHosts: [`127.0.0.1:${port}`],
                     localDemoHttp: true,
                     enabled: true,
-                    authentication: "current-user",
+                    authentication: "bearer",
+                    bearerTokenEnv: "TEST_MCP_TOKEN",
                     approvals: [],
                 },
             ],
         }),
     });
-    // ADR-089: business binding is not a prerequisite for an administrative audit read.
-    service.auditIdentityFor = () => Promise.reject(new Error("Business binding must not be used"));
     await assert.rejects(service.protectionAudit({}, user), { code: "FORBIDDEN" });
+    assert.deepEqual(await service.protectionAudit({}, admin), { items: [] });
+    assert.deepEqual(await service.protectionAudit({ serverId: "business-mcp" }, admin), {
+        items: [],
+    });
+    status = 403;
+    await assert.rejects(service.protectionAudit({}, admin), { code: "FORBIDDEN" });
+    status = 404;
+    await assert.rejects(service.protectionAudit({}, admin), { code: "AUDIT_UNSUPPORTED" });
+    status = 200;
+    body = { items: [{ event: "data_protection" }] };
+    await assert.rejects(service.protectionAudit({}, admin), { code: "AUDIT_UNAVAILABLE" });
+});
+
+test("address and token connection stores encrypted credentials and resets approvals on change", async () => {
+    let stored;
+    const query = async (sql, parameters) => {
+        if (sql.startsWith("SELECT record"))
+            return { rows: stored ? [{ record: structuredClone(stored) }] : [] };
+        if (sql.startsWith("INSERT INTO assistant.mcp_configuration"))
+            stored = JSON.parse(parameters[1]);
+        if (sql.startsWith("UPDATE assistant.mcp_configuration")) {
+            assert.equal(stored.revision, parameters[2]);
+            stored = JSON.parse(parameters[1]);
+        }
+        return { rows: [], rowCount: 1 };
+    };
+    const pool = { query, connect: async () => ({ query, release() {} }) };
+    const master = "a".repeat(64);
+    const repository = new PostgresMcpConnectionRepository(pool, master);
+    const service = await fixture({ repository });
+    const value = { ...input(), authProfileId: "access-token", token: "fixture-access-token" };
+    const saved = await service.save(value, admin);
+    assert.equal(saved.connections[0].tokenConfigured, true);
+    assert.equal(JSON.stringify(saved).includes(value.token), false);
+    assert.equal(JSON.stringify(stored).includes(value.token), false);
+    assert.equal(await service.runtimeConfiguration().readCredential(value.serverId), value.token);
+    const restored = await fixture({
+        repository: new PostgresMcpConnectionRepository(pool, master),
+    });
+    assert.equal(await restored.runtimeConfiguration().readCredential(value.serverId), value.token);
     await assert.rejects(
-        service.protectionAudit({}, { ...user, authorizationRef: "platform-account:test" }),
-        { code: "FORBIDDEN" },
-    );
-    await assert.rejects(service.protectionAudit({ limit: 101 }, admin), { code: "INVALID_INPUT" });
-    assert.equal(calls, 0);
-    assert.deepEqual(await service.protectionAudit({ limit: 10 }, admin), { items: [] });
-    assert.equal(calls, 1);
-    assert.equal(signedClaims[0].sub, admin.id);
-    const platformAdmin = {
-        ...admin,
-        id: "platform-admin-without-binding",
-        authorizationRef: "platform-account:test",
-    };
-    assert.deepEqual(await service.protectionAudit({ limit: 10 }, platformAdmin), { items: [] });
-    assert.equal(calls, 2);
-    assert.equal(signedClaims[1].sub, platformAdmin.id);
-    assert.notEqual(signedClaims[0].jti, signedClaims[1].jti);
-    const historical = {
-        event: "data_protection",
-        tool: "test_tool",
-        policyDigest: "a".repeat(64),
-        status: "processed",
-        removed: 0,
-        masked: 1,
-        id: "11111111-1111-4111-8111-111111111111",
-        timestamp: "2026-11-02T00:00:00.000Z",
-        tenantRef: "b".repeat(64),
-        actorRef: "c".repeat(64),
-    };
-    const policySnapshot = {
-        version: "test-policy",
-        rules: [{ target: "name", action: "遮盖", description: "字段值替换为 ***" }],
-    };
-    auditItems = [{ ...historical, policySnapshot }];
-    const result = await service.protectionAudit({ limit: 10 }, admin);
-    assert.deepEqual(result.items[0].policySnapshot, policySnapshot);
-    auditItems = [historical];
-    await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
-        code: "AUDIT_UNAVAILABLE",
-    });
-    auditItems = [
-        {
-            ...historical,
-            policySnapshot: {
-                ...policySnapshot,
-                rules: [{ target: "name", action: "遮盖", description: "x".repeat(4001) }],
+        service.save(
+            {
+                ...value,
+                token: undefined,
+                endpoint: "https://other.example/mcp",
+                revision: saved.revision,
             },
-        },
-    ];
-    await assert.rejects(service.protectionAudit({ limit: 10 }, admin), {
-        code: "AUDIT_UNAVAILABLE",
-    });
+            admin,
+            value.serverId,
+        ),
+    );
+    await service.remove(value.serverId, { revision: saved.revision }, admin);
+    assert.equal(Object.keys(stored.tokens).length, 0);
 });
 
 const skillEnvironment = {

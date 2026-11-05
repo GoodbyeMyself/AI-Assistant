@@ -1,5 +1,6 @@
 /** 模型分页模块，负责 pages/models 下的实现。 */
 
+import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
@@ -123,7 +124,7 @@ function ModelManager({
     const scope = personal ? "personal" : "platform";
     const [configuration, setConfiguration] = useState<ModelConfigurationDto>();
     const [error, setError] = useState<string>();
-    const [notice, setNotice] = useState<{ ok: boolean; message: string }>();
+    const [setNotice, noticeContext] = useOperationMessage();
     const [busy, setBusy] = useState(false);
     const [editing, setEditing] = useState<ModelDto | "new">();
     const [form] = Form.useForm<ModelInput>();
@@ -222,6 +223,7 @@ function ModelManager({
                     : "由管理员维护，已启用模型供平台用户选择使用。",
             }}
         >
+            {noticeContext}
             <main id="main-content">
                 <Space vertical size="middle" style={{ width: "100%" }}>
                     {error && (
@@ -231,15 +233,6 @@ function ModelManager({
                             showIcon
                             title={error}
                             onClose={() => setError(undefined)}
-                        />
-                    )}
-                    {notice && (
-                        <Alert
-                            closable
-                            type={notice.ok ? "success" : "warning"}
-                            showIcon
-                            title={notice.message}
-                            onClose={() => setNotice(undefined)}
                         />
                     )}
                     <ProCard

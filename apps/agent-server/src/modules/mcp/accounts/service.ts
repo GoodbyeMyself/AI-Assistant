@@ -21,7 +21,7 @@ import type { McpCredentialCipher } from "./crypto.js";
 
 type Target = ReturnType<McpConnectionService["accountTargets"]>[number];
 type Provider = PlatformAccountsConfig["mcpAccounts"][number];
-const providerSchema = z
+export const providerSchema = z
     .object({
         identity: httpProfileConfigSchema,
         loginUrl: z.string().url().optional(),
@@ -830,11 +830,11 @@ export class McpAccountBindings {
     }
 
     /** 提供审计身份For。 */
-    async auditIdentityFor(principal: VerifiedPrincipal, serverId: string) {
+    async auditCredentialFor(principal: VerifiedPrincipal, serverId: string) {
         this.admin(principal);
-        const { business } = await this.verified(principal, serverId);
+        const { business, payload } = await this.verified(principal, serverId);
         if (!business.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "绑定的业务账号没有此系统的管理员审计权限。", 403);
-        return { id: business.id, tenantId: business.tenantId };
+        return payload.token;
     }
 }

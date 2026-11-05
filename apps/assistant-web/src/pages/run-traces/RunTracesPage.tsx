@@ -500,7 +500,7 @@ export function RunTracesPage({
                             ) : null}
                             {!detail.canReadContent ? (
                                 <Typography.Paragraph type="secondary">
-                                    正文需要部署方显式授予审计正文权限。
+                                    仅平台管理员可查看审计正文。
                                 </Typography.Paragraph>
                             ) : null}
                         </>

@@ -56,18 +56,12 @@ export class TraceService {
         principal: VerifiedPrincipal,
         action: string,
         resource: string,
-        body = false,
-        permission?: string,
     ): Promise<void> {
         // Record attempts before reading. An audit write failure prevents disclosure.
         await this.repository.access(principal.tenantId, principal.id, action, resource);
         if (
-            ((!["trace.list", "trace.detail", "trace.policy"].includes(action) ||
-                body ||
-                permission !== undefined) &&
-                !principal.permissionScopes.includes("platform:admin")) ||
-            (body && !principal.permissionScopes.includes("platform:trace-content")) ||
-            (permission !== undefined && !principal.permissionScopes.includes(permission))
+            !["trace.list", "trace.detail", "trace.policy"].includes(action) &&
+            !principal.permissionScopes.includes("platform:admin")
         )
             throw new ServiceError("FORBIDDEN", "没有运行审计权限或审计正文权限。", 403);
     }
@@ -165,9 +159,7 @@ export class TraceService {
         return {
             run: runSummary,
             spans,
-            canReadContent:
-                principal.permissionScopes.includes("platform:admin") &&
-                principal.permissionScopes.includes("platform:trace-content"),
+            canReadContent: principal.permissionScopes.includes("platform:admin"),
             ...(rows.length > 100 ? { nextCursor: String(offset + 100) } : {}),
         };
     }
@@ -179,7 +171,7 @@ export class TraceService {
         side: "input" | "output",
         principal: VerifiedPrincipal,
     ) {
-        await this.authorize(principal, "trace.content", `${runId}:${spanId}:${side}`, true);
+        await this.authorize(principal, "trace.content", `${runId}:${spanId}:${side}`);
         const run = await this.current(runId, principal);
         const span = await this.repository.span(spanId, runId);
         const payload = span?.[side];
@@ -210,15 +202,9 @@ export class TraceService {
         return {
             payloadRetentionDays: this.retentionDays,
             cleanupBatchSize: TRACE_CLEANUP_BATCH,
-            canExport:
-                principal.permissionScopes.includes("platform:admin") &&
-                principal.permissionScopes.includes("platform:trace-export"),
-            canReadContent:
-                principal.permissionScopes.includes("platform:admin") &&
-                principal.permissionScopes.includes("platform:trace-content"),
-            canCleanup:
-                principal.permissionScopes.includes("platform:admin") &&
-                principal.permissionScopes.includes("platform:trace-retention"),
+            canExport: principal.permissionScopes.includes("platform:admin"),
+            canReadContent: principal.permissionScopes.includes("platform:admin"),
+            canCleanup: principal.permissionScopes.includes("platform:admin"),
         };
     }
 
@@ -233,13 +219,7 @@ export class TraceService {
 
     /** 提供previewCleanup。 */
     async previewCleanup(principal: VerifiedPrincipal): Promise<TraceCleanupPlan> {
-        await this.authorize(
-            principal,
-            "trace.cleanup.preview",
-            "payloads",
-            false,
-            "platform:trace-retention",
-        );
+        await this.authorize(principal, "trace.cleanup.preview", "payloads");
         const now = this.now();
         return this.repository.prepareCleanup(
             principal.tenantId,
@@ -257,13 +237,7 @@ export class TraceService {
         body: unknown,
         principal: VerifiedPrincipal,
     ): Promise<TraceCleanupResult> {
-        await this.authorize(
-            principal,
-            "trace.cleanup.execute",
-            id,
-            false,
-            "platform:trace-retention",
-        );
+        await this.authorize(principal, "trace.cleanup.execute", id);
         const parsed = z
             .object({ confirmationDigest: z.string().regex(/^[a-f0-9]{64}$/) })
             .strict()
@@ -287,13 +261,7 @@ export class TraceService {
         principal: VerifiedPrincipal,
     ): Promise<TraceExportDocument> {
         const parsed = z.object({ includeContent: z.boolean() }).strict().safeParse(body);
-        await this.authorize(
-            principal,
-            "trace.export",
-            id,
-            parsed.success && parsed.data.includeContent,
-            "platform:trace-export",
-        );
+        await this.authorize(principal, "trace.export", id);
         if (!parsed.success) throw new ServiceError("INVALID_INPUT", "请选择是否包含正文。", 400);
         const run = await this.current(id, principal);
         if (run.status === "running" || run.status === "queued")

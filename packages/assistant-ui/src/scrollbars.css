@@ -1,0 +1,48 @@
+/* 自有 Web/助手页面的轻量滚动条；不改写嵌入 SDK 所在业务页面。 */
+:where(.assistant-scrollbars, .assistant-scrollbars *) {
+    scrollbar-width: thin;
+    scrollbar-color: #bec6d0 transparent;
+}
+
+/* Chromium/Safari 用窄轨道和透明留白，Firefox 使用上方原生 thin。 */
+@supports selector(::-webkit-scrollbar) {
+    :where(.assistant-scrollbars, .assistant-scrollbars *) {
+        scrollbar-width: auto;
+        scrollbar-color: auto;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-track,
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb {
+        min-height: 32px;
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background: #bec6d0;
+        background-clip: padding-box;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb:hover {
+        background-color: #9faab8;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb:active {
+        background-color: #8795a6;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+}
+
+@media (forced-colors: active) {
+    :where(.assistant-scrollbars, .assistant-scrollbars *) {
+        scrollbar-color: auto;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb {
+        background-color: ButtonText;
+    }
+}

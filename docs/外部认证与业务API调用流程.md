@@ -301,4 +301,4 @@ Runtime 注入真实 `getSecret`，而且静态 Secret 接口不能替代按用�
 - [核心领域契约与上下文](architecture-v2.0/04-核心领域契约与上下文.md)
 - [安全、权限、证据与审计](architecture-v2.0/08-安全权限证据与审计.md)
 - [HTTP API 与事件协议](architecture-v2.0/09-API数据模型与事件协议.md)
-- [实施状态](implementation-status.md)
+- [实施状态](实施状态.md)

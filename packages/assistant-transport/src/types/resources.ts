@@ -39,6 +39,7 @@ export interface ProtectionAuditRecord {
     actorRef: string;
 }
 export interface ProtectionAuditQuery {
+    serverId?: string;
     limit?: number;
     before?: string;
     tool?: string;

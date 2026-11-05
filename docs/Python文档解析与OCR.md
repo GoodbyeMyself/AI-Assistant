@@ -1,6 +1,6 @@
 # Python OCR 附件解析第一阶段（ADR-090）
 
-状态：编码与统一自动化门禁完成，2026-11-03 已开发部署；真实双端和模型验收待完成。部署检查见 [部署记录](acceptance/evolution/python-ocr-deployment-2026-11-03.md)。
+状态：编码与统一自动化门禁完成，2026-11-03 已开发部署；真实双端和模型验收待完成。部署检查见 [部署记录](acceptance/evolution/Python-OCR-部署-2026-11-03.md)。
 
 用户确认 pnpm typecheck、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:document-parser、pnpm test:attachments:postgres、pnpm test 全部通过；按用户真实执行反馈记录，Codex 未自行运行 pnpm。未收到本轮详细测试计数或跳过明细，不推断中文字体项或其他条件用例全部实际执行。开发与自动化门禁通过，发行打包、正式部署、真实业务样本、双端和模型问答验收仍待完成。
 

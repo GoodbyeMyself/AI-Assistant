@@ -2,7 +2,7 @@
 
 隔离的 **AG-UI / CopilotKit 兼容性实验应用**，用 CopilotKit v2 `CopilotChat` 作为可选对话 Shell，验证「Shell 可替换、服务端契约不变」：仍经企业 REST 创建 Session 与 ContextSnapshot，再由 `HttpAgent` 调用同一 `POST /api/v1/ag-ui`。
 
-**不是**默认生产 Shell，**不**进入 `assistant-ui` 依赖，**不**替换 Ant Design X 主 Shell。结论与验收见 [CopilotKit 可选 Shell Spike 验收报告](../../docs/acceptance/evolution/copilotkit-shell-spike-acceptance-report.md)。
+**不是**默认生产 Shell，**不**进入 `assistant-ui` 依赖，**不**替换 Ant Design X 主 Shell。结论与验收见 [CopilotKit 可选 Shell Spike 验收报告](../../docs/acceptance/evolution/CopilotKit-Shell-Spike-验收报告.md)。
 
 ## 协议链路
 
@@ -46,7 +46,7 @@ copilotkit-shell-spike/
 | `src/main.tsx` | Vite 入口 |
 | `vite.config.ts` | 开发端口 `5176`，`/api` 代理到 `127.0.0.1:3000` |
 | `tests/http-agent.test.mjs` | Node 专项：直接 `@ag-ui/client` `HttpAgent` 与受治理端点、Session/Snapshot 绑定 |
-| `tests/browser-fixture-server.mjs` | 浏览器验收用 Fixture（见 [浏览器验收报告](../../docs/acceptance/evolution/copilotkit-shell-browser-acceptance-report.md)） |
+| `tests/browser-fixture-server.mjs` | 浏览器验收用 Fixture（见 [浏览器验收报告](../../docs/acceptance/evolution/CopilotKit-Shell浏览器-验收报告.md)） |
 
 ## 刻意不包含（Spike 边界）
 
@@ -90,4 +90,4 @@ UI 上的停止会调用 `HttpAgent.abortRun()`，主要中止浏览器侧请求
 ## 相关文档
 
 - ADR 与实施记录：`docs/architecture-v2.0/18-架构决策记录.md`（CopilotKit 可选 Shell Spike）
-- 实现状态摘要：`docs/implementation-status.md`
+- 实现状态摘要：`docs/实施状态.md`

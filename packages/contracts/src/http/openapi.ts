@@ -8,6 +8,12 @@ export const openApiDocument = {
     openapi: "3.1.0",
     info: { title: "Enterprise AI Assistant API", version: "1.0.0-m3" },
     paths: {
+        "/api/v1/mcp/protection-audit": {
+            get: {
+                summary:
+                    "Tenant administrator reads a selected MCP audit source using its normal authenticated credential; optional serverId selects an enabled connection",
+            },
+        },
         "/api/v1/models/personal/configuration": {
             get: { summary: "Read own personal model configuration" },
             post: { summary: "Create own personal model" },

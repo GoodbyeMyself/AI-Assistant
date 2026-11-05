@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { mcpTargetFingerprint } from "../../apps/agent-server/dist/modules/mcp/connection-service.js";
 import { McpCredentialCipher } from "../../apps/agent-server/dist/modules/mcp/accounts/crypto.js";
 import {
     McpAccountBindings,
@@ -10,6 +12,101 @@ import {
 } from "../../apps/agent-server/dist/modules/mcp/accounts/service.js";
 import { DynamicMcpRuntime } from "../../apps/agent-server/dist/composition/dynamic-mcp-runtime.js";
 import { platformAccountsConfigSchema } from "../../apps/agent-server/dist/modules/identity/accounts/config.js";
+import { renameMcpBinding } from "../../scripts/rename-mcp-connection.mjs";
+
+test("maintenance and runtime use the existing target fingerprint serialization", () => {
+    const config = {
+        serverId: "source",
+        endpoint: "https://source.example/mcp",
+        authentication: "current-user",
+        localDemoHttp: false,
+    };
+    const entry = { config, authProfileId: "profile-a", bindingId: "binding-a" };
+    const expected = createHash("sha256")
+        .update(
+            JSON.stringify({
+                bindingId: "binding-a",
+                endpoint: config.endpoint,
+                authProfileId: "profile-a",
+                authentication: "current-user",
+                localDemoHttp: false,
+            }),
+        )
+        .digest("hex");
+    assert.equal(mcpTargetFingerprint(entry, config), expected);
+    assert.notEqual(
+        mcpTargetFingerprint(entry, { ...config, endpoint: "https://destination.example/mcp" }),
+        expected,
+    );
+});
+
+test("connection rename rebinds ciphertext without extending identity, expiry or status", () => {
+    const cipher = new McpCredentialCipher("ab".repeat(32));
+    const source = {
+        tenant_id: "tenant-a",
+        user_id: "user-a",
+        server_id: "old-server",
+        id: "binding-a",
+        fingerprint: "old-fingerprint",
+        expires_at: "2026-01-01",
+        status: "expired",
+    };
+    const payload = JSON.stringify({
+        token: "test-only-token",
+        subjectId: "subject-a",
+        tenantId: "tenant-a",
+    });
+    source.credential = cipher.encrypt(bindingScope(source), payload);
+    const next = renameMcpBinding(
+        source,
+        "new-server",
+        "old-fingerprint",
+        "new-fingerprint",
+        cipher,
+        bindingScope,
+    );
+    assert.equal(cipher.decrypt(bindingScope(next), next.credential), payload);
+    assert.equal(next.status, "expired");
+    assert.equal(next.expires_at, source.expires_at);
+    assert.equal(next.fingerprint, "new-fingerprint");
+    assert.equal(source.server_id, "old-server");
+    assert.throws(() => cipher.decrypt(bindingScope(source), next.credential));
+    assert.throws(() =>
+        cipher.decrypt(bindingScope({ ...next, user_id: "user-b" }), next.credential),
+    );
+});
+
+test("connection rename preserves drifted fingerprints and rejects tampered credentials", () => {
+    const cipher = new McpCredentialCipher("ab".repeat(32));
+    const source = {
+        tenant_id: "tenant-a",
+        user_id: "user-a",
+        server_id: "old-server",
+        id: "binding-a",
+        fingerprint: "drifted",
+        status: "bound",
+    };
+    source.credential = cipher.encrypt(bindingScope(source), "test-only-token");
+    const next = renameMcpBinding(
+        source,
+        "new-server",
+        "expected-old",
+        "expected-new",
+        cipher,
+        bindingScope,
+    );
+    assert.equal(next.fingerprint, "drifted");
+    assert.throws(() =>
+        renameMcpBinding(
+            { ...source, user_id: "other" },
+            "new-server",
+            "expected-old",
+            "expected-new",
+            cipher,
+            bindingScope,
+        ),
+    );
+});
 const config = platformAccountsConfigSchema.parse({
     tenantId: "platform:test",
     browserOrigins: ["https://assistant.example"],

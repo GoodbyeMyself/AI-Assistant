@@ -5,6 +5,7 @@ import type { Pool } from "pg";
 import type { VerifiedPrincipal } from "@assistant/context";
 import type { HttpMcpServer } from "../../composition/http-mcp-bootstrap.js";
 import { ServiceError } from "../../shared/errors.js";
+import { McpCredentialCipher } from "./accounts/crypto.js";
 
 export interface McpAuthProfile {
     id: string;
@@ -17,7 +18,7 @@ export interface McpAuthProfile {
     requireWriteProof?: boolean | undefined;
 }
 export interface McpRegistryState {
-    /** Personal registries only; their complete records are encrypted at rest. */
+    /** 运行时凭证；各持久化实现必须加密保存，禁止回显。 */
     tokens?: Record<string, string>;
     revision: number;
     connections: { config: HttpMcpServer; authProfileId: string; bindingId?: string }[];
@@ -68,7 +69,30 @@ export class PostgresMcpConnectionRepository implements McpConnectionRepository 
     readonly persistence = "postgres";
 
     /** 初始化实例依赖与状态。 */
-    constructor(private readonly pool: Pool) {}
+    constructor(
+        private readonly pool: Pool,
+        private readonly master = process.env["MODEL_ENCRYPTION_KEY"] ?? "",
+    ) {}
+
+    /** 共享票证按连接、地址和配置绑定加密，旧无票证记录兼容读取。 */
+    private credentials(state: McpRegistryState, encrypt: boolean): McpRegistryState {
+        if (!state.tokens || Object.keys(state.tokens).length === 0) return state;
+        const cipher = new McpCredentialCipher(this.master);
+        const copy = structuredClone(state);
+        copy.tokens = {};
+        for (const [id, value] of Object.entries(state.tokens)) {
+            const entry = state.connections.find((item) => item.config.serverId === id);
+            if (!entry) throw new Error("Orphaned MCP credential.");
+            const scope = JSON.stringify([
+                "shared-mcp",
+                id,
+                entry.config.endpoint,
+                entry.authProfileId,
+            ]);
+            copy.tokens[id] = encrypt ? cipher.encrypt(scope, value) : cipher.decrypt(scope, value);
+        }
+        return copy;
+    }
 
     /** 提供审计防护读取。 */
     async auditProtectionRead(principal: VerifiedPrincipal, serverId: string): Promise<void> {
@@ -87,17 +111,17 @@ export class PostgresMcpConnectionRepository implements McpConnectionRepository 
         const current = await this.pool.query<{ record: McpRegistryState }>(
             "SELECT record FROM assistant.mcp_configuration WHERE id='deployment'",
         );
-        if (current.rows[0]) return current.rows[0].record;
+        if (current.rows[0]) return this.credentials(current.rows[0].record, false);
         const initial = seed();
         await this.pool.query(
             "INSERT INTO assistant.mcp_configuration(id,revision,record) VALUES('deployment',$1,$2) ON CONFLICT DO NOTHING",
-            [initial.revision, JSON.stringify(initial)],
+            [initial.revision, JSON.stringify(this.credentials(initial, true))],
         );
         const saved = await this.pool.query<{ record: McpRegistryState }>(
             "SELECT record FROM assistant.mcp_configuration WHERE id='deployment'",
         );
         if (!saved.rows[0]) throw new Error("MCP registry initialization failed.");
-        return saved.rows[0].record;
+        return this.credentials(saved.rows[0].record, false);
     }
 
     /** 保存当前状态。 */
@@ -113,7 +137,7 @@ export class PostgresMcpConnectionRepository implements McpConnectionRepository 
             await db.query("BEGIN");
             const updated = await db.query(
                 "UPDATE assistant.mcp_configuration SET revision=$1,record=$2,updated_at=now() WHERE id='deployment' AND revision=$3",
-                [state.revision, JSON.stringify(state), revision],
+                [state.revision, JSON.stringify(this.credentials(state, true)), revision],
             );
             if (updated.rowCount !== 1) throw connectionConflict();
             await db.query(

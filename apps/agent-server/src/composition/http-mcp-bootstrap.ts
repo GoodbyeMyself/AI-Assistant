@@ -15,7 +15,6 @@ import {
     reviewMcpSkills,
     type VerifiedMcpSkill,
 } from "@assistant/mcp-client-runtime";
-import { signMcpWriteApproval } from "./mcp-write-approval.js";
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
 import { collectMcpToolForm } from "../modules/mcp/tool-form.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
@@ -30,7 +29,7 @@ const serverSchema = z
         localDemoHttp: z.boolean().default(false),
         authentication: z
             .enum(["local-delegation", "current-user", "bearer", "none"])
-            .default("local-delegation"),
+            .default("none"),
         bearerTokenEnv: z
             .string()
             .regex(/^[A-Z][A-Z0-9_]{0,99}$/)
@@ -79,10 +78,7 @@ export function readHttpMcpDeploymentConfig(environment: NodeJS.ProcessEnv) {
     if (!raw) return undefined;
     const servers = z.array(serverSchema).parse(JSON.parse(raw));
     const localIssuer = servers.some(
-        (server) =>
-            server.enabled &&
-            (server.authentication === "local-delegation" ||
-                (server.authentication === "current-user" && !server.discoveryTokenEnv)),
+        (server) => server.enabled && server.authentication === "local-delegation",
     );
     if (
         (localIssuer || servers.some((server) => server.localDemoHttp)) &&
@@ -132,6 +128,8 @@ function tokenFor(
 }
 
 export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDeploymentConfig>> & {
+    readCurrentUserDiscoveryCredential?: (serverId: string) => Promise<string>;
+    credentialRevision?: number;
     readCredential?: (
         serverId: string,
         identity?: { principalId: string; tenantId: string },
@@ -155,26 +153,40 @@ async function withDiscoveryConnection<T>(
             throw new Error("MCP credential is unavailable.");
         return Promise.resolve(value);
     };
-    const token = server.discoveryTokenEnv
-        ? () => environmentToken(server.discoveryTokenEnv!)
-        : server.authentication === "none"
-          ? undefined
-          : server.authentication === "bearer"
-            ? () =>
-                  config.readCredential
-                      ? config.readCredential(server.serverId)
-                      : environmentToken(server.bearerTokenEnv!)
-            : () =>
-                  Promise.resolve(
-                      tokenFor(
-                          config.secret,
-                          server.serverId,
-                          "platform-discovery",
-                          "platform",
-                          true,
-                      ),
-                  );
-    const connection = await connectApprovedHttpMcp(server, token);
+    const token =
+        server.authentication === "current-user" && config.readCurrentUserDiscoveryCredential
+            ? () => config.readCurrentUserDiscoveryCredential!(server.serverId)
+            : server.discoveryTokenEnv
+              ? () => environmentToken(server.discoveryTokenEnv!)
+              : server.authentication === "none"
+                ? undefined
+                : server.authentication === "bearer"
+                  ? () =>
+                        config.readCredential
+                            ? config.readCredential(server.serverId)
+                            : environmentToken(server.bearerTokenEnv!)
+                  : server.authentication === "current-user"
+                    ? () =>
+                          config.readCredential
+                              ? config.readCredential(server.serverId)
+                              : environmentToken(server.bearerTokenEnv ?? "")
+                    : () =>
+                          Promise.resolve(
+                              tokenFor(
+                                  config.secret,
+                                  server.serverId,
+                                  "platform-discovery",
+                                  "platform",
+                                  true,
+                              ),
+                          );
+    // Resolve trusted credentials before transport setup so missing authorization
+    // remains an actionable service error instead of a generic network failure.
+    const resolvedToken = token ? await token() : undefined;
+    const connection = await connectApprovedHttpMcp(
+        server,
+        resolvedToken === undefined ? undefined : () => Promise.resolve(resolvedToken),
+    );
     try {
         return await read(connection.client);
     } finally {
@@ -296,25 +308,32 @@ export async function connectApprovedHttpMcps(
         };
         const discovery = await connectApprovedHttpMcp(
             server,
-            server.discoveryTokenEnv
-                ? () => environmentToken(server.discoveryTokenEnv!)
-                : server.authentication === "none"
-                  ? undefined
-                  : server.authentication === "bearer"
-                    ? () =>
-                          config.readCredential
-                              ? config.readCredential(server.serverId)
-                              : environmentToken(server.bearerTokenEnv!)
-                    : () =>
-                          Promise.resolve(
-                              tokenFor(
-                                  config.secret,
-                                  server.serverId,
-                                  "platform-discovery",
-                                  "platform",
-                                  true,
+            server.authentication === "current-user" && config.readCurrentUserDiscoveryCredential
+                ? () => config.readCurrentUserDiscoveryCredential!(server.serverId)
+                : server.discoveryTokenEnv
+                  ? () => environmentToken(server.discoveryTokenEnv!)
+                  : server.authentication === "none"
+                    ? undefined
+                    : server.authentication === "bearer"
+                      ? () =>
+                            config.readCredential
+                                ? config.readCredential(server.serverId)
+                                : environmentToken(server.bearerTokenEnv!)
+                      : server.authentication === "current-user"
+                        ? () =>
+                              config.readCredential
+                                  ? config.readCredential(server.serverId)
+                                  : environmentToken(server.bearerTokenEnv ?? "")
+                        : () =>
+                              Promise.resolve(
+                                  tokenFor(
+                                      config.secret,
+                                      server.serverId,
+                                      "platform-discovery",
+                                      "platform",
+                                      true,
+                                  ),
                               ),
-                          ),
         );
         try {
             const snapshot = await validate(discovery.client);
@@ -452,34 +471,11 @@ export async function connectApprovedHttpMcps(
                             );
                             if (approvedTool?.riskLevel !== "read") {
                                 if (typeof writeKey !== "string")
-                                    throw new Error(
-                                        "Writes require approved current-user delegation.",
-                                    );
-                                if (
-                                    !(
-                                        server.requireWriteProof ??
-                                        server.authentication === "current-user"
-                                    )
-                                )
-                                    return await callCurrent({
-                                        name: request.name,
-                                        arguments: request.arguments ?? {},
-                                    });
-                                if (config.secret.length < 64 || !credential(identity))
-                                    throw new Error("MCP write proof is not configured.");
-                                const token = await credential(identity)!();
+                                    throw new Error("Writes require persisted user confirmation.");
                                 return await callCurrent({
-                                    ...request,
-                                    _meta: {
-                                        "com.deep-agents.platform/write-approval":
-                                            signMcpWriteApproval(
-                                                config.secret,
-                                                writeKey,
-                                                request.name,
-                                                request.arguments ?? {},
-                                                token,
-                                            ),
-                                    },
+                                    name: request.name,
+                                    arguments: request.arguments ?? {},
+                                    _meta: { "com.deep-agents.platform/write-key": writeKey },
                                 });
                             }
                             return await callCurrent(request);

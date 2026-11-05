@@ -29,6 +29,17 @@ test("HTTP endpoint governance rejects plaintext defaults, credentials and unapp
     ])
         assert.throws(() => validateHttpMcpEndpoint({ ...base, endpoint }));
     assert.deepEqual(readHttpMcpDeploymentConfig({ MCP_HTTP_SERVERS: "[]" }).servers, []);
+    const normal = readHttpMcpDeploymentConfig({
+        MCP_HTTP_SERVERS: JSON.stringify([
+            {
+                ...base,
+                authentication: "current-user",
+                approvals: [],
+            },
+        ]),
+    });
+    assert.equal(normal.secret, "");
+    assert.equal(normal.servers[0].authentication, "current-user");
 });
 
 test("remote connection configuration does not require a local demo issuer", () => {
@@ -263,6 +274,7 @@ test("HTTP MCP uses signed per-principal requests, rechecks Schema and never fol
             MCP_HTTP_SERVERS: JSON.stringify([
                 {
                     ...endpoint,
+                    authentication: "local-delegation",
                     approvals: [
                         {
                             toolName: tool.name,

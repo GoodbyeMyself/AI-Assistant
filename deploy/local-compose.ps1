@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status',
       [ValidateSet('agents')][string]$Group = 'agents',
+      [ValidateSet('all', 'server', 'web', 'embed', 'parser')][string]$Service = 'all',
       [switch]$Ocr)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -15,7 +16,14 @@ if ($Action -eq 'start') {
     & (Join-Path $PSScriptRoot 'initialize-local.ps1')
     & docker network inspect assistant-integration *> $null
     if ($LASTEXITCODE -ne 0) { Invoke-CheckedDocker -Arguments @('network', 'create', 'assistant-integration') }
-    foreach ($artifact in @('out/server/dist/server-main.js', 'out/web/index.html', 'out/embed/index.html')) {
+    $serviceArtifacts = @{
+        server = 'out/server/dist/server-main.js'
+        web = 'out/web/index.html'
+        embed = 'out/embed/index.html'
+        parser = 'out/document-parser/server.py'
+    }
+    $requiredArtifacts = if ($Service -eq 'all') { @($serviceArtifacts.server, $serviceArtifacts.web, $serviceArtifacts.embed) } else { @($serviceArtifacts[$Service]) }
+    foreach ($artifact in $requiredArtifacts) {
         if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $artifact))) {
             throw 'Platform artifacts are missing. Run pnpm pack:local first.'
         }
@@ -24,13 +32,31 @@ if ($Action -eq 'start') {
 $arguments = @('compose', '--project-name', 'assistant-agents', '--env-file', (Join-Path $PSScriptRoot '.env.local'))
 if (Test-Path -LiteralPath (Join-Path $root '.env')) { $arguments += @('--env-file', (Join-Path $root '.env')) }
 $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.postgres.yml'), '-f', (Join-Path $PSScriptRoot 'docker-compose.yml'), '-f', (Join-Path $PSScriptRoot 'docker-compose.local.yml'))
+# Preserve configured account and OCR modes on both full and targeted updates.
+if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'platform-accounts/config.json')) {
+    $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.accounts.yml'))
+}
+$parserConfigured = $false
+foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root '.env'))) {
+    if (Test-Path -LiteralPath $envPath) {
+        $parserConfigured = $parserConfigured -or [bool](Select-String -LiteralPath $envPath -Pattern '^DOCUMENT_PARSER_TOKEN=.+$' -Quiet)
+    }
+}
+if ($Service -eq 'parser') { $Ocr = $true }
 # Use the same switch for start/status/logs/stop so the optional service stays in scope.
-if ($Ocr) { $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.ocr.yml')) }
+if ($Ocr -or $parserConfigured) { $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.ocr.yml')) }
 switch ($Action) {
-    'start' { $arguments += @('up', '-d', '--build', '--wait', '--wait-timeout', '300') }
+    'start' {
+        $arguments += @('up', '-d', '--build', '--wait', '--wait-timeout', '300')
+        if ($Service -ne 'all') { $arguments += '--no-deps' }
+    }
     'stop' { $arguments += @('stop') }
     'status' { $arguments += @('ps') }
     'logs' { $arguments += @('logs', '--tail', '80') }
+}
+if ($Service -ne 'all') {
+    $serviceNames = @{ server = 'agent-server'; web = 'assistant-web'; embed = 'assistant-embed'; parser = 'document-parser' }
+    $arguments += $serviceNames[$Service]
 }
 Invoke-CheckedDocker -Arguments $arguments
 if ($Action -eq 'start') { Write-Host 'Platform ready: http://127.0.0.1:8080  Embed: http://127.0.0.1:5511' }

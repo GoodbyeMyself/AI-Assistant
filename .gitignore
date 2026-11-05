@@ -15,6 +15,7 @@ dist-ssr
 dist-types
 deploy/out
 /deploy/.pack-tmp/
+/deploy/.pack.lock
 coverage
 test-results
 *.local

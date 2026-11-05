@@ -248,11 +248,10 @@ test(
             const restarted = new McpAccountBindings(pool, cipher, () => targets, config, probe);
             await restarted.setup();
             assert.equal(await restarted.credentialFor(ctx), "test-a-token");
-            await assert.rejects(bindings.auditIdentityFor(admin, "mcp-a"), { code: "FORBIDDEN" });
-            assert.deepEqual(await bindings.auditIdentityFor(admin, "mcp-b"), {
-                id: "business-b-user",
-                tenantId: "business-b",
+            await assert.rejects(bindings.auditCredentialFor(admin, "mcp-a"), {
+                code: "FORBIDDEN",
             });
+            assert.equal(await bindings.auditCredentialFor(admin, "mcp-b"), "test-b-token");
             await bindings.bind(
                 "mcp-a",
                 { mode: "token", token: "test-a-token" },

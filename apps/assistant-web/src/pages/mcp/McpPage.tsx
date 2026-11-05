@@ -1,5 +1,6 @@
 /** MCP分页模块，负责 pages/mcp 下的实现。 */
 
+import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import {
@@ -16,7 +17,6 @@ import {
     Tag,
     Typography,
     Tabs,
-    message,
 } from "antd";
 import { useEffect, useState } from "react";
 import { McpSkillsPanel } from "./McpSkillsPanel.js";
@@ -107,15 +107,21 @@ function McpManager({
 }) {
     const [configuration, setConfiguration] = useState<McpConfigurationDto>();
     const [error, setError] = useState<string>();
-    const [notice, setNotice] = useState<string>();
+    const [setNotice, noticeContext] = useOperationMessage();
     const [working, setWorking] = useState<string>();
     const [revision, setRevision] = useState(0);
     const [editor, setEditor] = useState<{ row?: McpConnectionDto }>();
+    const [replacingToken, setReplacingToken] = useState(false);
     const [activeServer, setActiveServer] = useState<string>();
     const [form] = Form.useForm<Omit<McpConnectionInput, "revision">>();
     const authProfile = Form.useWatch("authProfileId", form);
+    const endpoint = Form.useWatch("endpoint", form);
+    const savedToken = Boolean(
+        editor?.row?.tokenConfigured &&
+        endpoint === editor.row.endpoint &&
+        authProfile === editor.row.authProfileId,
+    );
     const [modal, modalContext] = Modal.useModal();
-    const [messageApi, messageContext] = message.useMessage();
     useEffect(() => {
         let disposed = false;
         transport
@@ -167,6 +173,7 @@ function McpManager({
 
     /** 提供edit。 */
     const edit = (row?: McpConnectionDto) => {
+        setReplacingToken(false);
         form.resetFields();
         form.setFieldsValue(
             row
@@ -190,7 +197,7 @@ function McpManager({
         setNotice(undefined);
         try {
             const result = await transport.testMcpConnection(row.serverId, configuration.revision);
-            void messageApi.success(
+            setNotice(
                 `“${row.name}”连接测试通过，发现 ${result.tools.length} 个工具。未修改任何批准。`,
             );
         } catch (failure) {
@@ -239,7 +246,7 @@ function McpManager({
     return (
         <main id="main-content" className="assistant-web-runtime-sections">
             {modalContext}
-            {messageContext}
+            {noticeContext}
             {error && !editor && (
                 <Alert
                     role="alert"
@@ -249,16 +256,7 @@ function McpManager({
                     action={<Button onClick={() => setRevision((n) => n + 1)}>刷新配置</Button>}
                 />
             )}
-            {notice && (
-                <Alert
-                    role="status"
-                    showIcon
-                    type="success"
-                    title={notice}
-                    closable
-                    onClose={() => setNotice(undefined)}
-                />
-            )}
+
             {configuration?.persistence === "memory" && (
                 <Alert
                     type="warning"
@@ -464,8 +462,16 @@ function McpManager({
                 <Form
                     form={form}
                     layout="vertical"
+                    onValuesChange={(changed: Partial<Omit<McpConnectionInput, "revision">>) => {
+                        if ("endpoint" in changed || "authProfileId" in changed) {
+                            form.setFieldValue("token", undefined);
+                            setReplacingToken(false);
+                        }
+                    }}
                     onFinish={(values) => {
                         if (!configuration) return;
+                        if (!values.token?.trim()) delete values.token;
+                        else values.token = values.token.trim();
                         void update(
                             "save",
                             () =>
@@ -512,7 +518,38 @@ function McpManager({
                     <Form.Item
                         name="endpoint"
                         label="MCP 服务地址"
-                        rules={[{ required: true }, { type: "url", message: "请输入完整服务地址" }]}
+                        rules={[
+                            { required: true, message: "请输入 MCP 服务地址" },
+                            {
+                                validator: (_rule, value: unknown) => {
+                                    if (value === undefined || value === "")
+                                        return Promise.resolve();
+                                    try {
+                                        if (
+                                            typeof value !== "string" ||
+                                            !/^https?:\/\//i.test(value) ||
+                                            /\s/.test(value)
+                                        )
+                                            throw new Error("Invalid endpoint");
+                                        const url = new URL(value);
+                                        if (
+                                            !url.hostname ||
+                                            url.username ||
+                                            url.password ||
+                                            url.hash
+                                        )
+                                            throw new Error("Invalid endpoint");
+                                        return Promise.resolve();
+                                    } catch {
+                                        return Promise.reject(
+                                            new Error(
+                                                "请输入完整的 HTTP 或 HTTPS 地址，不包含账号、密码或片段",
+                                            ),
+                                        );
+                                    }
+                                },
+                            },
+                        ]}
                     >
                         <Input placeholder="https://mcp.example.com/mcp" maxLength={2000} />
                     </Form.Item>
@@ -523,7 +560,7 @@ function McpManager({
                         extra={
                             personal
                                 ? "个人连接仅供本人使用，支持 HTTPS 无认证或个人访问票证。"
-                                : "凭证只在服务端使用。私有服务请选择已批准且与地址匹配的认证配置。"
+                                : "选择与服务地址匹配的认证方式。"
                         }
                     >
                         <Select
@@ -535,33 +572,70 @@ function McpManager({
                             }
                         />
                     </Form.Item>
-                    {personal && authProfile === "personal-token" && (
+                    {(["personal-token", "access-token"].includes(authProfile ?? "") ||
+                        configuration?.authProfiles.some(
+                            (profile) =>
+                                profile.id === authProfile &&
+                                profile.authentication === "current-user",
+                        )) && (
                         <Form.Item
-                            name="token"
-                            label="访问票证"
+                            label={
+                                <span className="mcp-token-label">
+                                    访问票证
+                                    <Tag color={savedToken ? "blue" : "default"}>
+                                        {savedToken ? "已配置" : "未配置"}
+                                    </Tag>
+                                </span>
+                            }
                             extra={
-                                editor?.row?.tokenConfigured
-                                    ? "已加密保存；原地址留空保留票证，更换地址需重新填写；更新票证后需重新授权。"
-                                    : "仅发送至当前连接，保存后不回显。"
+                                savedToken && !replacingToken
+                                    ? "已加密保存，当前连接继续使用。"
+                                    : savedToken
+                                      ? "填写新票证；留空保留原票证。"
+                                      : "仅用于此连接，请填写对应服务的访问票证。"
                             }
                         >
-                            <Input.Password
-                                autoComplete="new-password"
-                                maxLength={8192}
-                                placeholder={
-                                    editor?.row?.tokenConfigured
-                                        ? "留空保留已有票证"
-                                        : "输入访问票证"
-                                }
-                            />
+                            {savedToken && !replacingToken ? (
+                                <div className="mcp-token-control">
+                                    <Input.Password
+                                        value="••••••••••••••••"
+                                        readOnly
+                                        visibilityToggle={false}
+                                        aria-label="已配置的访问票证（安全掩码）"
+                                    />
+                                    <Button onClick={() => setReplacingToken(true)}>
+                                        更换票证
+                                    </Button>
+                                </div>
+                            ) : (
+                                <div className="mcp-token-control">
+                                    <Form.Item name="token" noStyle preserve={false}>
+                                        <Input.Password
+                                            autoComplete="new-password"
+                                            maxLength={8192}
+                                            placeholder={savedToken ? "输入新票证" : "输入访问票证"}
+                                        />
+                                    </Form.Item>
+                                    {savedToken && (
+                                        <Button
+                                            onClick={() => {
+                                                form.setFieldValue("token", undefined);
+                                                setReplacingToken(false);
+                                            }}
+                                        >
+                                            取消更换
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
                         </Form.Item>
                     )}
                     <Alert
                         className="mcp-connection-guidance"
                         type="info"
                         showIcon
-                        title="新连接不会自动启用"
-                        description="保存后测试连接，检查工具及风险，再批准需要开放的工具。更换服务地址或认证配置会清空工具和 Skills 批准并停用连接。"
+                        title="保存后测试连接，再审批启用"
+                        description="更新地址、认证或票证后，需重新审批工具与 Skills。"
                     />
                 </Form>
             </Modal>

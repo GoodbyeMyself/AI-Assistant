@@ -316,10 +316,7 @@ export class InMemoryAgentStore {
         id: string,
         principal: VerifiedPrincipal,
     ): RunRecord["status"] | undefined {
-        if (
-            !principal.permissionScopes.includes("platform:admin") ||
-            !principal.permissionScopes.includes("platform:trace-retention")
-        )
+        if (!principal.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "Retention permission required.", 403);
         const run = this.#runs.get(id);
         return run?.tenantId === principal.tenantId ? run.status : undefined;
@@ -330,10 +327,7 @@ export class InMemoryAgentStore {
         id: string,
         principal: VerifiedPrincipal,
     ): RunRecord["status"] | undefined {
-        if (
-            !principal.permissionScopes.includes("platform:admin") ||
-            !principal.permissionScopes.includes("platform:trace-keys")
-        )
+        if (!principal.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "Key management permission required.", 403);
         const run = this.#runs.get(id);
         return run?.tenantId === principal.tenantId ? run.status : undefined;

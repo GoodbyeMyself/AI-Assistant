@@ -18,6 +18,7 @@ import type { McpConfigurationDto, McpConnectionDto, McpDiscoveryDto } from "@as
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { McpRowActions } from "./McpRowActions.js";
 import { PaginatedTable } from "../../components/PaginatedTable.js";
+import { toolApprovalNames } from "./tool-approval-selection.js";
 
 type ToolRow = McpDiscoveryDto["tools"][number];
 const riskLabels = { read: "查询", write: "新增 / 编辑", destructive: "删除 / 破坏性操作" };
@@ -88,24 +89,23 @@ export function McpToolsPanel({
         );
 
     /** 批准当前状态。 */
-    const approve = (toolName?: string) => {
+    const approve = (toolName?: string, mode: "add" | "replace" = "add") => {
         if (!review) return;
         const current = review;
-        const names = toolName
-            ? [
-                  ...new Set([
-                      ...current.tools.filter((tool) => tool.approved).map((tool) => tool.toolName),
-                      toolName,
-                  ]),
-              ]
-            : [...selected];
+        const requested = toolName ? [toolName] : selected;
+        const names = toolApprovalNames(current.tools, requested, mode);
         if (!names.length || (toolName && singleBlocked)) return;
         const writeCount = current.tools.filter(
             (tool) => names.includes(tool.toolName) && tool.riskLevel !== "read",
         ).length;
         modal.confirm({
-            title: toolName ? `批准工具 ${toolName}？` : `批量批准 ${names.length} 个工具？`,
-            content: `${toolName ? "保留其余摘要匹配的已批准工具。" : "本次勾选将替换此 MCP 的工具批准范围。"}提交后启用连接；其中 ${writeCount} 个工具具有写入能力，业务写入仍须原有权限与二次确认。`,
+            title:
+                mode === "replace"
+                    ? "替换工具批准范围？"
+                    : toolName
+                      ? `批准工具 ${toolName}？`
+                      : `批准所选 ${requested.length} 个工具？`,
+            content: `${mode === "replace" ? "仅保留本次勾选的工具，未勾选的已批准工具将被撤销。" : "保留所有分页中摘要匹配的已批准工具，追加本次勾选。"}提交后共批准 ${names.length} 个工具并启用连接；其中 ${writeCount} 个工具具有写入能力，业务写入仍须原有权限与二次确认。`,
             okText: "批准并启用",
             cancelText: "返回检查",
             onOk: async () => {
@@ -155,8 +155,17 @@ export function McpToolsPanel({
                         disabled={working || !review || !selected.length}
                         onClick={() => approve()}
                     >
-                        批量审批 · {selected.length}
+                        批量批准 · {selected.length}
                     </Button>
+                    {connection.approvals.length > 0 && (
+                        <Button
+                            danger
+                            disabled={working || !review || !selected.length}
+                            onClick={() => approve(undefined, "replace")}
+                        >
+                            替换批准范围
+                        </Button>
+                    )}
                 </Space>
             </div>
             <PaginatedTable<ToolRow>
@@ -265,13 +274,38 @@ export function McpToolsPanel({
                             size="small"
                             column={1}
                             items={[
-                                { key: "server", label: "所属 MCP", children: connection.name },
+                                {
+                                    key: "server",
+                                    label: "所属 MCP",
+                                    children: (
+                                        <Typography.Text
+                                            className="mcp-tool-detail-value"
+                                            copyable={{ text: connection.name }}
+                                        >
+                                            <span
+                                                className="mcp-tool-detail-value-text"
+                                                title={connection.name}
+                                            >
+                                                {connection.name}
+                                            </span>
+                                        </Typography.Text>
+                                    ),
+                                },
                                 {
                                     key: "digest",
                                     label: "Schema SHA-256",
                                     children: (
-                                        <Typography.Text className="mcp-digest" copyable>
-                                            {detail.schemaDigest}
+                                        <Typography.Text
+                                            className="mcp-tool-detail-value mcp-digest"
+                                            copyable={{ text: detail.schemaDigest }}
+                                        >
+                                            <span
+                                                className="mcp-tool-detail-value-text"
+                                                title={detail.schemaDigest}
+                                            >
+                                                {detail.schemaDigest.slice(0, 12)}…
+                                                {detail.schemaDigest.slice(-12)}
+                                            </span>
                                         </Typography.Text>
                                     ),
                                 },

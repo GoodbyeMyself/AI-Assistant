@@ -75,12 +75,33 @@ cd E:\Deep-Agents-AI-Assistant
 
 ## 2. 构建和启动平台
 
+### 构建、打包与单服务更新（2026-11-05，待用户验证）
+
+`pack:local` / `pack:deploy` 现在只组装已有 dist，不再隐式构建。先构建再打包；`pnpm typecheck` 已包含全量构建，执行成功后可直接打包。打包不检查源码是否比 dist 更新，不要跳过对应构建。
+
+| 场景 | 构建 | 打包 | 更新已运行的部署 |
+| --- | --- | --- | --- |
+| 全部平台服务 | `pnpm build:deploy` | `pnpm pack:local` | `./deploy/local-compose.ps1 start` |
+| 仅独立 Web | `pnpm build:web` | `pnpm pack:web` | `./deploy/local-compose.ps1 start -Service web` |
+| 仅嵌入助手 | `pnpm build:embed` | `pnpm pack:embed` | `./deploy/local-compose.ps1 start -Service embed` |
+| 仅后端 | `pnpm build:server` | `pnpm pack:server` | `./deploy/local-compose.ps1 start -Service server` |
+| Python 文档解析器 | 无 TypeScript 构建 | `pnpm pack:parser` | `./deploy/local-compose.ps1 start -Service parser` |
+
+单服务更新使用 `--no-deps`，适用于依赖服务已运行的环境；首次部署使用完整启动。Shared Chat Core/UI/Transport/Contracts 修改可能同时影响多个产物，必须构建并打包所有受影响的消费者，不能只更新一个 Shell。主仓、Demo、MCP 仍独立发布。
+
+后端第一次打包仍需 `pnpm deploy --prod --legacy`。之后以锁文件、生产 workspace 清单、根包与包管理配置、patches、Node 版本、操作系统和架构的摘要判断依赖是否可复用。命中时保留第三方依赖，刷新后端及所有生产 workspace 包的 dist（含 peer 副本），并导入发行模块验证；依赖布局或导入异常退回完整依赖组装。包含非 dist 运行时入口的 workspace 包保守退回完整组装。
+
+需要强制重组依赖时：`pnpm pack:server -- --refresh-deps`。不修改锁文件、不升级 pnpm，也不在本阶段移除 legacy 模式。缓存位于已忽略的 `deploy/out/server/.deploy-dependencies.json`，不包含密钥。删除 out 后会自动冷启动重组依赖。
+
+`release.json` 增加 updatedServices 和各服务打包时间；单服务打包不冒充其他服务已更新，未选中产物保持不动。失败后不保留成功标记。打包锁 `deploy/.pack.lock` 防止并发写；如果进程被强制结束，确认没有打包进程后再手动删除该锁。打包期间不要同时构建或更新同一输出目录。
+
+启动器自动沿用本地已配置的账号文件和 OCR 令牌所对应的 overlay；不创建备份、不修改已有密钥或数据卷。回归命令 `pnpm test:deploy-pack` 使用临时文件验证缓存失效、workspace 刷新、目录逃逸拒绝和 Web 独立打包，不调用 pnpm 或 Docker；本次尚未执行。
+
 首次安装先执行 `pnpm install`，依赖未变时更新可省略。
 
 ```powershell
 pnpm typecheck
 pnpm lint
-pnpm build
 pnpm test:identity-http
 pnpm test
 pnpm pack:local
@@ -209,7 +230,7 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 不适用于当前独立部署方式。业务与 MCP 应在各自工程发布，平台按本说明操作。
 `.pack-tmp/` 是打包暂存目录，旧的已跟踪残留已清理，并加入 Git 忽略规则；不是部署输入。
 
-Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；Linux 保持暂存目录流程。
+各系统均在最终 out 下按选中的服务组装，Windows 避免移动 pnpm 绝对 junction；依赖未变时保留第三方虚拟存储，只刷新经过目录验证的 workspace dist。旧 Linux 整体暂存/替换方案已由单服务更新取代。
 不要在打包中并行构建镜像，不移动或逐项合并 node_modules；打包失败时保留运行中的旧镜像。
 
 依据：[MCP 官方架构](https://modelcontextprotocol.io/docs/learn/architecture)、
@@ -238,7 +259,7 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 
 附件配置统一在 attachments.example.json，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
 
-新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。2026-10-27 部署记录已确认本地附件卷、迁移和基础健康/匿名拒绝访问检查；真实模型与登录后双端附件验收仍需单独确认，见 [附件部署记录](../docs/acceptance/evolution/attachments-deployment-2026-10-27.md)。历史通过不替代本次变更验证。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已支持。
+新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。2026-10-27 部署记录已确认本地附件卷、迁移和基础健康/匿名拒绝访问检查；真实模型与登录后双端附件验收仍需单独确认，见 [附件部署记录](../docs/acceptance/evolution/附件-部署-2026-10-27.md)。历史通过不替代本次变更验证。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已支持。
 
 上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
 
@@ -246,7 +267,7 @@ Windows 直接打包到最终 out/server，避免移动 pnpm 绝对 junction；L
 
 ## macOS / 旧 Docker Compose
 
-本机已初始化配置时，可在主仓根目录使用 `docker compose --env-file deploy/.env.local -f deploy/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/acceptance/evolution/local-docker-deployment-2026-10-29.md)。
+本机已初始化配置时，可在主仓根目录使用 `docker compose --env-file deploy/.env.local -f deploy/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/acceptance/evolution/本地Docker-部署-2026-10-29.md)。
 ### 运行追踪正文配置
 
 运行追踪元数据默认采集；正文需配置独立 `RUN_TRACE_ENCRYPTION_KEY`（32 字节随机值的 64 位十六进制表示），基础 Compose 已传入。本地初始化脚本只在该键不存在时生成，不输出或替换已有值。数据库与所需密钥版本必须一起备份，不能直接覆盖旧密钥；版本化轮换见下文。
@@ -273,11 +294,11 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 
 ## 可选：平台独立账号登录（待用户验证，未部署）
 
-通过可选 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用。管理员创建平台账号，独立 Web 不再依赖 Product A 登录；旧业务嵌入身份保留，不自动合并历史账号。平台账号通过“我的 MCP 连接”逐个绑定业务身份后，才加载对应的已批准工具/Skills，见 [业务账号绑定](../docs/mcp-account-bindings.md)。检查、初始化及启用步骤见 [平台独立账号](../docs/platform-accounts.md)，不要在未验证时直接切换现有部署。
+通过可选 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用。管理员创建平台账号，独立 Web 不再依赖 Product A 登录；旧业务嵌入身份保留，不自动合并历史账号。平台账号通过“我的 MCP 连接”逐个绑定业务身份后，才加载对应的已批准工具/Skills，见 [业务账号绑定](../docs/MCP业务账号绑定.md)。检查、初始化及启用步骤见 [平台独立账号](../docs/平台独立账号.md)，不要在未验证时直接切换现有部署。
 
 ## 可选 Python OCR 服务（ADR-090）
 
-编码已完成，平台 pnpm 门禁、真实双端和模型验收待用户统一执行。开启后支持中英文 PNG/JPG/JPEG、扫描 PDF 与混合 PDF；保留原附件鉴权和来源链路。首版空白或低质量页面使整份解析失败，详细限制见 [Python OCR 说明](../docs/python-document-parser.md)。
+编码已完成，平台 pnpm 门禁、真实双端和模型验收待用户统一执行。开启后支持中英文 PNG/JPG/JPEG、扫描 PDF 与混合 PDF；保留原附件鉴权和来源链路。首版空白或低质量页面使整份解析失败，详细限制见 [Python OCR 说明](../docs/Python文档解析与OCR.md)。
 
 用户执行 `pnpm pack:deploy` / `pnpm pack:local` 会将已批准的 Python 构建输入复制到 `out/document-parser`。不要直接运行 pack 脚本绕过用户 pnpm 执行要求。Compose OCR 覆盖文件构建该目录，运行时单独使用内部网络，不发布解析端口。
 

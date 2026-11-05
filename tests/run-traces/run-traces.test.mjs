@@ -172,12 +172,14 @@ for (const backend of ["memory", "postgres"]) {
                 await store.finishRun(run.id, "completed", {});
                 const detail = await service.detail(run.id, null, admin);
                 assert.equal(detail.spans.length, 2);
-                assert.equal(detail.canReadContent, false);
+                assert.equal(detail.canReadContent, true);
                 assert.equal(JSON.stringify(detail).includes("actual prompt"), false);
                 assert.equal(JSON.stringify(detail).includes("encrypted"), false);
-                await assert.rejects(service.content(run.id, modelId, "input", admin), {
-                    code: "FORBIDDEN",
-                });
+                assert.equal(
+                    (await service.content(run.id, modelId, "input", admin)).value.messages[0][0]
+                        .content,
+                    "actual prompt",
+                );
                 const body = await service.content(run.id, modelId, "input", auditor);
                 assert.equal(body.value.messages[0][0].content, "actual prompt");
                 assert.equal(JSON.stringify(body).includes("must-never-store"), false);

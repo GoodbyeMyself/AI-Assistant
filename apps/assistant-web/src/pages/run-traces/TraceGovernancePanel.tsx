@@ -1,5 +1,6 @@
 /** 追踪Governance面板模块，负责 pages/run-traces 下的实现。 */
 
+import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { Alert, Button, Descriptions, Modal, Space, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
@@ -23,7 +24,7 @@ export function TraceGovernancePanel({
     const [plan, setPlan] = useState<TraceCleanupPlan>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
-    const [notice, setNotice] = useState<string>();
+    const [setNotice, noticeContext] = useOperationMessage();
     const version = useRef(0);
     useEffect(() => {
         const current = ++version.current;
@@ -119,7 +120,7 @@ export function TraceGovernancePanel({
     return (
         <section className="run-traces-governance" aria-label={runId ? "运行导出" : "正文保留治理"}>
             {error ? <Alert type="error" showIcon title={error} /> : null}
-            {notice ? <Alert type="success" showIcon title={notice} /> : null}
+            {noticeContext}
             {policy ? (
                 <div className={runId ? "run-traces-export-controls" : "run-traces-retention"}>
                     {runId ? (
@@ -140,7 +141,7 @@ export function TraceGovernancePanel({
                             </Space>
                             {!policy.canExport ? (
                                 <Typography.Text type="secondary">
-                                    导出需要专用审计导出权限。
+                                    仅平台管理员可导出运行记录。
                                 </Typography.Text>
                             ) : null}
                         </>
@@ -159,7 +160,7 @@ export function TraceGovernancePanel({
                                     title={
                                         policy.canCleanup
                                             ? "预览待清理记录，确认后才会执行清理。"
-                                            : "清理需要专用保留治理权限。"
+                                            : "仅平台管理员可清理过期正文。"
                                     }
                                     trigger={["hover", "focus"]}
                                 >

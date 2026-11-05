@@ -26,9 +26,6 @@ if (-not ($lines | Where-Object { $_ -match '^RUN_TRACE_ENCRYPTION_KEY=' })) {
 if (-not ($lines | Where-Object { $_ -match '^MODEL_ENCRYPTION_KEY=' })) {
     $lines.Add('MODEL_ENCRYPTION_KEY=' + (New-LocalSecret))
 }
-if (-not ($lines | Where-Object { $_ -match '^MCP_DELEGATION_SECRET=' })) {
-    $lines.Add('MCP_DELEGATION_SECRET=' + (New-LocalSecret))
-}
 if (-not ($lines | Where-Object { $_ -match '^PLATFORM_EXTENSIONS=' })) {
     $lines.Add('PLATFORM_EXTENSIONS=[{"moduleSpecifier":"@assistant/platform-host-navigation-extension","approval":{"id":"host-navigation","version":"1.0.0","manifestDigest":"0c8645da7bb1745266ad75c45b0136df9e9048b6785b4a224dc9097da5447377"}}]')
 }

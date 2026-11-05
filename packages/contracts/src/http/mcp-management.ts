@@ -19,7 +19,7 @@ export interface McpConnectionInput {
     name: string;
     endpoint: string;
     authProfileId: string;
-    /** Personal connection token; never returned in configuration DTOs. */
+    /** 连接访问令牌；只供服务端加密保存，不在配置 DTO 中回显。 */
     token?: string;
 }
 

@@ -16,6 +16,19 @@ import { readTraceRetentionDays } from "../../apps/agent-server/dist/modules/tra
 const initialNow = Date.parse("2026-10-30T12:00:00.000Z");
 const oldTime = new Date(initialNow - 40 * 86400000).toISOString();
 
+test("platform admin has all governance capabilities without deployment-specific scopes", async () => {
+    const f = await fixture();
+    try {
+        const policy = await f.service.governancePolicy(f.admin);
+        assert.equal(policy.canExport, true);
+        assert.equal(policy.canReadContent, true);
+        assert.equal(policy.canCleanup, true);
+        await f.service.previewCleanup(f.admin);
+    } finally {
+        await f.close();
+    }
+});
+
 /** 提供fixture。 */
 async function fixture(backend = "memory") {
     if (backend === "postgres")
@@ -37,12 +50,7 @@ async function fixture(backend = "memory") {
     const admin = { ...user, id: randomUUID(), permissionScopes: ["platform:admin"] };
     const auditor = {
         ...admin,
-        permissionScopes: [
-            "platform:admin",
-            "platform:trace-content",
-            "platform:trace-export",
-            "platform:trace-retention",
-        ],
+        permissionScopes: ["platform:admin"],
     };
     const codec = new TracePayloadCodec(randomBytes(32).toString("hex"));
     let now = initialNow;
@@ -121,7 +129,7 @@ for (const backend of ["memory", "postgres"]) {
                 const span = await f.insert();
                 await f.store.finishRun(f.run.id, "completed", {});
                 assert.equal(await f.store.getRunRetentionStatus(f.run.id, f.auditor), "completed");
-                await assert.rejects(async () => f.store.getRunRetentionStatus(f.run.id, f.admin), {
+                await assert.rejects(async () => f.store.getRunRetentionStatus(f.run.id, f.user), {
                     code: "FORBIDDEN",
                 });
                 assert.equal(
@@ -179,22 +187,22 @@ for (const backend of ["memory", "postgres"]) {
     );
 }
 
-test("export requires its own scope; bodies require both scopes and the checksum covers the payload", async () => {
+test("administrators export without deployment scopes; ordinary users are denied and checksum covers payload", async () => {
     const f = await fixture();
     try {
         const span = await f.insert({ finishedAt: new Date(initialNow - 86400000).toISOString() });
         await f.store.finishRun(f.run.id, "completed", {});
-        await assert.rejects(f.service.exportRun(f.run.id, { includeContent: false }, f.admin), {
+        await assert.rejects(f.service.exportRun(f.run.id, { includeContent: false }, f.user), {
             code: "FORBIDDEN",
         });
         const exporter = {
             ...f.admin,
-            permissionScopes: ["platform:admin", "platform:trace-export"],
+            permissionScopes: ["platform:admin"],
         };
         const metadata = await f.service.exportRun(f.run.id, { includeContent: false }, exporter);
         assert.equal(JSON.stringify(metadata).includes("technical snapshot"), false);
         assert.equal(JSON.stringify(metadata).includes("encrypted"), false);
-        await assert.rejects(f.service.exportRun(f.run.id, { includeContent: true }, exporter), {
+        await assert.rejects(f.service.exportRun(f.run.id, { includeContent: true }, f.user), {
             code: "FORBIDDEN",
         });
         const full = await f.service.exportRun(f.run.id, { includeContent: true }, f.auditor);
@@ -221,7 +229,7 @@ test("cleanup cannot widen a preview, cross actor/tenant, change policy or consu
         await f.store.finishRun(f.run.id, "failed", {}, "TEST");
         const plan = await f.service.previewCleanup(f.auditor),
             body = { confirmationDigest: plan.confirmationDigest };
-        await assert.rejects(f.service.previewCleanup(f.admin), { code: "FORBIDDEN" });
+        await assert.rejects(f.service.previewCleanup(f.user), { code: "FORBIDDEN" });
         await assert.rejects(
             f.service.executeCleanup(plan.id, body, { ...f.auditor, id: "other" }),
             {

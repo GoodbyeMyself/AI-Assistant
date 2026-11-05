@@ -1,5 +1,6 @@
 /** 追踪操作分页模块，负责 pages/run-traces 下的实现。 */
 
+import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
@@ -74,8 +75,8 @@ export function TraceOperationsPage({
     const [archiveCursors, setArchiveCursors] = useState<(string | undefined)[]>([undefined]),
         [nextCursor, setNextCursor] = useState<string>();
     const archiveCursor = archiveCursors.at(-1);
+    const [setNotice, noticeContext] = useOperationMessage("info");
     const [error, setError] = useState<string>(),
-        [notice, setNotice] = useState<string>(),
         [loading, setLoading] = useState(false),
         [busy, setBusy] = useState(false);
     const [runId, setRunId] = useState(params.get("runId") ?? ""),
@@ -220,7 +221,7 @@ export function TraceOperationsPage({
         >
             <main id="main-content" className="run-traces-page">
                 {error ? <Alert type="error" showIcon title={error} /> : null}
-                {notice ? <Alert type="info" showIcon title={notice} /> : null}
+                {noticeContext}
                 <ProCard
                     className="trace-operations-card"
                     title={

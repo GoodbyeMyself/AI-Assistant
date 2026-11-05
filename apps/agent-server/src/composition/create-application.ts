@@ -106,7 +106,10 @@ export async function createAgentApplication(options: {
         credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
     };
     dynamicMcp?: ConfiguredMcpRuntime & {
-        snapshot(serverIds?: readonly string[]): Promise<{
+        snapshot(
+            serverIds?: readonly string[],
+            principal?: VerifiedPrincipal,
+        ): Promise<{
             tools: readonly StructuredToolInterface[];
             version: string;
             loadSkills?: (
@@ -263,7 +266,12 @@ export async function createAgentApplication(options: {
         if (options.managedMcp) {
             mcpManagement = new McpConnectionService(
                 storage
-                    ? new PostgresMcpConnectionRepository(storage.store.pool)
+                    ? new PostgresMcpConnectionRepository(
+                          storage.store.pool,
+                          options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
+                              options.managedMcp.environment["MODEL_ENCRYPTION_KEY"] ??
+                              "",
+                      )
                     : new MemoryMcpConnectionRepository(),
                 options.managedMcp.environment,
                 options.managedMcp.seed,
@@ -293,7 +301,9 @@ export async function createAgentApplication(options: {
                       }
                     : options.managedMcp.credentialFor,
             );
-            management.statusProvider = () => managedRuntime!.serverStatuses;
+            management.statusProvider = (principal) => managedRuntime!.serverStatusesFor(principal);
+            management.currentUserCredentialFor = (principal, serverId) =>
+                managedRuntime!.currentCredential(principal, serverId);
         }
         const dynamicMcp = managedRuntime ?? options.dynamicMcp;
         const boot = createAgentPlatformRuntime({
@@ -331,7 +341,7 @@ export async function createAgentApplication(options: {
                     isPlatformAccount(principal) && !grants
                         ? { tools: [], version: "platform-account:no-business-grants" }
                         : dynamicMcp
-                          ? await dynamicMcp.snapshot(grants?.serverIds)
+                          ? await dynamicMcp.snapshot(grants?.serverIds, principal)
                           : { tools: [], version: "none" };
                 if (grants) snapshot.version += ":" + grants.version;
                 if (isPlatformAccount(principal) && personalMcp) {
@@ -528,8 +538,8 @@ export async function createAgentApplication(options: {
             const bindings = mcpAccounts;
             accounts.revokeMcpBindings = (client, userId) =>
                 bindings.revokeForAccount(client, userId);
-            mcpManagement.auditIdentityFor = (principal, serverId) =>
-                bindings.auditIdentityFor(principal, serverId);
+            mcpManagement.auditCredentialFor = (principal, serverId) =>
+                bindings.auditCredentialFor(principal, serverId);
         }
         if (accounts && options.managedMcp) {
             personalMcp = new PersonalMcpConnections(

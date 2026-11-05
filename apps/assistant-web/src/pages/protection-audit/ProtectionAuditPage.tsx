@@ -64,6 +64,28 @@ export function ProtectionAuditPage({
 
 /** 渲染审计记录组件。 */
 function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
+    const [sources, setSources] = useState<{ value: string; label: string }[]>([]);
+    const [serverId, setServerId] = useState<string>();
+    const [sourceError, setSourceError] = useState("");
+    useEffect(() => {
+        let active = true;
+        void transport
+            .getMcpConfiguration()
+            .then((configuration) => {
+                if (active)
+                    setSources(
+                        configuration.connections
+                            .filter((item) => item.enabled)
+                            .map((item) => ({ value: item.serverId, label: item.name })),
+                    );
+            })
+            .catch(() => {
+                if (active) setSourceError("MCP 来源列表加载失败，请刷新重试。");
+            });
+        return () => {
+            active = false;
+        };
+    }, [transport]);
     const [toolInput, setToolInput] = useState("");
     const [tool, setTool] = useState("");
     const [status, setStatus] = useState<"processed" | "blocked" | undefined>();
@@ -81,6 +103,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
         setError("");
         void transport
             .getProtectionAudit({
+                ...(serverId ? { serverId } : {}),
                 limit: 10,
                 ...(tool ? { tool } : {}),
                 ...(status ? { status } : {}),
@@ -114,7 +137,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
         return () => {
             active = false;
         };
-    }, [transport, tool, status, before, version]);
+    }, [transport, tool, status, before, version, serverId]);
     return (
         <main id="main-content" className="protection-audit-page">
             <Alert
@@ -139,6 +162,20 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                     </div>
                 </div>
                 <Space wrap className="protection-audit-filters">
+                    <Select
+                        aria-label="MCP 审计来源"
+                        placeholder="选择 MCP 来源"
+                        style={{ minWidth: 200 }}
+                        value={serverId ?? null}
+                        options={sources}
+                        onChange={(value: string) => {
+                            setCursors([undefined]);
+                            setSelected(undefined);
+                            setRows([]);
+                            setServerId(value);
+                        }}
+                    />
+                    {sourceError && <Typography.Text type="danger">{sourceError}</Typography.Text>}
                     <Input.Search
                         aria-label="工具名称"
                         placeholder="工具名称，例如 get_data_source"

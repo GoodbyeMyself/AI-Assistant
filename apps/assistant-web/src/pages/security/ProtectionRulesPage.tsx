@@ -1,5 +1,6 @@
 /** 防护Rules分页模块，负责 pages/security 下的实现。 */
 
+import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
@@ -194,7 +195,7 @@ export function ProtectionRulesPage(props: { transport: AssistantApiTransport; i
 function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
     const [configuration, setConfiguration] = useState<SecurityConfiguration>();
     const [error, setError] = useState<string>();
-    const [notice, setNotice] = useState<string>();
+    const [setNotice, noticeContext] = useOperationMessage();
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
     const [activeTab, setActiveTab] = useState<PolicyTab>("requests");
@@ -310,15 +311,7 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
                         onClose={() => setError(undefined)}
                     />
                 )}
-                {notice && (
-                    <Alert
-                        type="success"
-                        showIcon
-                        title={notice}
-                        closable
-                        onClose={() => setNotice(undefined)}
-                    />
-                )}
+                {noticeContext}
                 <ProCard className="security-settings">
                     <Form
                         form={form}

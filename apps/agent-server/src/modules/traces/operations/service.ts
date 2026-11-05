@@ -70,24 +70,14 @@ export class TraceOperationsService {
     }
 
     /** 提供authorize。 */
-    private async authorize(
-        p: VerifiedPrincipal,
-        action: string,
-        resource: string,
-        scope?: string,
-        body = false,
-    ): Promise<void> {
+    private async authorize(p: VerifiedPrincipal, action: string, resource: string): Promise<void> {
         try {
             await this.traces.access(p.tenantId, p.id, action, resource);
         } catch {
             await this.persistenceFailure(p.tenantId);
             throw new ServiceError("AUDIT_UNAVAILABLE", "审计存储不可用。", 503);
         }
-        if (
-            !p.permissionScopes.includes("platform:admin") ||
-            (scope && !p.permissionScopes.includes(scope)) ||
-            (body && !p.permissionScopes.includes("platform:trace-content"))
-        )
+        if (!p.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "没有此审计操作权限。", 403);
     }
 
@@ -96,11 +86,11 @@ export class TraceOperationsService {
         await this.authorize(p, "trace.operations.policy", "policy");
         return {
             archiveRetentionDays: this.config.archiveRetentionDays,
-            canArchive: p.permissionScopes.includes("platform:trace-archive"),
-            canExport: p.permissionScopes.includes("platform:trace-export"),
-            canReadContent: p.permissionScopes.includes("platform:trace-content"),
-            canManageAlerts: p.permissionScopes.includes("platform:trace-alerts"),
-            canRotateKeys: p.permissionScopes.includes("platform:trace-keys"),
+            canArchive: p.permissionScopes.includes("platform:admin"),
+            canExport: p.permissionScopes.includes("platform:admin"),
+            canReadContent: p.permissionScopes.includes("platform:admin"),
+            canManageAlerts: p.permissionScopes.includes("platform:admin"),
+            canRotateKeys: p.permissionScopes.includes("platform:admin"),
             evaluation: {
                 healthy: this.healthy,
                 ...(this.lastCheckedAt ? { lastCheckedAt: this.lastCheckedAt } : {}),
@@ -150,14 +140,14 @@ export class TraceOperationsService {
 
     /** 提供acknowledge。 */
     async acknowledge(id: string, p: VerifiedPrincipal) {
-        await this.authorize(p, "trace.alerts.acknowledge", id, "platform:trace-alerts");
+        await this.authorize(p, "trace.alerts.acknowledge", id);
         await this.repository.acknowledge(p.tenantId, id);
         return { status: "acknowledged" as const };
     }
 
     /** 提供evaluateAuthorized。 */
     async evaluateAuthorized(p: VerifiedPrincipal) {
-        await this.authorize(p, "trace.alerts.evaluate", "alerts", "platform:trace-alerts");
+        await this.authorize(p, "trace.alerts.evaluate", "alerts");
         await this.evaluate();
         return { healthy: this.healthy };
     }
@@ -278,7 +268,7 @@ export class TraceOperationsService {
 
     /** 提供archives。 */
     async archives(params: URLSearchParams, p: VerifiedPrincipal) {
-        await this.authorize(p, "trace.archives.list", "archives", "platform:trace-archive");
+        await this.authorize(p, "trace.archives.list", "archives");
         let before: [string, string] | undefined;
         try {
             for (const key of params.keys())
@@ -329,16 +319,8 @@ export class TraceOperationsService {
             })
             .strict()
             .safeParse(body);
-        await this.authorize(
-            p,
-            "trace.archives.create",
-            "archive",
-            "platform:trace-archive",
-            parsed.success && parsed.data.includeContent,
-        );
+        await this.authorize(p, "trace.archives.create", "archive");
         if (!parsed.success) throw new ServiceError("INVALID_INPUT", "无效的归档请求。", 400);
-        if (!p.permissionScopes.includes("platform:trace-export"))
-            throw new ServiceError("FORBIDDEN", "创建归档需要导出权限。", 403);
         if (!this.codec.activeKeyId)
             throw new ServiceError("TRACE_KEYS_UNAVAILABLE", "归档加密未配置。", 503);
         const row = await this.repository.reserveArchive({
@@ -439,13 +421,8 @@ export class TraceOperationsService {
 
     /** 提供归档Document。 */
     async archiveDocument(id: string, p: VerifiedPrincipal): Promise<unknown> {
-        await this.authorize(p, "trace.archives.download", id, "platform:trace-archive");
+        await this.authorize(p, "trace.archives.download", id);
         const row = await this.requireArchive(id, p);
-        if (
-            !p.permissionScopes.includes("platform:trace-export") ||
-            (row.includesContent && !p.permissionScopes.includes("platform:trace-content"))
-        )
-            throw new ServiceError("FORBIDDEN", "没有此归档正文或导出权限。", 403);
         if (Date.parse(row.expiresAt) <= this.now())
             throw new ServiceError("ARCHIVE_EXPIRED", "归档已到期。", 410);
         if (row.status !== "ready")
@@ -492,7 +469,7 @@ export class TraceOperationsService {
 
     /** 提供purge归档。 */
     async purgeArchive(id: string, body: unknown, p: VerifiedPrincipal) {
-        await this.authorize(p, "trace.archives.purge", id, "platform:trace-archive");
+        await this.authorize(p, "trace.archives.purge", id);
         if (
             !z
                 .object({ confirm: z.literal(id) })
@@ -524,7 +501,7 @@ export class TraceOperationsService {
 
     /** 提供键Inventory。 */
     async keyInventory(p: VerifiedPrincipal): Promise<TraceKeyInventory> {
-        await this.authorize(p, "trace.keys.inventory", "keys", "platform:trace-keys");
+        await this.authorize(p, "trace.keys.inventory", "keys");
         const live = await this.traces.liveKeyReferences(p.tenantId),
             archives = await this.repository.archiveKeyReferences(p.tenantId),
             configured = new Set(this.codec.keyIds());
@@ -558,7 +535,7 @@ export class TraceOperationsService {
 
     /** 提供prepareRotation。 */
     async prepareRotation(p: VerifiedPrincipal): Promise<TraceRotationPlan> {
-        await this.authorize(p, "trace.keys.preview", "keys", "platform:trace-keys");
+        await this.authorize(p, "trace.keys.preview", "keys");
         const active = this.codec.activeKeyId;
         if (!active) throw new ServiceError("TRACE_KEYS_UNAVAILABLE", "写入密钥未配置。", 503);
         const eligible = await this.traces.rotationCandidates(p.tenantId, active),
@@ -595,7 +572,7 @@ export class TraceOperationsService {
 
     /** 执行Rotation。 */
     async executeRotation(id: string, body: unknown, p: VerifiedPrincipal) {
-        await this.authorize(p, "trace.keys.rotate", id, "platform:trace-keys");
+        await this.authorize(p, "trace.keys.rotate", id);
         const parsed = z
             .object({ confirmationDigest: z.string().regex(/^[a-f0-9]{64}$/) })
             .strict()
@@ -671,9 +648,7 @@ export class TraceOperationsService {
 
     /** 提供rotate归档。 */
     async rotateArchive(id: string, p: VerifiedPrincipal) {
-        await this.authorize(p, "trace.archives.rotate", id, "platform:trace-keys");
-        if (!p.permissionScopes.includes("platform:trace-archive"))
-            throw new ServiceError("FORBIDDEN", "需要归档管理权限。", 403);
+        await this.authorize(p, "trace.archives.rotate", id);
         return this.locked(`archive:${id}`, async () => {
             const row = await this.requireArchive(id, p);
             if (

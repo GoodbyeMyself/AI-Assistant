@@ -1,6 +1,7 @@
 /* styles的界面样式。 */
 
 @import "../dist/ai-elements.css";
+@import "./scrollbars.css";
 
 :root {
     --assistant-ink: #102a2c;

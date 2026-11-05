@@ -3,7 +3,7 @@
 `packages/` 存放可复用的平台技术组件。它们为 Agent、MCP 客户端、前端和宿主接入提供 Runtime、
 协议与 UI，不定义业务能力或产品 API。
 
-当前目录分层与职责归属见 [现行工程结构](../docs/current-directory-layout.md)。
+当前目录分层与职责归属见 [现行工程结构](../docs/现行工程结构.md)。
 
 ## 当前 Packages
 
@@ -75,6 +75,6 @@ packages/
 - 是否影响插件协议、安全边界和向后兼容；
 - lint、typecheck、build 与相关回归是否覆盖。
 
-相关文档：[现行工程结构与依赖边界](../docs/current-directory-layout.md)、
+相关文档：[现行工程结构与依赖边界](../docs/现行工程结构.md)、
 [历史工程结构](../docs/architecture-v2.0/03-工程结构与依赖规则.md)、
 [Deep Agents Runtime](../docs/architecture-v2.0/06-DeepAgents运行时设计.md)。

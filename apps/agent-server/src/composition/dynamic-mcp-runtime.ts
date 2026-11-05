@@ -4,6 +4,7 @@ import { parseMcpSkillApprovals } from "@assistant/mcp-client-runtime";
 import { createHash } from "node:crypto";
 import { connectApprovedHttpMcps, type HttpMcpConfiguration } from "./http-mcp-bootstrap.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
+import type { VerifiedPrincipal } from "@assistant/context";
 
 type Config = HttpMcpConfiguration;
 type CredentialFor = Parameters<typeof connectApprovedHttpMcps>[1];
@@ -28,6 +29,7 @@ interface Entry {
 
 /** No network I/O during construction. Each configured server is an independent failure boundary. */
 export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
+    readonly #principals = new Map<string, DynamicMcpRuntime>();
     readonly #entries = new Map<string, Entry>();
     #revision = "";
     #invalid = false;
@@ -41,6 +43,60 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         private readonly connect: Connector = connectApprovedHttpMcps,
         private readonly now: () => number = Date.now,
     ) {}
+
+    /** 仅接受服务端可信主体，当前用户凭证不落入全局发现缓存。 */
+    currentCredential(principal: VerifiedPrincipal, serverId: string) {
+        if (this.#closed) return Promise.reject(new Error("MCP runtime is closed."));
+        if (!this.credentials)
+            return Promise.reject(new Error("Current-user credential provider missing."));
+        return this.credentials({
+            principalId: principal.id,
+            tenantId: principal.tenantId,
+            authorizationRef: principal.authorizationRef,
+            serverId,
+        });
+    }
+
+    /** 按主体与认证引用分隔发现结果，调用时仍重新取票证及校验 Run 授权。 */
+    private forPrincipal(principal: VerifiedPrincipal): DynamicMcpRuntime {
+        if (this.#closed) throw new Error("MCP runtime is closed.");
+        const key = digest([principal.tenantId, principal.id, principal.authorizationRef]);
+        const existing = this.#principals.get(key);
+        if (existing) return existing;
+        if (this.#principals.size >= 1000)
+            throw new Error("MCP principal runtime capacity reached.");
+        const credentials: CredentialFor = async (context) => {
+            if (context.principalId !== principal.id || context.tenantId !== principal.tenantId)
+                throw new Error("MCP discovery owner mismatch.");
+            if (!this.credentials) throw new Error("Current-user credential provider missing.");
+            return this.credentials(context);
+        };
+        const runtime = new DynamicMcpRuntime(
+            () => {
+                const config = this.loadConfig();
+                if (!config) return config;
+                return {
+                    ...config,
+                    readCurrentUserDiscoveryCredential: (serverId: string) =>
+                        this.currentCredential(principal, serverId),
+                };
+            },
+            credentials,
+            this.connect,
+            this.now,
+        );
+        this.#principals.set(key, runtime);
+        return runtime;
+    }
+
+    /** 状态仅展示对应主体的发现结果，不复用其他用户的成功/失败。 */
+    serverStatusesFor(principal: VerifiedPrincipal) {
+        return (
+            this.#principals.get(
+                digest([principal.tenantId, principal.id, principal.authorizationRef]),
+            )?.serverStatuses ?? this.serverStatuses
+        );
+    }
 
     /** 提供retire。 */
     private retire(runtime: ConfiguredMcpRuntime | undefined) {
@@ -123,8 +179,16 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     }
 
     /** 提供快照。 */
-    async snapshot(serverIds?: readonly string[]) {
+    async snapshot(
+        serverIds?: readonly string[],
+        principal?: VerifiedPrincipal,
+    ): Promise<{
+        tools: ConfiguredMcpRuntime["tools"];
+        version: string;
+        loadSkills?: NonNullable<ConfiguredMcpRuntime["loadSkills"]>;
+    }> {
         if (this.#closed) throw new Error("MCP runtime is closed.");
+        if (principal) return this.forPrincipal(principal).snapshot(serverIds);
         let config: Config | undefined;
         try {
             config = this.sync();
@@ -242,8 +306,9 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         query,
         principal,
     ) => {
-        await this.snapshot();
-        const entry = this.#entries.get(query.serverId);
+        const scoped = this.forPrincipal(principal);
+        await scoped.snapshot([query.serverId]);
+        const entry = scoped.#entries.get(query.serverId);
         if (!entry?.enabled || !entry.runtime?.resolveEvidence)
             throw new Error("MCP evidence source is unavailable.");
         return entry.runtime.resolveEvidence(query, principal);
@@ -252,6 +317,8 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     /** 关闭当前状态。 */
     async close() {
         this.#closed = true;
+        await Promise.allSettled([...this.#principals.values()].map((runtime) => runtime.close()));
+        this.#principals.clear();
         await Promise.allSettled(
             [...this.#entries.values()].map(async (entry) => {
                 await entry.pending;

@@ -410,10 +410,7 @@ export class PostgresAgentStore implements AgentStore {
         id: string,
         principal: VerifiedPrincipal,
     ): Promise<RunRecord["status"] | undefined> {
-        if (
-            !principal.permissionScopes.includes("platform:admin") ||
-            !principal.permissionScopes.includes("platform:trace-retention")
-        )
+        if (!principal.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "Retention permission required.", 403);
         const result = await this.pool.query<{ status: RunRecord["status"] }>(
             "SELECT status FROM assistant.runs WHERE id=$1 AND tenant_id=$2",
@@ -427,10 +424,7 @@ export class PostgresAgentStore implements AgentStore {
         id: string,
         principal: VerifiedPrincipal,
     ): Promise<RunRecord["status"] | undefined> {
-        if (
-            !principal.permissionScopes.includes("platform:admin") ||
-            !principal.permissionScopes.includes("platform:trace-keys")
-        )
+        if (!principal.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "Key management permission required.", 403);
         const result = await this.pool.query<{ status: RunRecord["status"] }>(
             "SELECT status FROM assistant.runs WHERE id=$1 AND tenant_id=$2",
