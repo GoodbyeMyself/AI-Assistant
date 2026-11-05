@@ -1,5 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 mcp-management.ts。 */
-
+/** MCP 连接、审批、Skill 发现与管理 API 的 TypeScript DTO（无 Zod，由 agent-server 映射）。 */
 export interface McpApprovalDto {
     toolName: string;
     schemaDigest: string;

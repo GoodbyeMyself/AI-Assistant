@@ -1,5 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 run-traces.ts。 */
-
+/** Run 执行追踪摘要、Span 分页及保留/导出/清理治理 DTO。 */
 export interface TracePayloadInfo {
     state: "captured" | "blocked" | "oversized" | "disabled" | "expired";
     bytes?: number;

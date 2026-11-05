@@ -1,5 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 token-usage.ts。 */
-
+/** Token 用量报表查询参数与聚合结果 DTO（scope 受平台/租户权限约束）。 */
 export interface TokenUsageTotals {
     calls: number;
     knownCalls: number;
@@ -40,7 +39,7 @@ export interface TokenUsageCall {
     reasoningTokens?: number;
 }
 export interface TokenUsageQuery {
-    /** Defaults to self, including administrators. Platform requires platform:admin. */
+    /** 默认 self（含管理员查本人）；platform 范围需 platform:admin。 */
     scope?: "self" | "platform";
     from?: string;
     to?: string;

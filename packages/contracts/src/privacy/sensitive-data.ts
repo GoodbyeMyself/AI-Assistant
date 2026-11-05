@@ -1,8 +1,11 @@
-/** Pure, bounded safeguards. Business-specific classification belongs to the MCP. */
+/**
+ * 平台侧通用脱敏：遍历 JSON 输出掩码/剔除 PII，输入侧则要求与脱敏后完全一致否则拒绝。
+ *
+ * 业务专属分类仍由 MCP 与原系统负责；此处只做有界、纯函数的安全网。
+ */
 export const SENSITIVE_POLICY_VERSION = "sensitive-v1";
 
 export class SensitiveDataError extends Error {
-    /** 初始化实例依赖与状态。 */
     constructor() {
         super("Sensitive data was blocked by the platform policy.");
         this.name = "SensitiveDataError";
@@ -22,14 +25,14 @@ const ID_FIELD =
 const PHONE_FIELD = /^(?:phone|phonenumber|mobile|mobilenumber|telephone|tel|手机号|电话)$/i;
 const EMAIL_FIELD = /^(?:email|emailaddress|mail|邮箱|电子邮箱)$/i;
 
-/** 提供安全Placeholder。 */
+/** 视为已脱敏占位，允许密钥类字段保留此类值而不抛错。 */
 const safePlaceholder = (value: unknown): boolean =>
     value === null || value === "" || value === "[REDACTED]" || value === "***";
 
-/** 提供normalized键。 */
+/** 字段名规范化：忽略连字符、下划线与空格后再匹配敏感名模式。 */
 const normalizedKey = (key: string): string => key.replace(/[-_\s]/g, "");
 
-/** 保护文本。 */
+/** 字符串层：命中密钥模式抛错，否则掩码证件号/手机/邮箱。 */
 function protectText(value: string): string {
     if (SECRET_VALUE.test(value)) throw new SensitiveDataError();
     return value
@@ -42,12 +45,16 @@ function protectText(value: string): string {
         });
 }
 
-/** Returns a new JSON value. An exact identity-number object field is omitted. */
+/**
+ * 深度拷贝并脱敏 JSON 值；整型非安全整数、裸手机号等直接拒绝。
+ *
+ * 对象上完整身份证号字段整段省略；其它字段递归处理。
+ */
 export function protectSensitiveOutput(value: unknown): unknown {
     let nodes = 0;
 
-    /** 遍历当前状态。 */
     const visit = (item: unknown, depth: number): unknown => {
+        // 防止恶意或超大结构拖垮遍历。
         if (++nodes > 50000 || depth > 32) throw new SensitiveDataError();
         if (typeof item === "string") return protectText(item);
         if (typeof item === "number") {
@@ -64,7 +71,10 @@ export function protectSensitiveOutput(value: unknown): unknown {
         const result: Record<string, unknown> = {};
         for (const [key, child] of Object.entries(item)) {
             const field = normalizedKey(key);
+
             if (SECRET_FIELD.test(field) && !safePlaceholder(child)) throw new SensitiveDataError();
+
+            // 对象字段上的完整证件号直接丢弃该键，不在输出中保留。
             if (ID_FIELD.test(field) && !safePlaceholder(child)) continue;
             if (
                 (PHONE_FIELD.test(field) || EMAIL_FIELD.test(field)) &&
@@ -99,7 +109,7 @@ export function protectSensitiveOutput(value: unknown): unknown {
     return visit(value, 0);
 }
 
-/** Reject input instead of silently changing a business write or exact-match query. */
+/** 输入须与 protectSensitiveOutput 结果 JSON 完全一致，否则视为含敏感信息并拒绝。 */
 export function assertSensitiveInputSafe(value: unknown): void {
     const protectedValue = protectSensitiveOutput(value);
     if (JSON.stringify(protectedValue) !== JSON.stringify(value)) throw new SensitiveDataError();

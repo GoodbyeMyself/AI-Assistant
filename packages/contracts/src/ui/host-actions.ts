@@ -12,7 +12,9 @@ const actionKeySchema = z
     .min(3)
     .max(120)
     .regex(/^[a-z][a-z0-9]*(?:[._:-][a-z0-9]+)*$/);
+
 const actionLabelSchema = z.string().trim().min(1).max(80);
+
 const parameterValueSchema = z.union([z.string().max(300), z.number(), z.boolean(), z.null()]);
 
 export const hostActionParametersSchema = z

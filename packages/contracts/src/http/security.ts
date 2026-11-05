@@ -1,9 +1,11 @@
-/** HTTP 请求与可信身份处理；本文件实现 security.ts。 */
-
+/**
+ * 平台运行保护与预算策略 Zod schema 及当日用量状态 DTO 形状。
+ *
+ * 硬上限不可由浏览器关闭；Token 预算与供应商上报的实际用量是不同计量维度。
+ */
 import { z } from "zod";
 
-// Hard ceilings cannot be disabled from the browser. Budgets are protection units,
-// separate from supplier-reported actual Token usage.
+// 硬顶不可在浏览器侧关闭；预算单位与供应商上报的实际 Token 用量分离计量。
 export const securityPolicySchema = z
     .object({
         paused: z.boolean().default(false),
@@ -37,6 +39,7 @@ export const securityPolicySchema = z
     .strict()
     .superRefine((p, ctx) => {
         const keys = p.userOverrides.map((v) => JSON.stringify([v.tenantId, v.userId]));
+
         if (new Set(keys).size !== keys.length)
             ctx.addIssue({ code: "custom", message: "用户额度重复。" });
         if (p.userConcurrency > p.platformConcurrency)

@@ -1,5 +1,6 @@
-/** HTTP 请求与可信身份处理；本文件实现 attachments.ts。 */
-
+/**
+ * 会话附件策略与 DTO：上传扩展名/体积上限及解析状态，不含文件正文 schema。
+ */
 import { z } from "zod";
 
 export const attachmentPolicySchema = z.object({

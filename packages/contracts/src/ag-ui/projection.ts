@@ -25,7 +25,6 @@ import {
 } from "./schemas.js";
 
 export class AssistantEventProjectionError extends Error {
-    /** 初始化实例依赖与状态。 */
     constructor(
         readonly eventType: AssistantEvent["type"],
         readonly field: string,
@@ -34,7 +33,7 @@ export class AssistantEventProjectionError extends Error {
     }
 }
 
-/** 提供必需字符串。 */
+/** 从 AssistantEvent.data 读取非空字符串字段，否则抛出投影错误。 */
 function requiredString(event: AssistantEvent, field: string): string {
     const value = event.data[field];
     if (typeof value !== "string" || value.length === 0)
@@ -42,7 +41,7 @@ function requiredString(event: AssistantEvent, field: string): string {
     return value;
 }
 
-/** 提供事件Timestamp。 */
+/** 将 ISO 时间戳解析为 AG-UI Event 使用的毫秒数。 */
 function eventTimestamp(event: AssistantEvent): number {
     const timestamp = Date.parse(event.timestamp);
     if (!Number.isSafeInteger(timestamp))
@@ -50,12 +49,12 @@ function eventTimestamp(event: AssistantEvent): number {
     return timestamp;
 }
 
-/** 提供消息标识。 */
+/** 当前 Run 内 assistant 文本消息的 AG-UI messageId（可跨 delta 复用）。 */
 function messageId(event: AssistantEvent, state: AgUiProjectionState): string {
     return state.textMessageId ?? `${event.runId}:assistant`;
 }
 
-/** 关闭文本消息。 */
+/** Run 结束前若文本消息仍打开，先补 TEXT_MESSAGE_END 再投影 RUN_* 事件。 */
 function closeTextMessage(
     event: AssistantEvent,
     state: AgUiProjectionState,
@@ -93,7 +92,7 @@ function addEnterpriseEnvelope(
     return event;
 }
 
-/** 投影Candidates。 */
+/** 将同一源事件展开的多条候选 Event 逐一封装 enterprise metadata 并过官方 EventSchema。 */
 function projectCandidates(
     source: AssistantEvent,
     candidates: readonly Event[],
@@ -139,6 +138,8 @@ export function projectAssistantEventToAgUi(
                 messageId: currentMessageId,
                 delta: requiredString(event, "delta"),
             };
+
+            // 首段 delta 需先发 TEXT_MESSAGE_START，后续 delta 仅追加 CONTENT。
             const candidates: Event[] = state.textMessageOpen
                 ? [content]
                 : [
@@ -243,6 +244,8 @@ export function projectAssistantEventToAgUi(
         case "run.interrupted": {
             const closed = closeTextMessage(event, state);
             const { interrupts } = runInterruptedDataSchema.parse(event.data);
+
+            // 对外 RUN_FINISHED outcome 仅携带 assistantInterrupt 公开字段，表单挂 metadata.a2uiForm。
             const publicInterrupts = interrupts.map((interrupt) => ({
                 id: interrupt.id,
                 reason: interrupt.reason,

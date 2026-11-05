@@ -40,7 +40,7 @@ export const createRunRequestSchema = z.object({
         .optional(),
 });
 
-/** Active sidebar sessions: bounded, newest-first cursor pagination. */
+/** 侧边栏活跃会话分页查询：limit 有界，before 为 opaque 游标（Base64url 字符集）。 */
 export const sessionPageQuerySchema = z
     .object({
         limit: z.coerce.number().int().min(1).max(20).default(20),

@@ -1,5 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 trace-operations.ts。 */
-
+/** Trace 运维：指标聚合、告警、归档与密钥轮换相关 DTO。 */
 export interface TraceMetricGroup {
     key: string;
     kind: "model" | "tool";

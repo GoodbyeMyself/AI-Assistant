@@ -1,5 +1,4 @@
-/** HTTP 请求与可信身份处理；本文件实现 model-management.ts。 */
-
+/** 平台与个人模型配置的读写 DTO；apiKey 仅写入路径使用，列表不回显。 */
 export interface ModelDto {
     scope?: "platform" | "personal";
     id: string;

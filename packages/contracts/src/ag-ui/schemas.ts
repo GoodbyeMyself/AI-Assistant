@@ -59,7 +59,7 @@ export type AgUiRunAgentInput = RunAgentInput;
  * exactOptionalPropertyTypes 不兼容；该边界先完成官方 Schema 校验，再收窄为官方 Event 类型。
  */
 export const agUiEventSchema: { parse(value: unknown): AgUiEvent } = {
-    /** 解析当前状态。 */
+    /** 委托官方 EventSchema 校验后再断言为本包 AgUiEvent 类型。 */
     parse(value) {
         return EventSchema.parse(value) as unknown as AgUiEvent;
     },

@@ -81,16 +81,19 @@ export const runInterruptedDataSchema = z
 export type AssistantInterrupt = z.infer<typeof assistantInterruptSchema>;
 export type ResumeRunRequest = z.infer<typeof resumeRunRequestSchema>;
 
-/** Validate against the persisted interrupt before consuming it or starting a resumed Run. */
+/** 在消费 interrupt 或发起 resumed Run 前，校验 resume 载荷与挂起 interrupt 类型一致。 */
 export function validateInterruptResponse(
     interrupt: AssistantInterrupt,
     response: ResumeRunRequest,
 ): void {
     if (response.status === "cancelled") return;
+
     if (interrupt.form === undefined) {
         if (!("approved" in response.payload)) throw new Error("An approval response is required.");
         return;
     }
+
+    // A2UI 表单 interrupt 必须回传匹配的 submit 动作与字段值。
     if (!("form" in response.payload)) throw new Error("A form response is required.");
     const event = response.payload.form.action;
     if (

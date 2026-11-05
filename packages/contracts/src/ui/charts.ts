@@ -1,13 +1,23 @@
-/** 图表模块，负责 src/ui 下的实现。 */
-
+/**
+ * 平台图表 Tool 请求与 view.created 载荷：从 MCP 查询结果确定性抽取序列数据。
+ *
+ * chartRequestSchema 约束模型可选字段；chartDataSchema 在服务端/MCP 填充后供 UI 渲染。
+ */
 import { z } from "zod";
 
+/** 图表标题、系列名等短文本；trim 后长度 1–160。 */
 const text = z.string().trim().min(1).max(160);
+
+/** 结果对象上的属性路径段；禁止原型链污染常用键名。 */
 const field = text.refine((value) => !["__proto__", "prototype", "constructor"].includes(value));
+
+/** 平台内置图表 Tool 名称，与 MCP/agent 注册名一致。 */
 export const CHART_TOOL_NAME = "platform_present_chart";
+
+/** view.created 关联的 artifact 类型标识，供 UI 选择渲染器。 */
 export const CHART_VIEW_ARTIFACT = "com.deep-agents.platform/chart-view";
 
-/** Presentation only: no executable options, business fields, URLs, or model-supplied values. */
+/** 仅描述展示映射，不允许可执行 ECharts option、业务字段名以外的 URL 或任意模型值。 */
 export const chartRequestSchema = z
     .object({
         sourceReferenceId: z.string().regex(/^mcp_[a-f0-9-]{36}$/),
@@ -34,8 +44,12 @@ export const chartRequestSchema = z
         stacked: z.boolean().default(false),
     })
     .strict();
+
 export type ChartRequest = z.infer<typeof chartRequestSchema>;
 
+/**
+ * UI 可渲染的序列数据：类别轴与各 series 等长，pie/donut 另有非负与单 series 约束。
+ */
 export const chartDataSchema = z
     .object({
         chartType: z.enum(["bar", "line", "pie", "donut"]),
@@ -60,10 +74,14 @@ export const chartDataSchema = z
     .strict()
     .superRefine((data, ctx) => {
         const circular = data.chartType === "pie" || data.chartType === "donut";
+
         if (data.series.some((series) => series.values.length !== data.categories.length))
             ctx.addIssue({ code: "custom", message: "Series and categories must align." });
+
         if (new Set(data.series.map((series) => series.name)).size !== data.series.length)
             ctx.addIssue({ code: "custom", message: "Duplicate series." });
+
+        // 饼图/环图仅支持单系列、非堆叠，且不能含 null/负数，总和须大于零。
         if (
             circular &&
             (data.series.length !== 1 ||
@@ -81,27 +99,38 @@ export const chartDataSchema = z
                     "Pie/donut requires one nonnegative series with a positive total and no missing values.",
             });
     });
+
 export type ChartData = z.infer<typeof chartDataSchema>;
 
-/** Deterministic extraction. Never infer business meaning, coerce strings, or truncate silently. */
+/**
+ * 按 rowsPath 定位行数组并映射为 ChartData；失败抛错，不静默截断或类型强转。
+ *
+ * aggregation=count 时按 categoryField 聚合计数；none 时按 valueFields 逐行取有限数字或 null。
+ */
 export function extractChartData(
     request: ChartRequest,
     result: unknown,
     collectedAt: string,
 ): ChartData {
     let rows: unknown = result;
+
+    // 沿 rowsPath 逐步下钻；仅允许自有属性，避免原型链上的意外字段。
     for (const key of request.rowsPath) {
         if (typeof rows !== "object" || rows === null || !Object.hasOwn(rows, key))
             throw new Error("图表数据路径不存在，请选择查询结果中的真实数组字段。");
         rows = (rows as Record<string, unknown>)[key];
     }
+
     if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500)
         throw new Error("图表需要 1–500 行数据，请先使用查询工具获取适当范围的汇总结果。");
+
     const records = rows.map((row: unknown) => {
         if (typeof row !== "object" || row === null || Array.isArray(row))
             throw new Error("图表需要对象数组。");
         return row as Record<string, unknown>;
     });
+
+    // 分类轴：每行取 categoryField，仅接受 string/number 再转为字符串标签。
     const categories = records.map((row) => {
         const value = Object.hasOwn(row, request.categoryField)
             ? row[request.categoryField]
@@ -110,14 +139,17 @@ export function extractChartData(
             throw new Error("分类字段缺失或类型不支持。");
         return String(value);
     });
+
     if (request.aggregation === "count" && request.valueFields.length !== 0)
         throw new Error("分类计数不能使用数值字段，请留空 valueFields。");
     if (request.aggregation === "none" && request.valueFields.length === 0)
         throw new Error("直接绘图需要至少一个数值字段。");
+
     const counts = new Map<string, number>();
     if (request.aggregation === "count") {
         for (const category of categories) counts.set(category, (counts.get(category) ?? 0) + 1);
     }
+
     return chartDataSchema.parse({
         chartType: request.chartType,
         aggregation: request.aggregation,
@@ -129,6 +161,8 @@ export function extractChartData(
                       name,
                       values: records.map((row) => {
                           const value = Object.hasOwn(row, name) ? row[name] : undefined;
+
+                          // 缺失不得默认为 0；仅允许有限 number 或显式 null。
                           if (
                               value !== null &&
                               (typeof value !== "number" || !Number.isFinite(value))
