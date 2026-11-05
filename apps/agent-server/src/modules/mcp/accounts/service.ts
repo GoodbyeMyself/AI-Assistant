@@ -133,7 +133,7 @@ export class McpAccountBindings {
         }
     }
 
-/** 按 server 目标指纹匹配已配置的业务身份 HttpProfile 提供者。 */
+    /** 按 server 目标指纹匹配已配置的业务身份 HttpProfile 提供者。 */
     private provider(target: Target) {
         const value = this.providers.get(target.server.serverId);
         return value && (!value.targetFingerprint || value.targetFingerprint === target.fingerprint)

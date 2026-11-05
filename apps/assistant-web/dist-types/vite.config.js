@@ -1,13 +1,12 @@
-/** vite.config模块，负责 apps/assistant-web 下的实现。 */
+/** assistant-web 的 Vite 开发/构建配置：别名、环境注入与 /api 代理。 */
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { fileURLToPath } from "node:url";
 import { createBuildInfo } from "../../deploy/build-info.mjs";
-/** 提供logAPIProxyTarget。 */
+/** 开发服务器启动时在控制台打印页面 origin 与 API 代理目标，便于对齐 Docker/本机端口。 */
 function logApiProxyTarget(apiTarget, devOrigin) {
     return {
         name: "assistant-web-log-api-proxy",
-        /** 提供configure服务端。 */
         configureServer() {
             console.log(`[assistant-web] 开发页 ${devOrigin} ，/api 代理 → ${apiTarget}`);
             console.log("[assistant-web] Docker 平台（deploy/local-compose agents）默认 API 为 3411；本机 agent-server 用 ASSISTANT_API_TARGET=http://127.0.0.1:3000。");

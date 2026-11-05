@@ -15,7 +15,12 @@ export function readFrameMessage(
     }
 
     const value = event.data;
-    if (typeof value !== "object" || value === null || !("type" in value) || !("channel" in value)) {
+    if (
+        typeof value !== "object" ||
+        value === null ||
+        !("type" in value) ||
+        !("channel" in value)
+    ) {
         return;
     }
 

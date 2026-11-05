@@ -1,4 +1,10 @@
+/** 将已校验的结构化图表数据转换为 ECharts 配置。 */
+
+import type { ChartData } from "@assistant/contracts";
+import type { BarSeriesOption, EChartsOption, LineSeriesOption, PieSeriesOption } from "echarts";
+
 /** 从已通过 schema 校验的 ChartData 构造 EChartsOption，不展开未验证的模型输入。 */
+export function buildChartOption(
     data: ChartData,
     colors: { text: string; border: string; primary: string },
 ): EChartsOption {
