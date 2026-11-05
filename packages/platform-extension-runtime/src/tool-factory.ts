@@ -1,4 +1,6 @@
-/** 工具factory模块，负责 platform-extension-runtime/src 下的实现。 */
+/**
+ * 将已批准扩展中的 Platform Tool 包装为 LangChain StructuredTool，并在调用前做权限与结果约束校验。
+ */
 
 import { Buffer } from "node:buffer";
 
@@ -9,7 +11,7 @@ import type { PlatformExtensionSnapshot, PlatformToolAuthorizer } from "./types.
 const DEFAULT_MAX_RESULT_BYTES = 64 * 1024;
 
 export class PlatformToolInvocationError extends Error {
-    /** 初始化实例依赖与状态。 */
+    /** 区分禁止调用、执行失败、结果非法与结果过大等可审计错误码。 */
     constructor(
         readonly code:
             | "PLATFORM_TOOL_FORBIDDEN"
@@ -23,7 +25,7 @@ export class PlatformToolInvocationError extends Error {
     }
 }
 
-/** 提供模型工具名称。 */
+/** 生成模型可见的工具名：`platform_{extensionId}_{toolName}` 并规范化非法字符。 */
 function modelToolName(extensionId: string, toolName: string): string {
     const normalized = `platform_${extensionId}_${toolName}`.replaceAll(/[^a-zA-Z0-9_-]/g, "_");
     if (normalized.length > 128) {
@@ -32,7 +34,7 @@ function modelToolName(extensionId: string, toolName: string): string {
     return normalized;
 }
 
-/** 提供结果字节。 */
+/** 将 Tool 返回值 JSON 序列化后计量 UTF-8 字节，非 JSON 值视为非法结果。 */
 function resultBytes(value: unknown): number {
     let serialized: string | undefined;
     try {
@@ -52,15 +54,18 @@ function resultBytes(value: unknown): number {
     return Buffer.byteLength(serialized, "utf8");
 }
 
-/** 判断记录。 */
+/** 判断值是否为非 null 的普通对象（非数组）。 */
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 创建权限范围Authorizer。 */
+/**
+ * 默认授权器：从 runtimeContext.permissionScopes 读取可信 scope 列表，覆盖 Manifest 声明的 platform: 权限。
+ */
 export function createPermissionScopeAuthorizer(): PlatformToolAuthorizer {
     return (request) => {
         if (request.requiredPermissions.length === 0) return Promise.resolve();
+
         const context = request.runtimeContext;
         if (typeof context !== "object" || context === null || Array.isArray(context)) {
             return Promise.reject(
@@ -92,7 +97,9 @@ export function createPermissionScopeAuthorizer(): PlatformToolAuthorizer {
     };
 }
 
-/** 创建平台扩展工具。 */
+/**
+ * 为快照中每个 Tool 贡献创建 LangChain tool；全局保证模型侧工具名不冲突。
+ */
 export function createPlatformExtensionTools(options: {
     readonly snapshot: PlatformExtensionSnapshot;
     readonly authorize?: PlatformToolAuthorizer;
@@ -159,8 +166,7 @@ export function createPlatformExtensionTools(options: {
                     schema: contribution.inputSchema,
                 },
             );
-            // The JSON object schema always selects LangChain's structured-tool overload. Its public
-            // overload currently retains a DynamicTool union, so narrow only at this dependency boundary.
+            // inputSchema 为 JSON object 时会选中 structured-tool 重载；公开类型仍含 DynamicTool 联合，此处仅做边界收窄。
             return platformTool as StructuredToolInterface;
         });
     });

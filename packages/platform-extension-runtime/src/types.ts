@@ -1,4 +1,6 @@
-/** types模块，负责 platform-extension-runtime/src 下的实现。 */
+/**
+ * 平台扩展运行时类型契约：Manifest、Tool/Skill 贡献、审批快照及 LangChain Tool 封装边界。
+ */
 
 import type { StructuredToolInterface } from "@langchain/core/tools";
 

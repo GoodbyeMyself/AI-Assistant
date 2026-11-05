@@ -1,4 +1,6 @@
-/** 技能目录模块，负责 platform-extension-runtime/src 下的实现。 */
+/**
+ * 运维配置的本地 Platform Skill 目录：读取 manifest/approval，或生成待审批的 Manifest 与摘要。
+ */
 
 import { lstat, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -17,7 +19,9 @@ import type {
 const DIRECTORY_ID = "local-platform-skills";
 const MAX_SKILLS = 32;
 
-/** Local deployment input, never a model-supplied path or public upload target. */
+/**
+ * 解析并校验目录路径：路径段上不得存在符号链接，仅接受运维侧配置的本地路径。
+ */
 async function checkedDirectory(directory: string): Promise<string> {
     const root = path.resolve(directory);
     let current = path.parse(root).root;
@@ -30,7 +34,7 @@ async function checkedDirectory(directory: string): Promise<string> {
     return root;
 }
 
-/** 读取Metadata。 */
+/** 读取 manifest.json / approval.json，限制文件大小且禁止符号链接。 */
 async function readMetadata(root: string, name: string): Promise<unknown> {
     const file = path.join(root, name);
     const stats = await lstat(file);
@@ -42,7 +46,9 @@ async function readMetadata(root: string, name: string): Promise<unknown> {
     return JSON.parse(content) as unknown;
 }
 
-/** 读取平台技能目录。 */
+/**
+ * 加载本地 Skill 目录为虚拟扩展定义，并校验 approval.json 与当前 Manifest 摘要一致。
+ */
 export async function readPlatformSkillDirectory(directory: string): Promise<{
     definition: PlatformExtensionDefinition;
     approval: PlatformExtensionApproval;
@@ -53,6 +59,8 @@ export async function readPlatformSkillDirectory(directory: string): Promise<{
         manifest: await readMetadata(root, "manifest.json"),
         tools: [],
     });
+
+    // 本地目录扩展固定 id，仅允许纯指令 Skill，且 path 须与 id 一致、不得绑定 Tool。
     if (
         definition.manifest.id !== DIRECTORY_ID ||
         definition.manifest.contributes.tools.length !== 0 ||
@@ -64,6 +72,7 @@ export async function readPlatformSkillDirectory(directory: string): Promise<{
         throw new Error(
             "A local platform Skill directory may contribute only declared instruction Skills.",
         );
+
     const raw = await readMetadata(root, "approval.json");
     if (typeof raw !== "object" || raw === null || Array.isArray(raw))
         throw new Error("Invalid platform Skill directory approval.");
@@ -85,7 +94,9 @@ export async function readPlatformSkillDirectory(directory: string): Promise<{
     };
 }
 
-/** Explicit maintainer action: returns approval data; never runs during server startup. */
+/**
+ * 运维显式执行的审批准备：扫描子目录生成 Manifest 与 approval 字段，不在服务启动时自动调用。
+ */
 export async function preparePlatformSkillDirectoryApproval(directory: string): Promise<{
     manifest: PlatformExtensionManifest;
     approval: PlatformExtensionApproval;

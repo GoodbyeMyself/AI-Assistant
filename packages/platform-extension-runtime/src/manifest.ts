@@ -1,4 +1,6 @@
-/** 清单模块，负责 platform-extension-runtime/src 下的实现。 */
+/**
+ * 平台扩展 Manifest 的 Zod 校验、规范 JSON 摘要，以及定义与 Manifest 声明的一致性检查。
+ */
 
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -48,12 +50,14 @@ const manifestSchema = z
     })
     .strict();
 
-/** 判断记录。 */
+/** 判断值是否为非 null 的普通对象（非数组）。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 提供canonicalJSON。 */
+/**
+ * 将 JSON 值序列化为键排序后的确定性字符串，供 Manifest 摘要计算使用。
+ */
 function canonicalJson(value: unknown): string {
     if (value === null || typeof value === "string" || typeof value === "boolean") {
         return JSON.stringify(value);
@@ -73,7 +77,7 @@ function canonicalJson(value: unknown): string {
     throw new Error(`Extension manifest contains a non-JSON value of type '${typeof value}'.`);
 }
 
-/** 检查必需的对象结构。 */
+/** 校验 Tool inputSchema 为 type=object 的 JSON Schema，且内容可规范序列化。 */
 function requireObjectSchema(value: unknown, label: string): PlatformJsonObjectSchema {
     if (!isRecord(value) || value["type"] !== "object") {
         throw new Error(`${label} must be an object JSON Schema.`);
@@ -82,7 +86,7 @@ function requireObjectSchema(value: unknown, label: string): PlatformJsonObjectS
     return value as PlatformJsonObjectSchema;
 }
 
-/** 检查Unique。 */
+/** 拒绝列表中出现重复标识，避免 Manifest 或实现层同名冲突。 */
 function assertUnique(values: readonly string[], label: string): void {
     const seen = new Set<string>();
     for (const value of values) {
@@ -91,7 +95,7 @@ function assertUnique(values: readonly string[], label: string): void {
     }
 }
 
-/** 校验技能路径。 */
+/** 技能路径须相对扩展根目录且解析后不得逃出根目录（目录遍历防护）。 */
 function validateSkillPath(rootDirectory: string, skillPath: string, skillId: string): void {
     if (path.isAbsolute(skillPath)) {
         throw new Error(`Platform Skill '${skillId}' path must be relative.`);
@@ -103,7 +107,9 @@ function validateSkillPath(rootDirectory: string, skillPath: string, skillId: st
     }
 }
 
-/** 解析平台扩展Definition。 */
+/**
+ * 解析并冻结扩展导出对象：Manifest 结构、Tool 实现与声明、Skill 路径与 allowedTools 引用均须一致。
+ */
 export function parsePlatformExtensionDefinition(value: unknown): PlatformExtensionDefinition {
     if (!isRecord(value)) throw new Error("Platform extension export must be an object.");
     const manifest = manifestSchema.parse(value["manifest"]) as PlatformExtensionManifest;
@@ -125,6 +131,8 @@ export function parsePlatformExtensionDefinition(value: unknown): PlatformExtens
         manifest.contributes.skills.map((skill) => skill.id),
         "Platform Skill manifest",
     );
+
+    // Skill 引用的 allowedTools 必须是 Manifest 中已声明 Tool 对应的模型侧工具名。
     const declaredModelToolNames = new Set(
         manifest.contributes.tools.map((tool) =>
             `platform_${manifest.id}_${tool.name}`.replaceAll(/[^a-zA-Z0-9_-]/g, "_"),
@@ -139,6 +147,7 @@ export function parsePlatformExtensionDefinition(value: unknown): PlatformExtens
             }
         }
     }
+
     const implementationByName = new Map<string, PlatformExtensionDefinition["tools"][number]>();
     const validatedTools: PlatformExtensionDefinition["tools"][number][] = [];
     for (const tool of toolValues) {
@@ -162,6 +171,7 @@ export function parsePlatformExtensionDefinition(value: unknown): PlatformExtens
         validatedTools.push(validatedTool);
     }
 
+    // Manifest 声明的每个 Tool 必须有且仅有一个实现，不允许未声明或多余实现。
     for (const declared of manifest.contributes.tools) {
         if (!implementationByName.delete(declared.name)) {
             throw new Error(`Platform Tool '${declared.name}' is declared but not implemented.`);
@@ -172,6 +182,7 @@ export function parsePlatformExtensionDefinition(value: unknown): PlatformExtens
             `Undeclared Platform Tool implementation '${implementationByName.keys().next().value}'.`,
         );
     }
+
     for (const skill of manifest.contributes.skills) {
         validateSkillPath(rootDirectory, skill.path, skill.id);
     }
@@ -183,7 +194,7 @@ export function parsePlatformExtensionDefinition(value: unknown): PlatformExtens
     });
 }
 
-/** 创建平台扩展清单摘要。 */
+/** 对已通过 schema 的 Manifest 计算 SHA-256 十六进制摘要，用于审批绑定与漂移检测。 */
 export function createPlatformExtensionManifestDigest(manifest: PlatformExtensionManifest): string {
     const parsed = manifestSchema.parse(manifest);
     return createHash("sha256").update(canonicalJson(parsed), "utf8").digest("hex");
