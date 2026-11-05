@@ -1,4 +1,7 @@
-/** data-protection 模块；所属目录：mcp/product-a/src/security。 */
+/**
+ * Tool 响应脱敏：字段/正则策略、outputSchema 绑定校验，
+ * 以及脱敏前后审计事件（仅聚合计数与策略摘要）。
+ */
 
 import { createHash } from "node:crypto";
 import type { ProtectionAuditEvent } from "../audit/protection-audit.js";
@@ -16,7 +19,7 @@ const ID_FIELD =
 const PHONE_FIELD = /^(?:phone|phonenumber|mobile|mobilenumber|telephone|tel|手机号|电话)$/i;
 const EMAIL_FIELD = /^(?:email|emailaddress|mail|邮箱|电子邮箱)$/i;
 
-/** Published inside outputSchema so rules and algorithm changes require explicit approval. */
+/** 写入 outputSchema meta，规则或算法变更需显式审批。 */
 export const DATA_PROTECTION_POLICY = Object.freeze({
     version: "product-a-sensitive-v2",
     secretField: SECRET_FIELD.toString(),
@@ -36,7 +39,7 @@ export const DATA_PROTECTION_DIGEST = createHash("sha256")
 
 export type FieldProtectionRule = { readonly path: string; readonly action: "remove" | "mask" };
 
-/** Rule declarations are bound to this Tool's output Schema, never to model input. */
+/** 脱敏 path 必须落在本 Tool outputSchema 树内，且 required 字段不可 remove。 */
 export function validateProtectionRules(
     schema: unknown,
     rules: readonly FieldProtectionRule[],
@@ -85,14 +88,17 @@ export function validateProtectionRules(
     }
 }
 
-/** 提供防护摘要。 */
+/** 将 YAML protection 规则与全局策略 digest 合并为 per-Tool 摘要。 */
 export function protectionDigest(rules: readonly FieldProtectionRule[]): string {
     return createHash("sha256")
         .update(JSON.stringify({ base: DATA_PROTECTION_DIGEST, rules }), "utf8")
         .digest("hex");
 }
 
-/** Audit contains only a fixed event, tool name, policy digest, status and aggregate counts. */
+/**
+ * 按 YAML 规则与通用敏感策略处理 Tool 结果；
+ * 审计回调仅接收固定 event 结构与计数，不含原始业务数据。
+ */
 export function protectConfiguredResult(
     value: unknown,
     rules: readonly FieldProtectionRule[],
@@ -148,7 +154,7 @@ export function protectConfiguredResult(
         for (const rule of rules) {
             const parts = rule.path.split(".");
 
-            /** 应用当前状态。 */
+            /** 沿 path 段递归应用 remove/mask。 */
             const apply = (current: unknown, index: number): void => {
                 if (current === null || typeof current !== "object") return;
                 const part = parts[index]!;
@@ -204,11 +210,13 @@ export function protectConfiguredResult(
     return result;
 }
 
-/** Runs after original business authorization and field projection, before any MCP result or receipt. */
+/**
+ * 在业务授权与字段投影之后、MCP 结构化结果返回之前执行的通用脱敏遍历。
+ */
 export function protectProductAResult(value: unknown): unknown {
     let count = 0;
 
-    /** 遍历当前状态。 */
+    /** 深度优先遍历，限制节点数与深度以防滥用。 */
     const visit = (item: unknown, depth: number): unknown => {
         if (++count > 50000 || depth > 32)
             throw new Error("Protected result exceeds structural limits.");

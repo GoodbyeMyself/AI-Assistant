@@ -26,10 +26,10 @@ export interface ProductASkillCatalog {
     files: readonly { uri: string; text: string }[];
 }
 
-/** 提供哈希。 */
+/** 计算 Skill 文本内容的 SHA-256 digest。 */
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** 提供目录WithoutLinks。 */
+/** 自根目录向上检查路径链中不存在符号链接目录。 */
 function directoryWithoutLinks(directory: string): void {
     let current = resolve(directory);
     while (true) {
@@ -42,7 +42,9 @@ function directoryWithoutLinks(directory: string): void {
     }
 }
 
-/** Reviewed text only. No executable scripts, external URLs or dynamically generated business data. */
+/**
+ * 扫描 Skill 目录：仅允许审阅过的 Markdown，禁止脚本、外链与动态业务数据。
+ */
 export function loadProductASkills(
     directory = process.env["PRODUCT_A_MCP_SKILLS_DIR"],
 ): ProductASkillCatalog {
@@ -65,7 +67,7 @@ export function loadProductASkills(
             directoryWithoutLinks(root);
             const paths: string[] = [];
 
-            /** 提供visit。 */
+            /** 递归收集 Skill 包内 .md 文件路径（深度与数量受限）。 */
             const visit = (relative: string, depth: number) => {
                 if (++directories > 128 || depth > 4)
                     throw new Error("Skill directory is too deep.");

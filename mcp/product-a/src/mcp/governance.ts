@@ -1,4 +1,4 @@
-/** governance 模块；所属目录：mcp/product-a/src/mcp。 */
+/** 向主平台暴露 Tool 治理元数据（风险分级与协议版本，不含业务 capabilityId）。 */
 
 export const PLATFORM_GOVERNANCE_META_KEY = "com.deep-agents.platform/governance";
 

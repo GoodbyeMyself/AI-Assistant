@@ -1,9 +1,9 @@
-/** 加载与注册 Product A 的业务技能资源。 */
+/** 将 Skill 目录与 catalog JSON 注册为 MCP Resource（传输层已有 HTTP 认证）。 */
 
 import type { McpServer } from "@modelcontextprotocol/server";
 import { SKILL_CATALOG_URI, type ProductASkillCatalog } from "./load.js";
 
-/** Static deployment-reviewed documents; HTTP authentication is enforced by the existing transport. */
+/** 注册 catalog 与各 Skill 文件 URI，mimeType 区分 JSON 与 Markdown。 */
 export function registerProductASkills(server: McpServer, catalog: ProductASkillCatalog): void {
     const resources = [{ uri: SKILL_CATALOG_URI, text: catalog.text }, ...catalog.files];
     for (const resource of resources) {

@@ -1,4 +1,7 @@
-/** schema 模块；所属目录：mcp/product-a/src/configured-tools。 */
+/**
+ * Tool YAML 支持的 JSON Schema 子集编译为 Zod，
+ * 以及 output 字段投影（不执行表达式）。
+ */
 
 import { z } from "zod";
 
@@ -23,7 +26,10 @@ const nodeDefinition = z
     })
     .strict();
 
-/** Deliberately limited JSON Schema subset. Unsupported keywords fail at startup. */
+/**
+ * 将 YAML 中的 JSON Schema 节点编译为 Zod。
+ * 未列入白名单的关键字在启动期直接失败。
+ */
 export function compileSchema(raw: unknown, depth = 0): z.ZodType {
     const annotated = z
         .object({
@@ -46,7 +52,7 @@ export function compileSchema(raw: unknown, depth = 0): z.ZodType {
     });
 }
 
-/** 提供compileCore结构。 */
+/** 递归编译 object/array/string 等核心类型节点。 */
 function compileCoreSchema(raw: unknown, depth = 0): z.ZodType {
     if (depth > 8) throw new Error("Schema nesting exceeds 8.");
     const node = nodeDefinition.parse(raw);
@@ -150,7 +156,10 @@ export const toolDefinition = z
     .strict();
 export type ConfiguredTool = z.infer<typeof toolDefinition>;
 
-/** Keep only explicitly approved result fields; recursive array/object projection never evaluates expressions. */
+/**
+ * 按 outputSchema 声明裁剪网关结果字段；
+ * 数组/对象递归投影，不评估表达式。
+ */
 export function projectResult(value: unknown, rawSchema: unknown): unknown {
     const schema = nodeDefinition.parse(rawSchema);
     if (schema.type === "array" && Array.isArray(value))

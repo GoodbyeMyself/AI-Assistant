@@ -8,7 +8,7 @@ import type { ProductAHttpServerConfig } from "./config.js";
 import { resolveAuthInfoFromRequest, unauthorizedResponse } from "./verify-bearer.js";
 import { handleProtectionAuditAdmin } from "./protection-audit-admin.js";
 
-/** 读取请求正文。 */
+/** 读取请求正文，非 GET/HEAD/DELETE 时聚合流并限制 256 KiB。 */
 async function readRequestBody(req: IncomingMessage): Promise<Buffer | undefined> {
     if (req.method === "GET" || req.method === "HEAD" || req.method === "DELETE") {
         return undefined;
@@ -24,7 +24,7 @@ async function readRequestBody(req: IncomingMessage): Promise<Buffer | undefined
     return chunks.length > 0 ? Buffer.concat(chunks) : undefined;
 }
 
-/** 转换为Web请求。 */
+/** 将 Node IncomingMessage 转为 Web Request（供 MCP handler 使用）。 */
 function toWebRequest(
     req: IncomingMessage,
     body: Buffer | undefined,
@@ -55,7 +55,7 @@ function toWebRequest(
     return new Request(url, init);
 }
 
-/** 写入Web响应。 */
+/** 将 Web Response 写回 Node ServerResponse。 */
 async function writeWebResponse(res: ServerResponse, response: Response): Promise<void> {
     res.statusCode = response.status;
     response.headers.forEach((value, name) => {
@@ -73,7 +73,7 @@ export interface ProductAMcpHttpApp {
     close(): Promise<void>;
 }
 
-/** 启动ProductAMCP节点HTTP服务端。 */
+/** 启动 Node HTTP 服务：健康检查、审计管理路由与 MCP path。 */
 export function startProductAMcpNodeHttpServer(
     app: ProductAMcpHttpApp,
     config: ProductAHttpServerConfig,
@@ -130,7 +130,7 @@ export function startProductAMcpNodeHttpServer(
         );
     });
 
-    /** 提供shutdown。 */
+    /** SIGINT/SIGTERM 时关闭 MCP handler 并停止 HTTP 监听。 */
     const shutdown = () => {
         void app.close().finally(() => {
             server.close();

@@ -1,4 +1,7 @@
-/** execute 模块；所属目录：mcp/product-a/src/configured-tools。 */
+/**
+ * 配置化 Tool 运行时：映射输入到网关 HTTP、合并 PUT 基线、
+ * 校验业务成功标记、投影 outputSchema 并执行脱敏与写收据。
+ */
 
 import { beginWrite, writeReceiptKey } from "../security/write-governance.js";
 import { classifyBusinessRejection } from "./business-error.js";
@@ -9,14 +12,14 @@ import { compileSchema, projectResult, type ConfiguredTool } from "./schema.js";
 import { protectConfiguredResult } from "../security/data-protection.js";
 import { persistProtectionAudit, prepareProtectionAudit } from "../audit/protection-audit.js";
 
-/** 执行Configured工具。 */
+/** 单次 Tool 调用的完整网关往返与结果治理流水线。 */
 export async function executeConfiguredTool(
     tool: ConfiguredTool,
     raw: unknown,
     auth: ProductAAuthSource,
 ) {
     const input = compileSchema(tool.inputSchema).parse(raw) as Record<string, unknown>;
-    // Configured real API calls never use Mock identity or development fallback tokens.
+    // 真实 API 路径禁止 Mock 身份或开发环境变量回退 Token。
     const extra = auth.authInfo?.extra;
     if (
         !auth.authInfo?.token ||
@@ -26,7 +29,7 @@ export async function executeConfiguredTool(
     )
         throw new Error("Authenticated business context required.");
 
-    /** 提供scalar。 */
+    /** 从 Tool 输入读取路径段标量并做 URL 安全编码。 */
     const scalar = (name: string): string => {
         const value = input[name];
         if (!["string", "number", "boolean"].includes(typeof value))
@@ -77,7 +80,7 @@ export async function executeConfiguredTool(
     const context = resolveProductARequestContext(auth);
     prepareProtectionAudit(auth);
 
-    /** 保护当前状态。 */
+    /** 对网关 JSON 结果应用 YAML 声明的脱敏规则并写审计。 */
     const protect = (data: unknown) =>
         protectConfiguredResult(data, tool.response.protection, tool.name, (event) =>
             persistProtectionAudit(event, auth),
@@ -145,14 +148,14 @@ export async function executeConfiguredTool(
     if (tool.response.wrap) data = { [tool.response.wrap]: data };
     if (tool.response.project) data = projectResult(data, tool.response.outputSchema);
     const outputSchema = compileSchema(tool.response.outputSchema);
-    // Preserve strict upstream contract validation before removing sensitive fields.
+    // 先按上游契约 strict 校验，再移除敏感字段。
     const validated = outputSchema.parse(data);
     const result = outputSchema.parse(protect(validated)) as Record<string, unknown>;
     receipt?.complete(result);
     return result;
 }
 
-/** 读取JSON响应。 */
+/** 流式读取 JSON 响应，上限 1 MiB；非 2xx 时尝试映射为业务可公开错误。 */
 async function readJsonResponse(response: Response, toolName?: string): Promise<unknown> {
     try {
         if (!response.headers.get("content-type")?.includes("application/json"))

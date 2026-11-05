@@ -1,4 +1,7 @@
-/** load 模块；所属目录：mcp/product-a/src/configured-tools。 */
+/**
+ * 从部署目录加载 YAML Tool 定义，校验 HTTP 方法/风险等级、
+ * Schema 子集、路径占位符映射及脱敏规则与 outputSchema 的一致性。
+ */
 
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -7,7 +10,7 @@ import { z } from "zod";
 import { compileSchema, toolDefinition, type ConfiguredTool } from "./schema.js";
 import { validateProtectionRules } from "../security/data-protection.js";
 
-/** 解析工具Yaml。 */
+/** 解析单份 Tool YAML（大小与 alias 数量受限）。 */
 export function parseToolYaml(source: string): ConfiguredTool[] {
     if (Buffer.byteLength(source) > 262144) throw new Error("YAML exceeds 256 KiB.");
     const document = parseDocument(source, { uniqueKeys: true, schema: "core" });
@@ -65,7 +68,7 @@ export function parseToolYaml(source: string): ConfiguredTool[] {
     return config.tools;
 }
 
-/** Root YAMLs and one level of service directories; never follow symbolic links. */
+/** 枚举根目录 YAML 及一层服务子目录下的 YAML，禁止跟随符号链接。 */
 export function listToolYamlFiles(directory: string): string[] {
     const names: string[] = [];
     for (const entry of readdirSync(directory).sort()) {
@@ -87,7 +90,7 @@ export function listToolYamlFiles(directory: string): string[] {
     return names.sort();
 }
 
-/** Explicit deployment directory; no directory exposes no business Tools. */
+/** 读取 `PRODUCT_A_MCP_TOOLS_DIR`；未配置则返回空列表（无业务 Tool）。 */
 export function loadConfiguredTools(
     directory = process.env["PRODUCT_A_MCP_TOOLS_DIR"],
 ): ConfiguredTool[] {

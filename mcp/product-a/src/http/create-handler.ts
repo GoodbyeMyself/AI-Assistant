@@ -1,4 +1,4 @@
-/** create-handler 模块；所属目录：mcp/product-a/src/http。 */
+/** 基于 MCP SDK 的 Streamable HTTP handler 工厂（每请求独立 McpServer）。 */
 
 import {
     createMcpHandler,
@@ -21,14 +21,16 @@ export function createProductAMcpHttpHandler(allowedHostnames = localhostAllowed
     return {
         handler,
 
-        /** 请求当前状态。 */
+        /** 校验 Host 头后委托 SDK handler，并透传 authInfo。 */
         async fetch(request: Request, authInfo?: import("@modelcontextprotocol/server").AuthInfo) {
             const hostRejected = hostHeaderValidationResponse(request, allowedHostnames);
             if (hostRejected !== undefined) {
                 return hostRejected;
             }
+
             return handler.fetch(request, authInfo === undefined ? undefined : { authInfo });
         },
+
         close: () => handler.close(),
     };
 }

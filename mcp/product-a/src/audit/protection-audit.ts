@@ -1,4 +1,7 @@
-/** protection-audit 模块；所属目录：mcp/product-a/src/audit。 */
+/**
+ * 数据脱敏审计持久化与查询：SQLite 主存储、历史 JSON 文件只读兼容，
+ * 租户/操作者以 HMAC 引用匿名化，不写入明文身份。
+ */
 
 import { auditReferenceSecret } from "./reference-secret.js";
 import { createHmac, randomUUID } from "node:crypto";
@@ -45,6 +48,7 @@ export const protectionAuditEventSchema = z
     })
     .strict();
 export type ProtectionAuditEvent = z.infer<typeof protectionAuditEventSchema>;
+
 const recordSchema = protectionAuditEventSchema
     .extend({
         id: z.string().uuid(),
@@ -57,7 +61,7 @@ const filePattern = /^\d{8}T\d{9}Z-[0-9a-f-]{36}\.json$/;
 const dbName = "protection-audit.sqlite";
 const cursorSchema = z.object({ timestamp: z.string().datetime(), id: z.string().uuid() }).strict();
 
-/** MCP-owned single-node database; schema migrations are forward-only. */
+/** 打开单节点 SQLite；schema 迁移仅向前兼容，user_version 最高为 2。 */
 function openAuditDatabase(directory: string): DatabaseSync {
     const path = join(directory, dbName);
     try {
@@ -105,7 +109,7 @@ function openAuditDatabase(directory: string): DatabaseSync {
     }
 }
 
-/** Check availability before calling the business API, especially before writes. */
+/** 调用业务 API 前探测审计目录与密钥可用性（写操作尤其需要先通过）。 */
 export function prepareProtectionAudit(auth: ProductAAuthSource): void {
     const directory = process.env["PRODUCT_A_PROTECTION_AUDIT_DIR"];
     if (!directory && process.env["NODE_ENV"] !== "production") return;
@@ -137,7 +141,7 @@ export function prepareProtectionAudit(auth: ProductAAuthSource): void {
     openAuditDatabase(directory).close();
 }
 
-/** A production call fails closed when its safe audit record cannot be persisted. */
+/** 生产环境若无法写入安全审计记录则 fail-closed（抛出错误）。 */
 export function persistProtectionAudit(
     event: ProtectionAuditEvent,
     auth: ProductAAuthSource,
@@ -158,7 +162,7 @@ export function persistProtectionAudit(
     )
         throw new Error("Protection audit is unavailable.");
 
-    /** 提供引用。 */
+    /** 对 tenant / actor 做 HMAC 匿名引用。 */
     const ref = (kind: string, value: string) =>
         createHmac("sha256", secret)
             .update(JSON.stringify([kind, value]))
@@ -185,7 +189,7 @@ export function persistProtectionAudit(
     }
 }
 
-/** Legacy files remain available to local operators without modifying them. */
+/** 按文件名倒序查询 legacy JSON 审计文件（本地运维，不修改原文件）。 */
 export function queryLegacyProtectionAudit(
     directory: string,
     options: { limit: number; before?: string; tool?: string },
@@ -223,7 +227,7 @@ export function queryLegacyProtectionAudit(
     return { items, nextCursor: items.length === options.limit ? cursor : undefined };
 }
 
-/** Bounded local operator query using indexed, parameterized keyset pagination. */
+/** 基于索引与参数化 SQL 的 keyset 分页查询（limit 上限 100）。 */
 export function queryProtectionAudit(
     directory: string,
     options: {

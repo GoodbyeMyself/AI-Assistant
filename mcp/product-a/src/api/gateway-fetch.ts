@@ -1,11 +1,11 @@
-/** gateway-fetch 模块；所属目录：mcp/product-a/src/api。 */
+/** 经 Product A 统一网关访问下游微服务的 fetch 封装。 */
 
 import { buildProductAGatewayHeaders } from "./gateway-headers.js";
 import type { ProductARequestContext } from "./types.js";
 
 /**
- * 经统一网关访问下游微服务的 fetch 封装（接真 API 时使用）。
- * 所有配置工具均经此函数访问原业务接口。
+ * 在出站请求上附加 Bearer、租户/主体头及允许转发的自定义头。
+ * 所有 YAML 配置化 Tool 的业务 HTTP 均经此函数发出。
  */
 export async function gatewayFetch(
     ctx: ProductARequestContext,
@@ -19,6 +19,7 @@ export async function gatewayFetch(
 
     const url = new URL(path, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
     const headers = new Headers(init.headers);
+
     for (const [name, value] of Object.entries(buildProductAGatewayHeaders(ctx))) {
         headers.set(name, value);
     }

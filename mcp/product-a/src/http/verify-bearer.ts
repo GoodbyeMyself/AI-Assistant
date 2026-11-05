@@ -9,7 +9,10 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { authenticateProductABusinessToken } from "./business-auth.js";
 
-/** Local demo only: authenticated claims, 60-second validity and a fixed MCP audience. */
+/**
+ * 本地演示专用：HS256 委托 JWT，有效期不超过 60 秒，固定 aud 为 product-a-mcp。
+ * 生产环境应替换为与主平台一致的验签或内省逻辑。
+ */
 export function verifyLocalDelegation(
     token: string,
     secret: string,
@@ -66,7 +69,7 @@ export function verifyLocalDelegation(
     }
 }
 
-/** 解析Bearer令牌。 */
+/** 从 Authorization 头解析 Bearer 令牌。 */
 function parseBearerToken(authorization: string | null): string | undefined {
     if (authorization === null) {
         return undefined;
@@ -93,7 +96,7 @@ export function resolveAuthInfoFromRequest(
     return undefined;
 }
 
-/** 提供unauthorized响应。 */
+/** 返回 401 JSON 及 WWW-Authenticate 头。 */
 export function unauthorizedResponse(): Response {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
         status: 401,

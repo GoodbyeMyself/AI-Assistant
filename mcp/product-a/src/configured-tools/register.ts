@@ -1,4 +1,4 @@
-/** register 模块；所属目录：mcp/product-a/src/configured-tools。 */
+/** 将 YAML 配置化 Tool 注册到 MCP Server，并挂载治理元数据与脱敏策略摘要。 */
 
 import type { McpServer } from "@modelcontextprotocol/server";
 import { productAAuthFromToolContext } from "../mcp/auth-context.js";
@@ -8,7 +8,7 @@ import { compileSchema, type ConfiguredTool } from "./schema.js";
 import { ProductABusinessRejection } from "./business-error.js";
 import { DATA_PROTECTION_POLICY, protectionDigest } from "../security/data-protection.js";
 
-/** 注册Configured工具。 */
+/** 遍历 tools 数组，为每个定义调用 `server.registerTool`。 */
 export function registerConfiguredTools(server: McpServer, tools: readonly ConfiguredTool[]): void {
     for (const tool of tools) {
         server.registerTool(
@@ -50,7 +50,7 @@ export function registerConfiguredTools(server: McpServer, tools: readonly Confi
                             content: [{ type: "text", text: error.publicError.message }],
                             _meta: { "com.deep-agents.platform/public-error": error.publicError },
                         };
-                    // Do not expose upstream bodies, credentials, URLs or validation values.
+                    // 不向客户端暴露上游响应体、凭证、URL 或校验失败细节。
                     console.error(
                         JSON.stringify({ event: "configured_tool_failed", tool: tool.name }),
                     );
