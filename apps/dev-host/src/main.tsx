@@ -1,4 +1,6 @@
-/** main模块，负责 dev-host/src 下的实现。 */
+/**
+ * dev-host 主入口（index.html）：挂载本地调试台 DevHost，并注入与助手一致的 Ant Design 主题。
+ */
 
 import "antd/dist/reset.css";
 import "@assistant/assistant-ui/styles.css";

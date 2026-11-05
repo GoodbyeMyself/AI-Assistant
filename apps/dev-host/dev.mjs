@@ -1,4 +1,6 @@
-/** dev模块，负责 apps/dev-host 下的实现。 */
+/**
+ * dev:host 启动脚本：并行监听 assistant-ui 样式产物，再启动 Vite 开发服务器（不拉起本地 agent-server）。
+ */
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -20,36 +22,52 @@ const watcher = spawn(
 let server;
 let stopping = false;
 
-/** 停止当前状态。 */
+/** 终止 Tailwind watch 与 Vite，避免重复调用 exit。 */
 async function stop(code = 0) {
-    if (stopping) return;
+    if (stopping) {
+        return;
+    }
+
     stopping = true;
     watcher.kill();
     await server?.close();
     process.exitCode = code;
 }
+
 watcher.on("error", () => {
     console.error("样式监听启动失败，请先执行 pnpm install。");
     void stop(1);
 });
+
 watcher.on("exit", (code) => {
     if (!stopping) {
         console.error("样式监听已停止。");
         void stop(code || 1);
     }
 });
+
 process.on("SIGINT", () => {
     void stop();
 });
+
 process.on("SIGTERM", () => {
     void stop();
 });
+
 try {
+    // Tailwind 首次编译可能晚于进程启动，轮询 dist 再开 Vite，避免缺样式白屏。
     for (let attempt = 0; !existsSync(resolve(ui, "dist/ai-elements.css")); attempt++) {
-        if (stopping) break;
-        if (attempt > 150) throw new Error("等待初始样式生成超时。");
+        if (stopping) {
+            break;
+        }
+
+        if (attempt > 150) {
+            throw new Error("等待初始样式生成超时。");
+        }
+
         await delay(100);
     }
+
     if (!stopping) {
         server = await createServer({ root: here });
         await server.listen();

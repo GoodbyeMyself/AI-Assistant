@@ -1,11 +1,13 @@
-/** vite.config模块，负责 apps/dev-host 下的实现。 */
+/**
+ * dev-host Vite 配置：多入口（host / embed / web）、源码 alias 与 /api 反向代理到 ASSISTANT_API_TARGET。
+ */
 
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import { createBuildInfo } from "../../deploy/build-info.mjs";
 
-/** 提供repo路径。 */
+/** 将相对主仓的路径解析为绝对文件路径，供 alias 与 loadEnv 使用。 */
 const repoPath = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 
 export default defineConfig(({ mode }) => {
@@ -15,6 +17,8 @@ export default defineConfig(({ mode }) => {
         env["ASSISTANT_API_TARGET"] ??
         "http://127.0.0.1:3411";
     const upstream = new URL(target);
+
+    // 代理目标必须是裸 HTTP(S) 基址，避免凭证或查询串被误写入环境变量。
     if (
         !/^https?:$/.test(upstream.protocol) ||
         upstream.username ||
@@ -26,9 +30,12 @@ export default defineConfig(({ mode }) => {
             "ASSISTANT_API_TARGET must be an HTTP(S) backend URL without credentials, query or fragment.",
         );
     }
+
     const port = Number(process.env["ASSISTANT_DEV_HOST_PORT"] ?? "5314");
-    if (!Number.isInteger(port) || port < 1 || port > 65535)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
         throw new Error("Invalid dev-host port.");
+    }
+
     return {
         plugins: [react()],
         resolve: {
@@ -82,7 +89,7 @@ export default defineConfig(({ mode }) => {
             strictPort: true,
             allowedHosts: ["127.0.0.1", "localhost"],
             proxy: {
-                // Keep the browser Origin: embed ticket exchange binds to this exact origin.
+                // changeOrigin 为 false，浏览器 Origin 与 embed ticket 绑定一致，避免换源导致票据校验失败。
                 "/api": { target: upstream.href, changeOrigin: false, followRedirects: false },
             },
             headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
