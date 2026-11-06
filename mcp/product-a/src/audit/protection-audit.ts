@@ -231,6 +231,8 @@ export function readPlatformAuditPage(directory: string, afterSequence: number, 
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Invalid audit directory.");
     const db = openAuditDatabase(directory);
     try {
+        // 分页和积压统计须读取同一个 SQLite 快照。
+        db.exec("BEGIN");
         const source = db.prepare("SELECT instance_id FROM platform_audit_source").get();
         const sourceInstanceId = z.string().uuid().parse(source?.["instance_id"]);
         const events = db
@@ -253,11 +255,24 @@ export function readPlatformAuditPage(directory: string, afterSequence: number, 
             bytes += Buffer.byteLength(JSON.stringify(event)) + 1;
             return bytes <= 256 * 1024;
         });
-        return {
-            sourceInstanceId,
-            events: page,
-            nextSequence: page.at(-1)?.sequence ?? afterSequence,
-        };
+        const nextSequence = page.at(-1)?.sequence ?? afterSequence;
+        const pending = db
+            .prepare(
+                `
+            SELECT count(*) AS count, min(json_extract(event, '$.occurredAt')) AS oldest
+            FROM platform_audit_outbox WHERE sequence > ?
+        `,
+            )
+            .get(nextSequence);
+        const count = z
+            .number()
+            .int()
+            .min(0)
+            .max(Number.MAX_SAFE_INTEGER)
+            .parse(pending?.["count"]);
+        const oldestAt = z.string().datetime().nullable().parse(pending?.["oldest"]);
+        db.exec("COMMIT");
+        return { sourceInstanceId, events: page, nextSequence, backlog: { count, oldestAt } };
     } finally {
         db.close();
     }

@@ -83,6 +83,7 @@ test("audit outbox is replayable, bounded and isolated from business credentials
             "{}",
         );
         persistProtectionAudit(event, auth);
+        persistProtectionAudit(event, auth);
         const first = await (await query(token)).json();
         assert.equal(first.events.length, 1);
         assert.equal(first.events[0].callRef, callRef);
@@ -91,14 +92,20 @@ test("audit outbox is replayable, bounded and isolated from business credentials
         assert.equal(first.events[0].sourceInstanceId, first.sourceInstanceId);
         assert.equal(JSON.stringify(first).includes("private-"), false);
         assert.deepEqual(await (await query(token)).json(), first);
-        assert.deepEqual((await (await query(token, first.nextSequence)).json()).events, []);
+        const second = await (await query(token, first.nextSequence)).json();
+        assert.equal(second.events.length, 1);
+        assert.deepEqual(first.backlog, { count: 1, oldestAt: second.events[0].occurredAt });
+        assert.deepEqual(second.backlog, { count: 0, oldestAt: null });
+        const empty = await (await query(token, second.nextSequence)).json();
+        assert.deepEqual(empty.events, []);
+        assert.deepEqual(empty.backlog, { count: 0, oldestAt: null });
         for (const invalid of ["business-token", "d".repeat(64)])
             assert.equal((await query(invalid)).status, 401);
 
         db.exec(`CREATE TRIGGER reject_outbox BEFORE INSERT ON platform_audit_outbox
             BEGIN SELECT RAISE(ABORT,'test failure'); END`);
         assert.throws(() => persistProtectionAudit(event, auth));
-        assert.equal(db.prepare("SELECT count(*) AS count FROM protection_events").get().count, 2);
+        assert.equal(db.prepare("SELECT count(*) AS count FROM protection_events").get().count, 3);
     } finally {
         db.close();
     }
