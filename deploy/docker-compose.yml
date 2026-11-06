@@ -9,6 +9,8 @@ services:
       PRODUCT_A_MCP_REQUIRE_AUTH: "true"
       PRODUCT_A_MCP_ALLOWED_HOSTS: product-a,product-a-mcp,localhost,127.0.0.1
       PRODUCT_A_AUTH_MODE: business
+      # Dedicated metadata credential; never reuse a personal business Token.
+      PRODUCT_A_MCP_DISCOVERY_TOKEN: ${MCP_DISCOVERY_TOKEN:-}
       # Local-only index secret; retain the old value on upgrades to preserve audit history.
       PRODUCT_A_AUDIT_REFERENCE_SECRET: ${PRODUCT_A_AUDIT_REFERENCE_SECRET:-${MCP_DELEGATION_SECRET:-}}
       PRODUCT_A_MCP_TOOLS_DIR: /opt/mcp/tools

@@ -8,6 +8,7 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { authenticateProductABusinessToken } from "./business-auth.js";
+import { authenticateDiscoveryToken } from "./discovery-auth.js";
 
 /**
  * 本地演示专用：HS256 委托 JWT，有效期不超过 60 秒，固定 aud 为 product-a-mcp。
@@ -90,6 +91,8 @@ export function resolveAuthInfoFromRequest(
     if (token === undefined) {
         return undefined;
     }
+    const discovery = authenticateDiscoveryToken(token);
+    if (discovery) return discovery;
     if (process.env["PRODUCT_A_AUTH_MODE"] === "business") {
         return authenticateProductABusinessToken(token, request.signal);
     }

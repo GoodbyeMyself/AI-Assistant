@@ -3,6 +3,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { authenticateProductABusinessToken } from "../dist/http/business-auth.js";
+import {
+    authenticateDiscoveryToken,
+    discoveryRequestAllowed,
+} from "../dist/http/discovery-auth.js";
+import { resolveAuthInfoFromRequest } from "../dist/http/verify-bearer.js";
+import { createProductAMcpHttpHandler } from "../dist/http/create-handler.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { fileURLToPath } from "node:url";
 
 test("MCP business identity is restored only from approved upstream profile", async (t) => {
     const names = [
@@ -36,7 +44,7 @@ test("MCP business identity is restored only from approved upstream profile", as
     const authenticated = await authenticateProductABusinessToken("business-test-token", signal);
     assert.equal(authenticated.extra.subjectId, "7");
     assert.equal(authenticated.extra.businessAuthenticated, true);
-    assert.equal(authenticated.extra.businessAdmin, false);
+    assert.equal(Object.hasOwn(authenticated.extra, "businessAdmin"), false);
     t.mock.method(globalThis, "fetch", async () =>
         Response.json({
             success: true,
@@ -46,7 +54,7 @@ test("MCP business identity is restored only from approved upstream profile", as
     assert.equal(
         (await authenticateProductABusinessToken("business-test-token", signal)).extra
             .businessAdmin,
-        true,
+        undefined,
     );
     t.mock.method(globalThis, "fetch", async () =>
         Response.json({
@@ -59,4 +67,118 @@ test("MCP business identity is restored only from approved upstream profile", as
     assert.equal(await authenticateProductABusinessToken("business-test-token", signal), undefined);
     process.env.PRODUCT_A_GATEWAY_BASE_URL = "http://unapproved.example:8080";
     assert.equal(await authenticateProductABusinessToken("business-test-token", signal), undefined);
+});
+
+test("dedicated discovery identity lists tools and static Skills but cannot execute business methods", async (t) => {
+    const names = [
+        "PRODUCT_A_MCP_DISCOVERY_TOKEN",
+        "PRODUCT_A_AUTH_MODE",
+        "PRODUCT_A_MCP_TOOLS_DIR",
+        "PRODUCT_A_MCP_SKILLS_DIR",
+    ];
+    const previous = Object.fromEntries(names.map((key) => [key, process.env[key]]));
+    t.after(() => {
+        for (const key of names) {
+            if (previous[key] === undefined) delete process.env[key];
+            else process.env[key] = previous[key];
+        }
+    });
+    const token = "test-only-discovery-credential-".repeat(2);
+    Object.assign(process.env, {
+        PRODUCT_A_MCP_DISCOVERY_TOKEN: token,
+        PRODUCT_A_AUTH_MODE: "business",
+        PRODUCT_A_MCP_TOOLS_DIR: fileURLToPath(new URL("../tools/", import.meta.url)),
+        PRODUCT_A_MCP_SKILLS_DIR: fileURLToPath(new URL("../skills/", import.meta.url)),
+    });
+    // 发现不访问业务身份接口；若误用业务凭证路径，测试立即失败。
+    t.mock.method(globalThis, "fetch", async () => {
+        throw new Error("Unexpected business request");
+    });
+    assert.equal(authenticateDiscoveryToken("wrong"), undefined);
+    const app = createProductAMcpHttpHandler();
+    const client = new Client({ name: "discovery-test", version: "1" });
+    const transport = new StreamableHTTPClientTransport(new URL("http://localhost/mcp"), {
+        authProvider: { token: async () => token },
+        fetch: async (input, init) => {
+            const request = new Request(input, init);
+            // 内存适配不经过网络栈，需补齐真实 HTTP 请求自动携带的 Host。
+            if (!request.headers.has("host")) {
+                request.headers.set("host", new URL(request.url).host);
+            }
+            const identity = await resolveAuthInfoFromRequest(request);
+            assert.equal(identity?.extra?.purpose, "discovery");
+            return app.fetch(request, identity);
+        },
+    });
+    try {
+        await client.connect(transport);
+        assert.equal((await client.listTools()).tools.length, 22);
+        const catalog = await client.readResource({ uri: "assistant-skill://catalog/v1" });
+        assert.equal(JSON.parse(catalog.contents[0].text).skills.length, 2);
+        assert.ok(
+            (await client.readResource({ uri: "assistant-skill://platform-capabilities/SKILL.md" }))
+                .contents.length,
+        );
+        const identity = authenticateDiscoveryToken(token);
+        // 单独校验 Host 防护，不能让后续权限断言误命中 Host 拒绝。
+        for (const host of [undefined, "unapproved.example"]) {
+            const response = await app.fetch(
+                new Request("http://localhost/mcp", {
+                    method: "POST",
+                    headers: {
+                        "content-type": "application/json",
+                        ...(host === undefined ? {} : { host }),
+                    },
+                    body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/list" }),
+                }),
+                identity,
+            );
+            assert.equal(response.status, 403);
+            const body = await response.json();
+            assert.match(body.error.message, host === undefined ? /Missing Host/ : /Invalid Host/);
+        }
+        for (const message of [
+            { method: "tools/call", params: { name: "list_data_sources", arguments: {} } },
+            { method: "resources/read", params: { uri: "business://private" } },
+            { method: "unknown/method", params: {} },
+        ]) {
+            const response = await app.fetch(
+                new Request("http://localhost/mcp", {
+                    method: "POST",
+                    headers: { "content-type": "application/json", host: "localhost" },
+                    body: JSON.stringify({ jsonrpc: "2.0", id: 10, ...message }),
+                }),
+                identity,
+            );
+            assert.equal(response.status, 403);
+            assert.equal(
+                (await response.json()).error,
+                "Discovery credentials cannot access this method or resource.",
+            );
+        }
+        for (const raw of [[], [{ jsonrpc: "2.0", method: "tools/list", id: 1 }], null]) {
+            assert.equal(
+                await discoveryRequestAllowed(
+                    new Request("http://localhost/mcp", {
+                        method: "POST",
+                        body: JSON.stringify(raw),
+                    }),
+                    new Set(),
+                ),
+                false,
+            );
+        }
+        const mismatch = new Request("http://localhost/mcp", {
+            method: "POST",
+            headers: { "mcp-method": "tools/call" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+        });
+        assert.equal(await discoveryRequestAllowed(mismatch, new Set()), false);
+        delete process.env.PRODUCT_A_MCP_DISCOVERY_TOKEN;
+        assert.equal(authenticateDiscoveryToken(token), undefined);
+        process.env.PRODUCT_A_MCP_DISCOVERY_TOKEN = token;
+    } finally {
+        await client.close();
+        await app.close();
+    }
 });

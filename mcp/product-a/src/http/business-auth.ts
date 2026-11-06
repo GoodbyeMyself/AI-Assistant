@@ -88,7 +88,6 @@ export async function authenticateProductABusinessToken(
                 tenantId: process.env["PRODUCT_A_TENANT_ID"] ?? "product-a",
                 purpose: "tool",
                 businessAuthenticated: true,
-                businessAdmin: data["role"] === "ADMIN",
             },
         };
     } catch {
