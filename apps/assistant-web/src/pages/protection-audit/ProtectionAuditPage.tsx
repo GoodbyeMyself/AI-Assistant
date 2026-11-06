@@ -301,14 +301,17 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                             <Table
                                 size="small"
                                 pagination={false}
+                                tableLayout="fixed"
+                                scroll={{ x: 500 }}
+                                className="protection-audit-rules-table"
                                 rowKey={(rule) =>
                                     JSON.stringify([rule.target, rule.action, rule.description])
                                 }
                                 dataSource={selected.policySnapshot.rules}
                                 locale={{ emptyText: "该策略未声明规则" }}
                                 columns={[
-                                    { title: "字段 / 范围", dataIndex: "target" },
-                                    { title: "处理方式", dataIndex: "action" },
+                                    { title: "字段 / 范围", dataIndex: "target", width: 132 },
+                                    { title: "处理方式", dataIndex: "action", width: 100 },
                                     { title: "规则正文", dataIndex: "description" },
                                 ]}
                             />
