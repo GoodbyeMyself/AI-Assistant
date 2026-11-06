@@ -53,7 +53,7 @@ import { MemorySaver } from "@langchain/langgraph";
 import type { FilesystemPermission } from "deepagents";
 
 import { createApiHandler } from "../http/api.js";
-import { ContextService, MockContextAuthorizer } from "../modules/context/context-service.js";
+import { ContextService, PlatformContextAuthorizer } from "../modules/context/context-service.js";
 import { EmbedTicketService } from "../modules/embed/embed-ticket.js";
 import {
     UnauthenticatedIdentityProvider,
@@ -475,7 +475,7 @@ export async function createAgentApplication(options: {
             : undefined;
         const service = new AgentService(
             store,
-            new ContextService(new MockContextAuthorizer()),
+            new ContextService(new PlatformContextAuthorizer()),
             runner,
             {
                 models: [{ ...modelConfig, enabled: true }],

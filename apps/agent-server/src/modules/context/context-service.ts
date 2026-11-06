@@ -12,13 +12,15 @@ import { randomUUID } from "node:crypto";
 
 import { forbidden, ServiceError } from "../../shared/errors.js";
 
-export class MockContextAuthorizer implements ContextAuthorizer {
-    /** 开发/测试：objectId 必须在 principal 授权列表内。 */
+/** 生产上下文仅保留可信主体已获授权的对象。 */
+export class PlatformContextAuthorizer implements ContextAuthorizer {
+    /** 丢弃未授权对象提示，允许有效页面继续创建快照。 */
     normalize(raw: RawHostContext, principal: VerifiedPrincipal): Promise<NormalizedContext> {
-        const objectId = raw.object?.rawId;
-        if (objectId !== undefined && !principal.authorizedObjectIds.includes(objectId)) {
-            return Promise.reject(forbidden());
-        }
+        const rawId = raw.object?.rawId;
+        const objectId =
+            rawId !== undefined && principal.authorizedObjectIds.includes(rawId)
+                ? rawId
+                : undefined;
         return Promise.resolve({
             user: { id: principal.id, displayName: principal.displayName },
             permissions: { scopes: [...principal.permissionScopes] },
@@ -57,8 +59,23 @@ export class MockContextAuthorizer implements ContextAuthorizer {
     }
 }
 
+/** 测试授权器保留未授权对象直接拒绝的行为。 */
+export class MockContextAuthorizer extends PlatformContextAuthorizer {
+    /** 验证严格对象授权路径，复用平台归一化。 */
+    override normalize(
+        raw: RawHostContext,
+        principal: VerifiedPrincipal,
+    ): Promise<NormalizedContext> {
+        const objectId = raw.object?.rawId;
+        if (objectId !== undefined && !principal.authorizedObjectIds.includes(objectId)) {
+            return Promise.reject(forbidden());
+        }
+        return super.normalize(raw, principal);
+    }
+}
+
 export class ContextService {
-    /** 注入平台 Context 授权器（生产为真实业务校验实现）。 */
+    /** 注入 Context 授权器，业务访问仍由 MCP 和原系统鉴权。 */
     constructor(private readonly authorizer: ContextAuthorizer) {}
 
     /** 校验宿主上报并生成带 owner/tenant 的 Context 快照。 */
