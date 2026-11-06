@@ -482,7 +482,7 @@ test("collector records a provider HTTP status without persisting error messages
     assert.equal(JSON.stringify(detail).includes("private-error-body"), false);
 });
 
-test("trusted role mapping requires explicit audit-content configuration", async (t) => {
+test("business roles cannot grant platform trace content access", async (t) => {
     t.mock.method(globalThis, "fetch", async () =>
         Response.json({ id: "u", name: "User", role: "ADMIN", status: "ACTIVE" }),
     );
@@ -494,20 +494,16 @@ test("trusted role mapping requires explicit audit-content configuration", async
         localHttp: true,
         idPath: "id",
         displayNamePath: "name",
-        rolePath: "role",
         statusPath: "status",
         activeStatus: "ACTIVE",
-        adminRoles: ["ADMIN"],
     };
     const ordinary = await new HttpProfileIdentityProvider(config).authenticate(
         "Bearer test-token",
     );
-    assert.equal(ordinary.permissionScopes.includes("platform:trace-content"), false);
-    const granted = await new HttpProfileIdentityProvider({
-        ...config,
-        traceContentRoles: ["ADMIN"],
-    }).authenticate("Bearer test-token");
-    assert.equal(granted.permissionScopes.includes("platform:trace-content"), true);
+    assert.deepEqual(ordinary.permissionScopes, []);
+    assert.throws(
+        () => new HttpProfileIdentityProvider({ ...config, traceContentRoles: ["ADMIN"] }),
+    );
 });
 
 test("official Deep Agents callbacks and HTTP expose actual Mock model/tool calls without SSE bodies", async () => {

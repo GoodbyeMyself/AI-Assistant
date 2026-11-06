@@ -76,10 +76,8 @@ test(
                 localHttp: true,
                 idPath: "id",
                 displayNamePath: "name",
-                rolePath: "role",
                 statusPath: "status",
                 activeStatus: "ACTIVE",
-                adminRoles: ["ADMIN"],
             });
             const config = platformAccountsConfigSchema.parse({
                 tenantId: "platform:test",
@@ -251,7 +249,10 @@ test(
             await assert.rejects(bindings.auditCredentialFor(admin, "mcp-a"), {
                 code: "FORBIDDEN",
             });
-            assert.equal(await bindings.auditCredentialFor(admin, "mcp-b"), "test-b-token");
+            // I1 不再从业务角色生成 platform:admin；旧审计链路失败关闭，后续由平台入库替代。
+            await assert.rejects(bindings.auditCredentialFor(admin, "mcp-b"), {
+                code: "FORBIDDEN",
+            });
             await bindings.bind(
                 "mcp-a",
                 { mode: "token", token: "test-a-token" },

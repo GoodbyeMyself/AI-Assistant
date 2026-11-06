@@ -83,7 +83,7 @@ test("remote connection configuration does not require a local demo issuer", () 
     );
 });
 
-test("public and bearer MCP connections isolate transport credentials and revalidate read results", async () => {
+test("public, bearer and current-user MCP credentials stay isolated through discovery, calls and evidence", async () => {
     const previous = process.env.TEST_DYNAMIC_MCP_TOKEN;
     process.env.TEST_DYNAMIC_MCP_TOKEN = "fixture-only-service-token";
     const received = [];
@@ -158,8 +158,15 @@ test("public and bearer MCP connections isolate transport credentials and revali
                 MCP_HTTP_SERVERS: JSON.stringify([connection]),
             });
             if (authentication === "stored-current-user-ticket") {
+                // 旧部署票证只作为迁移输入，运行和发现都不能复用它。
+                const repository = new MemoryMcpConnectionRepository();
+                const initialize = repository.initialize.bind(repository);
+                repository.initialize = async (seed) => ({
+                    ...(await initialize(seed)),
+                    tokens: { [connection.serverId]: "fixture-only-legacy-ticket" },
+                });
                 const manager = new McpConnectionService(
-                    new MemoryMcpConnectionRepository(),
+                    repository,
                     { ASSISTANT_LOCAL_DEMO: "true" },
                     () => config,
                 );
@@ -172,30 +179,35 @@ test("public and bearer MCP connections isolate transport credentials and revali
                     authorizedObjectIds: [],
                     permissionScopes: ["platform:admin"],
                 };
-                const authProfileId = manager.list(admin).connections[0].authProfileId;
-                await manager.save(
-                    {
-                        revision: 0,
-                        serverId: connection.serverId,
-                        name: "Fixture",
-                        endpoint: connection.endpoint,
-                        authProfileId,
-                        token: "fixture-only-service-token",
-                    },
-                    admin,
-                    connection.serverId,
-                );
-                const review = await manager.test(connection.serverId, { revision: 1 }, admin);
+                manager.currentUserCredentialFor = async (principal) => {
+                    assert.equal(principal.id, "admin");
+                    return "fixture-only-admin-personal-token";
+                };
+                const review = await manager.test(connection.serverId, { revision: 0 }, admin);
                 await manager.approve(
                     connection.serverId,
-                    { revision: 1, discoveryId: review.discoveryId, toolNames: [definition.name] },
+                    { revision: 0, discoveryId: review.discoveryId, toolNames: [definition.name] },
                     admin,
                 );
                 config = manager.runtimeConfiguration();
-                assert.equal(config.servers[0].authentication, "bearer");
+                assert.equal(config.servers[0].authentication, "current-user");
+                assert.ok(
+                    received.every(
+                        (item) => item.authorization === "Bearer fixture-only-admin-personal-token",
+                    ),
+                );
+                received.length = 0;
+                // 模拟 DynamicMcpRuntime 为实际 viewer 分片注入发现身份。
+                config = {
+                    ...config,
+                    readCurrentUserDiscoveryCredential: async () =>
+                        "fixture-only-viewer-personal-token",
+                };
             }
-            const runtime = await connectApprovedHttpMcps(config, async () => {
-                throw new Error("Service-ticket mode must not request a personal business binding");
+            const runtime = await connectApprovedHttpMcps(config, async (context) => {
+                assert.equal(authentication, "stored-current-user-ticket");
+                assert.equal(context.principalId, "viewer");
+                return "fixture-only-viewer-personal-token";
             });
             try {
                 const context = {
@@ -230,7 +242,9 @@ test("public and bearer MCP connections isolate transport credentials and revali
                             item.authorization ===
                             (authentication === "none"
                                 ? undefined
-                                : "Bearer fixture-only-service-token"),
+                                : authentication === "stored-current-user-ticket"
+                                  ? "Bearer fixture-only-viewer-personal-token"
+                                  : "Bearer fixture-only-service-token"),
                     ),
                 );
                 assert.equal(

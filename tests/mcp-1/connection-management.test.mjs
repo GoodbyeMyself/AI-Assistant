@@ -145,6 +145,40 @@ test("audit reads use normal MCP credentials and preserve platform authorization
     status = 200;
     body = { items: [{ event: "data_protection" }] };
     await assert.rejects(service.protectionAudit({}, admin), { code: "AUDIT_UNAVAILABLE" });
+    // 同一目标改为个人模式后，即使残留连接级票证，也必须使用当前管理员授权。
+    const repository = new MemoryMcpConnectionRepository();
+    const initialize = repository.initialize.bind(repository);
+    repository.initialize = async (seed) => ({
+        ...(await initialize(seed)),
+        tokens: { "business-mcp": "test-legacy-ticket-must-not-be-used" },
+    });
+    const personal = await fixture({
+        repository,
+        environment: { ASSISTANT_LOCAL_DEMO: "true" },
+        seed: () => ({
+            secret: "",
+            servers: [
+                {
+                    serverId: "business-mcp",
+                    endpoint: `http://127.0.0.1:${port}/mcp`,
+                    allowedHosts: [`127.0.0.1:${port}`],
+                    localDemoHttp: true,
+                    enabled: true,
+                    authentication: "current-user",
+                    approvals: [],
+                },
+            ],
+        }),
+    });
+    await assert.rejects(personal.protectionAudit({}, admin), { code: "MCP_AUTH_REQUIRED" });
+    let auditOwner;
+    personal.auditCredentialFor = async (principal) => {
+        auditOwner = principal.id;
+        return "test-business-token";
+    };
+    body = { items: [] };
+    assert.deepEqual(await personal.protectionAudit({}, admin), { items: [] });
+    assert.equal(auditOwner, admin.id);
 });
 
 test("address and token connection stores encrypted credentials and resets approvals on change", async () => {
@@ -195,8 +229,27 @@ const skillEnvironment = {
     MCP_DELEGATION_SECRET: "test-only-delegation-".repeat(4),
 };
 
-test("saved connection ticket drives runtime mode and platform Run eligibility without a personal binding", async () => {
+test("current-user ignores legacy shared tickets and requires each user's own authorization", async () => {
+    // 显式构造升级前保存的连接级票证，不能靠新接口再创建此配置。
+    const repository = new MemoryMcpConnectionRepository();
+    const initialize = repository.initialize.bind(repository);
+    repository.initialize = async (seed) => ({
+        ...(await initialize(seed)),
+        tokens: { "business-mcp": "test-only-legacy-shared-ticket" },
+    });
+    let discoveryConfiguration;
     const service = await fixture({
+        repository,
+        discover: async (configuration) => {
+            discoveryConfiguration = configuration;
+            assert.equal(configuration.servers[0].authentication, "current-user");
+            assert.equal(configuration.servers[0].discoveryTokenEnv, undefined);
+            assert.equal(
+                await configuration.readCurrentUserDiscoveryCredential("business-mcp"),
+                "test-only-admin-personal-ticket",
+            );
+            return candidates;
+        },
         seed: () => ({
             secret: "",
             servers: [
@@ -207,7 +260,6 @@ test("saved connection ticket drives runtime mode and platform Run eligibility w
                     enabled: true,
                     authentication: "current-user",
                     localDemoHttp: false,
-                    discoveryTokenEnv: "UNUSED_DISCOVERY_TOKEN",
                     approvals: [
                         {
                             toolName: candidates[0].name,
@@ -239,39 +291,86 @@ test("saved connection ticket drives runtime mode and platform Run eligibility w
     );
     const platformUser = { ...user, authorizationRef: "platform-account:test-session" };
     assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, []);
-    await service.save(
-        { ...input(), authProfileId: profileId, token: "test-only-shared-ticket" },
-        admin,
-        "business-mcp",
+    await assert.rejects(
+        service.save(
+            { ...input(), authProfileId: profileId, token: "test-only-shared-ticket" },
+            admin,
+            "business-mcp",
+        ),
+        { code: "MCP_CONFIGURATION_INVALID" },
     );
-    const review = await service.test("business-mcp", { revision: 1 }, admin);
+    service.currentUserCredentialFor = async (principal) => {
+        assert.equal(principal.id, admin.id);
+        return "test-only-admin-personal-ticket";
+    };
+    const review = await service.test("business-mcp", { revision: 0 }, admin);
     await service.approve(
         "business-mcp",
-        { revision: 1, discoveryId: review.discoveryId, toolNames: [candidates[0].name] },
+        { revision: 0, discoveryId: review.discoveryId, toolNames: [candidates[0].name] },
         admin,
     );
     const runtime = service.runtimeConfiguration();
-    assert.equal(runtime.servers[0].authentication, "bearer");
+    assert.equal(runtime.servers[0].authentication, "current-user");
     assert.equal(runtime.servers[0].discoveryTokenEnv, undefined);
-    assert.equal(service.list(admin).connections[0].authentication, "bearer");
-    assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, [
-        "business-mcp",
-    ]);
-    assert.equal((await bindings.list(platformUser)).items[0].status, "service");
-    assert.equal(await runtime.readCredential("business-mcp"), "test-only-shared-ticket");
-    assert.ok(!JSON.stringify(service.list(admin)).includes("test-only-shared-ticket"));
-    await service.save(
-        { ...input(2), authProfileId: profileId, token: "test-only-rotated-ticket" },
-        admin,
-        "business-mcp",
-    );
+    assert.equal(service.list(admin).connections[0].authentication, "current-user");
+    assert.equal(service.list(admin).connections[0].tokenConfigured, false);
+    assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, []);
+    assert.equal((await bindings.list(platformUser)).items[0].status, "configuration-required");
+    await assert.rejects(runtime.readCredential("business-mcp"), { code: "MCP_AUTH_REQUIRED" });
+    assert.ok(!JSON.stringify(service.list(admin)).includes("test-only-legacy-shared-ticket"));
+    // 编辑保存时清除废弃票证；旧发现闭包不能沿用新配置。
+    await service.save({ ...input(1), authProfileId: profileId }, admin, "business-mcp");
     await assert.rejects(runtime.readCredential("business-mcp"));
-    assert.equal(service.list(admin).connections[0].enabled, false);
-    assert.deepEqual(service.list(admin).connections[0].approvals, []);
-    assert.equal(
-        await service.runtimeConfiguration().readCredential("business-mcp"),
-        "test-only-rotated-ticket",
-    );
+    await assert.rejects(discoveryConfiguration.readCurrentUserDiscoveryCredential("business-mcp"));
+    await assert.rejects(service.runtimeConfiguration().readCredential("business-mcp"), {
+        code: "MCP_AUTH_REQUIRED",
+    });
+});
+
+test("admin metadata discovery uses its dedicated credential without granting personal business access", async () => {
+    const secret = "test-only-metadata-credential-".repeat(2);
+    let received;
+    const environment = { TEST_DISCOVERY_CREDENTIAL: secret };
+    const service = await fixture({
+        environment,
+        seed: () => ({
+            secret: "",
+            servers: [
+                {
+                    serverId: "business-mcp",
+                    endpoint: "https://mcp.example.com/mcp",
+                    allowedHosts: ["mcp.example.com"],
+                    enabled: false,
+                    authentication: "current-user",
+                    localDemoHttp: false,
+                    discoveryTokenEnv: "TEST_DISCOVERY_CREDENTIAL",
+                    approvals: [],
+                },
+            ],
+        }),
+        discover: async (configuration) => {
+            received = configuration;
+            assert.equal(
+                await configuration.readCurrentUserDiscoveryCredential("business-mcp"),
+                secret,
+            );
+            return candidates;
+        },
+    });
+    await assert.rejects(service.test("business-mcp", { revision: 0 }, user), {
+        code: "FORBIDDEN",
+    });
+    await service.test("business-mcp", { revision: 0 }, admin);
+    assert.equal(service.runtimeConfiguration().servers[0].authentication, "current-user");
+    assert.equal(service.runtimeConfiguration().servers[0].discoveryTokenEnv, undefined);
+    assert.equal(service.runtimeConfiguration().readCurrentUserDiscoveryCredential, undefined);
+    assert.equal(service.list(admin).connections[0].tokenConfigured, false);
+    assert.ok(!JSON.stringify(service.list(admin)).includes(secret));
+    await assert.rejects(received.readCredential("business-mcp"), { code: "MCP_AUTH_REQUIRED" });
+    delete environment.TEST_DISCOVERY_CREDENTIAL;
+    await assert.rejects(received.readCurrentUserDiscoveryCredential("business-mcp"), {
+        code: "MCP_AUTH_REQUIRED",
+    });
 });
 
 /** 提供技能Seed。 */

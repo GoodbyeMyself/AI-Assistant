@@ -1,33 +1,13 @@
 /** 通过受信 HTTP Profile 端点解析 Bearer/Cookie，映射为 VerifiedPrincipal。 */
 
 import { createHash, randomUUID } from "node:crypto";
-import { z } from "zod";
+import type { z } from "zod";
 import type { VerifiedPrincipal } from "@assistant/context";
 import type { EmbedIdentityProvider } from "./identity.js";
 import { ServiceError } from "../../shared/errors.js";
+import { businessProfileConfigSchema } from "./business-profile-config.js";
 
-export const httpProfileConfigSchema = z
-    .object({
-        endpoint: z.string().url(),
-        allowedOrigin: z.string().url(),
-        cookieName: z.string().regex(/^[A-Za-z0-9_]+$/),
-        tenantId: z.string().min(1).max(100),
-        localHttp: z.boolean().default(false),
-        idPath: z.string(),
-        displayNamePath: z.string(),
-        rolePath: z.string(),
-        statusPath: z.string(),
-        traceArchiveRoles: z.array(z.string()).default([]),
-        traceAlertRoles: z.array(z.string()).default([]),
-        traceKeyRoles: z.array(z.string()).default([]),
-        traceContentRoles: z.array(z.string()).default([]),
-        traceExportRoles: z.array(z.string()).default([]),
-        traceRetentionRoles: z.array(z.string()).default([]),
-        activeStatus: z.string(),
-        adminRoles: z.array(z.string()).default([]),
-        browserOrigins: z.array(z.string().url()).default([]),
-    })
-    .strict();
+export const httpProfileConfigSchema = businessProfileConfigSchema;
 
 /** 按点分路径从 Profile JSON 取值（缺省则 undefined）。 */
 function valueAt(raw: unknown, path: string): unknown {
@@ -71,7 +51,7 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
         throw new ServiceError("UNAUTHENTICATED", "Authentication required.", 401);
     }
 
-    /** 带 Bearer 拉取 Profile，校验 active 状态并映射 permissionScopes。 */
+    /** 校验业务身份和有效状态；业务角色不能授予任何平台管理或追踪权限。 */
     async #profile(token: string): Promise<VerifiedPrincipal> {
         try {
             const response = await this.fetchProfile(this.config.endpoint, {
@@ -99,7 +79,6 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
             const profile: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
             const rawId = valueAt(profile, this.config.idPath);
             const displayName = valueAt(profile, this.config.displayNamePath);
-            const role = valueAt(profile, this.config.rolePath);
             if (
                 (typeof rawId !== "string" && typeof rawId !== "number") ||
                 !String(rawId) ||
@@ -113,30 +92,8 @@ export class HttpProfileIdentityProvider implements EmbedIdentityProvider {
                 id: String(rawId),
                 displayName,
                 tenantId: this.config.tenantId,
-                permissionScopes:
-                    typeof role === "string" && this.config.adminRoles.includes(role)
-                        ? [
-                              "platform:admin",
-                              ...(this.config.traceArchiveRoles.includes(role)
-                                  ? ["platform:trace-archive"]
-                                  : []),
-                              ...(this.config.traceAlertRoles.includes(role)
-                                  ? ["platform:trace-alerts"]
-                                  : []),
-                              ...(this.config.traceKeyRoles.includes(role)
-                                  ? ["platform:trace-keys"]
-                                  : []),
-                              ...(this.config.traceContentRoles.includes(role)
-                                  ? ["platform:trace-content"]
-                                  : []),
-                              ...(this.config.traceExportRoles.includes(role)
-                                  ? ["platform:trace-export"]
-                                  : []),
-                              ...(this.config.traceRetentionRoles.includes(role)
-                                  ? ["platform:trace-retention"]
-                                  : []),
-                          ]
-                        : [],
+                // 平台管理权限只由平台账号决定，业务角色不参与授权。
+                permissionScopes: [],
                 authorizedObjectIds: [],
                 authorizationRef,
             };

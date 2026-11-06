@@ -39,7 +39,15 @@ export interface MyMcpConnection {
     authentication: string;
     canBind: boolean;
     loginUrl?: string;
-    status: "disabled" | "service" | "bound" | "expired" | "unbound" | "removed";
+    status:
+        | "disabled"
+        | "service"
+        | "bound"
+        | "expired"
+        | "unbound"
+        | "removed"
+        | "configuration-required"
+        | "reauthorize";
     accountName?: string;
     authorizationSource?: "host";
     expiresAt?: string;
@@ -52,6 +60,8 @@ const labels = {
     expired: "授权已过期",
     unbound: "未授权",
     removed: "连接已移除",
+    "configuration-required": "业务认证配置待检查",
+    reauthorize: "目标已变更，需重新授权",
 };
 
 export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
@@ -202,7 +212,9 @@ export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
                                                             row.authentication === "current-user" &&
                                                             row.status !== "removed"
                                                           ? "此服务尚未配置账号授权方式，请联系管理员。"
-                                                          : "授权仅用于此服务，业务数据权限仍由对应系统校验。"}
+                                                          : !row.enabled && isAdmin
+                                                            ? "可先绑定本人业务票证用于发现与审批；连接启用前不能用于聊天。票证不与其他用户共享。"
+                                                            : "授权仅供本人访问此服务，业务数据权限仍由对应系统校验。"}
                                             </Typography.Text>
                                         </div>
                                         <Space wrap className="mcp-account-actions">
@@ -246,7 +258,7 @@ export function MyMcpConnectionsPage({ isAdmin }: { isAdmin: boolean }) {
                                                                 }
                                                                 disabled={
                                                                     busy ||
-                                                                    !row.enabled ||
+                                                                    (!row.enabled && !isAdmin) ||
                                                                     !row.canBind
                                                                 }
                                                                 onClick={() => {

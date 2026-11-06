@@ -21,6 +21,8 @@ import {
 import { useEffect, useState } from "react";
 import { McpSkillsPanel } from "./McpSkillsPanel.js";
 import { McpToolsPanel } from "./McpToolsPanel.js";
+import { McpProviderModal } from "../mcp-accounts/McpProviderModal.js";
+import { McpPersonalCredentialModal } from "../mcp-accounts/McpPersonalCredentialModal.js";
 import "./mcp.css";
 import type {
     McpConfigurationDto,
@@ -113,6 +115,8 @@ function McpManager({
     const [working, setWorking] = useState<string>();
     const [revision, setRevision] = useState(0);
     const [editor, setEditor] = useState<{ row?: McpConnectionDto }>();
+    const [provider, setProvider] = useState<McpConnectionDto>();
+    const [credential, setCredential] = useState<McpConnectionDto>();
     const [replacingToken, setReplacingToken] = useState(false);
     const [activeServer, setActiveServer] = useState<string>();
     const [form] = Form.useForm<Omit<McpConnectionInput, "revision">>();
@@ -380,6 +384,22 @@ function McpManager({
                                     </Typography.Paragraph>
                                 </div>
                                 <Space wrap>
+                                    {!personal && connection.authentication === "current-user" && (
+                                        <>
+                                            <Button
+                                                disabled={!!working}
+                                                onClick={() => setProvider(connection)}
+                                            >
+                                                业务认证设置
+                                            </Button>
+                                            <Button
+                                                disabled={!!working}
+                                                onClick={() => setCredential(connection)}
+                                            >
+                                                我的业务票证
+                                            </Button>
+                                        </>
+                                    )}
                                     <Button disabled={!!working} onClick={() => edit(connection)}>
                                         编辑连接
                                     </Button>
@@ -390,7 +410,7 @@ function McpManager({
                                         disabled={!!working}
                                         onClick={() => void test(connection)}
                                     >
-                                        测试连接
+                                        测试连接与发现
                                     </Button>
                                 </Space>
                             </div>
@@ -584,12 +604,7 @@ function McpManager({
                             }
                         />
                     </Form.Item>
-                    {(["personal-token", "access-token"].includes(authProfile ?? "") ||
-                        configuration?.authProfiles.some(
-                            (profile) =>
-                                profile.id === authProfile &&
-                                profile.authentication === "current-user",
-                        )) && (
+                    {["personal-token", "access-token"].includes(authProfile ?? "") && (
                         <Form.Item
                             label={
                                 <span className="mcp-token-label">
@@ -603,12 +618,12 @@ function McpManager({
                                 savedToken && !replacingToken
                                     ? personal
                                         ? "已加密保存，仅当前用户的此连接使用。"
-                                        : "已加密保存；工具发现、聊天调用和来源核验均使用此票证。可访问此连接的用户共享票证所属业务身份的权限。"
+                                        : "已加密保存；此为显式服务凭证连接，可访问连接的用户共享该业务身份。个人权限继承请选择当前用户认证。"
                                     : savedToken
                                       ? "填写新票证；留空保留原票证。"
                                       : personal
                                         ? "仅用于此个人连接，请填写对应服务的访问票证。"
-                                        : "填写后按连接票证调用，可访问此连接的用户共享其业务权限；当前用户认证连接留空时，仍需各用户自己的业务授权。"
+                                        : "此为共享服务票证。若仅本人使用，请在“我的 MCP 连接”绑定个人业务账号。"
                             }
                         >
                             {savedToken && !replacingToken ? (
@@ -646,6 +661,17 @@ function McpManager({
                             )}
                         </Form.Item>
                     )}
+                    {configuration?.authProfiles.some(
+                        (profile) =>
+                            profile.id === authProfile && profile.authentication === "current-user",
+                    ) && (
+                        <Alert
+                            type="info"
+                            showIcon
+                            title="按当前用户的业务身份访问"
+                            description="从业务系统助手进入时自动接续本人业务授权。管理员可在当前管理页通过“业务认证设置”和“我的业务票证”手动配置，仅本人使用。工具和 Skills 的管理发现使用独立发现凭证，不授予业务调用权限。"
+                        />
+                    )}
                     <Alert
                         className="mcp-connection-guidance"
                         type="info"
@@ -655,6 +681,31 @@ function McpManager({
                     />
                 </Form>
             </Modal>
+            {!personal && (
+                <McpProviderModal
+                    connection={provider}
+                    onClose={() => setProvider(undefined)}
+                    onSaved={() => {
+                        setProvider(undefined);
+                        setNotice(
+                            "业务认证设置已保存，请重新设置本人票证，或从对应业务系统助手重新进入。",
+                        );
+                    }}
+                />
+            )}
+            {!personal && credential && (
+                <McpPersonalCredentialModal
+                    key={credential.serverId}
+                    connection={credential}
+                    onClose={() => setCredential(undefined)}
+                    onSaved={() => {
+                        setCredential(undefined);
+                        setNotice(
+                            "本人业务票证已保存，不与其他用户共享。管理发现与工具审批独立进行。",
+                        );
+                    }}
+                />
+            )}
         </main>
     );
 }

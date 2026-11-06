@@ -304,9 +304,10 @@ export class McpConnectionService {
         );
         if (!server) throw new ServiceError("AUDIT_UNAVAILABLE", "审计来源未启用。", 503);
         let token: string;
-        if (this.state.tokens?.[serverId]) {
-            token = this.state.tokens[serverId]!;
-        } else if (server.authentication === "current-user" && this.auditCredentialFor) {
+        if (server.authentication === "current-user") {
+            // 业务审计也不能借用旧连接级票证，管理员须具备自己的业务审计授权。
+            if (!this.auditCredentialFor)
+                throw new ServiceError("MCP_AUTH_REQUIRED", "请先授权本人的业务账号。", 403);
             token = await this.auditCredentialFor(principal, serverId);
         } else {
             token =
@@ -424,23 +425,11 @@ export class McpConnectionService {
         };
     }
 
-    /** 显式保存的连接票证用于正常调用；未保存票证时保留逐用户授权。 */
-    private runtimeServer(
-        config: HttpMcpServer,
-        profileId: string,
-        state = this.state,
-    ): HttpMcpServer {
+    /** 个人认证始终按当前用户取票证，不使用历史连接级或环境发现票证兜底。 */
+    private runtimeServer(config: HttpMcpServer, profileId: string): HttpMcpServer {
         const server = this.effective(config, profileId);
-        if (server.authentication !== "current-user" || !state.tokens?.[config.serverId])
-            return server;
-        const authenticated = {
-            ...server,
-            authentication: "bearer" as const,
-            bearerTokenEnv: "STORED_MCP_CREDENTIAL",
-        };
-        // 不能再用发现专用凭据覆盖用户明确保存的运行票证。
-        delete authenticated.discoveryTokenEnv;
-        return authenticated;
+        if (server.authentication === "current-user") delete server.discoveryTokenEnv;
+        return server;
     }
 
     /** 列出各连接的运行时 server 配置及目标指纹，供账号绑定迁移比对。 */
@@ -495,12 +484,40 @@ export class McpConnectionService {
         return {
             ...configuration,
             credentialRevision: state.revision,
-            ...(principal && this.currentUserCredentialFor
+            ...(principal
                 ? {
                       readCurrentUserDiscoveryCredential: async (serverId: string) => {
-                          if (state.tokens?.[serverId]) return state.tokens[serverId];
+                          // 专用凭证只用于管理员元数据发现；Run 由独立主体回调取本人业务凭证。
+                          if (state !== this.state) throw invalid("MCP credential changed.");
+                          const entry = state.connections.find(
+                              (candidate) => candidate.config.serverId === serverId,
+                          );
+                          const reference = entry
+                              ? this.effective(entry.config, entry.authProfileId).discoveryTokenEnv
+                              : undefined;
+                          if (reference) {
+                              const token = this.environment[reference]?.trim();
+                              if (
+                                  !token ||
+                                  token.length < 32 ||
+                                  token.length > 8192 ||
+                                  /\s/.test(token)
+                              )
+                                  throw new ServiceError(
+                                      "MCP_AUTH_REQUIRED",
+                                      "管理发现凭证未配置，请检查部署设置。",
+                                      403,
+                                  );
+                              return token;
+                          }
                           try {
-                              return await this.currentUserCredentialFor!(principal, serverId);
+                              if (!this.currentUserCredentialFor)
+                                  throw new ServiceError(
+                                      "MCP_AUTH_REQUIRED",
+                                      "缺少业务授权。",
+                                      403,
+                                  );
+                              return await this.currentUserCredentialFor(principal, serverId);
                           } catch (error) {
                               if (
                                   error instanceof ServiceError &&
@@ -508,7 +525,7 @@ export class McpConnectionService {
                               )
                                   throw new ServiceError(
                                       "MCP_AUTH_REQUIRED",
-                                      "当前账号尚无此 MCP 的业务授权。请在连接中填写业务访问令牌，或从对应业务系统的助手进入。",
+                                      "此 MCP 尚未配置独立管理发现凭证。请配置发现凭证，或在当前管理页设置本人的业务票证后发现。",
                                       403,
                                   );
                               throw error;
@@ -519,6 +536,14 @@ export class McpConnectionService {
             readCredential: (id) => {
                 if (state !== this.state) return Promise.reject(invalid("MCP credential changed."));
                 const server = servers.find((entry) => entry.serverId === id);
+                if (server?.authentication === "current-user")
+                    return Promise.reject(
+                        new ServiceError(
+                            "MCP_AUTH_REQUIRED",
+                            "当前用户认证不能使用共享连接票证。",
+                            403,
+                        ),
+                    );
                 const token =
                     state.tokens?.[id] ??
                     (server?.bearerTokenEnv ? this.environment[server.bearerTokenEnv] : undefined);
@@ -605,7 +630,9 @@ export class McpConnectionService {
             ],
             connections: this.state.connections.map(({ config, authProfileId }) => ({
                 serverId: config.serverId,
-                tokenConfigured: Boolean(this.state.tokens?.[config.serverId]),
+                tokenConfigured:
+                    this.runtimeServer(config, authProfileId).authentication !== "current-user" &&
+                    Boolean(this.state.tokens?.[config.serverId]),
                 name: config.name ?? config.serverId,
                 endpoint: config.endpoint,
                 authProfileId,
@@ -651,7 +678,7 @@ export class McpConnectionService {
         readHttpMcpDeploymentConfig({
             ...this.environment,
             MCP_HTTP_SERVERS: JSON.stringify(
-                next.connections.map((c) => this.runtimeServer(c.config, c.authProfileId, next)),
+                next.connections.map((c) => this.runtimeServer(c.config, c.authProfileId)),
             ),
         });
         await this.repository.save(next, previous, principal, action, id);
@@ -690,8 +717,25 @@ export class McpConnectionService {
         if (!existingId && this.state.connections.length >= 50)
             throw invalid("最多配置 50 个连接。");
         const token = "token" in value && typeof value.token === "string" ? value.token : undefined;
+        const currentUser =
+            this.effective(
+                {
+                    serverId: value.serverId,
+                    endpoint: value.endpoint,
+                    enabled: false,
+                    approvals: [],
+                    authentication: "none",
+                    localDemoHttp: false,
+                    allowedHosts: [],
+                },
+                value.authProfileId,
+            ).authentication === "current-user";
+        if (currentUser && token)
+            throw invalid("当前用户认证请在“我的 MCP 连接”中绑定本人票证，不能保存共享连接票证。");
         const previousToken =
-            old?.config.endpoint === value.endpoint && old.authProfileId === value.authProfileId
+            !currentUser &&
+            old?.config.endpoint === value.endpoint &&
+            old.authProfileId === value.authProfileId
                 ? this.state.tokens?.[value.serverId]
                 : undefined;
         if (

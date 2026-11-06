@@ -32,7 +32,7 @@ export function McpProviderModal({
     onClose,
     onSaved,
 }: {
-    connection: MyMcpConnection | undefined;
+    connection: Pick<MyMcpConnection, "serverId" | "name"> | undefined;
     onClose: () => void;
     onSaved: () => void;
 }) {

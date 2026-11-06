@@ -123,7 +123,7 @@ const server = (id) => ({
     approvals: [],
 });
 
-test("Mock upstream and SQL: host handoff grants only its approved MCP, survives reload, preserves manual grants and revalidates expiry", async () => {
+test("Mock upstream and SQL: host handoff grants only its approved MCP, survives reload, supersedes manual grants and revalidates expiry", async () => {
     let revoked = false,
         requests = 0;
     const upstream = createServer((req, res) => {
@@ -153,7 +153,6 @@ test("Mock upstream and SQL: host handoff grants only its approved MCP, survives
         localHttp: true,
         idPath: "id",
         displayNamePath: "name",
-        rolePath: "role",
         statusPath: "status",
         activeStatus: "ACTIVE",
         browserOrigins: [],
@@ -182,6 +181,8 @@ test("Mock upstream and SQL: host handoff grants only its approved MCP, survives
             return { rows: [...providers.values()] };
         if (sql.startsWith("SELECT 1 FROM assistant.platform_account_sessions"))
             return { rowCount: 1, rows: [] };
+        if (sql.startsWith("INSERT INTO assistant.platform_login_attempts"))
+            return { rowCount: 1, rows: [{ attempts: 1 }] };
         if (
             sql.startsWith(
                 "SELECT * FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3",
@@ -283,6 +284,50 @@ test("Mock upstream and SQL: host handoff grants only its approved MCP, survives
         assert.equal((await bindings.list(other)).items[0].status, "unbound");
         assert.equal(await bindings.credentialFor(context), "fake-host-token");
         assert.ok(requests >= 2); // Handoff and every credential use recheck the upstream.
+        // 停用目标只允许管理员以本人票证审核，不能开放普通调用或 Run。
+        const admin = { ...user, permissionScopes: ["platform:admin"] };
+        targets[0].server.enabled = false;
+        assert.equal(await bindings.discoveryCredentialFor(admin, "mcp-a"), "fake-host-token");
+        await assert.rejects(bindings.discoveryCredentialFor(user, "mcp-a"), { code: "FORBIDDEN" });
+        await assert.rejects(bindings.discoveryCredentialFor({ ...admin, id: other.id }, "mcp-a"), {
+            code: "MCP_AUTH_REQUIRED",
+        });
+        await assert.rejects(bindings.credentialFor(context), { code: "MCP_AUTH_REQUIRED" });
+        assert.deepEqual((await bindings.forRun(admin, "test-disabled-run")).serverIds, []);
+        // 普通用户在进入身份校验前即拒绝；管理员可到达真实 IdP 校验和测试探测边界。
+        await assert.rejects(
+            bindings.bind(
+                "mcp-a",
+                { mode: "token", token: "fake-host-token" },
+                user,
+                new Request("https://assistant.example"),
+            ),
+            { code: "MCP_BINDING_UNAVAILABLE" },
+        );
+        let adminProbes = 0;
+        const bootstrap = new McpAccountBindings(
+            pool,
+            cipher,
+            () => targets,
+            settings,
+            async () => {
+                adminProbes++;
+                throw new Error("Explicit test probe rejection; never persist a new credential");
+            },
+            profile,
+        );
+        await bootstrap.setup();
+        await assert.rejects(
+            bootstrap.bind(
+                "mcp-a",
+                { mode: "token", token: "fake-host-token" },
+                admin,
+                new Request("https://assistant.example"),
+            ),
+            { code: "MCP_AUTH_REQUIRED" },
+        );
+        assert.equal(adminProbes, 1);
+        targets[0].server.enabled = true;
         bindings = create();
         await bindings.setup();
         assert.equal(await bindings.credentialFor(context), "fake-host-token");
@@ -295,21 +340,27 @@ test("Mock upstream and SQL: host handoff grants only its approved MCP, survives
         assert.equal(rows.size, 1);
         assert.equal(
             (await bindings.list(user)).items.find((r) => r.serverId === "mcp-b").status,
-            "unbound",
+            "configuration-required",
         );
-        const stored = [...rows.values()][0];
-        const payload = JSON.parse(cipher.decrypt(bindingScope(stored), stored.credential));
+        let stored = [...rows.values()][0];
+        const originalFingerprint = stored.fingerprint;
+        stored.fingerprint = "test-only-stale-target";
+        assert.equal(
+            (await bindings.list(user)).items.find((r) => r.serverId === "mcp-a").status,
+            "reauthorize",
+        );
+        stored.fingerprint = originalFingerprint;
+        let payload = JSON.parse(cipher.decrypt(bindingScope(stored), stored.credential));
         delete payload.source;
         stored.credential = cipher.encrypt(bindingScope(stored), JSON.stringify(payload));
         const manualId = stored.id;
         await (
             await bindings.prepareHostGrants(business, async () => "fake-host-token")
         )(pool, user.id);
-        assert.equal([...rows.values()][0].id, manualId);
-        await bindings.revokeHostGrants(pool, user.id);
-        assert.equal(rows.size, 1); // Manual grant survives unlink.
-        payload.source = "host";
-        stored.credential = cipher.encrypt(bindingScope(stored), JSON.stringify(payload));
+        assert.notEqual([...rows.values()][0].id, manualId);
+        stored = [...rows.values()][0];
+        payload = JSON.parse(cipher.decrypt(bindingScope(stored), stored.credential));
+        assert.equal(payload.source, "host"); // 可信宿主重新进入后优先使用当前业务身份。
         revoked = true;
         await assert.rejects(bindings.credentialFor(context), { code: "MCP_AUTH_REQUIRED" });
         assert.equal(stored.status, "expired");
@@ -319,6 +370,7 @@ test("Mock upstream and SQL: host handoff grants only its approved MCP, survives
         targets = [{ server: server("mcp-a"), fingerprint: "changed-a" }];
         bindings = create();
         await bindings.setup();
+        assert.equal((await bindings.list(user)).items[0].status, "configuration-required");
         await assert.rejects(
             bindings.legacyCredentialFor("mcp-a", async () => "fake-host-token"),
             { code: "MCP_AUTH_REQUIRED" },
@@ -384,10 +436,8 @@ test("legacy Product A credentials do not reach an added MCP or changed target",
         localHttp: false,
         idPath: "id",
         displayNamePath: "name",
-        rolePath: "role",
         statusPath: "status",
         activeStatus: "ACTIVE",
-        adminRoles: [],
         browserOrigins: [],
     };
     const bindings = new McpAccountBindings(

@@ -18,7 +18,7 @@ export interface McpConnectionInput {
     name: string;
     endpoint: string;
     authProfileId: string;
-    /** 连接访问令牌；只供服务端加密保存，不在配置 DTO 中回显。 */
+    /** 显式服务/个人 token 模式的票证；current-user 必须走本人业务绑定。 */
     token?: string;
 }
 

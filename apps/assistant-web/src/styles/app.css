@@ -427,6 +427,7 @@ select {
     box-shadow: inset 0 0 0 2px var(--assistant-brand, #1677ff);
 }
 .assistant-desktop-frame {
+    --assistant-paper: #fff;
     display: flex;
     flex: 1;
     min-width: 0;
@@ -445,6 +446,22 @@ select {
 .assistant-desktop-frame .assistant-web-admin-scroll {
     width: auto;
 }
+
+/* 所有页面主内容与聊天正文统一白底，保留侧栏、气泡及交互状态的独立背景。 */
+.assistant-desktop-frame .assistant-web-admin-scroll,
+.assistant-desktop-frame .ant-pro-page-container,
+.assistant-desktop-frame .ant-pro-page-container-warp,
+.assistant-desktop-frame .ant-pro-page-container-children-container,
+.assistant-desktop-frame .ant-pro-page-container-children-content,
+.assistant-desktop-frame .ant-page-header,
+.assistant-desktop-frame .assistant-desktop-main,
+.assistant-desktop-frame .assistant-chat,
+.assistant-desktop-frame .assistant-chat-header,
+.assistant-desktop-frame .assistant-chat-scroll,
+.assistant-desktop-frame .assistant-message-list {
+    background: #fff;
+}
+
 .assistant-desktop-frame .codex-workspace {
     grid-template-columns: 260px minmax(0, 1fr);
     min-height: 0;

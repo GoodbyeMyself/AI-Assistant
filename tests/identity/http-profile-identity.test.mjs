@@ -5,6 +5,7 @@ import test from "node:test";
 import { HttpProfileIdentityProvider } from "../../apps/agent-server/dist/modules/identity/http-profile-identity.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
 import { FakeStreamingChatModel } from "@langchain/core/utils/testing";
+import { withPlatformAccounts } from "../../apps/agent-server/dist/modules/identity/accounts/service.js";
 
 test("missing identity configuration rejects anonymous and former built-in Mock tokens", async () => {
     const app = await createAgentApplication({
@@ -49,11 +50,39 @@ const config = {
     localHttp: true,
     idPath: "data.id",
     displayNamePath: "data.name",
-    rolePath: "data.role",
     statusPath: "data.status",
     activeStatus: "ACTIVE",
-    adminRoles: ["ADMIN"],
 };
+
+test("platform account administration remains independent from an upstream ADMIN identity", async (t) => {
+    t.mock.method(globalThis, "fetch", async () =>
+        Response.json({
+            data: { id: 12, name: "Business Admin", role: "ADMIN", status: "ACTIVE" },
+        }),
+    );
+    const platformAdmin = {
+        id: "platform-admin",
+        tenantId: "platform:test",
+        displayName: "Platform Admin",
+        permissionScopes: ["platform:admin"],
+        authorizedObjectIds: [],
+        authorizationRef: "platform-account:test-session",
+    };
+    const provider = withPlatformAccounts(new HttpProfileIdentityProvider(config), {
+        hasSessionCookie: () => true,
+        authenticate: async () => platformAdmin,
+    });
+    const request = new Request("http://localhost/api/v1/identity", {
+        headers: { cookie: "platform=test" },
+    });
+    assert.deepEqual((await provider.authenticate(null, request)).permissionScopes, [
+        "platform:admin",
+    ]);
+    assert.deepEqual(
+        (await provider.authenticate("Bearer test-business-token", request)).permissionScopes,
+        [],
+    );
+});
 
 test("trusted cookie profile produces no plaintext credential and binds MCP to the same identity", async (t) => {
     t.mock.method(globalThis, "fetch", async (_url, init) => {
@@ -117,27 +146,56 @@ test("identity endpoint must match explicit deployment origin and transport", ()
     assert.throws(() => new HttpProfileIdentityProvider({ ...config, localHttp: false }));
 });
 
-test("trace operations privileges require explicit trusted role mapping and administrator membership", async (t) => {
+test("business identities never gain platform scopes and obsolete role configuration is rejected", async (t) => {
     let role = "ADMIN";
     t.mock.method(globalThis, "fetch", async () =>
-        Response.json({ data: { id: 12, name: "User", role, status: "ACTIVE" } }),
+        Response.json({
+            data: {
+                id: 12,
+                name: "User",
+                role,
+                status: "ACTIVE",
+                permissionScopes: ["platform:admin"],
+            },
+        }),
     );
-    const defaults = await new HttpProfileIdentityProvider(config).authenticate(
-        "Bearer test-token",
-    );
-    assert.deepEqual(defaults.permissionScopes, ["platform:admin"]);
-    const mapped = {
-        ...config,
-        traceArchiveRoles: ["ADMIN", "USER"],
-        traceAlertRoles: ["ADMIN", "USER"],
-        traceKeyRoles: ["ADMIN", "USER"],
-    };
-    const admin = await new HttpProfileIdentityProvider(mapped).authenticate("Bearer test-token");
-    for (const scope of ["platform:trace-archive", "platform:trace-alerts", "platform:trace-keys"])
-        assert.ok(admin.permissionScopes.includes(scope));
-    assert.ok(!admin.permissionScopes.includes("platform:trace-content"));
-    assert.ok(!admin.permissionScopes.includes("platform:trace-export"));
-    role = "USER";
-    const user = await new HttpProfileIdentityProvider(mapped).authenticate("Bearer test-token");
-    assert.deepEqual(user.permissionScopes, []);
+    const provider = new HttpProfileIdentityProvider(config);
+    for (const nextRole of ["ADMIN", "USER", "SUPER_ADMIN"]) {
+        role = nextRole;
+        const principal = await provider.authenticate("Bearer test-token");
+        assert.deepEqual(principal.permissionScopes, []);
+        assert.deepEqual(
+            (await provider.authenticate(`Bearer ${provider.issueTemporaryCredential(principal)}`))
+                .permissionScopes,
+            [],
+        );
+        assert.equal(
+            await provider.credentialFor({
+                principalId: principal.id,
+                tenantId: principal.tenantId,
+                authorizationRef: principal.authorizationRef,
+            }),
+            "test-token",
+        );
+    }
+    for (const field of [
+        "rolePath",
+        "adminRoles",
+        "traceArchiveRoles",
+        "traceAlertRoles",
+        "traceKeyRoles",
+        "traceContentRoles",
+        "traceExportRoles",
+        "traceRetentionRoles",
+    ]) {
+        assert.throws(
+            () =>
+                new HttpProfileIdentityProvider({
+                    ...config,
+                    [field]: field === "rolePath" ? "data.role" : ["ADMIN"],
+                }),
+        );
+    }
+    assert.equal(provider.config.configVersion, 2);
+    assert.throws(() => new HttpProfileIdentityProvider({ ...config, configVersion: 1 }));
 });

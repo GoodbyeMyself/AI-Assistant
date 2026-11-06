@@ -151,7 +151,7 @@ export class McpAccountBindings {
         return hash(normalize(provider.identity)) === hash(normalize(this.legacyProfile));
     }
 
-    /** 宿主登录成功后，为同源 current-user MCP 写入 host 来源绑定（不覆盖用户手动绑定）。 */
+    /** 可信宿主登录成功后，以当前业务身份更新本人匹配目标的授权。 */
     async prepareHostGrants(business: VerifiedPrincipal, readCredential: () => Promise<string>) {
         const candidates = this.targets().filter((target) => {
             const provider = this.provider(target);
@@ -209,14 +209,12 @@ export class McpAccountBindings {
                     "INSERT INTO assistant.mcp_binding_epochs(tenant_id,user_id,server_id,version) VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,user_id,server_id) DO UPDATE SET version=EXCLUDED.version",
                     [row.tenant_id, row.user_id, row.server_id, randomUUID()],
                 );
-                const existing = (
-                    await client.query<BindingRow>(
-                        "SELECT * FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3 FOR UPDATE",
-                        [row.tenant_id, row.user_id, row.server_id],
-                    )
-                ).rows[0];
-                // An explicit manual account choice must never be silently overwritten by host login.
-                if (existing && this.read(existing).source !== "host") continue;
+                await client.query<BindingRow>(
+                    "SELECT * FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3 FOR UPDATE",
+                    [row.tenant_id, row.user_id, row.server_id],
+                );
+                // 可信宿主身份优先于此前手动票证；仅更新当前账号与已重验的匹配目标。
+                // 新绑定标识使旧 Run 无法静默沿用已替换的业务身份。
                 await client.query(
                     "INSERT INTO assistant.mcp_user_bindings(tenant_id,user_id,server_id,id,fingerprint,credential,expires_at,status) VALUES($1,$2,$3,$4,$5,$6,NOW()+$7*INTERVAL '1 hour','bound') ON CONFLICT(tenant_id,user_id,server_id) DO UPDATE SET id=EXCLUDED.id,fingerprint=EXCLUDED.fingerprint,credential=EXCLUDED.credential,expires_at=EXCLUDED.expires_at,status='bound'",
                     [
@@ -519,11 +517,15 @@ export class McpAccountBindings {
                     : target.server.authentication === "none" ||
                         target.server.authentication === "bearer"
                       ? "service"
-                      : valid
-                        ? "bound"
-                        : row
-                          ? "expired"
-                          : "unbound",
+                      : !provider
+                        ? "configuration-required"
+                        : row && row.fingerprint !== this.fingerprint(target)
+                          ? "reauthorize"
+                          : valid
+                            ? "bound"
+                            : row
+                              ? "expired"
+                              : "unbound",
                 ...(payload && row
                     ? {
                           accountName: payload.displayName,
@@ -560,7 +562,12 @@ export class McpAccountBindings {
         const target = this.target(serverId);
         const fingerprint = this.fingerprint(target);
         const provider = this.provider(target);
-        if (!target.server.enabled || target.server.authentication !== "current-user" || !provider)
+        // 管理员可先绑定本人票证再发现审批，但停用目标仍不能进入普通 Run。
+        if (
+            (!target.server.enabled && !principal.permissionScopes.includes("platform:admin")) ||
+            target.server.authentication !== "current-user" ||
+            !provider
+        )
             throw new ServiceError(
                 "MCP_BINDING_UNAVAILABLE",
                 "管理员尚未配置此连接的业务身份验证方式。",
@@ -753,6 +760,13 @@ export class McpAccountBindings {
         return read();
     }
 
+    /** 管理发现仅使用当前管理员本人票证，允许审核尚未启用的目标。 */
+    async discoveryCredentialFor(principal: VerifiedPrincipal, serverId: string) {
+        this.admin(principal);
+        const result = await this.verified(principal, serverId, undefined, true);
+        return result.payload.token;
+    }
+
     /** MCP 运行时按 Run 上下文取出已验证的业务 Bearer（含 Run 钉扎校验）。 */
     async credentialFor(context: {
         principalId: string;
@@ -774,8 +788,18 @@ export class McpAccountBindings {
     }
 
     /** 校验绑定未过期、指纹匹配，并重新向 IdP 验票；失败则标记 expired。 */
-    private async verified(principal: VerifiedPrincipal, serverId: string, runId?: string) {
+    private async verified(
+        principal: VerifiedPrincipal,
+        serverId: string,
+        runId?: string,
+        allowDisabledDiscovery = false,
+    ) {
         await this.owner(principal);
+        // 仅管理审核可豁免启用状态，不能携带 Run 或从普通凭据入口开启豁免。
+        if (allowDisabledDiscovery) {
+            this.admin(principal);
+            if (runId) throw required();
+        }
         const target = this.target(serverId);
         const provider = this.provider(target);
         const row = (
@@ -785,7 +809,7 @@ export class McpAccountBindings {
             )
         ).rows[0];
         if (
-            !target.server.enabled ||
+            (!target.server.enabled && !allowDisabledDiscovery) ||
             target.server.authentication !== "current-user" ||
             !provider ||
             !row ||
@@ -823,7 +847,12 @@ export class McpAccountBindings {
             "SELECT 1 FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3 AND id=$4 AND status='bound' AND expires_at>NOW()",
             [principal.tenantId, principal.id, serverId, row.id],
         );
-        if (!current.rowCount || this.fingerprint(this.target(serverId)) !== row.fingerprint)
+        const currentTarget = this.target(serverId);
+        if (
+            !current.rowCount ||
+            (!currentTarget.server.enabled && !allowDisabledDiscovery) ||
+            this.fingerprint(currentTarget) !== row.fingerprint
+        )
             throw required();
         return { business, payload, bindingId: row.id };
     }

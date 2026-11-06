@@ -534,7 +534,7 @@ test("HTTP export and cleanup enforce authentication, explicit input and private
     }
 });
 
-test("new trusted governance roles are explicit and retention configuration is bounded", async (t) => {
+test("business roles cannot grant platform governance and retention configuration remains bounded", async (t) => {
     t.mock.method(globalThis, "fetch", async () =>
         Response.json({ id: "u", role: "ADMIN", name: "test", status: "ACTIVE" }),
     );
@@ -546,23 +546,16 @@ test("new trusted governance roles are explicit and retention configuration is b
         localHttp: true,
         idPath: "id",
         displayNamePath: "name",
-        rolePath: "role",
         statusPath: "status",
         activeStatus: "ACTIVE",
-        adminRoles: ["ADMIN"],
     };
     const ordinary = await new HttpProfileIdentityProvider(config).authenticate(
         "Bearer test-token",
     );
-    assert.deepEqual(ordinary.permissionScopes, ["platform:admin"]);
-    const granted = await new HttpProfileIdentityProvider({
-        ...config,
-        traceExportRoles: ["ADMIN"],
-        traceRetentionRoles: ["ADMIN"],
-    }).authenticate("Bearer test-token");
-    assert.ok(granted.permissionScopes.includes("platform:trace-export"));
-    assert.ok(granted.permissionScopes.includes("platform:trace-retention"));
-    assert.equal(granted.permissionScopes.includes("platform:trace-content"), false);
+    assert.deepEqual(ordinary.permissionScopes, []);
+    assert.throws(
+        () => new HttpProfileIdentityProvider({ ...config, traceRetentionRoles: ["ADMIN"] }),
+    );
     assert.equal(readTraceRetentionDays({}), 30);
     assert.equal(readTraceRetentionDays({ RUN_TRACE_PAYLOAD_RETENTION_DAYS: "90" }), 90);
     for (const raw of ["0", "-1", "3651", "", "1.5"])
