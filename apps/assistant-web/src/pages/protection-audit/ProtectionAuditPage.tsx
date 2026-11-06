@@ -23,26 +23,6 @@ import {
 } from "@assistant/assistant-transport";
 import "./protection-audit.css";
 
-const snapshotError = "审计记录缺少有效的规则快照，请确认平台后端与 MCP 已更新并使用新格式记录。";
-
-/** 记录需携带可解析的 policySnapshot，否则详情页无法还原当时规则。 */
-function hasRuleSnapshot(record: ProtectionAuditRecord): boolean {
-    const snapshot = record.policySnapshot;
-    return Boolean(
-        snapshot &&
-        typeof snapshot.version === "string" &&
-        snapshot.version.length > 0 &&
-        Array.isArray(snapshot.rules) &&
-        snapshot.rules.every(
-            (rule) =>
-                rule &&
-                typeof rule.target === "string" &&
-                typeof rule.action === "string" &&
-                typeof rule.description === "string",
-        ),
-    );
-}
-
 export function ProtectionAuditPage({
     transport,
     isAdmin,
@@ -61,7 +41,7 @@ export function ProtectionAuditPage({
     );
 }
 
-/** 筛选、游标分页加载审计行，并在抽屉展示规则快照与处理结果。 */
+/** 筛选、游标分页加载审计行，并在抽屉展示安全摘要。 */
 function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
     const [sources, setSources] = useState<{ value: string; label: string }[]>([]);
     const [serverId, setServerId] = useState<string>();
@@ -110,13 +90,6 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
             })
             .then((result) => {
                 if (active) {
-                    if (!result.items.every(hasRuleSnapshot)) {
-                        setRows([]);
-                        setNext(undefined);
-                        setSelected(undefined);
-                        setError(snapshotError);
-                        return;
-                    }
                     setRows(result.items);
                     setNext(result.nextCursor);
                 }
@@ -211,7 +184,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                 </Space>
                 {error ? <Alert type="error" showIcon title={error} /> : null}
                 <Table<ProtectionAuditRecord>
-                    rowKey="id"
+                    rowKey={(record) => `${record.serverId}:${record.id}`}
                     dataSource={rows}
                     loading={loading}
                     pagination={false}
@@ -249,29 +222,14 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                 <Button
                                     type="link"
                                     className="protection-audit-policy-link"
-                                    onClick={() => {
-                                        if (!hasRuleSnapshot(record)) {
-                                            setSelected(undefined);
-                                            setError(snapshotError);
-                                            return;
-                                        }
-                                        setSelected(record);
-                                    }}
-                                    aria-label={`查看 ${record.tool} 此次处理的脱敏规则`}
+                                    onClick={() => setSelected(record)}
+                                    aria-label={`查看 ${record.tool} 此次处理的审计摘要`}
                                 >
                                     {value.slice(0, 12)}…
                                 </Button>
                             ),
                         },
-                        {
-                            title: "操作者引用",
-                            dataIndex: "actorRef",
-                            render: (value: string) => (
-                                <Typography.Text copyable={{ text: value }}>
-                                    {value.slice(0, 12)}…
-                                </Typography.Text>
-                            ),
-                        },
+                        { title: "MCP 来源", dataIndex: "serverName" },
                     ]}
                 />
                 <ListPagination
@@ -286,13 +244,13 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                 />
             </ProCard>
             <Drawer
-                title="脱敏规则详情"
+                title="脱敏审计详情"
                 open={selected !== undefined}
                 onClose={() => setSelected(undefined)}
                 size={640}
                 destroyOnHidden
             >
-                {selected && hasRuleSnapshot(selected) && (
+                {selected && (
                     <Space vertical size={20} style={{ width: "100%" }}>
                         <Descriptions
                             column={1}
@@ -329,63 +287,15 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                     children: `遮盖 ${selected.masked} · 移除 ${selected.removed}`,
                                 },
                                 {
-                                    key: "version",
-                                    label: "策略版本",
-                                    children: selected.policySnapshot.version,
+                                    key: "snapshot",
+                                    label: "规则快照",
+                                    children:
+                                        selected.snapshotStatus === "redacted"
+                                            ? "规则正文已隐藏"
+                                            : "未采集规则正文",
                                 },
                             ]}
                         />
-                        {
-                            <>
-                                <Alert
-                                    type="info"
-                                    showIcon
-                                    title={
-                                        <>
-                                            以下为本次处理时保存的规则快照，不代表每条规则均命中；
-                                            <br />
-                                            处理数量仅统计配置字段规则，不包含原始字段值。
-                                        </>
-                                    }
-                                />
-                                <Table
-                                    size="small"
-                                    pagination={false}
-                                    tableLayout="fixed"
-                                    className="protection-audit-rules-table"
-                                    rowKey={(row) => row.target}
-                                    dataSource={selected.policySnapshot.rules}
-                                    locale={{ emptyText: "该策略未声明规则" }}
-                                    columns={[
-                                        {
-                                            title: "字段 / 范围",
-                                            dataIndex: "target",
-                                            width: 150,
-                                            render: (value: string) => (
-                                                <Typography.Text
-                                                    style={{ overflowWrap: "anywhere" }}
-                                                >
-                                                    {value}
-                                                </Typography.Text>
-                                            ),
-                                        },
-                                        { title: "处理方式", dataIndex: "action", width: 90 },
-                                        {
-                                            title: "规则",
-                                            dataIndex: "description",
-                                            render: (value: string) => (
-                                                <span
-                                                    className="protection-audit-rule-ellipsis"
-                                                    title={value}
-                                                >
-                                                    {value}
-                                                </span>
-                                            ),
-                                        },
-                                    ]}
-                                />
-                            </>
-                        }
                     </Space>
                 )}
             </Drawer>

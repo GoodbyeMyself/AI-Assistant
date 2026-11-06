@@ -32,15 +32,13 @@ export interface ProtectionAuditRecord {
     timestamp: string;
     tool: string;
     policyDigest: string;
-    /** MCP 侧历史展示用策略快照；不构成授权依据。 */
-    policySnapshot: {
-        version: string;
-        rules: { target: string; action: string; description: string }[];
-    };
+    /** 平台摘要中规则快照的可用状态。 */
+    snapshotStatus: "redacted" | "missing";
+    serverId: string;
+    serverName: string;
     status: "processed" | "blocked";
     removed: number;
     masked: number;
-    actorRef: string;
 }
 
 /** 防护审计列表筛选条件。 */
