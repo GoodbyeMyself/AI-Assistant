@@ -127,6 +127,16 @@ MCP 离线不影响平台启动，也不会使平台跳过身份验证。不要�
 本地业务登录页为 http://127.0.0.1:19001/user/login，使用同一浏览器并保持 `127.0.0.1`。
 其他业务部署需修改身份配置及前端 `VITE_IDENTITY_LOGIN_URL`。
 
+### 业务助手打开独立 Web 时接续本人业务票证
+
+账号模式部署须加载 `docker-compose.accounts.yml`。该 overlay 将 `deploy/platform-accounts/config.json` 只读挂载到后端。通过业务助手打开独立 Web 时，后端只为配置了 `hostGrantTargets` 映射的已启用 `current-user` MCP 连接保存本人票证。缺少映射时，用户仍可能进入 Web，但「我的业务票证」会显示「未保存本人票证」。
+
+1. 核对实际挂载的宿主身份配置。本地为 `deploy/identity-http.local.json`。按 `endpoint`、`allowedOrigin`、`tenantId`、`idPath` 的顺序组成数组，对 `JSON.stringify` 的 UTF-8 结果计算 SHA-256 十六进制摘要。
+2. 在本地平台账号配置顶层添加 `hostGrantTargets`，每项包含 `serverId` 和 `issuerRef`。Product A 的当前连接标识为 `product-a-mcp`，`issuerRef` 为上一步的摘要。宿主配置中参与摘要计算的字段变化时，须同步更新映射。
+3. 重启 `agent-server`，检查健康状态。由用户从业务助手重新打开独立 Web 并完成身份交接，再到「我的业务票证」确认状态。已有 Web 会话刷新页面不会触发新的宿主交接。
+
+业务票证用于本人业务 Tool 调用。连接配置、审批和平台审计仍由平台账号权限管理。平台账号配置属于本地私有文件，不提交仓库。
+
 ## 3. 页面配置 MCP
 
 管理员登录后打开 http://127.0.0.1:8080/mcp ：
