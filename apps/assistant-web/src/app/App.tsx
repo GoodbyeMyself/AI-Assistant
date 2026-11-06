@@ -17,7 +17,6 @@ import { AssistantChatPage } from "../pages/assistant/AssistantChatPage.js";
 import { McpPage } from "../pages/mcp/McpPage.js";
 import { ModelsPage } from "../pages/models/ModelsPage.js";
 import { PlatformExtensionsPage } from "../pages/platform-extensions/PlatformExtensionsPage.js";
-import { SessionsPage } from "../pages/sessions/SessionsPage.js";
 import { TokenUsagePage } from "../pages/token-usage/TokenUsagePage.js";
 import { ProtectionAuditPage } from "../pages/protection-audit/ProtectionAuditPage.js";
 
@@ -25,12 +24,6 @@ import { ProtectionAuditPage } from "../pages/protection-audit/ProtectionAuditPa
 function AssistantRoute() {
     const { transport, profile } = useAppOutletContext();
     return <AssistantChatPage transport={transport} profileKey={profile} />;
-}
-
-/** 会话列表页仅依赖 transport，不区分 profile 缓存键。 */
-function SessionsRoute() {
-    const { transport } = useAppOutletContext();
-    return <SessionsPage transport={transport} />;
 }
 
 /** 安全子路由：overview 与 rules 共用 Outlet 上下文，切换页时用 profile 强制重挂载。 */
@@ -163,7 +156,7 @@ function AppRoutes({
                         }
                     />
                     <Route path="/assistant" element={<AssistantRoute />} />
-                    <Route path="/sessions" element={<SessionsRoute />} />
+                    <Route path="/sessions" element={<Navigate to="/run-traces" replace />} />
                     <Route path="/security" element={<Navigate to="/security/rules" replace />} />
                     <Route path="/security/overview" element={<SecurityRoute page="overview" />} />
                     <Route path="/security/rules" element={<SecurityRoute page="rules" />} />

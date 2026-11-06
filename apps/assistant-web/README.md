@@ -41,8 +41,6 @@ assistant-web/
 │   │   │   └── TraceOperationsPage.tsx
 │   │   ├── runtime/  # 官方 Agent 封装与策略
 │   │   │   └── ResourcePanel.tsx
-│   │   ├── sessions/  # 会话操作
-│   │   │   └── SessionsPage.tsx
 │   │   └── token-usage/
 │   │       ├── token-usage.css
 │   │       └── TokenUsagePage.tsx
@@ -66,16 +64,15 @@ assistant-web/
 | 路径 | 内容 |
 | --- | --- |
 | `/assistant` | 智能对话、会话列表、模型选择、附件、审批/表单与来源 |
-| `/sessions` | 会话管理 |
 | `/mcp` | 连接配置、发现、Schema/风险审批与启停 |
 | `/models` | 模型配置、默认模型、连接测试 |
 | `/platform-extensions` | 当前部署批准的平台扩展状态 |
 | `/token-usage` | 当前租户/用户范围内的 Token 用量 |
-| `/run-traces` | 运行调用链、受控正文、导出与保留治理 |
+| `/run-traces` | 会话管理，含运行调用链、受控正文、导出与保留治理 |
 | `/trace-operations` | 归档、性能、告警与密钥轮换管理 |
 | `/protection-audit` | 需要独立后端配置和管理员授权的 MCP 脱敏审计 |
 
-`/runtime` 兼容跳转到 `/mcp`。路由见 `src/app/App.tsx`；`src/layout/` 为身份和桌面式壳层，`src/pages/` 为功能页面，`src/config/` 为品牌、菜单与身份配置，`src/styles/app.css` 为独立 Web 样式。
+`/sessions` 跳转到 `/run-traces`。`/runtime` 兼容跳转到 `/mcp`。路由见 `src/app/App.tsx`；`src/layout/` 为身份和桌面式壳层，`src/pages/` 为功能页面，`src/config/` 为品牌、菜单与身份配置，`src/styles/app.css` 为独立 Web 样式。
 
 ## 运行配置
 

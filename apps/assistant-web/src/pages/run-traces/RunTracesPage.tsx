@@ -219,7 +219,7 @@ export function RunTracesPage({
     return (
         <PageContainer
             header={{
-                title: "运行追踪",
+                title: "会话管理",
                 subTitle: isAdmin
                     ? "查看本租户运行，沿调用关系检查执行异常"
                     : "仅展示你的运行记录、调用步骤与执行状态",

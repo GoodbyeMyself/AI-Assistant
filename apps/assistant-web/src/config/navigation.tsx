@@ -7,7 +7,6 @@ import {
     ApiOutlined,
     BarChartOutlined,
     HomeOutlined,
-    MessageOutlined,
     NodeIndexOutlined,
     SecurityScanOutlined,
     SettingOutlined,
@@ -18,7 +17,6 @@ export const PAGE_PATHS = [
     "/my-connections",
     "/accounts",
     "/assistant",
-    "/sessions",
     "/mcp",
     "/platform-extensions",
     "/models",
@@ -52,7 +50,6 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
     path: "/",
     routes: [
         { path: "/assistant", name: "智能对话", icon: <HomeOutlined /> },
-        { path: "/sessions", name: "会话管理", icon: <MessageOutlined /> },
         { path: "/models", name: "模型配置", icon: <SettingOutlined /> },
         { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
         { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
@@ -64,7 +61,7 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
             name: "审计中心",
             icon: <AuditOutlined />,
             children: [
-                { path: "/run-traces", name: "运行追踪", icon: <NodeIndexOutlined /> },
+                { path: "/run-traces", name: "会话管理", icon: <NodeIndexOutlined /> },
                 { path: "/protection-audit", name: "脱敏审计", icon: <SecurityScanOutlined /> },
                 { path: "/trace-operations", name: "审计运维", icon: <SettingOutlined /> },
             ],
@@ -79,7 +76,7 @@ export function visibleNavigation(isAdmin: boolean, platformAccount: boolean): S
         if (["/platform-extensions", "/security/overview", "/security/rules"].includes(item.path))
             return [];
         if (item.path === "/audit")
-            return [{ path: "/run-traces", name: "运行追踪", icon: <NodeIndexOutlined /> }];
+            return [{ path: "/run-traces", name: "会话管理", icon: <NodeIndexOutlined /> }];
         if (item.path === "/mcp")
             return platformAccount
                 ? [{ ...item, path: "/my-connections", name: "我的业务票证" }]
