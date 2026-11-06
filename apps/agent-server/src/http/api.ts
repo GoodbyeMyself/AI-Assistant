@@ -487,6 +487,32 @@ export function createApiHandler(options: {
                 );
             }
             if (
+                options.mcpManagement &&
+                url.pathname === "/api/v1/mcp/protection-audit/sources" &&
+                request.method === "GET"
+            ) {
+                return json(
+                    { items: await options.mcpManagement.protectionAuditSources(principal) },
+                    200,
+                    { "cache-control": "no-store" },
+                );
+            }
+            const auditRetry =
+                /^\/api\/v1\/mcp\/protection-audit\/sources\/([a-z0-9][a-z0-9._-]{1,63})\/retry$/.exec(
+                    url.pathname,
+                );
+            if (options.mcpManagement && auditRetry?.[1] && request.method === "POST") {
+                return json(
+                    await options.mcpManagement.retryProtectionAuditSource(
+                        auditRetry[1],
+                        principal,
+                        request.body ? await body(request) : undefined,
+                    ),
+                    202,
+                    { "cache-control": "no-store" },
+                );
+            }
+            if (
                 url.pathname === "/api/v1/mcp/protection-audit" &&
                 request.method === "GET" &&
                 options.mcpManagement

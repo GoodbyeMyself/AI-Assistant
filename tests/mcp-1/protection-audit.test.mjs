@@ -1,4 +1,4 @@
-/** 用专用数据库与显式 HTTP 替身验证 I3 归属、隔离和离线查询。 */
+/** 用专用数据库与显式 HTTP 替身验证审计归属、隔离、离线查询和来源重试。 */
 
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -6,6 +6,8 @@ import { createServer } from "node:http";
 import test from "node:test";
 import pg from "../../apps/agent-server/node_modules/pg/lib/index.js";
 import { ProtectionAudit } from "../../apps/agent-server/dist/modules/mcp/protection-audit.js";
+
+import { POSTGRES_SCHEMA_V1 } from "../../apps/agent-server/dist/modules/session/persistence/postgres-schema.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -18,7 +20,7 @@ test(
         assert.ok(new URL(databaseUrl).pathname.endsWith("_test"));
         const pool = new pg.Pool({ connectionString: databaseUrl });
         t.after(() => pool.end());
-        await pool.query("CREATE SCHEMA IF NOT EXISTS assistant");
+        await pool.query(POSTGRES_SCHEMA_V1);
 
         const tenant = randomUUID();
         const sourceId = randomUUID();
@@ -29,8 +31,8 @@ test(
             for await (const chunk of req) chunks.push(chunk);
             assert.equal(req.url, "/internal/platform-audit/events/query");
             assert.equal(req.headers.authorization, `Bearer ${token}`);
-            const { afterSequence } = JSON.parse(Buffer.concat(chunks).toString());
-            const page = events.filter((event) => event.sequence > afterSequence);
+            const { afterSequence, limit } = JSON.parse(Buffer.concat(chunks).toString());
+            const page = events.filter((event) => event.sequence > afterSequence).slice(0, limit);
             res.setHeader("content-type", "application/json");
             res.end(
                 JSON.stringify({
@@ -53,7 +55,8 @@ test(
             enabled: true,
             approvals: [{ toolName: "read_test" }],
         };
-        const audit = new ProtectionAudit(pool, () => [{ server, fingerprint: "test-target" }], {
+        let targets = [{ server, fingerprint: "test-target" }];
+        const audit = new ProtectionAudit(pool, () => targets, {
             MCP_AUDIT_TEST_TOKEN: token,
             MCP_AUDIT_SOURCES: JSON.stringify([
                 {
@@ -101,6 +104,57 @@ test(
             );
             assert.deepEqual(quarantined.rows, [{ reason: "UNLINKED_DISPATCH" }]);
 
+            assert.equal((await audit.listSources(tenant))[0].status, "ready");
+            server.enabled = false;
+            assert.equal((await audit.listSources(tenant))[0].status, "disabled");
+            await assert.rejects(audit.retrySource(server.serverId, { tenantId: tenant }), {
+                code: "AUDIT_SOURCE_UNAVAILABLE",
+            });
+            server.enabled = true;
+
+            // 仅测试中补造精确派发，验证重采必须沿用原事件摘要和租户归属。
+            await pool.query(
+                `INSERT INTO assistant.mcp_audit_dispatches
+                (call_ref,tenant_id,owner_id,server_id,source_id,endpoint,target_version,tool_name)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+                [
+                    events[1].callRef,
+                    tenant,
+                    "test-owner",
+                    server.serverId,
+                    sourceId,
+                    server.endpoint,
+                    "test-target",
+                    sample.toolName,
+                ],
+            );
+            await assert.rejects(
+                audit.retrySource(
+                    server.serverId,
+                    { id: "test-owner", tenantId: tenant },
+                    { endpoint: "https://example.org" },
+                ),
+                { code: "INVALID_AUDIT_RETRY" },
+            );
+            assert.deepEqual(
+                await audit.retrySource(
+                    server.serverId,
+                    { id: "test-owner", tenantId: tenant },
+                    { eventId: events[1].eventId },
+                ),
+                { accepted: true },
+            );
+            assert.equal((await audit.query({}, tenant)).items.length, 3);
+            assert.equal(
+                (
+                    await pool.query(
+                        "SELECT count(*)::int AS count FROM assistant.mcp_audit_event_quarantine WHERE source_id=$1",
+                        [sourceId],
+                    )
+                ).rows[0].count,
+                0,
+            );
+
             // 重复标识发生冲突时，本批新增事件和游标都必须回滚。
             const uncommitted = { ...sample, eventId: randomUUID(), sequence: 4, callRef };
             events.push(uncommitted, { ...events[0], sequence: 5, removedCount: 9 });
@@ -118,8 +172,15 @@ test(
             assert.deepEqual(first.items[0].policySnapshot, sample.policySnapshot);
             assert.equal(
                 first.items[0].id,
-                events[2].eventId > events[0].eventId ? events[2].eventId : events[0].eventId,
+                events
+                    .slice(0, 3)
+                    .map((event) => event.eventId)
+                    .sort()
+                    .at(-1),
             );
+            assert.equal((await audit.listSources(tenant))[0].status, "delayed");
+            targets = [];
+            assert.equal((await audit.listSources(tenant))[0].status, "removed");
             assert.equal(
                 (await audit.query({ before: first.nextCursor, limit: 1 }, tenant)).items.length,
                 1,
@@ -129,6 +190,7 @@ test(
                 code: "INVALID_AUDIT_QUERY",
             });
         } finally {
+            await pool.query("DELETE FROM assistant.audit_events WHERE tenant_id=$1", [tenant]);
             for (const table of [
                 "mcp_protection_audit_events",
                 "mcp_audit_event_quarantine",

@@ -45,6 +45,16 @@ export interface ProtectionAuditRecord {
     masked: number;
 }
 
+/** 平台审计来源及最近一次同步状态。 */
+export interface ProtectionAuditSource {
+    serverId: string;
+    name: string;
+    status: "ready" | "pending" | "delayed" | "disabled" | "removed";
+    canRetry: boolean;
+    lastSyncedAt?: string;
+    errorCode?: "AUDIT_SOURCE_CHANGED" | "AUDIT_SYNC_FAILED";
+}
+
 /** 防护审计列表筛选条件。 */
 export interface ProtectionAuditQuery {
     serverId?: string;

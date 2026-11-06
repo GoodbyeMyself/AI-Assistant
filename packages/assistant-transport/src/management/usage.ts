@@ -2,7 +2,11 @@
 
 import type { TokenUsageQuery, TokenUsageReport } from "@assistant/contracts";
 
-import type { ProtectionAuditQuery, ProtectionAuditRecord } from "../types/resources.js";
+import type {
+    ProtectionAuditQuery,
+    ProtectionAuditRecord,
+    ProtectionAuditSource,
+} from "../types/resources.js";
 
 import type { HttpClient } from "../client/http-client.js";
 
@@ -21,6 +25,21 @@ export function createUsageClient(http: HttpClient) {
             }
 
             return http.request("/usage/tokens?" + params.toString());
+        },
+
+        /** 从平台库读取来源和同步状态。 */
+        getProtectionAuditSources(): Promise<{ items: ProtectionAuditSource[] }> {
+            return http.request("/mcp/protection-audit/sources");
+        },
+
+        /** 请求后台重试指定来源。 */
+        retryProtectionAuditSource(serverId: string): Promise<{ accepted: true }> {
+            return http.request(
+                `/mcp/protection-audit/sources/${encodeURIComponent(serverId)}/retry`,
+                {
+                    method: "POST",
+                },
+            );
         },
 
         /**

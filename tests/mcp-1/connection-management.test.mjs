@@ -103,6 +103,10 @@ test("connection test status follows principal, result, expiry and current confi
 test("audit proxy is closed without reading personal or service business credentials", async () => {
     const service = await fixture();
     assert.throws(() => service.protectionAudit({}, user), { code: "FORBIDDEN" });
+    assert.throws(() => service.protectionAuditSources(user), { code: "FORBIDDEN" });
+    assert.throws(() => service.retryProtectionAuditSource("business-mcp", user), {
+        code: "FORBIDDEN",
+    });
     await assert.rejects(service.protectionAudit({}, admin), { code: "AUDIT_PIPELINE_NOT_READY" });
 });
 

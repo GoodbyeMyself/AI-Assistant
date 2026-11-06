@@ -20,6 +20,7 @@ import {
     AssistantApiError,
     type AssistantApiTransport,
     type ProtectionAuditRecord,
+    type ProtectionAuditSource,
 } from "@assistant/assistant-transport";
 import "./protection-audit.css";
 
@@ -41,30 +42,64 @@ export function ProtectionAuditPage({
     );
 }
 
+const sourceStatus = {
+    ready: "已同步",
+    pending: "待首次同步",
+    delayed: "同步延迟",
+    disabled: "已停用",
+    removed: "已移除",
+} satisfies Record<ProtectionAuditSource["status"], string>;
+
 /** 筛选、游标分页加载审计行，并在抽屉展示安全摘要。 */
 function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
-    const [sources, setSources] = useState<{ value: string; label: string }[]>([]);
+    const [sources, setSources] = useState<ProtectionAuditSource[]>([]);
     const [serverId, setServerId] = useState<string>();
     const [sourceError, setSourceError] = useState("");
+    const [retryMessage, setRetryMessage] = useState("");
+    const [retrying, setRetrying] = useState(false);
+    const [sourceVersion, setSourceVersion] = useState(0);
+    const source = sources.find((item) => item.serverId === serverId);
     useEffect(() => {
         let active = true;
-        void transport
-            .getMcpConfiguration()
-            .then((configuration) => {
-                if (active)
-                    setSources(
-                        configuration.connections
-                            .filter((item) => item.enabled)
-                            .map((item) => ({ value: item.serverId, label: item.name })),
-                    );
-            })
-            .catch(() => {
-                if (active) setSourceError("MCP 来源列表加载失败，请刷新重试。");
-            });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        // 状态刷新与历史查询独立，来源离线时仍可查看已入库记录。
+        const refresh = async () => {
+            try {
+                const result = await transport.getProtectionAuditSources();
+                if (active) {
+                    setSources(result.items);
+                    setSourceError("");
+                }
+            } catch {
+                if (active) setSourceError("MCP 来源列表加载失败。");
+            } finally {
+                if (active) timer = setTimeout(() => void refresh(), 5000);
+            }
+        };
+        void refresh();
         return () => {
             active = false;
+            clearTimeout(timer);
         };
-    }, [transport]);
+    }, [transport, sourceVersion]);
+
+    /** 只提交当前选择的来源标识，由后端核对批准状态。 */
+    async function retrySource(id: string) {
+        setRetrying(true);
+        setRetryMessage("");
+        try {
+            await transport.retryProtectionAuditSource(id);
+            setRetryMessage("已请求后台重试。");
+            setSourceVersion((value) => value + 1);
+        } catch (reason) {
+            setRetryMessage(
+                reason instanceof AssistantApiError ? reason.message : "重试请求失败。",
+            );
+        } finally {
+            setRetrying(false);
+        }
+    }
+
     const [toolInput, setToolInput] = useState("");
     const [tool, setTool] = useState("");
     const [status, setStatus] = useState<"processed" | "blocked" | undefined>();
@@ -139,8 +174,13 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                         placeholder="选择 MCP 来源"
                         style={{ minWidth: 200 }}
                         value={serverId ?? null}
-                        options={sources}
-                        onChange={(value: string) => {
+                        allowClear
+                        options={sources.map((item) => ({
+                            value: item.serverId,
+                            label: `${item.name} · ${sourceStatus[item.status]}`,
+                        }))}
+                        onChange={(value: string | undefined) => {
+                            setRetryMessage("");
                             setCursors([undefined]);
                             setSelected(undefined);
                             setRows([]);
@@ -183,6 +223,31 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                     />
                 </Space>
                 {error ? <Alert type="error" showIcon title={error} /> : null}
+                {source && (
+                    <Space wrap>
+                        <Tag>{sourceStatus[source.status]}</Tag>
+                        {source.lastSyncedAt && (
+                            <Typography.Text type="secondary">
+                                最近同步 {new Date(source.lastSyncedAt).toLocaleString("zh-CN")}
+                            </Typography.Text>
+                        )}
+                        {source.errorCode === "AUDIT_SOURCE_CHANGED" && (
+                            <Typography.Text type="warning">
+                                来源已变化，请核对部署配置。
+                            </Typography.Text>
+                        )}
+                        {source.canRetry && (
+                            <Button
+                                size="small"
+                                loading={retrying}
+                                onClick={() => void retrySource(source.serverId)}
+                            >
+                                重试同步
+                            </Button>
+                        )}
+                        {retryMessage && <Typography.Text>{retryMessage}</Typography.Text>}
+                    </Space>
+                )}
                 <Table<ProtectionAuditRecord>
                     rowKey={(record) => `${record.serverId}:${record.id}`}
                     dataSource={rows}

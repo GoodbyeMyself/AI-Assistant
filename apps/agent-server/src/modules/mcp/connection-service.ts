@@ -218,6 +218,22 @@ export class McpConnectionService {
         );
     }
 
+    /** 平台管理员读取审计来源及同步状态。 */
+    protectionAuditSources(principal: VerifiedPrincipal) {
+        this.admin(principal);
+        if (!this.audit)
+            throw new ServiceError("AUDIT_PIPELINE_NOT_READY", "平台审计入库链路尚未启用。", 503);
+        return this.audit.listSources(principal.tenantId);
+    }
+
+    /** 平台管理员请求重试现有审计来源。 */
+    retryProtectionAuditSource(serverId: string, principal: VerifiedPrincipal, input?: unknown) {
+        this.admin(principal);
+        if (!this.audit)
+            throw new ServiceError("AUDIT_PIPELINE_NOT_READY", "平台审计入库链路尚未启用。", 503);
+        return this.audit.retrySource(serverId, principal, input);
+    }
+
     /** Zod 解析管理 API 入参，失败统一为 MCP_CONFIGURATION_INVALID。 */
     private parse<T>(schema: z.ZodType<T>, input: unknown): T {
         const parsed = schema.safeParse(input);

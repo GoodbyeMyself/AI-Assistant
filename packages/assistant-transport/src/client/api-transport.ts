@@ -40,6 +40,7 @@ import type {
     EvidenceDto,
     ProtectionAuditQuery,
     ProtectionAuditRecord,
+    ProtectionAuditSource,
 } from "../types/resources.js";
 import type { ChatAgentPort } from "../chat/port.js";
 import type { AssistantTransportOptions } from "./options.js";
@@ -463,6 +464,16 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
         query: ProtectionAuditQuery = {},
     ): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string }> {
         return this.#usage.getProtectionAudit(query);
+    }
+
+    /** 读取平台审计来源与同步状态。 */
+    getProtectionAuditSources(): Promise<{ items: ProtectionAuditSource[] }> {
+        return this.#usage.getProtectionAuditSources();
+    }
+
+    /** 请求后台重试指定审计来源。 */
+    retryProtectionAuditSource(serverId: string): Promise<{ accepted: true }> {
+        return this.#usage.retryProtectionAuditSource(serverId);
     }
 
     // --- iframe 嵌入凭证 ---

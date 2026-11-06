@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { assertSensitiveInputSafe, SensitiveDataError } from "@assistant/contracts";
 import { createRestrictedMcpFetch } from "@assistant/mcp-client-runtime";
+import type { VerifiedPrincipal } from "@assistant/context";
 import type { Pool } from "pg";
 import { z } from "zod";
 import type { HttpMcpServer } from "../../composition/http-mcp-bootstrap.js";
@@ -16,6 +17,12 @@ const sourceConfig = z
         instanceId: z.string().uuid(),
     })
     .strict();
+interface QuarantineReplay {
+    eventId: string;
+    sequence: number;
+    tenantId: string;
+}
+
 const sequence = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const eventSchema = z
     .object({
@@ -113,6 +120,8 @@ export class ProtectionAudit {
     private readonly sources;
     private timer?: NodeJS.Timeout;
     private pending?: Promise<void>;
+    private readonly requested = new Map<string, number>();
+    private readonly queuedRetries = new Set<string>();
     private readonly retry = new Map<string, { after: number; delay: number }>();
 
     constructor(
@@ -220,6 +229,144 @@ export class ProtectionAudit {
         };
     }
 
+    /** 合并已登记来源与当前租户历史，列表查询不访问 MCP。 */
+    async listSources(tenantId: string) {
+        const { rows: history } = await this.pool.query<{ server_id: string; source_name: string }>(
+            `SELECT DISTINCT ON (server_id) server_id, source_name
+                FROM assistant.mcp_protection_audit_events WHERE tenant_id=$1
+                ORDER BY server_id, occurred_at DESC, event_id DESC`,
+            [tenantId],
+        );
+        const { rows: states } = await this.pool.query<{
+            source_id: string;
+            target_version: string;
+            synced_at: Date | null;
+            last_error: string | null;
+        }>(
+            `SELECT source_id, target_version, synced_at, last_error FROM assistant.mcp_audit_sync_state
+                WHERE source_id=ANY($1::uuid[])`,
+            [this.sources.map((source) => source.instanceId)],
+        );
+        const targets = this.targets();
+        const configured = new Map(this.sources.map((source) => [source.serverId, source]));
+        const names = new Map(history.map((row) => [row.server_id, row.source_name]));
+        const ids = new Set([...configured.keys(), ...names.keys()]);
+        return [...ids].sort().map((serverId) => {
+            const source = configured.get(serverId);
+            const target = targets.find((item) => item.server.serverId === serverId);
+            const state = states.find((row) => row.source_id === source?.instanceId);
+            const eligible = Boolean(
+                source &&
+                target?.server.enabled &&
+                target.server.endpoint === source.endpoint &&
+                target.server.approvals.length,
+            );
+            const mismatch = Boolean(state && state.target_version !== target?.fingerprint);
+            const failed = Boolean(state?.last_error || this.retry.has(serverId));
+            const status = !target
+                ? "removed"
+                : !eligible
+                  ? "disabled"
+                  : mismatch || failed
+                    ? "delayed"
+                    : state?.synced_at
+                      ? "ready"
+                      : "pending";
+            return {
+                serverId,
+                name: target?.server.name ?? names.get(serverId) ?? serverId,
+                status,
+                canRetry: eligible && !mismatch,
+                ...(state?.synced_at ? { lastSyncedAt: state.synced_at.toISOString() } : {}),
+                ...(eligible && (mismatch || failed)
+                    ? {
+                          errorCode: mismatch ? "AUDIT_SOURCE_CHANGED" : "AUDIT_SYNC_FAILED",
+                      }
+                    : {}),
+            };
+        });
+    }
+
+    /** 管理员请求固定来源提前重试，仍由原同步循环串行执行。 */
+    async retrySource(serverId: string, principal: VerifiedPrincipal, input: unknown = {}) {
+        const parsed = z
+            .object({ eventId: z.string().uuid().optional() })
+            .strict()
+            .safeParse(input);
+        if (!parsed.success)
+            throw new ServiceError("INVALID_AUDIT_RETRY", "审计重试参数不合法。", 400);
+        const source = this.sources.find((item) => item.serverId === serverId);
+        const target = this.targets().find((item) => item.server.serverId === serverId);
+        if (
+            !source ||
+            !target?.server.enabled ||
+            target.server.endpoint !== source.endpoint ||
+            !target.server.approvals.length
+        )
+            throw new ServiceError("AUDIT_SOURCE_UNAVAILABLE", "该来源当前不可重试。", 409);
+        const state = await this.pool.query<{ target_version: string }>(
+            "SELECT target_version FROM assistant.mcp_audit_sync_state WHERE source_id=$1",
+            [source.instanceId],
+        );
+        if (state.rows[0] && state.rows[0].target_version !== target.fingerprint)
+            throw new ServiceError("AUDIT_SOURCE_CHANGED", "审计来源已变化，请核对部署配置。", 409);
+
+        const now = Date.now();
+        if ((this.requested.get(serverId) ?? 0) > now - 5000)
+            throw new ServiceError("AUDIT_RETRY_LIMITED", "请稍后再重试。", 429);
+        this.requested.set(serverId, now);
+        try {
+            await this.pool.query(
+                "INSERT INTO assistant.audit_events(id,owner_id,tenant_id,action,resource_id,outcome) VALUES($1,$2,$3,'mcp.protection_audit.retry',$4,'attempt')",
+                [randomUUID(), principal.id, principal.tenantId, serverId],
+            );
+        } catch (error) {
+            this.requested.delete(serverId);
+            throw error;
+        }
+        if (parsed.data.eventId) {
+            if (this.pending)
+                throw new ServiceError("AUDIT_SYNC_BUSY", "正在同步，请稍后重试。", 409);
+            const eventId = parsed.data.eventId;
+            this.pending = this.replayQuarantine(
+                source,
+                target,
+                eventId,
+                principal.tenantId,
+            ).finally(() => {
+                delete this.pending;
+            });
+            await this.pending;
+        } else {
+            this.queuedRetries.add(serverId);
+        }
+        return { accepted: true as const };
+    }
+
+    /** 重采已登记的单条事件，沿用实例、指纹、摘要及派发归属校验。 */
+    private async replayQuarantine(
+        source: z.infer<typeof sourceConfig>,
+        target: { server: HttpMcpServer; fingerprint: string },
+        eventId: string,
+        tenantId: string,
+    ) {
+        const { rows } = await this.pool.query<{ sequence: string }>(
+            "SELECT sequence FROM assistant.mcp_audit_event_quarantine WHERE source_id=$1 AND event_id=$2",
+            [source.instanceId, eventId],
+        );
+        const event = rows[0];
+        if (!event) throw new ServiceError("AUDIT_REPLAY_UNAVAILABLE", "该事件当前无法重采。", 409);
+        try {
+            await this.syncSource(source, target.server, target.fingerprint, {
+                eventId,
+                sequence: sequence.parse(Number(event.sequence)),
+                tenantId,
+            });
+        } catch {
+            throw new ServiceError("AUDIT_REPLAY_UNAVAILABLE", "该事件当前无法重采。", 409);
+        }
+    }
+
     /** 仅对仍启用且地址一致的批准来源执行拉取。 */
     private async sync() {
         for (const source of this.sources) {
@@ -231,7 +378,9 @@ export class ProtectionAudit {
                     server.approvals.length > 0,
             );
             const retry = this.retry.get(source.serverId);
-            if (!target || (retry && retry.after > Date.now())) continue;
+            if (!target) continue;
+            const forced = this.queuedRetries.delete(source.serverId);
+            if (!forced && retry && retry.after > Date.now()) continue;
             try {
                 await this.syncSource(source, target.server, target.fingerprint);
                 this.retry.delete(source.serverId);
@@ -253,6 +402,7 @@ export class ProtectionAudit {
         source: z.infer<typeof sourceConfig>,
         server: HttpMcpServer,
         fingerprint: string,
+        replay?: QuarantineReplay,
     ) {
         const token = this.environment[source.credentialEnv];
         if (
@@ -278,12 +428,13 @@ export class ProtectionAudit {
         const cursorRow = state.rows[0];
         if (!cursorRow) throw new Error("MCP audit sync state missing.");
         const cursor = sequence.parse(Number(cursorRow.cursor));
+        const afterSequence = replay ? replay.sequence - 1 : cursor;
         const endpoint = new URL("/internal/platform-audit/events/query", server.endpoint).href;
         const request = createRestrictedMcpFetch({ ...server, endpoint }, 262144);
         const response = await request(endpoint, {
             method: "POST",
             headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-            body: JSON.stringify({ afterSequence: cursor, limit: 100 }),
+            body: JSON.stringify({ afterSequence, limit: replay ? 1 : 100 }),
             signal: AbortSignal.timeout(5000),
         });
         if (!response.ok) throw new Error("MCP audit unavailable.");
@@ -319,7 +470,8 @@ export class ProtectionAudit {
                 )
             )
                 throw new Error("MCP audit source disabled.");
-            let last = cursor;
+            if (replay && page.events.length !== 1) throw new Error("Missing quarantine event.");
+            let last = afterSequence;
             for (const raw of page.events) {
                 const rawSequence = z.object({ sequence }).parse(raw).sequence;
                 if (rawSequence <= last) throw new Error("MCP audit sequence out of order.");
@@ -334,6 +486,8 @@ export class ProtectionAudit {
                 const eventId = z.object({ eventId: z.string().uuid() }).safeParse(raw);
                 if (event && event.sourceInstanceId !== source.instanceId)
                     throw new Error("MCP audit instance mismatch.");
+                if (replay && (event?.eventId !== replay.eventId || last !== replay.sequence))
+                    throw new Error("Quarantine event mismatch.");
                 const previous = eventId.success
                     ? await db.query<EventConflictRow>(
                           `SELECT digest, sequence FROM assistant.mcp_protection_audit_events
@@ -347,7 +501,9 @@ export class ProtectionAudit {
                 if (conflict) {
                     if (conflict.digest !== digest || Number(conflict.sequence) !== last)
                         throw new Error("MCP audit event conflict.");
-                    continue;
+                    if (!replay) continue;
+                } else if (replay) {
+                    throw new Error("Quarantine event no longer registered.");
                 }
                 const dispatch = event?.callRef
                     ? await db.query<DispatchOwnerRow>(
@@ -364,6 +520,8 @@ export class ProtectionAudit {
                       )
                     : undefined;
                 const owner = dispatch?.rows[0];
+                if (replay && owner?.tenant_id !== replay.tenantId)
+                    throw new Error("Quarantine event owner mismatch.");
                 if (!owner || !event) {
                     await db.query(
                         `INSERT INTO assistant.mcp_audit_event_quarantine(source_id, sequence, event_id, reason, digest)
@@ -411,6 +569,14 @@ export class ProtectionAudit {
                 );
             }
             if (last !== page.nextSequence) throw new Error("MCP audit cursor mismatch.");
+            if (replay) {
+                await db.query(
+                    "DELETE FROM assistant.mcp_audit_event_quarantine WHERE source_id=$1 AND event_id=$2",
+                    [source.instanceId, replay.eventId],
+                );
+                await db.query("COMMIT");
+                return;
+            }
             await db.query(
                 "UPDATE assistant.mcp_audit_sync_state SET cursor=$2, synced_at=NOW(), last_error=NULL WHERE source_id=$1",
                 [source.instanceId, last],
