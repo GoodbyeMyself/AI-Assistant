@@ -31,6 +31,8 @@ export interface McpConnectionDto {
     authentication: string;
     enabled: boolean;
     status: string;
+    /** 最近一次连接失败的受控错误码；用于区分部署配置缺失与网络故障。 */
+    errorCode?: string;
     approvals: McpApprovalDto[];
     skillApproval?: { catalogDigest: string; skillNames?: string[] } | null;
 }

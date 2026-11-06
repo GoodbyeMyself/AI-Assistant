@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { connectApprovedHttpMcps, type HttpMcpConfiguration } from "./http-mcp-bootstrap.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
 import type { VerifiedPrincipal } from "@assistant/context";
+import { ServiceError } from "../shared/errors.js";
 
 type Config = HttpMcpConfiguration;
 type CredentialFor = Parameters<typeof connectApprovedHttpMcps>[1];
@@ -22,6 +23,8 @@ interface Entry {
     enabled: boolean;
     state: "disconnected" | "ready" | "unavailable" | "disabled";
     runtime?: ConfiguredMcpRuntime | undefined;
+    /** 最近一次连接失败的业务错误码，供状态摘要区分配置缺失与网络故障。 */
+    errorCode?: string;
     checkedAt: number;
     retryAt: number;
     pending?: Promise<void>;
@@ -44,20 +47,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         private readonly now: () => number = Date.now,
     ) {}
 
-    /** 仅接受服务端可信主体，当前用户凭证不落入全局发现缓存。 */
-    currentCredential(principal: VerifiedPrincipal, serverId: string) {
-        if (this.#closed) return Promise.reject(new Error("MCP runtime is closed."));
-        if (!this.credentials)
-            return Promise.reject(new Error("Current-user credential provider missing."));
-        return this.credentials({
-            principalId: principal.id,
-            tenantId: principal.tenantId,
-            authorizationRef: principal.authorizationRef,
-            serverId,
-        });
-    }
-
-    /** 按主体与认证引用分隔发现结果，调用时仍重新取票证及校验 Run 授权。 */
+    /** 元数据使用管理通道；执行闭包仍按主体隔离并校验本人票证。 */
     private forPrincipal(principal: VerifiedPrincipal): DynamicMcpRuntime {
         if (this.#closed) throw new Error("MCP runtime is closed.");
         const key = digest([principal.tenantId, principal.id, principal.authorizationRef]);
@@ -71,25 +61,15 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
             if (!this.credentials) throw new Error("Current-user credential provider missing.");
             return this.credentials(context);
         };
-        const runtime = new DynamicMcpRuntime(
-            () => {
-                const config = this.loadConfig();
-                if (!config) return config;
-                return {
-                    ...config,
-                    readCurrentUserDiscoveryCredential: (serverId: string) =>
-                        this.currentCredential(principal, serverId),
-                };
-            },
-            credentials,
-            this.connect,
-            this.now,
-        );
+        const runtime = new DynamicMcpRuntime(this.loadConfig, credentials, this.connect, this.now);
         this.#principals.set(key, runtime);
         return runtime;
     }
 
-    /** 状态仅展示对应主体的发现结果，不复用其他用户的成功/失败。 */
+    /**
+     * 状态读取优先取对应主体分片，未初始化时回退共享连接状态。
+     * 元数据本身走管理通道，分片只用于隔离执行闭包，不再代表发现身份。
+     */
     serverStatusesFor(principal: VerifiedPrincipal) {
         return (
             this.#principals.get(
@@ -164,7 +144,9 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
             status: entry.state,
             transport: "streamable-http",
             approvedToolCount: entry.runtime?.tools.length ?? 0,
-            ...(entry.state === "unavailable" ? { errorCode: "MCP_UNAVAILABLE" } : {}),
+            ...(entry.state === "unavailable"
+                ? { errorCode: entry.errorCode ?? "MCP_UNAVAILABLE" }
+                : {}),
         }));
     }
 
@@ -221,6 +203,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                             this.retire(entry.runtime);
                             entry.runtime = undefined;
                             entry.state = "unavailable";
+                            entry.errorCode = "MCP_UNAVAILABLE";
                             entry.retryAt = this.now() + 5000;
                         },
                     };
@@ -241,12 +224,17 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                             entry.runtime = runtime;
                             connected = undefined;
                             entry.state = "ready";
+                            // 连接恢复后清除上一次失败原因，避免状态摘要残留旧错误。
+                            delete entry.errorCode;
                             entry.checkedAt = this.now();
                             entry.retryAt = 0;
-                        } catch {
+                        } catch (error) {
                             this.retire(entry.runtime);
                             entry.runtime = undefined;
                             entry.state = "unavailable";
+                            // 保留受控错误码，使管理页能区分"缺少管理凭据"与网络/协议故障。
+                            entry.errorCode =
+                                error instanceof ServiceError ? error.code : "MCP_UNAVAILABLE";
                             entry.retryAt = this.now() + 5000;
                         } finally {
                             this.retire(connected);

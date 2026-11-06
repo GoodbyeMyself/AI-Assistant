@@ -760,13 +760,6 @@ export class McpAccountBindings {
         return read();
     }
 
-    /** 管理发现仅使用当前管理员本人票证，允许审核尚未启用的目标。 */
-    async discoveryCredentialFor(principal: VerifiedPrincipal, serverId: string) {
-        this.admin(principal);
-        const result = await this.verified(principal, serverId, undefined, true);
-        return result.payload.token;
-    }
-
     /** MCP 运行时按 Run 上下文取出已验证的业务 Bearer（含 Run 钉扎校验）。 */
     async credentialFor(context: {
         principalId: string;
@@ -787,19 +780,12 @@ export class McpAccountBindings {
         return result.payload.token;
     }
 
-    /** 校验绑定未过期、指纹匹配，并重新向 IdP 验票；失败则标记 expired。 */
-    private async verified(
-        principal: VerifiedPrincipal,
-        serverId: string,
-        runId?: string,
-        allowDisabledDiscovery = false,
-    ) {
+    /**
+     * 校验绑定未过期、指纹匹配，并重新向 IdP 验票；失败则标记 expired。
+     * 停用目标不提供任何个人凭据豁免：管理元数据走部署凭据，业务调用只认启用连接。
+     */
+    private async verified(principal: VerifiedPrincipal, serverId: string, runId?: string) {
         await this.owner(principal);
-        // 仅管理审核可豁免启用状态，不能携带 Run 或从普通凭据入口开启豁免。
-        if (allowDisabledDiscovery) {
-            this.admin(principal);
-            if (runId) throw required();
-        }
         const target = this.target(serverId);
         const provider = this.provider(target);
         const row = (
@@ -809,7 +795,7 @@ export class McpAccountBindings {
             )
         ).rows[0];
         if (
-            (!target.server.enabled && !allowDisabledDiscovery) ||
+            !target.server.enabled ||
             target.server.authentication !== "current-user" ||
             !provider ||
             !row ||
@@ -850,7 +836,7 @@ export class McpAccountBindings {
         const currentTarget = this.target(serverId);
         if (
             !current.rowCount ||
-            (!currentTarget.server.enabled && !allowDisabledDiscovery) ||
+            !currentTarget.server.enabled ||
             this.fingerprint(currentTarget) !== row.fingerprint
         )
             throw required();

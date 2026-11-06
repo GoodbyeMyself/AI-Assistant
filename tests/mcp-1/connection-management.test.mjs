@@ -240,13 +240,14 @@ test("current-user ignores legacy shared tickets and requires each user's own au
     let discoveryConfiguration;
     const service = await fixture({
         repository,
+        environment: { TEST_MANAGEMENT_TOKEN: "test-only-management-ticket".repeat(2) },
         discover: async (configuration) => {
             discoveryConfiguration = configuration;
             assert.equal(configuration.servers[0].authentication, "current-user");
-            assert.equal(configuration.servers[0].discoveryTokenEnv, undefined);
+            assert.equal(configuration.servers[0].discoveryTokenEnv, "TEST_MANAGEMENT_TOKEN");
             assert.equal(
-                await configuration.readCurrentUserDiscoveryCredential("business-mcp"),
-                "test-only-admin-personal-ticket",
+                await configuration.readManagementCredential("business-mcp"),
+                "test-only-management-ticket".repeat(2),
             );
             return candidates;
         },
@@ -259,6 +260,7 @@ test("current-user ignores legacy shared tickets and requires each user's own au
                     allowedHosts: ["mcp.example.com"],
                     enabled: true,
                     authentication: "current-user",
+                    discoveryTokenEnv: "TEST_MANAGEMENT_TOKEN",
                     localDemoHttp: false,
                     approvals: [
                         {
@@ -299,10 +301,6 @@ test("current-user ignores legacy shared tickets and requires each user's own au
         ),
         { code: "MCP_CONFIGURATION_INVALID" },
     );
-    service.currentUserCredentialFor = async (principal) => {
-        assert.equal(principal.id, admin.id);
-        return "test-only-admin-personal-ticket";
-    };
     const review = await service.test("business-mcp", { revision: 0 }, admin);
     await service.approve(
         "business-mcp",
@@ -311,7 +309,7 @@ test("current-user ignores legacy shared tickets and requires each user's own au
     );
     const runtime = service.runtimeConfiguration();
     assert.equal(runtime.servers[0].authentication, "current-user");
-    assert.equal(runtime.servers[0].discoveryTokenEnv, undefined);
+    assert.equal(runtime.servers[0].discoveryTokenEnv, "TEST_MANAGEMENT_TOKEN");
     assert.equal(service.list(admin).connections[0].authentication, "current-user");
     assert.equal(service.list(admin).connections[0].tokenConfigured, false);
     assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, []);
@@ -321,7 +319,7 @@ test("current-user ignores legacy shared tickets and requires each user's own au
     // 编辑保存时清除废弃票证；旧发现闭包不能沿用新配置。
     await service.save({ ...input(1), authProfileId: profileId }, admin, "business-mcp");
     await assert.rejects(runtime.readCredential("business-mcp"));
-    await assert.rejects(discoveryConfiguration.readCurrentUserDiscoveryCredential("business-mcp"));
+    await assert.rejects(discoveryConfiguration.readManagementCredential("business-mcp"));
     await assert.rejects(service.runtimeConfiguration().readCredential("business-mcp"), {
         code: "MCP_AUTH_REQUIRED",
     });
@@ -350,10 +348,7 @@ test("admin metadata discovery uses its dedicated credential without granting pe
         }),
         discover: async (configuration) => {
             received = configuration;
-            assert.equal(
-                await configuration.readCurrentUserDiscoveryCredential("business-mcp"),
-                secret,
-            );
+            assert.equal(await configuration.readManagementCredential("business-mcp"), secret);
             return candidates;
         },
     });
@@ -362,14 +357,17 @@ test("admin metadata discovery uses its dedicated credential without granting pe
     });
     await service.test("business-mcp", { revision: 0 }, admin);
     assert.equal(service.runtimeConfiguration().servers[0].authentication, "current-user");
-    assert.equal(service.runtimeConfiguration().servers[0].discoveryTokenEnv, undefined);
-    assert.equal(service.runtimeConfiguration().readCurrentUserDiscoveryCredential, undefined);
+    assert.equal(
+        service.runtimeConfiguration().servers[0].discoveryTokenEnv,
+        "TEST_DISCOVERY_CREDENTIAL",
+    );
+    assert.equal(typeof service.runtimeConfiguration().readManagementCredential, "function");
     assert.equal(service.list(admin).connections[0].tokenConfigured, false);
     assert.ok(!JSON.stringify(service.list(admin)).includes(secret));
     await assert.rejects(received.readCredential("business-mcp"), { code: "MCP_AUTH_REQUIRED" });
     delete environment.TEST_DISCOVERY_CREDENTIAL;
-    await assert.rejects(received.readCurrentUserDiscoveryCredential("business-mcp"), {
-        code: "MCP_AUTH_REQUIRED",
+    await assert.rejects(received.readManagementCredential("business-mcp"), {
+        code: "MCP_MANAGEMENT_AUTH_REQUIRED",
     });
 });
 
@@ -938,4 +936,36 @@ test("HTTP management endpoints enforce auth, reject malformed input, persist ed
     } finally {
         await app.dispose();
     }
+});
+
+test("missing management credentials cannot fall back to a personal business ticket", async () => {
+    let configuration;
+    const service = await fixture({
+        seed: () => ({
+            secret: "",
+            servers: [
+                {
+                    serverId: "business-mcp",
+                    endpoint: "https://mcp.example.com/mcp",
+                    allowedHosts: ["mcp.example.com"],
+                    enabled: true,
+                    authentication: "current-user",
+                    localDemoHttp: false,
+                    approvals: [],
+                },
+            ],
+        }),
+        discover: async (config) => {
+            configuration = config;
+            await config.readManagementCredential("business-mcp");
+            return candidates;
+        },
+    });
+    await assert.rejects(service.test("business-mcp", { revision: 0 }, admin), {
+        code: "MCP_MANAGEMENT_AUTH_REQUIRED",
+    });
+    assert.equal(configuration.readCurrentUserDiscoveryCredential, undefined);
+    await assert.rejects(service.runtimeConfiguration().readCredential("business-mcp"), {
+        code: "MCP_AUTH_REQUIRED",
+    });
 });

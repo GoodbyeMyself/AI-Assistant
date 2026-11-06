@@ -302,10 +302,6 @@ export async function createAgentApplication(options: {
                     : options.managedMcp.credentialFor,
             );
             management.statusProvider = (principal) => managedRuntime!.serverStatusesFor(principal);
-            management.currentUserCredentialFor = (principal, serverId) =>
-                isPlatformAccount(principal) && mcpAccounts
-                    ? mcpAccounts.discoveryCredentialFor(principal, serverId)
-                    : managedRuntime!.currentCredential(principal, serverId);
         }
         const dynamicMcp = managedRuntime ?? options.dynamicMcp;
         const boot = createAgentPlatformRuntime({

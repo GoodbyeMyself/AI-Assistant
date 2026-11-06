@@ -284,14 +284,9 @@ test("Mock upstream and SQL: host handoff grants only its approved MCP, survives
         assert.equal((await bindings.list(other)).items[0].status, "unbound");
         assert.equal(await bindings.credentialFor(context), "fake-host-token");
         assert.ok(requests >= 2); // Handoff and every credential use recheck the upstream.
-        // 停用目标只允许管理员以本人票证审核，不能开放普通调用或 Run。
+        // 停用目标不开放普通调用或 Run，管理元数据也不再借用本人票证。
         const admin = { ...user, permissionScopes: ["platform:admin"] };
         targets[0].server.enabled = false;
-        assert.equal(await bindings.discoveryCredentialFor(admin, "mcp-a"), "fake-host-token");
-        await assert.rejects(bindings.discoveryCredentialFor(user, "mcp-a"), { code: "FORBIDDEN" });
-        await assert.rejects(bindings.discoveryCredentialFor({ ...admin, id: other.id }, "mcp-a"), {
-            code: "MCP_AUTH_REQUIRED",
-        });
         await assert.rejects(bindings.credentialFor(context), { code: "MCP_AUTH_REQUIRED" });
         assert.deepEqual((await bindings.forRun(admin, "test-disabled-run")).serverIds, []);
         // 普通用户在进入身份校验前即拒绝；管理员可到达真实 IdP 校验和测试探测边界。

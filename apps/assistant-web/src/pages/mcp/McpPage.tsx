@@ -41,7 +41,7 @@ const authenticationLabels: Record<string, string> = {
 };
 
 /** 将后端 connection.status 映射为可读 Tag 颜色与文案。 */
-function connectionStatus(status: string) {
+function connectionStatus(status: string, errorCode?: string) {
     const labels: Record<string, string> = {
         ready: "最近连接正常",
         unavailable: "连接不可用",
@@ -49,6 +49,11 @@ function connectionStatus(status: string) {
         disconnected: "尚未连接",
         invalid: "配置异常",
     };
+    // 管理凭据缺失属于可修正的部署配置问题，不与网络或协议故障共用同一文案。
+    const label =
+        errorCode === "MCP_MANAGEMENT_AUTH_REQUIRED"
+            ? "缺少管理发现凭据"
+            : (labels[status] ?? "未知状态");
     return (
         <Tag
             color={
@@ -59,7 +64,7 @@ function connectionStatus(status: string) {
                       : "default"
             }
         >
-            {labels[status] ?? "未知状态"}
+            {label}
         </Tag>
     );
 }
@@ -368,7 +373,7 @@ function McpManager({
                                         {connection.name !== connection.serverId && (
                                             <Tag>{connection.serverId}</Tag>
                                         )}
-                                        {connectionStatus(connection.status)}
+                                        {connectionStatus(connection.status, connection.errorCode)}
                                         <Tag color={connection.enabled ? "blue" : "default"}>
                                             {connection.enabled ? "已启用" : "已停用"}
                                         </Tag>

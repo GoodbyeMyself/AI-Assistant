@@ -1,6 +1,7 @@
 /** 从部署环境解析 Streamable HTTP MCP 列表，并校验演示模式与 delegation 密钥约束。 */
 
 import { createHmac } from "node:crypto";
+import { ServiceError } from "../shared/errors.js";
 import { protectSensitiveOutput } from "@assistant/contracts";
 import { z } from "zod";
 import {
@@ -128,7 +129,7 @@ function tokenFor(
 }
 
 export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDeploymentConfig>> & {
-    readCurrentUserDiscoveryCredential?: (serverId: string) => Promise<string>;
+    readManagementCredential?: (serverId: string) => Promise<string>;
     credentialRevision?: number;
     readCredential?: (
         serverId: string,
@@ -136,6 +137,32 @@ export type HttpMcpConfiguration = NonNullable<ReturnType<typeof readHttpMcpDepl
     ) => Promise<string>;
 };
 export type HttpMcpServer = HttpMcpConfiguration["servers"][number];
+
+/** 管理通道独立取凭据，current-user 缺少配置时失败关闭。 */
+function managementCredential(config: HttpMcpConfiguration, server: HttpMcpServer) {
+    const environment = (name: string | undefined) => {
+        const value = name ? process.env[name]?.trim() : undefined;
+        if (!value || value.length > 16384 || /[\r\n]/.test(value))
+            throw new ServiceError("MCP_MANAGEMENT_AUTH_REQUIRED", "管理发现凭据未配置。", 403);
+        return Promise.resolve(value);
+    };
+    if (server.authentication === "none") return undefined;
+    if (server.authentication === "current-user")
+        return () =>
+            config.readManagementCredential
+                ? config.readManagementCredential(server.serverId)
+                : environment(server.discoveryTokenEnv);
+    if (server.discoveryTokenEnv) return () => environment(server.discoveryTokenEnv);
+    if (server.authentication === "bearer")
+        return () =>
+            config.readCredential
+                ? config.readCredential(server.serverId)
+                : environment(server.bearerTokenEnv);
+    return () =>
+        Promise.resolve(
+            tokenFor(config.secret, server.serverId, "platform-discovery", "platform", true),
+        );
+}
 
 /** 仅做工具/Skill 发现：建立连接、执行 read 回调后立即关闭，不调用业务 Tool。 */
 async function withDiscoveryConnection<T>(
@@ -146,40 +173,7 @@ async function withDiscoveryConnection<T>(
     if (!server || config.servers.length !== 1)
         throw new Error("One discovery target is required.");
 
-    /** 从进程环境读取 MCP 凭据变量，拒绝空值、过长或含换行的值。 */
-    const environmentToken = (name: string) => {
-        const value = process.env[name]?.trim();
-        if (!value || value.length > 16384 || /[\r\n]/.test(value))
-            throw new Error("MCP credential is unavailable.");
-        return Promise.resolve(value);
-    };
-    const token =
-        server.authentication === "current-user" && config.readCurrentUserDiscoveryCredential
-            ? () => config.readCurrentUserDiscoveryCredential!(server.serverId)
-            : server.discoveryTokenEnv
-              ? () => environmentToken(server.discoveryTokenEnv!)
-              : server.authentication === "none"
-                ? undefined
-                : server.authentication === "bearer"
-                  ? () =>
-                        config.readCredential
-                            ? config.readCredential(server.serverId)
-                            : environmentToken(server.bearerTokenEnv!)
-                  : server.authentication === "current-user"
-                    ? () =>
-                          config.readCredential
-                              ? config.readCredential(server.serverId)
-                              : environmentToken(server.bearerTokenEnv ?? "")
-                    : () =>
-                          Promise.resolve(
-                              tokenFor(
-                                  config.secret,
-                                  server.serverId,
-                                  "platform-discovery",
-                                  "platform",
-                                  true,
-                              ),
-                          );
+    const token = managementCredential(config, server);
     // Resolve trusted credentials before transport setup so missing authorization
     // remains an actionable service error instead of a generic network failure.
     const resolvedToken = token ? await token() : undefined;
@@ -306,35 +300,13 @@ export async function connectApprovedHttpMcps(
             // New, unapproved tools remain invisible; the approved subset must still match exactly.
             return snapshot;
         };
-        const discovery = await connectApprovedHttpMcp(
-            server,
-            server.authentication === "current-user" && config.readCurrentUserDiscoveryCredential
-                ? () => config.readCurrentUserDiscoveryCredential!(server.serverId)
-                : server.discoveryTokenEnv
-                  ? () => environmentToken(server.discoveryTokenEnv!)
-                  : server.authentication === "none"
-                    ? undefined
-                    : server.authentication === "bearer"
-                      ? () =>
-                            config.readCredential
-                                ? config.readCredential(server.serverId)
-                                : environmentToken(server.bearerTokenEnv!)
-                      : server.authentication === "current-user"
-                        ? () =>
-                              config.readCredential
-                                  ? config.readCredential(server.serverId)
-                                  : environmentToken(server.bearerTokenEnv ?? "")
-                        : () =>
-                              Promise.resolve(
-                                  tokenFor(
-                                      config.secret,
-                                      server.serverId,
-                                      "platform-discovery",
-                                      "platform",
-                                      true,
-                                  ),
-                              ),
-        );
+        const managementToken = managementCredential(config, server);
+        const discovery = await connectApprovedHttpMcp(server, managementToken);
+        /** 业务连接不列工具；每次执行前由管理通道核对批准契约。 */
+        const validateMetadata = async () => {
+            await withDiscoveryConnection({ ...config, servers: [server] }, validate);
+            hooks.assertCurrent?.();
+        };
         try {
             const snapshot = await validate(discovery.client);
             const skillApproval =
@@ -358,28 +330,22 @@ export async function connectApprovedHttpMcps(
                     throw new Error(
                         "MCP Skills require the approved endpoint and current-user or bearer authentication.",
                     );
-                skillReaders.push(async (principal, runId) => {
+                skillReaders.push(async () => {
                     hooks.assertCurrent?.();
-                    const connection = await connectApprovedHttpMcp(
-                        server,
-                        credential({
-                            principalId: principal.id,
-                            tenantId: principal.tenantId,
-                            authorizationRef: principal.authorizationRef,
-                            ...(runId ? { runId } : {}),
-                        }),
+                    return withDiscoveryConnection(
+                        { ...config, servers: [server] },
+                        async (client) => {
+                            const current = await validate(client);
+                            return readApprovedMcpSkills({
+                                client,
+                                approval: skillApproval,
+                                approvedTools: current.approved,
+                                ...(hooks.assertCurrent
+                                    ? { assertCurrent: hooks.assertCurrent }
+                                    : {}),
+                            });
+                        },
                     );
-                    try {
-                        const current = await validate(connection.client);
-                        return await readApprovedMcpSkills({
-                            client: connection.client,
-                            approval: skillApproval,
-                            approvedTools: current.approved,
-                            ...(hooks.assertCurrent ? { assertCurrent: hooks.assertCurrent } : {}),
-                        });
-                    } finally {
-                        await connection.close();
-                    }
                 });
             }
             evidenceReaders.set(server.serverId, async (query, principal) => {
@@ -391,6 +357,7 @@ export async function connectApprovedHttpMcps(
                         tool.schemaDigest === query.schemaDigest,
                 );
                 if (!approved) throw new Error("Evidence tool is no longer approved.");
+                await validateMetadata();
                 const connection = await connectApprovedHttpMcp(
                     server,
                     credential({
@@ -400,7 +367,6 @@ export async function connectApprovedHttpMcps(
                     }),
                 );
                 try {
-                    await validate(connection.client);
                     hooks.assertCurrent?.();
                     const result = await connection.client.callTool(
                         { name: approved.name, arguments: query.arguments },
@@ -445,13 +411,13 @@ export async function connectApprovedHttpMcps(
                             })
                             .parse(context);
                         options.signal?.throwIfAborted();
+                        await validateMetadata();
                         const connection = await connectApprovedHttpMcp(
                             server,
                             credential(identity),
                         );
                         try {
                             options.signal?.throwIfAborted();
-                            await validate(connection.client);
                             hooks.assertCurrent?.();
 
                             /** 在 abort 与 assertCurrent 钩子之间执行单次 callTool。 */

@@ -68,7 +68,6 @@ export function mcpTargetFingerprint(
         authProfileId: entry.authProfileId,
         authentication: server.authentication,
         localDemoHttp: server.localDemoHttp,
-        discoveryTokenEnv: server.discoveryTokenEnv,
         requireWriteProof: server.requireWriteProof,
     });
 }
@@ -156,10 +155,9 @@ export class McpConnectionService {
     private readonly deploymentProfiles: McpAuthProfile[];
     private readonly testStatuses = new Map<
         string,
-        { fingerprint: string; expiresAt: number; status: string }
+        { fingerprint: string; expiresAt: number; status: string; errorCode?: string }
     >();
     statusProvider: (principal: VerifiedPrincipal) => readonly Record<string, unknown>[] = () => [];
-    currentUserCredentialFor?: (principal: VerifiedPrincipal, serverId: string) => Promise<string>;
 
     /** 初始化实例依赖与状态。 */
     constructor(
@@ -425,10 +423,10 @@ export class McpConnectionService {
         };
     }
 
-    /** 个人认证始终按当前用户取票证，不使用历史连接级或环境发现票证兜底。 */
+    /** 保留管理发现引用；业务调用仍由独立本人票证回调供给。 */
     private runtimeServer(config: HttpMcpServer, profileId: string): HttpMcpServer {
         const server = this.effective(config, profileId);
-        if (server.authentication === "current-user") delete server.discoveryTokenEnv;
+
         return server;
     }
 
@@ -444,11 +442,7 @@ export class McpConnectionService {
     }
 
     /** 由 registry 连接列表构造 HttpMcpConfiguration，并注入 readCredential 等回调。 */
-    private configuration(
-        servers: HttpMcpServer[],
-        state = this.state,
-        principal?: VerifiedPrincipal,
-    ): HttpMcpConfiguration {
+    private configuration(servers: HttpMcpServer[], state = this.state): HttpMcpConfiguration {
         const configuration = readHttpMcpDeploymentConfig({
             ...this.environment,
             MCP_HTTP_SERVERS: JSON.stringify(servers),
@@ -484,55 +478,26 @@ export class McpConnectionService {
         return {
             ...configuration,
             credentialRevision: state.revision,
-            ...(principal
-                ? {
-                      readCurrentUserDiscoveryCredential: async (serverId: string) => {
-                          // 专用凭证只用于管理员元数据发现；Run 由独立主体回调取本人业务凭证。
-                          if (state !== this.state) throw invalid("MCP credential changed.");
-                          const entry = state.connections.find(
-                              (candidate) => candidate.config.serverId === serverId,
-                          );
-                          const reference = entry
-                              ? this.effective(entry.config, entry.authProfileId).discoveryTokenEnv
-                              : undefined;
-                          if (reference) {
-                              const token = this.environment[reference]?.trim();
-                              if (
-                                  !token ||
-                                  token.length < 32 ||
-                                  token.length > 8192 ||
-                                  /\s/.test(token)
-                              )
-                                  throw new ServiceError(
-                                      "MCP_AUTH_REQUIRED",
-                                      "管理发现凭证未配置，请检查部署设置。",
-                                      403,
-                                  );
-                              return token;
-                          }
-                          try {
-                              if (!this.currentUserCredentialFor)
-                                  throw new ServiceError(
-                                      "MCP_AUTH_REQUIRED",
-                                      "缺少业务授权。",
-                                      403,
-                                  );
-                              return await this.currentUserCredentialFor(principal, serverId);
-                          } catch (error) {
-                              if (
-                                  error instanceof ServiceError &&
-                                  error.code === "MCP_AUTH_REQUIRED"
-                              )
-                                  throw new ServiceError(
-                                      "MCP_AUTH_REQUIRED",
-                                      "此 MCP 尚未配置独立管理发现凭证。请配置发现凭证，或在当前管理页设置本人的业务票证后发现。",
-                                      403,
-                                  );
-                              throw error;
-                          }
-                      },
-                  }
-                : {}),
+            readManagementCredential: (serverId: string) => {
+                // 管理元数据只读部署服务凭据，绝不借用当前用户的业务票证。
+                if (state !== this.state) return Promise.reject(invalid("MCP credential changed."));
+                const entry = state.connections.find(
+                    (candidate) => candidate.config.serverId === serverId,
+                );
+                const reference = entry
+                    ? this.effective(entry.config, entry.authProfileId).discoveryTokenEnv
+                    : undefined;
+                const token = reference ? this.environment[reference]?.trim() : undefined;
+                if (!token || token.length < 32 || token.length > 8192 || /\s/.test(token))
+                    return Promise.reject(
+                        new ServiceError(
+                            "MCP_MANAGEMENT_AUTH_REQUIRED",
+                            "管理发现凭据未配置，请检查平台部署设置。",
+                            403,
+                        ),
+                    );
+                return Promise.resolve(token);
+            },
             readCredential: (id) => {
                 if (state !== this.state) return Promise.reject(invalid("MCP credential changed."));
                 const server = servers.find((entry) => entry.serverId === id);
@@ -576,9 +541,14 @@ export class McpConnectionService {
         this.admin(principal);
         const statuses = this.statusProvider(principal);
 
-        /** 结合最近测试结果与 statusProvider 返回连接展示状态。 */
+        /**
+         * 结合最近测试结果与 statusProvider 返回连接展示状态。
+         * 受控错误码原样带出，页面据此区分"缺少管理凭据"与网络故障。
+         */
         const observedStatus = (id: string, enabled: boolean) => {
-            if (!enabled) return "disabled";
+            if (!enabled) return { status: "disabled" };
+
+            // 测试结果绑定配置指纹，配置变化后不再沿用旧的失败结论。
             const tested = this.testStatuses.get(
                 JSON.stringify([principal.tenantId, principal.id, id]),
             );
@@ -587,9 +557,21 @@ export class McpConnectionService {
                 tested.expiresAt > this.now() &&
                 tested.fingerprint === hash(this.entry(id))
             )
-                return tested.status;
-            const value = statuses.find((s) => s["serverId"] === id)?.["status"];
-            return typeof value === "string" ? value : enabled ? "disconnected" : "disabled";
+                return {
+                    status: tested.status,
+                    ...(tested.errorCode === undefined ? {} : { errorCode: tested.errorCode }),
+                };
+
+            const observed = statuses.find((s) => s["serverId"] === id);
+            const status =
+                typeof observed?.["status"] === "string"
+                    ? observed["status"]
+                    : enabled
+                      ? "disconnected"
+                      : "disabled";
+            const errorCode =
+                typeof observed?.["errorCode"] === "string" ? observed["errorCode"] : undefined;
+            return { status, ...(errorCode === undefined ? {} : { errorCode }) };
         };
         return {
             revision: this.state.revision,
@@ -628,27 +610,31 @@ export class McpConnectionService {
                     authentication,
                 })),
             ],
-            connections: this.state.connections.map(({ config, authProfileId }) => ({
-                serverId: config.serverId,
-                tokenConfigured:
-                    this.runtimeServer(config, authProfileId).authentication !== "current-user" &&
-                    Boolean(this.state.tokens?.[config.serverId]),
-                name: config.name ?? config.serverId,
-                endpoint: config.endpoint,
-                authProfileId,
-                authentication: this.runtimeServer(config, authProfileId).authentication,
-                enabled: config.enabled,
-                approvals: structuredClone(config.approvals),
-                skillApproval: config.skillApproval
-                    ? {
-                          catalogDigest: config.skillApproval.catalogDigest,
-                          ...(config.skillApproval.skillNames === undefined
-                              ? {}
-                              : { skillNames: [...config.skillApproval.skillNames] }),
-                      }
-                    : null,
-                status: observedStatus(config.serverId, config.enabled),
-            })),
+            connections: this.state.connections.map(({ config, authProfileId }) => {
+                const observed = observedStatus(config.serverId, config.enabled);
+                return {
+                    serverId: config.serverId,
+                    tokenConfigured:
+                        this.runtimeServer(config, authProfileId).authentication !==
+                            "current-user" && Boolean(this.state.tokens?.[config.serverId]),
+                    name: config.name ?? config.serverId,
+                    endpoint: config.endpoint,
+                    authProfileId,
+                    authentication: this.runtimeServer(config, authProfileId).authentication,
+                    enabled: config.enabled,
+                    approvals: structuredClone(config.approvals),
+                    skillApproval: config.skillApproval
+                        ? {
+                              catalogDigest: config.skillApproval.catalogDigest,
+                              ...(config.skillApproval.skillNames === undefined
+                                  ? {}
+                                  : { skillNames: [...config.skillApproval.skillNames] }),
+                          }
+                        : null,
+                    status: observed.status,
+                    ...(observed.errorCode === undefined ? {} : { errorCode: observed.errorCode }),
+                };
+            }),
         };
     }
 
@@ -836,7 +822,7 @@ export class McpConnectionService {
                 { ...entry.config, enabled: true },
                 entry.authProfileId,
             );
-            const configuration = this.configuration([config], this.state, principal);
+            const configuration = this.configuration([config], this.state);
             const tools = await this.discover(configuration);
             this.version(value.revision);
             if (tools.length > 200 || new Set(tools.map((t) => t.name)).size !== tools.length)
@@ -881,6 +867,8 @@ export class McpConnectionService {
                 fingerprint: hash(entry),
                 expiresAt: this.now() + 600000,
                 status: "unavailable",
+                // 管理凭据缺失属于可修正的部署配置问题，需与网络故障分开呈现。
+                errorCode: error instanceof ServiceError ? error.code : "MCP_CONNECTION_FAILED",
             });
             if (error instanceof ServiceError) throw error;
             throw new ServiceError(
@@ -894,12 +882,12 @@ export class McpConnectionService {
     }
 
     /** 构造单连接 Skill 发现用的 HttpMcpConfiguration。 */
-    private skillConfiguration(id: string, principal: VerifiedPrincipal): HttpMcpConfiguration {
+    private skillConfiguration(id: string): HttpMcpConfiguration {
         const entry = this.entry(id);
         const config = this.runtimeServer({ ...entry.config, enabled: true }, entry.authProfileId);
         if (!["current-user", "bearer"].includes(config.authentication))
             throw invalid("Skills 仅支持当前用户或访问票证认证的 MCP 连接。");
-        return this.configuration([config], this.state, principal);
+        return this.configuration([config], this.state);
     }
 
     /** Skill 依赖的 Tool 须已全部以 read 风险级别批准，否则列入 blockedNames。 */
@@ -932,7 +920,7 @@ export class McpConnectionService {
         this.testing.add(key);
         this.testedAt.set(key, this.now());
         try {
-            const review = await this.discoverSkills(this.skillConfiguration(id, principal));
+            const review = await this.discoverSkills(this.skillConfiguration(id));
             this.version(value.revision);
             this.admin(principal);
             for (const [cachedId, cached] of this.skillDiscoveries)
@@ -1021,7 +1009,7 @@ export class McpConnectionService {
         // Re-read before committing: approval must bind exactly the documents the administrator reviewed.
         let fresh: McpSkillReview;
         try {
-            fresh = await this.discoverSkills(this.skillConfiguration(id, principal));
+            fresh = await this.discoverSkills(this.skillConfiguration(id));
         } catch {
             throw new ServiceError(
                 "MCP_SKILL_DISCOVERY_FAILED",

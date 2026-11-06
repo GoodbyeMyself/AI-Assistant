@@ -313,7 +313,7 @@ test("official Deep Agents discovers a verified MCP Skill through the read-only 
     }
 });
 
-test("HTTP Skills are read with the current user's credential and never with the discovery credential", async () => {
+test("HTTP static Skills use management credentials without resolving personal business credentials", async () => {
     const { createServer } = await import("node:http");
     const { connectApprovedHttpMcps, readHttpMcpDeploymentConfig } =
         await import("../../apps/agent-server/dist/composition/http-mcp-bootstrap.js");
@@ -395,10 +395,9 @@ test("HTTP Skills are read with the current user's credential and never with the
                 },
             ]),
         });
-        runtime = await connectApprovedHttpMcps(
-            config,
-            async (identity) => `fixture-${identity.principalId}-${identity.tenantId}`,
-        );
+        runtime = await connectApprovedHttpMcps(config, async () => {
+            throw new Error("Static metadata must not resolve a business credential");
+        });
         await runtime.loadSkills({ id: "alice", tenantId: "tenant-a" });
         await runtime.loadSkills({ id: "bob", tenantId: "tenant-b" });
         const reads = requests.filter((request) => request.method === "resources/read");
@@ -406,10 +405,10 @@ test("HTTP Skills are read with the current user's credential and never with the
         assert.deepEqual(
             reads.map((read) => read.credential),
             [
-                "Bearer fixture-alice-tenant-a",
-                "Bearer fixture-alice-tenant-a",
-                "Bearer fixture-bob-tenant-b",
-                "Bearer fixture-bob-tenant-b",
+                "Bearer fixture-discovery",
+                "Bearer fixture-discovery",
+                "Bearer fixture-discovery",
+                "Bearer fixture-discovery",
             ],
         );
         await runtime.close();

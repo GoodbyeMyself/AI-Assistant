@@ -80,7 +80,7 @@ Deep-Agents-AI-Assistant/
 
 ## 本地开发
 
-要求 Node.js 22+ 和 `package.json` 声明的 pnpm。所有 pnpm 命令由用户本人执行。
+要求 Node.js 22+ 和 `package.json` 声明的 pnpm。门禁命令由实施方执行并保留真实输出。
 
 ```powershell
 cd E:\Deep-Agents-AI-Assistant

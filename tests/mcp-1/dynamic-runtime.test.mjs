@@ -30,28 +30,32 @@ const runtime = (id) => ({
     resolveEvidence: async () => ({ id }),
 });
 
-test("current-user discovery uses the calling principal and isolates success, failure and invocation credentials", async () => {
+test("management discovery is independent of personal credentials and invocation remains owner-scoped", async () => {
     const alice = { id: "alice", tenantId: "tenant", authorizationRef: "session-a" };
     const bob = { id: "bob", tenantId: "tenant", authorizationRef: "session-b" };
     const discovered = [];
     let invokeCredentials;
     const host = new DynamicMcpRuntime(
-        () => ({ secret: "", servers: [server("business")] }),
+        () => ({
+            secret: "",
+            servers: [server("business")],
+            readManagementCredential: async () => "fixture-management-token",
+        }),
         async (context) => {
             if (context.principalId === "bob") throw Error("No business grant");
             return `fixture-token-${context.principalId}`;
         },
         async (cfg, credentials) => {
-            const token = await cfg.readCurrentUserDiscoveryCredential("business");
+            const token = await cfg.readManagementCredential("business");
             discovered.push(token);
             invokeCredentials = credentials;
             return runtime("business");
         },
     );
-    assert.equal((await host.snapshot(undefined, bob)).tools.length, 0);
+    assert.equal((await host.snapshot(undefined, bob)).tools.length, 1);
     assert.equal((await host.snapshot(undefined, alice)).tools.length, 1);
-    assert.deepEqual(discovered, ["fixture-token-alice"]);
-    assert.equal(host.serverStatusesFor(bob)[0].status, "unavailable");
+    assert.deepEqual(discovered, ["fixture-management-token", "fixture-management-token"]);
+    assert.equal(host.serverStatusesFor(bob)[0].status, "ready");
     assert.equal(host.serverStatusesFor(alice)[0].status, "ready");
     assert.equal(
         await invokeCredentials({ principalId: "alice", tenantId: "tenant", serverId: "business" }),

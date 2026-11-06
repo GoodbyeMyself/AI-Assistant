@@ -153,6 +153,8 @@ test("public, bearer and current-user MCP credentials stay isolated through disc
                     },
                 ],
             };
+            if (authentication === "stored-current-user-ticket")
+                connection.discoveryTokenEnv = "TEST_MANAGEMENT_TOKEN";
             let config = readHttpMcpDeploymentConfig({
                 ASSISTANT_LOCAL_DEMO: "true",
                 MCP_HTTP_SERVERS: JSON.stringify([connection]),
@@ -167,7 +169,10 @@ test("public, bearer and current-user MCP credentials stay isolated through disc
                 });
                 const manager = new McpConnectionService(
                     repository,
-                    { ASSISTANT_LOCAL_DEMO: "true" },
+                    {
+                        ASSISTANT_LOCAL_DEMO: "true",
+                        TEST_MANAGEMENT_TOKEN: "fixture-only-management-token".repeat(2),
+                    },
                     () => config,
                 );
                 await manager.initialize();
@@ -179,10 +184,6 @@ test("public, bearer and current-user MCP credentials stay isolated through disc
                     authorizedObjectIds: [],
                     permissionScopes: ["platform:admin"],
                 };
-                manager.currentUserCredentialFor = async (principal) => {
-                    assert.equal(principal.id, "admin");
-                    return "fixture-only-admin-personal-token";
-                };
                 const review = await manager.test(connection.serverId, { revision: 0 }, admin);
                 await manager.approve(
                     connection.serverId,
@@ -193,15 +194,16 @@ test("public, bearer and current-user MCP credentials stay isolated through disc
                 assert.equal(config.servers[0].authentication, "current-user");
                 assert.ok(
                     received.every(
-                        (item) => item.authorization === "Bearer fixture-only-admin-personal-token",
+                        (item) =>
+                            item.authorization ===
+                            "Bearer " + "fixture-only-management-token".repeat(2),
                     ),
                 );
                 received.length = 0;
-                // 模拟 DynamicMcpRuntime 为实际 viewer 分片注入发现身份。
+                // 模拟运行配置独立供给管理凭据，viewer 票证只供业务调用。
                 config = {
                     ...config,
-                    readCurrentUserDiscoveryCredential: async () =>
-                        "fixture-only-viewer-personal-token",
+                    readManagementCredential: async () => "fixture-only-management-token".repeat(2),
                 };
             }
             const runtime = await connectApprovedHttpMcps(config, async (context) => {
@@ -236,17 +238,34 @@ test("public, bearer and current-user MCP credentials stay isolated through disc
                     { ok: true },
                 );
                 assert.ok(received.some((item) => item.method === "tools/call"));
-                assert.ok(
-                    received.every(
-                        (item) =>
-                            item.authorization ===
-                            (authentication === "none"
+                for (const item of received) {
+                    if (authentication === "stored-current-user-ticket") {
+                        if (item.method === "tools/list")
+                            assert.equal(
+                                item.authorization,
+                                "Bearer " + "fixture-only-management-token".repeat(2),
+                            );
+                        else if (item.method === "tools/call")
+                            assert.equal(
+                                item.authorization,
+                                "Bearer fixture-only-viewer-personal-token",
+                            );
+                        else
+                            assert.ok(
+                                [
+                                    "Bearer " + "fixture-only-management-token".repeat(2),
+                                    "Bearer fixture-only-viewer-personal-token",
+                                ].includes(item.authorization),
+                            );
+                    } else {
+                        assert.equal(
+                            item.authorization,
+                            authentication === "none"
                                 ? undefined
-                                : authentication === "stored-current-user-ticket"
-                                  ? "Bearer fixture-only-viewer-personal-token"
-                                  : "Bearer fixture-only-service-token"),
-                    ),
-                );
+                                : "Bearer fixture-only-service-token",
+                        );
+                    }
+                }
                 assert.equal(
                     JSON.stringify(runtime.serverStatuses).includes("fixture-only-service-token"),
                     false,
