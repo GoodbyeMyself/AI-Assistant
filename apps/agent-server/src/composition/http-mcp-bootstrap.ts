@@ -16,6 +16,7 @@ import {
     reviewMcpSkills,
     type VerifiedMcpSkill,
 } from "@assistant/mcp-client-runtime";
+import type { AuditDispatch, AuditDispatchReceipt } from "../modules/mcp/protection-audit.js";
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
 import { collectMcpToolForm } from "../modules/mcp/tool-form.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
@@ -223,6 +224,26 @@ export async function discoverHttpMcpSkills(config: HttpMcpConfiguration) {
     });
 }
 
+/** 单次远端调用结束后补记状态；网络失败不推断原业务结果。 */
+async function withAuditDispatch<
+    T extends { isError?: boolean | undefined; _meta?: Record<string, unknown> | undefined },
+>(receipt: AuditDispatchReceipt | undefined, call: () => Promise<T>): Promise<T> {
+    try {
+        const result = await call();
+        const error = result._meta?.["com.deep-agents.platform/public-error"];
+        const uncertain =
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "MCP_WRITE_OUTCOME_UNKNOWN";
+        await receipt?.finish(uncertain ? "unknown" : result.isError ? "failed" : "completed");
+        return result;
+    } catch (error) {
+        await receipt?.finish("unknown");
+        throw error;
+    }
+}
+
 /** 每次 Tool 调用独立建连；凭据按 principal 解析，不跨主体复用连接。 */
 export async function connectApprovedHttpMcps(
     config: HttpMcpConfiguration,
@@ -233,7 +254,14 @@ export async function connectApprovedHttpMcps(
         serverId: string;
         runId?: string | undefined;
     }) => Promise<string>,
-    hooks: { assertCurrent?: () => void; onUnavailable?: () => void } = {},
+    hooks: {
+        assertCurrent?: () => void;
+        onUnavailable?: () => void;
+        auditDispatch?: (
+            server: HttpMcpServer,
+            input: AuditDispatch,
+        ) => Promise<AuditDispatchReceipt | undefined>;
+    } = {},
 ): Promise<ConfiguredMcpRuntime> {
     const tools: ConfiguredMcpRuntime["tools"][number][] = [];
     const serverStatuses: Record<string, unknown>[] = [];
@@ -348,7 +376,7 @@ export async function connectApprovedHttpMcps(
                     );
                 });
             }
-            evidenceReaders.set(server.serverId, async (query, principal) => {
+            evidenceReaders.set(server.serverId, async (query, principal, context) => {
                 hooks.assertCurrent?.();
                 const approved = snapshot.approved.find(
                     (tool) =>
@@ -368,13 +396,32 @@ export async function connectApprovedHttpMcps(
                 );
                 try {
                     hooks.assertCurrent?.();
-                    const result = await connection.client.callTool(
-                        { name: approved.name, arguments: query.arguments },
-                        {
-                            timeout: 15000,
-                            signal: AbortSignal.timeout(15000),
-                            toolDefinition: approved.definition,
-                        },
+                    const dispatch = await hooks.auditDispatch?.(server, {
+                        principalId: principal.id,
+                        tenantId: principal.tenantId,
+                        ...context,
+                        toolName: approved.name,
+                    });
+                    hooks.assertCurrent?.();
+                    const result = await withAuditDispatch(dispatch, () =>
+                        connection.client.callTool(
+                            {
+                                name: approved.name,
+                                arguments: query.arguments,
+                                ...(dispatch
+                                    ? {
+                                          _meta: {
+                                              "com.deep-agents.platform/call-ref": dispatch.callRef,
+                                          },
+                                      }
+                                    : {}),
+                            },
+                            {
+                                timeout: 15000,
+                                signal: AbortSignal.timeout(15000),
+                                toolDefinition: approved.definition,
+                            },
+                        ),
                     );
                     hooks.assertCurrent?.();
                     if (
@@ -424,9 +471,27 @@ export async function connectApprovedHttpMcps(
                             const callCurrent = async (callRequest: typeof request) => {
                                 options.signal?.throwIfAborted();
                                 hooks.assertCurrent?.();
-                                const result = await connection.client.callTool(
-                                    callRequest,
-                                    options,
+                                // 派发记录提交后才发送调用，保留已有写确认关联。
+                                const dispatch = await hooks.auditDispatch?.(server, {
+                                    ...identity,
+                                    toolName: callRequest.name,
+                                });
+                                options.signal?.throwIfAborted();
+                                hooks.assertCurrent?.();
+                                const result = await withAuditDispatch(dispatch, () =>
+                                    connection.client.callTool(
+                                        dispatch
+                                            ? {
+                                                  ...callRequest,
+                                                  _meta: {
+                                                      ...callRequest._meta,
+                                                      "com.deep-agents.platform/call-ref":
+                                                          dispatch.callRef,
+                                                  },
+                                              }
+                                            : callRequest,
+                                        options,
+                                    ),
                                 );
                                 hooks.assertCurrent?.();
                                 return result;
@@ -483,10 +548,10 @@ export async function connectApprovedHttpMcps(
         close: () => Promise.resolve(),
         loadSkills: async (principal, runId) =>
             (await Promise.all(skillReaders.map((read) => read(principal, runId)))).flat(),
-        resolveEvidence: async (query, principal) => {
+        resolveEvidence: async (query, principal, context) => {
             const read = evidenceReaders.get(query.serverId);
             if (!read) throw new Error("Evidence server is no longer approved.");
-            return read(query, principal);
+            return read(query, principal, context);
         },
     };
 }

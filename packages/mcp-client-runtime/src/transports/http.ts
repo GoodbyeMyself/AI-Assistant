@@ -69,7 +69,10 @@ export function validateHttpMcpEndpoint(config: ApprovedHttpMcpEndpoint): URL {
  * 返回绑定单一已批准 origin/path 的 fetch：DNS 解析后 pinning 首地址、
  * 不跟随重定向、限制请求/响应体大小。
  */
-export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeof fetch {
+export function createRestrictedMcpFetch(
+    config: ApprovedHttpMcpEndpoint,
+    maxResponseBytes = 1024 * 1024,
+): typeof fetch {
     const endpoint = validateHttpMcpEndpoint(config);
     return async (input, init) => {
         const request = new Request(input, init);
@@ -144,7 +147,7 @@ export function createRestrictedMcpFetch(config: ApprovedHttpMcpEndpoint): typeo
                     let bytes = 0;
                     incoming.on("data", (chunk: Buffer) => {
                         bytes += chunk.length;
-                        if (bytes > 1024 * 1024) {
+                        if (bytes > maxResponseBytes) {
                             incoming.destroy();
                             outgoing.destroy();
                             reject(new Error("MCP HTTP response is too large."));

@@ -42,6 +42,7 @@ export interface ConfiguredMcpRuntime {
     resolveEvidence?: (
         query: McpEvidenceQuery,
         principal: VerifiedPrincipal,
+        context?: { sessionId: string; runId: string; referenceId: string },
     ) => Promise<Record<string, unknown>>;
     close(): Promise<void>;
 }

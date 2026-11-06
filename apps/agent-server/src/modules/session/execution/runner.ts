@@ -573,7 +573,8 @@ export class AgentRunner {
                 };
             if (
                 current instanceof McpToolInvocationError &&
-                current.code === "MCP_BUSINESS_REJECTED"
+                (current.code === "MCP_BUSINESS_REJECTED" ||
+                    current.code === "MCP_WRITE_OUTCOME_UNKNOWN")
             )
                 return { code: current.code, message: current.message };
             if (current.name === "GraphRecursionError")

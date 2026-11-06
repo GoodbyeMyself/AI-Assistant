@@ -312,13 +312,14 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
     resolveEvidence: NonNullable<ConfiguredMcpRuntime["resolveEvidence"]> = async (
         query,
         principal,
+        context,
     ) => {
         const scoped = this.forPrincipal(principal);
         await scoped.snapshot([query.serverId]);
         const entry = scoped.#entries.get(query.serverId);
         if (!entry?.enabled || !entry.runtime?.resolveEvidence)
             throw new Error("MCP evidence source is unavailable.");
-        return entry.runtime.resolveEvidence(query, principal);
+        return entry.runtime.resolveEvidence(query, principal, context);
     };
 
     /** 关闭当前状态。 */

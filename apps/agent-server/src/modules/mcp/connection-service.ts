@@ -1,4 +1,4 @@
-/** MCP 连接注册表：管理员 CRUD、发现/批准 Tool 与 Skill、运行时快照与脱敏审计代理。 */
+/** MCP 连接注册表：管理员 CRUD、发现/批准 Tool 与 Skill、运行时快照与平台脱敏审计查询。 */
 
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -18,6 +18,7 @@ import {
     type HttpMcpConfiguration,
     type HttpMcpServer,
 } from "../../composition/http-mcp-bootstrap.js";
+import type { ProtectionAudit } from "./protection-audit.js";
 import { ServiceError } from "../../shared/errors.js";
 import {
     connectionConflict,
@@ -206,9 +207,12 @@ export class McpConnectionService {
         if (!principal.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "需要平台管理员权限。", 403);
     }
-    /** 平台审计入库尚待 I3；旧远程代理已关闭，不读取业务凭据。 */
-    protectionAudit(_input: Record<string, unknown>, principal: VerifiedPrincipal): Promise<never> {
+    audit?: ProtectionAudit;
+
+    /** 审计查询只读当前平台管理员所属租户的本地历史。 */
+    protectionAudit(input: Record<string, unknown>, principal: VerifiedPrincipal) {
         this.admin(principal);
+        if (this.audit) return this.audit.query(input, principal.tenantId);
         return Promise.reject(
             new ServiceError("AUDIT_PIPELINE_NOT_READY", "平台审计入库链路尚未启用。", 503),
         );

@@ -1,5 +1,7 @@
 /** 组装 agent-server 依赖图：身份、MCP 运行时、Session/Run、模型、追踪与 HTTP API。 */
 
+import { ProtectionAudit } from "../modules/mcp/protection-audit.js";
+import { connectApprovedHttpMcps } from "./http-mcp-bootstrap.js";
 import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
 import { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
 import { createHash } from "node:crypto";
@@ -66,7 +68,7 @@ import type { AgentStore } from "../modules/session/persistence/agent-store.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
 import { ServiceError } from "../shared/errors.js";
 import { DynamicMcpRuntime } from "./dynamic-mcp-runtime.js";
-import type { HttpMcpConfiguration, connectApprovedHttpMcps } from "./http-mcp-bootstrap.js";
+import type { HttpMcpConfiguration } from "./http-mcp-bootstrap.js";
 import { McpConnectionService } from "../modules/mcp/connection-service.js";
 import {
     MemoryMcpConnectionRepository,
@@ -134,6 +136,7 @@ export async function createAgentApplication(options: {
     const store: AgentStore =
         storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
     const checkpointer = storage?.checkpointer ?? new MemorySaver();
+    let audit: ProtectionAudit | undefined;
     let managedRuntime: DynamicMcpRuntime | undefined;
     let mcpAccounts: McpAccountBindings | undefined;
     let traceOperations: TraceOperationsService | undefined;
@@ -276,6 +279,15 @@ export async function createAgentApplication(options: {
             );
             await mcpManagement.initialize();
             const management = mcpManagement;
+            if (storage) {
+                audit = new ProtectionAudit(
+                    storage.store.pool,
+                    () => management.accountTargets(),
+                    options.managedMcp.environment,
+                );
+                await audit.initialize();
+                management.audit = audit;
+            }
             managedRuntime = new DynamicMcpRuntime(
                 () => management.runtimeConfiguration(),
                 options.platformAccounts
@@ -324,6 +336,11 @@ export async function createAgentApplication(options: {
                           return options.managedMcp.credentialFor(context);
                       }
                     : options.managedMcp.credentialFor,
+                (config, credentials, hooks) =>
+                    connectApprovedHttpMcps(config, credentials, {
+                        ...hooks,
+                        ...(audit ? { auditDispatch: audit.dispatch.bind(audit) } : {}),
+                    }),
             );
             management.statusProvider = (principal) => managedRuntime!.serverStatusesFor(principal);
         }
@@ -474,7 +491,7 @@ export async function createAgentApplication(options: {
                 },
                 platformExtensions: options.platformExtensions ?? [],
             },
-            async (query, principal) => {
+            async (query, principal, context) => {
                 const resolve = managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence;
                 if (!resolve)
                     throw new ServiceError(
@@ -482,7 +499,7 @@ export async function createAgentApplication(options: {
                         "MCP evidence source unavailable.",
                         403,
                     );
-                return resolve(query, principal);
+                return resolve(query, principal, context);
             },
             models,
             attachments,
@@ -617,6 +634,7 @@ export async function createAgentApplication(options: {
                 await operations.close();
                 await attachments?.close();
                 await managedRuntime?.close();
+                await audit?.close();
                 await storage?.close();
             },
             embedTickets,
@@ -636,6 +654,7 @@ export async function createAgentApplication(options: {
         await traceOperations?.close();
         await attachments?.close();
         await managedRuntime?.close();
+        await audit?.close();
         await storage?.close();
         throw error;
     }

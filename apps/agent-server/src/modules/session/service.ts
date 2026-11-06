@@ -96,6 +96,7 @@ export class AgentService {
         private readonly readEvidence?: (
             query: McpEvidenceQuery,
             principal: VerifiedPrincipal,
+            context?: { sessionId: string; runId: string; referenceId: string },
         ) => Promise<Record<string, unknown>>,
         readonly models?: ModelService | ScopedModelService,
         readonly attachments?: AttachmentService,
@@ -104,7 +105,7 @@ export class AgentService {
     /** 解析证据。 */
     async resolveEvidence(referenceId: string, principal: VerifiedPrincipal) {
         const evidence = await this.store.getEvidence(referenceId, principal);
-        const { query } = await this.store.getEvidenceQuery(referenceId, principal);
+        const { query, runId } = await this.store.getEvidenceQuery(referenceId, principal);
         if (!query) return protectSensitiveOutput(evidence) as typeof evidence;
         if (
             query.sensitivePolicyVersion !== undefined &&
@@ -115,7 +116,12 @@ export class AgentService {
             throw new ServiceError("EVIDENCE_UNAVAILABLE", "Evidence cannot be reauthorized.", 403);
         let result: Record<string, unknown>;
         try {
-            result = await this.readEvidence(query, principal);
+            const run = await this.store.requireRun(runId, principal);
+            result = await this.readEvidence(query, principal, {
+                runId,
+                sessionId: run.sessionId,
+                referenceId,
+            });
         } catch {
             throw new ServiceError(
                 "EVIDENCE_UNAVAILABLE",

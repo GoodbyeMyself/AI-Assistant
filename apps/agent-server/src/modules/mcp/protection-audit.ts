@@ -1,0 +1,464 @@
+/** 平台审计派发、独立服务拉取及按平台租户查询。 */
+
+import { createHash, randomUUID } from "node:crypto";
+import { createRestrictedMcpFetch } from "@assistant/mcp-client-runtime";
+import type { Pool } from "pg";
+import { z } from "zod";
+import type { HttpMcpServer } from "../../composition/http-mcp-bootstrap.js";
+import { ServiceError } from "../../shared/errors.js";
+
+const sourceConfig = z
+    .object({
+        serverId: z.string().min(1).max(64),
+        endpoint: z.string().url(),
+        credentialEnv: z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/),
+        instanceId: z.string().uuid(),
+    })
+    .strict();
+const sequence = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const eventSchema = z
+    .object({
+        version: z.literal(1),
+        sourceInstanceId: z.string().uuid(),
+        eventId: z.string().uuid(),
+        sequence,
+        occurredAt: z.string().datetime(),
+        callRef: z.string().uuid().optional(),
+        toolName: z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/),
+        status: z.enum(["processed", "blocked"]),
+        policyDigest: z.string().regex(/^[a-f0-9]{64}$/),
+        removedCount: z.number().int().min(0).max(50000),
+        maskedCount: z.number().int().min(0).max(50000),
+        snapshotStatus: z.enum(["redacted", "missing"]),
+    })
+    .strict();
+const querySchema = z
+    .object({
+        serverId: z.string().max(64).optional(),
+        tool: z.string().max(128).optional(),
+        status: z.enum(["processed", "blocked"]).optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(20),
+        before: z.string().max(512).optional(),
+    })
+    .strict();
+
+/** 游标同步状态行，数值列由驱动以字符串返回。 */
+interface SyncCursorRow {
+    cursor: string | null;
+}
+
+/** 历史事件去重查询行。 */
+interface EventConflictRow {
+    digest: string | null;
+    sequence: string | null;
+}
+
+/** 派发归属查询行。 */
+interface DispatchOwnerRow {
+    tenant_id: string;
+    owner_id: string;
+    session_id: string | null;
+    run_id: string | null;
+}
+
+/** 租户分页列表查询行。 */
+interface ProtectionAuditListRow {
+    source_id: string;
+    event_id: string;
+    server_id: string;
+    source_name: string;
+    occurred_at: Date;
+    event: unknown;
+}
+
+/** 仅以已登记的可信平台上下文建立事件归属。 */
+export interface AuditDispatch {
+    tenantId: string;
+    principalId: string;
+    sessionId?: string;
+    runId?: string;
+    referenceId?: string;
+    toolName: string;
+}
+
+/** 派发状态区分响应收到与网络结果不确定。 */
+export interface AuditDispatchReceipt {
+    callRef: string;
+    finish(status: "completed" | "failed" | "unknown"): Promise<void>;
+}
+
+/** 按来源串行同步，事务提交同时推进游标。 */
+export class ProtectionAudit {
+    private readonly sources;
+    private timer?: NodeJS.Timeout;
+    private pending?: Promise<void>;
+    private readonly retry = new Map<string, { after: number; delay: number }>();
+
+    constructor(
+        private readonly pool: Pool,
+        private readonly targets: () => readonly { server: HttpMcpServer; fingerprint: string }[],
+        private readonly environment: NodeJS.ProcessEnv,
+    ) {
+        this.sources = z
+            .array(sourceConfig)
+            .max(50)
+            .parse(JSON.parse(environment["MCP_AUDIT_SOURCES"] ?? "[]"));
+        if (new Set(this.sources.map((source) => source.serverId)).size !== this.sources.length)
+            throw new Error("Duplicate MCP audit source.");
+    }
+
+    /** 新表独立启用，不读取旧业务审计记录。 */
+    async initialize() {
+        await this.pool.query(`
+            CREATE TABLE IF NOT EXISTS assistant.mcp_audit_dispatches (
+                call_ref UUID PRIMARY KEY, tenant_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+                session_id UUID, run_id UUID, reference_id TEXT, server_id TEXT NOT NULL, source_id UUID NOT NULL,
+                endpoint TEXT NOT NULL, target_version TEXT NOT NULL, tool_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'dispatched', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            CREATE TABLE IF NOT EXISTS assistant.mcp_audit_sync_state (
+                source_id UUID PRIMARY KEY, server_id TEXT NOT NULL, endpoint TEXT NOT NULL, target_version TEXT NOT NULL,
+                cursor BIGINT NOT NULL DEFAULT 0, synced_at TIMESTAMPTZ, last_error TEXT
+            );
+            CREATE TABLE IF NOT EXISTS assistant.mcp_protection_audit_events (
+                source_id UUID NOT NULL, event_id UUID NOT NULL, sequence BIGINT NOT NULL,
+                server_id TEXT NOT NULL, source_name TEXT NOT NULL, tenant_id TEXT NOT NULL,
+                owner_id TEXT NOT NULL, session_id UUID, run_id UUID,
+                occurred_at TIMESTAMPTZ NOT NULL, event JSONB NOT NULL, digest TEXT NOT NULL,
+                PRIMARY KEY (source_id, event_id), UNIQUE (source_id, sequence)
+            );
+            CREATE INDEX IF NOT EXISTS mcp_protection_audit_tenant_time
+                ON assistant.mcp_protection_audit_events (tenant_id, occurred_at DESC, source_id, event_id);
+            CREATE TABLE IF NOT EXISTS assistant.mcp_audit_event_quarantine (
+                source_id UUID NOT NULL, sequence BIGINT NOT NULL, event_id UUID, reason TEXT NOT NULL,
+                digest TEXT NOT NULL, observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (source_id, sequence), UNIQUE (source_id, event_id)
+            );
+        `);
+        this.timer = setInterval(() => {
+            if (!this.pending) {
+                this.pending = this.sync()
+                    .catch(() => undefined)
+                    .finally(() => {
+                        delete this.pending;
+                    });
+            }
+        }, 5000);
+        this.timer.unref();
+    }
+
+    /** 停止新拉取并等待当前批结束后再关闭数据库。 */
+    async close() {
+        clearInterval(this.timer);
+        await this.pending;
+    }
+
+    /** 配置必须绑定当前批准地址和明确批准的持久实例。 */
+    async dispatch(
+        server: HttpMcpServer,
+        input: AuditDispatch,
+    ): Promise<AuditDispatchReceipt | undefined> {
+        const source = this.sources.find((item) => item.serverId === server.serverId);
+        if (!source) return undefined;
+        const target = this.targets().find((item) => item.server.serverId === server.serverId);
+        if (
+            !target?.server.enabled ||
+            source.endpoint !== server.endpoint ||
+            target.server.endpoint !== source.endpoint
+        )
+            throw new Error("MCP audit target changed.");
+        const callRef = randomUUID();
+        await this.pool.query(
+            `INSERT INTO assistant.mcp_audit_dispatches
+                (call_ref, tenant_id, owner_id, session_id, run_id, reference_id, server_id, source_id, endpoint, target_version, tool_name)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [
+                callRef,
+                input.tenantId,
+                input.principalId,
+                input.sessionId,
+                input.runId,
+                input.referenceId,
+                server.serverId,
+                source.instanceId,
+                source.endpoint,
+                target.fingerprint,
+                input.toolName,
+            ],
+        );
+        return {
+            callRef,
+            // 状态补记失败时保留原始派发，供 outbox 独立补采。
+            finish: async (status) => {
+                await this.pool
+                    .query(
+                        "UPDATE assistant.mcp_audit_dispatches SET status=$2 WHERE call_ref=$1",
+                        [callRef, status],
+                    )
+                    .catch(() => undefined);
+            },
+        };
+    }
+
+    /** 仅对仍启用且地址一致的批准来源执行拉取。 */
+    private async sync() {
+        for (const source of this.sources) {
+            const target = this.targets().find(
+                ({ server }) =>
+                    server.enabled &&
+                    server.serverId === source.serverId &&
+                    server.endpoint === source.endpoint &&
+                    server.approvals.length > 0,
+            );
+            const retry = this.retry.get(source.serverId);
+            if (!target || (retry && retry.after > Date.now())) continue;
+            try {
+                await this.syncSource(source, target.server, target.fingerprint);
+                this.retry.delete(source.serverId);
+            } catch {
+                const delay = Math.min((retry?.delay ?? 2500) * 2, 60000);
+                this.retry.set(source.serverId, { delay, after: Date.now() + delay });
+                await this.pool
+                    .query(
+                        "UPDATE assistant.mcp_audit_sync_state SET last_error=$2 WHERE source_id=$1",
+                        [source.instanceId, "AUDIT_SYNC_FAILED"],
+                    )
+                    .catch(() => undefined);
+            }
+        }
+    }
+
+    /** 网络读取在事务外，提交时锁定并重新核对游标和来源。 */
+    private async syncSource(
+        source: z.infer<typeof sourceConfig>,
+        server: HttpMcpServer,
+        fingerprint: string,
+    ) {
+        const token = this.environment[source.credentialEnv];
+        if (
+            !token ||
+            token.length < 32 ||
+            token.length > 512 ||
+            /\s/.test(token) ||
+            source.credentialEnv === server.discoveryTokenEnv ||
+            source.credentialEnv === server.bearerTokenEnv ||
+            token === this.environment[server.discoveryTokenEnv ?? ""] ||
+            token === this.environment[server.bearerTokenEnv ?? ""]
+        )
+            throw new Error("Invalid MCP audit credential.");
+        await this.pool.query(
+            `INSERT INTO assistant.mcp_audit_sync_state(source_id, server_id, endpoint, target_version)
+                VALUES ($1,$2,$3,$4) ON CONFLICT (source_id) DO NOTHING`,
+            [source.instanceId, source.serverId, source.endpoint, fingerprint],
+        );
+        const state = await this.pool.query<SyncCursorRow>(
+            "SELECT cursor FROM assistant.mcp_audit_sync_state WHERE source_id=$1 AND server_id=$2 AND endpoint=$3 AND target_version=$4",
+            [source.instanceId, source.serverId, source.endpoint, fingerprint],
+        );
+        const cursorRow = state.rows[0];
+        if (!cursorRow) throw new Error("MCP audit sync state missing.");
+        const cursor = sequence.parse(Number(cursorRow.cursor));
+        const endpoint = new URL("/internal/platform-audit/events/query", server.endpoint).href;
+        const request = createRestrictedMcpFetch({ ...server, endpoint }, 262144);
+        const response = await request(endpoint, {
+            method: "POST",
+            headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+            body: JSON.stringify({ afterSequence: cursor, limit: 100 }),
+            signal: AbortSignal.timeout(5000),
+        });
+        if (!response.ok) throw new Error("MCP audit unavailable.");
+        const body = await response.text();
+        if (Buffer.byteLength(body) > 262144) throw new Error("MCP audit page too large.");
+        const page = z
+            .object({
+                sourceInstanceId: z.literal(source.instanceId),
+                events: z.array(z.unknown()).max(100),
+                nextSequence: sequence,
+            })
+            .strict()
+            .parse(JSON.parse(body));
+        const db = await this.pool.connect();
+        try {
+            await db.query("BEGIN");
+            const locked = await db.query<SyncCursorRow>(
+                "SELECT cursor FROM assistant.mcp_audit_sync_state WHERE source_id=$1 FOR UPDATE",
+                [source.instanceId],
+            );
+            const lockedRow = locked.rows[0];
+            if (!lockedRow || Number(lockedRow.cursor) !== cursor) {
+                await db.query("ROLLBACK");
+                return;
+            }
+            if (
+                !this.targets().some(
+                    (item) =>
+                        item.server.enabled &&
+                        item.server.serverId === source.serverId &&
+                        item.fingerprint === fingerprint &&
+                        item.server.approvals.length > 0,
+                )
+            )
+                throw new Error("MCP audit source disabled.");
+            let last = cursor;
+            for (const raw of page.events) {
+                const rawSequence = z.object({ sequence }).parse(raw).sequence;
+                if (rawSequence <= last) throw new Error("MCP audit sequence out of order.");
+                last = rawSequence;
+                const encoded = JSON.stringify(raw);
+                const parsed = eventSchema.safeParse(raw);
+                const event =
+                    parsed.success && Buffer.byteLength(encoded) <= 16384 ? parsed.data : undefined;
+                const digest = createHash("sha256")
+                    .update(event ? JSON.stringify(event) : encoded)
+                    .digest("hex");
+                const eventId = z.object({ eventId: z.string().uuid() }).safeParse(raw);
+                if (event && event.sourceInstanceId !== source.instanceId)
+                    throw new Error("MCP audit instance mismatch.");
+                const previous = eventId.success
+                    ? await db.query<EventConflictRow>(
+                          `SELECT digest, sequence FROM assistant.mcp_protection_audit_events
+                              WHERE source_id=$1 AND event_id=$2
+                            UNION ALL SELECT digest, sequence FROM assistant.mcp_audit_event_quarantine
+                              WHERE source_id=$1 AND event_id=$2`,
+                          [source.instanceId, eventId.data.eventId],
+                      )
+                    : undefined;
+                const conflict = previous?.rows[0];
+                if (conflict) {
+                    if (conflict.digest !== digest || Number(conflict.sequence) !== last)
+                        throw new Error("MCP audit event conflict.");
+                    continue;
+                }
+                const dispatch = event?.callRef
+                    ? await db.query<DispatchOwnerRow>(
+                          `SELECT tenant_id, owner_id, session_id, run_id FROM assistant.mcp_audit_dispatches
+                        WHERE call_ref=$1 AND server_id=$2 AND source_id=$3 AND endpoint=$4 AND target_version=$5 AND tool_name=$6`,
+                          [
+                              event.callRef,
+                              server.serverId,
+                              source.instanceId,
+                              source.endpoint,
+                              fingerprint,
+                              event.toolName,
+                          ],
+                      )
+                    : undefined;
+                const owner = dispatch?.rows[0];
+                if (!owner || !event) {
+                    await db.query(
+                        `INSERT INTO assistant.mcp_audit_event_quarantine(source_id, sequence, event_id, reason, digest)
+                            VALUES ($1,$2,$3,$4,$5)`,
+                        [
+                            source.instanceId,
+                            last,
+                            eventId.success ? eventId.data.eventId : null,
+                            event ? "UNLINKED_DISPATCH" : "INVALID_EVENT",
+                            digest,
+                        ],
+                    );
+                    continue;
+                }
+                await db.query(
+                    `INSERT INTO assistant.mcp_protection_audit_events
+                        (source_id,event_id,sequence,server_id,source_name,tenant_id,owner_id,session_id,run_id,occurred_at,event,digest)
+                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+                    [
+                        source.instanceId,
+                        event.eventId,
+                        last,
+                        server.serverId,
+                        server.name ?? server.serverId,
+                        owner.tenant_id,
+                        owner.owner_id,
+                        owner.session_id,
+                        owner.run_id,
+                        event.occurredAt,
+                        event,
+                        digest,
+                    ],
+                );
+            }
+            if (last !== page.nextSequence) throw new Error("MCP audit cursor mismatch.");
+            await db.query(
+                "UPDATE assistant.mcp_audit_sync_state SET cursor=$2, synced_at=NOW(), last_error=NULL WHERE source_id=$1",
+                [source.instanceId, last],
+            );
+            await db.query("COMMIT");
+        } catch (error) {
+            await db.query("ROLLBACK");
+            throw error;
+        } finally {
+            db.release();
+        }
+    }
+
+    /** 平台租户内游标查询，历史不依赖 MCP 在线或个人业务票证。 */
+    async query(input: Record<string, unknown>, tenantId: string) {
+        const parsed = querySchema.safeParse(input);
+        const invalid = () => new ServiceError("INVALID_AUDIT_QUERY", "审计查询参数不合法。", 400);
+        if (!parsed.success) throw invalid();
+        const { serverId, tool, status, limit, before } = parsed.data;
+        const scope = createHash("sha256")
+            .update(JSON.stringify([tenantId, serverId, tool, status]))
+            .digest("hex");
+        const cursorSchema = z.tuple([
+            z.literal(1),
+            z.literal(scope),
+            z.string().datetime(),
+            z.string().uuid(),
+            z.string().uuid(),
+        ]);
+        let cursor: z.infer<typeof cursorSchema> | undefined;
+        if (before) {
+            try {
+                cursor = cursorSchema.parse(
+                    JSON.parse(Buffer.from(before, "base64url").toString("utf8")),
+                );
+            } catch {
+                throw invalid();
+            }
+        }
+        const { rows } = await this.pool.query<ProtectionAuditListRow>(
+            `SELECT source_id, event_id, server_id, source_name, occurred_at, event
+                FROM assistant.mcp_protection_audit_events WHERE tenant_id=$1
+                AND ($2::text IS NULL OR server_id=$2)
+                AND ($3::text IS NULL OR event->>'toolName'=$3)
+                AND ($4::text IS NULL OR event->>'status'=$4)
+                AND ($5::timestamptz IS NULL OR
+                    (occurred_at, source_id, event_id) < ($5::timestamptz, $6::uuid, $7::uuid))
+                ORDER BY occurred_at DESC, source_id DESC, event_id DESC LIMIT $8`,
+            [tenantId, serverId, tool, status, cursor?.[2], cursor?.[3], cursor?.[4], limit + 1],
+        );
+        const items = rows.slice(0, limit).map((row) => {
+            const event = eventSchema.parse(row.event);
+            return {
+                id: event.eventId,
+                timestamp: event.occurredAt,
+                tool: event.toolName,
+                status: event.status,
+                policyDigest: event.policyDigest,
+                removed: event.removedCount,
+                masked: event.maskedCount,
+                snapshotStatus: event.snapshotStatus,
+                serverId: row.server_id,
+                serverName: row.source_name,
+            };
+        });
+        const lastRow = rows[limit - 1];
+        return {
+            items,
+            ...(rows.length > limit && lastRow
+                ? {
+                      nextCursor: Buffer.from(
+                          JSON.stringify([
+                              1,
+                              scope,
+                              lastRow.occurred_at.toISOString(),
+                              lastRow.source_id,
+                              lastRow.event_id,
+                          ]),
+                      ).toString("base64url"),
+                  }
+                : {}),
+        };
+    }
+}

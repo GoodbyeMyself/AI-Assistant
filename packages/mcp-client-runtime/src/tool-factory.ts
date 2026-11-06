@@ -22,6 +22,7 @@ export class McpToolInvocationError extends Error {
         readonly code:
             | "MCP_TOOL_ERROR"
             | "MCP_BUSINESS_REJECTED"
+            | "MCP_WRITE_OUTCOME_UNKNOWN"
             | "MCP_STRUCTURED_CONTENT_REQUIRED"
             | "MCP_RESULT_TOO_LARGE",
         message: string,
@@ -213,7 +214,9 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
                         ) {
                             assertSensitiveInputSafe(value["message"]);
                             throw new McpToolInvocationError(
-                                "MCP_BUSINESS_REJECTED",
+                                value["code"] === "MCP_WRITE_OUTCOME_UNKNOWN"
+                                    ? "MCP_WRITE_OUTCOME_UNKNOWN"
+                                    : "MCP_BUSINESS_REJECTED",
                                 value["message"],
                             );
                         }
