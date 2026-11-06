@@ -37,13 +37,19 @@ test(
                 return;
             }
             const { afterSequence, limit } = JSON.parse(Buffer.concat(chunks).toString());
-            const page = events.filter((event) => event.sequence > afterSequence).slice(0, limit);
+            const pending = events.filter((event) => event.sequence > afterSequence);
+            const page = pending.slice(0, Math.min(limit, 2));
+            const remaining = pending.slice(page.length);
             res.setHeader("content-type", "application/json");
             res.end(
                 JSON.stringify({
                     sourceInstanceId: sourceId,
                     events: page,
                     nextSequence: page.at(-1)?.sequence ?? afterSequence,
+                    backlog: {
+                        count: remaining.length,
+                        oldestAt: remaining[0]?.occurredAt ?? null,
+                    },
                 }),
             );
         });
@@ -102,7 +108,13 @@ test(
                 { ...sample, eventId: randomUUID(), sequence: 3, callRef },
             );
             await audit.sync();
+            const firstSource = (await audit.listSources(tenant))[0];
+            assert.equal(firstSource.pendingCount, 1);
+            assert.equal(firstSource.oldestPendingAt, sample.occurredAt);
             await audit.sync();
+            const caughtUp = (await audit.listSources(tenant))[0];
+            assert.equal(caughtUp.pendingCount, 0);
+            assert.equal(caughtUp.oldestPendingAt, undefined);
             const quarantined = await pool.query(
                 "SELECT reason FROM assistant.mcp_audit_event_quarantine WHERE source_id=$1",
                 [sourceId],

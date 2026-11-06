@@ -231,6 +231,16 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                 最近同步 {new Date(source.lastSyncedAt).toLocaleString("zh-CN")}
                             </Typography.Text>
                         )}
+                        <Typography.Text type="secondary">
+                            {source.status === "ready" ? "待同步" : "上次采样待同步"}{" "}
+                            {source.pendingCount ?? "未知"}
+                        </Typography.Text>
+                        {source.oldestPendingAt && (
+                            <Typography.Text type="secondary">
+                                最早待同步{" "}
+                                {new Date(source.oldestPendingAt).toLocaleString("zh-CN")}
+                            </Typography.Text>
+                        )}
                         {source.errorCode === "AUDIT_SOURCE_CHANGED" && (
                             <Typography.Text type="warning">
                                 来源已变化，请核对部署配置。

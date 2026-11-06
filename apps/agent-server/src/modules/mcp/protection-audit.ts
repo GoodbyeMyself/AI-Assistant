@@ -24,6 +24,13 @@ interface QuarantineReplay {
 }
 
 const sequence = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const backlogSchema = z
+    .object({
+        count: sequence,
+        oldestAt: z.string().datetime().nullable(),
+    })
+    .strict()
+    .refine(({ count, oldestAt }) => (count === 0) === (oldestAt === null));
 const eventSchema = z
     .object({
         version: z.literal(1),
@@ -149,6 +156,9 @@ export class ProtectionAudit {
                 source_id UUID PRIMARY KEY, server_id TEXT NOT NULL, endpoint TEXT NOT NULL, target_version TEXT NOT NULL,
                 cursor BIGINT NOT NULL DEFAULT 0, synced_at TIMESTAMPTZ, last_error TEXT
             );
+            ALTER TABLE assistant.mcp_audit_sync_state
+                ADD COLUMN IF NOT EXISTS pending_count BIGINT,
+                ADD COLUMN IF NOT EXISTS oldest_pending_at TIMESTAMPTZ;
             CREATE TABLE IF NOT EXISTS assistant.mcp_protection_audit_events (
                 source_id UUID NOT NULL, event_id UUID NOT NULL, sequence BIGINT NOT NULL,
                 server_id TEXT NOT NULL, source_name TEXT NOT NULL, tenant_id TEXT NOT NULL,
@@ -242,8 +252,10 @@ export class ProtectionAudit {
             target_version: string;
             synced_at: Date | null;
             last_error: string | null;
+            pending_count: string | null;
+            oldest_pending_at: Date | null;
         }>(
-            `SELECT source_id, target_version, synced_at, last_error FROM assistant.mcp_audit_sync_state
+            `SELECT source_id, target_version, synced_at, last_error, pending_count, oldest_pending_at FROM assistant.mcp_audit_sync_state
                 WHERE source_id=ANY($1::uuid[])`,
             [this.sources.map((source) => source.instanceId)],
         );
@@ -278,6 +290,12 @@ export class ProtectionAudit {
                 status,
                 canRetry: eligible && !mismatch,
                 ...(state?.synced_at ? { lastSyncedAt: state.synced_at.toISOString() } : {}),
+                ...(state?.pending_count != null
+                    ? { pendingCount: Number(state.pending_count) }
+                    : {}),
+                ...(state?.oldest_pending_at
+                    ? { oldestPendingAt: state.oldest_pending_at.toISOString() }
+                    : {}),
                 ...(eligible && (mismatch || failed)
                     ? {
                           errorCode: mismatch ? "AUDIT_SOURCE_CHANGED" : "AUDIT_SYNC_FAILED",
@@ -445,6 +463,7 @@ export class ProtectionAudit {
                 sourceInstanceId: z.literal(source.instanceId),
                 events: z.array(z.unknown()).max(100),
                 nextSequence: sequence,
+                backlog: backlogSchema.optional(),
             })
             .strict()
             .parse(JSON.parse(body));
@@ -578,8 +597,15 @@ export class ProtectionAudit {
                 return;
             }
             await db.query(
-                "UPDATE assistant.mcp_audit_sync_state SET cursor=$2, synced_at=NOW(), last_error=NULL WHERE source_id=$1",
-                [source.instanceId, last],
+                `UPDATE assistant.mcp_audit_sync_state SET
+                    cursor=$2, synced_at=NOW(), last_error=NULL, pending_count=$3, oldest_pending_at=$4
+                    WHERE source_id=$1`,
+                [
+                    source.instanceId,
+                    last,
+                    page.backlog?.count ?? null,
+                    page.backlog?.oldestAt ?? null,
+                ],
             );
             await db.query("COMMIT");
         } catch (error) {

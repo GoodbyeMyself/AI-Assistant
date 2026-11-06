@@ -52,6 +52,8 @@ export interface ProtectionAuditSource {
     status: "ready" | "pending" | "delayed" | "disabled" | "removed";
     canRetry: boolean;
     lastSyncedAt?: string;
+    pendingCount?: number;
+    oldestPendingAt?: string;
     errorCode?: "AUDIT_SOURCE_CHANGED" | "AUDIT_SYNC_FAILED";
 }
 
