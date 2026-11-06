@@ -24,6 +24,7 @@ export function AssistantChatPage({
                 headingTitle={assistantAppName}
                 sidebarHeader={<span title={assistantAppName}>Copilot AI</span>}
                 mode="standalone"
+                showArchiveDrawer
             />
         </div>
     );

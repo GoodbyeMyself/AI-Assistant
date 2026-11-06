@@ -1641,3 +1641,23 @@ body.assistant-evidence-drawer-active #root {
 .assistant-session-drawer .ant-drawer-header {
     padding-inline-end: 16px;
 }
+
+/* 归档会话长标题省略，保留恢复按钮。 */
+.assistant-session-archive-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.assistant-session-archive-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-inline: 8px;
+}
+.assistant-session-archive-list li > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
