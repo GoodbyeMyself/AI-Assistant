@@ -168,11 +168,10 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                         <Typography.Text type="secondary">仅展示当前租户的安全摘要</Typography.Text>
                     </div>
                 </div>
-                <Space wrap className="protection-audit-filters">
+                <div className="protection-audit-filters">
                     <Select
                         aria-label="MCP 审计来源"
                         placeholder="选择 MCP 来源"
-                        style={{ minWidth: 200 }}
                         value={serverId ?? null}
                         allowClear
                         options={sources.map((item) => ({
@@ -187,7 +186,6 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                             setServerId(value);
                         }}
                     />
-                    {sourceError && <Typography.Text type="danger">{sourceError}</Typography.Text>}
                     <Input.Search
                         aria-label="工具名称"
                         placeholder="工具名称，例如 get_data_source"
@@ -221,31 +219,46 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                             setStatus(value);
                         }}
                     />
-                </Space>
+                </div>
+                {sourceError && <Alert type="error" showIcon title={sourceError} />}
                 {error ? <Alert type="error" showIcon title={error} /> : null}
                 {source && (
-                    <Space wrap>
-                        <Tag>{sourceStatus[source.status]}</Tag>
-                        {source.lastSyncedAt && (
+                    <section className="protection-audit-sync" aria-label="来源同步">
+                        <Space wrap size={[12, 8]}>
+                            <Typography.Text strong>来源同步</Typography.Text>
+                            <Tag
+                                color={
+                                    source.status === "ready"
+                                        ? "success"
+                                        : source.status === "delayed"
+                                          ? "warning"
+                                          : "default"
+                                }
+                            >
+                                {sourceStatus[source.status]}
+                            </Tag>
+                            {source.lastSyncedAt && (
+                                <Typography.Text type="secondary">
+                                    最近同步 {new Date(source.lastSyncedAt).toLocaleString("zh-CN")}
+                                </Typography.Text>
+                            )}
                             <Typography.Text type="secondary">
-                                最近同步 {new Date(source.lastSyncedAt).toLocaleString("zh-CN")}
+                                {source.status === "ready" ? "待同步" : "上次采样待同步"}{" "}
+                                {source.pendingCount ?? "未知"}
                             </Typography.Text>
-                        )}
-                        <Typography.Text type="secondary">
-                            {source.status === "ready" ? "待同步" : "上次采样待同步"}{" "}
-                            {source.pendingCount ?? "未知"}
-                        </Typography.Text>
-                        {source.oldestPendingAt && (
-                            <Typography.Text type="secondary">
-                                最早待同步{" "}
-                                {new Date(source.oldestPendingAt).toLocaleString("zh-CN")}
-                            </Typography.Text>
-                        )}
-                        {source.errorCode === "AUDIT_SOURCE_CHANGED" && (
-                            <Typography.Text type="warning">
-                                来源已变化，请核对部署配置。
-                            </Typography.Text>
-                        )}
+                            {source.oldestPendingAt && (
+                                <Typography.Text type="secondary">
+                                    最早待同步{" "}
+                                    {new Date(source.oldestPendingAt).toLocaleString("zh-CN")}
+                                </Typography.Text>
+                            )}
+                            {source.errorCode === "AUDIT_SOURCE_CHANGED" && (
+                                <Typography.Text type="warning">
+                                    来源已变化，请核对部署配置。
+                                </Typography.Text>
+                            )}
+                            {retryMessage && <Typography.Text>{retryMessage}</Typography.Text>}
+                        </Space>
                         {source.canRetry && (
                             <Button
                                 size="small"
@@ -255,8 +268,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                 重试同步
                             </Button>
                         )}
-                        {retryMessage && <Typography.Text>{retryMessage}</Typography.Text>}
-                    </Space>
+                    </section>
                 )}
                 <Table<ProtectionAuditRecord>
                     rowKey={(record) => `${record.serverId}:${record.id}`}

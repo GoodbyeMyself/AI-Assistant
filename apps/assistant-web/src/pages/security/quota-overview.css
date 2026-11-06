@@ -1162,7 +1162,7 @@
     color: var(--ant-color-text-tertiary, #8993a3);
 }
 .quota-overview-page .quota-platform-budget .quota-summary-value {
-    font-size: clamp(36px, 3.6vw, 56px);
+    font-size: clamp(24px, 2.4vw, 34px);
     font-weight: 600;
     letter-spacing: -1.8px;
     color: var(--assistant-brand, #1677ff);

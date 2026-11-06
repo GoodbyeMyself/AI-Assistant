@@ -146,3 +146,17 @@
     width: 360px;
     max-width: 100%;
 }
+
+.trace-key-panel {
+    display: grid;
+    min-width: 0;
+    gap: 16px;
+}
+
+.trace-key-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}

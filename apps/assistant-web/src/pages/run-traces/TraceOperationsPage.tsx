@@ -10,7 +10,6 @@ import {
     Alert,
     Button,
     Checkbox,
-    Descriptions,
     Input,
     Modal,
     Popconfirm,
@@ -547,20 +546,11 @@ export function TraceOperationsPage({
                                 label: "密钥轮换",
                                 disabled: !policy?.canRotateKeys,
                                 children: (
-                                    <>
+                                    <div className="trace-key-panel">
                                         <Alert
                                             type="info"
                                             showIcon
                                             title="密钥由部署侧 keyring 管理，页面只展示版本和引用，不接受密钥。退役标记仅表示整个部署的在线引用已清空，备份密钥仍需按备份制度保留。"
-                                        />
-                                        <Descriptions
-                                            items={[
-                                                {
-                                                    key: "active",
-                                                    label: "活动写入密钥",
-                                                    children: inventory?.activeKeyId ?? "未配置",
-                                                },
-                                            ]}
                                         />
                                         {inventory?.unknownReferences ? (
                                             <Alert
@@ -569,6 +559,27 @@ export function TraceOperationsPage({
                                                 title="存在未标记版本或不可用密钥的引用，不会猜测密钥或允许退役。"
                                             />
                                         ) : null}
+                                        <div className="trace-key-toolbar">
+                                            <Space wrap size={8}>
+                                                <Typography.Text type="secondary">
+                                                    活动写入密钥
+                                                </Typography.Text>
+                                                <Tag>{inventory?.activeKeyId ?? "未配置"}</Tag>
+                                            </Space>
+                                            <Button
+                                                type="primary"
+                                                disabled={busy || !inventory?.activeKeyId}
+                                                onClick={() =>
+                                                    void action(async () =>
+                                                        setRotation(
+                                                            await transport.prepareTraceRotation(),
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                预览在线正文重加密
+                                            </Button>
+                                        </div>
                                         <Table
                                             rowKey="id"
                                             dataSource={inventory?.keys ?? []}
@@ -593,19 +604,7 @@ export function TraceOperationsPage({
                                                 },
                                             ]}
                                         />
-                                        <Button
-                                            disabled={busy || !inventory?.activeKeyId}
-                                            onClick={() =>
-                                                void action(async () =>
-                                                    setRotation(
-                                                        await transport.prepareTraceRotation(),
-                                                    ),
-                                                )
-                                            }
-                                        >
-                                            预览在线正文重加密
-                                        </Button>
-                                    </>
+                                    </div>
                                 ),
                             },
                         ]}
