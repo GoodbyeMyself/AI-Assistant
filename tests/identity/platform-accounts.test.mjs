@@ -182,7 +182,7 @@ test("a new platform account never inherits same-name business sessions or anoth
     });
 });
 
-test("platform-only chat does not discover or authorize a business MCP", async () => {
+test("platform-only chat receives no business tools and needs no business authorization", async () => {
     const { createAgentApplication } =
         await import("../../apps/agent-server/dist/composition/create-application.js");
     const { BudgetedFakeStreamingChatModel } = await import("../helpers/budgeted-model.mjs");
@@ -199,7 +199,8 @@ test("platform-only chat does not discover or authorize a business MCP", async (
             close: async () => {},
             snapshot: async () => {
                 snapshots++;
-                throw new Error("Business MCP is unavailable");
+                // 真实运行时按连接隔离失败；平台专用账号没有任何业务工具。
+                return { tools: [], version: "platform-only" };
             },
         },
     });
@@ -237,7 +238,8 @@ test("platform-only chat does not discover or authorize a business MCP", async (
         );
         await app.runner.wait(run.id);
         assert.equal(app.store.requireRun(run.id, principal).status, "completed");
-        assert.equal(snapshots, 0);
+        // 运行会请求一次元数据快照以装载已批准的静态资料，但不得因此获得业务工具。
+        assert.equal(snapshots, 1);
     } finally {
         await app.dispose();
     }

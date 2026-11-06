@@ -3,7 +3,30 @@
 import { useEffect, useState } from "react";
 import { Alert, Checkbox, Collapse, Form, Input, InputNumber, Modal, Typography } from "antd";
 import { accountRequest } from "../accounts/api.js";
-import type { MyMcpConnection } from "./MyMcpConnectionsPage.js";
+
+/** 业务票证状态视图；随 v2 凭据落地后由平台统一展示替换。 */
+interface MyMcpConnection {
+    serverId: string;
+    name: string;
+    enabled: boolean;
+    authentication: string;
+    canBind: boolean;
+    loginUrl?: string;
+    status:
+        | "disabled"
+        | "service"
+        | "bound"
+        | "expired"
+        | "unbound"
+        | "removed"
+        | "configuration-required"
+        | "reauthorize";
+    accountName?: string;
+    authorizationSource?: "host";
+    expiresAt?: string;
+    hasBinding: boolean;
+}
+
 type Settings = {
     endpoint: string;
     loginUrl?: string;

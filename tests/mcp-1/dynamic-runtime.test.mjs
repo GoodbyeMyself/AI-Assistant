@@ -69,6 +69,39 @@ test("management discovery is independent of personal credentials and invocation
     await assert.rejects(host.snapshot(undefined, alice), /closed/);
 });
 
+test("snapshot without business grants still loads Skills from approved connections", async () => {
+    const alice = { id: "alice", tenantId: "tenant", authorizationRef: "session-a" };
+    const loadedFor = [];
+    const skillServer = {
+        ...server("business"),
+        skillApproval: { catalogDigest: "a".repeat(64) },
+    };
+    const host = new DynamicMcpRuntime(
+        () => ({
+            secret: "",
+            servers: [skillServer],
+            readManagementCredential: async () => "fixture-management-token",
+        }),
+        async () => "fixture-token",
+        async () => ({
+            ...runtime("business"),
+            loadSkills: async (principal) => {
+                loadedFor.push(principal.id);
+                return [{ name: "guide", description: "fixture skill", files: [] }];
+            },
+        }),
+    );
+
+    // 缺少本人业务票证时工具被授权快照过滤，但已批准静态资料的说明 Skill 不能随之消失。
+    const snapshot = await host.snapshot([], alice);
+    assert.equal(snapshot.tools.length, 0);
+    const skills = await snapshot.loadSkills(alice);
+    assert.deepEqual(loadedFor, ["alice"]);
+    assert.equal(skills.length, 1);
+    await host.close();
+    await assert.rejects(host.snapshot(undefined, alice), /closed/);
+});
+
 test("construction and status do not connect; one offline MCP does not block healthy MCPs", async () => {
     let calls = 0;
     const host = new DynamicMcpRuntime(

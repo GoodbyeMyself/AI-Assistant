@@ -1,6 +1,5 @@
 /** 组装 agent-server 依赖图：身份、MCP 运行时、Session/Run、模型、追踪与 HTTP API。 */
 
-import { PersonalMcpConnections } from "../modules/mcp/personal-connections.js";
 import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
 import { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
 import { createHash } from "node:crypto";
@@ -137,7 +136,6 @@ export async function createAgentApplication(options: {
     const checkpointer = storage?.checkpointer ?? new MemorySaver();
     let managedRuntime: DynamicMcpRuntime | undefined;
     let mcpAccounts: McpAccountBindings | undefined;
-    let personalMcp: PersonalMcpConnections | undefined;
     let traceOperations: TraceOperationsService | undefined;
     const attachments = options.attachments
         ? new AttachmentService(
@@ -328,6 +326,7 @@ export async function createAgentApplication(options: {
                     isPlatformAccount(principal) && mcpAccounts
                         ? await mcpAccounts.forRun(principal, run.id)
                         : undefined;
+                // 平台账号无业务授权时工具为空，但仍建立管理通道连接以加载静态 Skills。
                 const snapshot: {
                     tools: readonly StructuredToolInterface[];
                     version: string;
@@ -335,18 +334,15 @@ export async function createAgentApplication(options: {
                         principal: VerifiedPrincipal,
                         runId?: string,
                     ) => Promise<readonly VerifiedMcpSkill[]>;
-                } =
-                    isPlatformAccount(principal) && !grants
-                        ? { tools: [], version: "platform-account:no-business-grants" }
-                        : dynamicMcp
-                          ? await dynamicMcp.snapshot(grants?.serverIds, principal)
-                          : { tools: [], version: "none" };
+                } = dynamicMcp
+                    ? await dynamicMcp.snapshot(
+                          isPlatformAccount(principal) && mcpAccounts
+                              ? (grants?.serverIds ?? [])
+                              : undefined,
+                          principal,
+                      )
+                    : { tools: [], version: "none" };
                 if (grants) snapshot.version += ":" + grants.version;
-                if (isPlatformAccount(principal) && personalMcp) {
-                    const personalSnapshot = await personalMcp.snapshot(principal);
-                    snapshot.tools = [...snapshot.tools, ...personalSnapshot.tools];
-                    snapshot.version += ":" + personalSnapshot.version;
-                }
                 if (run.resumedFromRunId) {
                     const previous = await store.requireRun(run.resumedFromRunId, principal);
                     if (previous.mcpConfigVersion !== snapshot.version)
@@ -453,8 +449,6 @@ export async function createAgentApplication(options: {
                 platformExtensions: options.platformExtensions ?? [],
             },
             async (query, principal) => {
-                if (personalMcp?.ownsServer(query.serverId, principal))
-                    return personalMcp.resolveEvidence(query, principal);
                 const resolve = managedRuntime?.resolveEvidence ?? options.resolveMcpEvidence;
                 if (!resolve)
                     throw new ServiceError(
@@ -539,19 +533,6 @@ export async function createAgentApplication(options: {
             mcpManagement.auditCredentialFor = (principal, serverId) =>
                 bindings.auditCredentialFor(principal, serverId);
         }
-        if (accounts && options.managedMcp) {
-            personalMcp = new PersonalMcpConnections(
-                {
-                    ...options.managedMcp.environment,
-                    MODEL_ENCRYPTION_KEY:
-                        options.managedModels?.environment["MODEL_ENCRYPTION_KEY"] ??
-                        options.managedMcp.environment["MODEL_ENCRYPTION_KEY"] ??
-                        "",
-                },
-                storage?.store.pool,
-            );
-            await personalMcp.initialize();
-        }
         const identity = accounts ? withPlatformAccounts(legacyIdentity, accounts) : legacyIdentity;
         let hostHandoff: HostHandoffService | undefined;
         if (accounts && storage && legacyIdentity instanceof HttpProfileIdentityProvider) {
@@ -595,7 +576,6 @@ export async function createAgentApplication(options: {
             ...(accounts ? { accounts } : {}),
             ...(hostHandoff ? { hostHandoff } : {}),
             ...(mcpAccounts ? { mcpAccounts } : {}),
-            ...(personalMcp ? { personalMcp } : {}),
             service,
             embedTickets,
             usage,
@@ -612,7 +592,6 @@ export async function createAgentApplication(options: {
                 await runner.close();
                 await operations.close();
                 await attachments?.close();
-                await personalMcp?.close();
                 await managedRuntime?.close();
                 await storage?.close();
             },
@@ -632,7 +611,6 @@ export async function createAgentApplication(options: {
     } catch (error) {
         await traceOperations?.close();
         await attachments?.close();
-        await personalMcp?.close();
         await managedRuntime?.close();
         await storage?.close();
         throw error;

@@ -1,4 +1,10 @@
-/** 用户私有 MCP 连接 registry，不进入部署级全局 MCP 配置。 */
+/**
+ * 已退役的用户私有 MCP registry。
+ *
+ * ADR-102 起个人自定义 MCP 不再对外提供：HTTP 入口返回 410，Run 不加载其工具与来源，
+ * 管理页仅保留退役提示。本模块只用于保留历史记录与密文的读写实现，生产装配不再引用；
+ * 新代码不得重新接入，连接登记统一走平台管理的 MCP 连接。
+ */
 
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";

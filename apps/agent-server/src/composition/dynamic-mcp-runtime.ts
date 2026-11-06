@@ -178,11 +178,21 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
             return { tools: [], version: digest({ configuration: "invalid" }) };
         }
         const revision = this.#revision;
+        // 已批准静态资料的连接即使没有工具授权也要建立，否则说明类 Skill 会随票证缺失而消失。
+        const environmentSkillServers = new Set(
+            parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"]).map(
+                (entry) => entry.serverId,
+            ),
+        );
         await Promise.allSettled(
             (config?.servers ?? [])
                 .filter(
                     (server) =>
-                        server.enabled && (!serverIds || serverIds.includes(server.serverId)),
+                        server.enabled &&
+                        (!serverIds ||
+                            serverIds.includes(server.serverId) ||
+                            server.skillApproval !== undefined ||
+                            environmentSkillServers.has(server.serverId)),
                 )
                 .map(async (server) => {
                     const entry = this.#entries.get(server.serverId)!;
@@ -274,8 +284,14 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                 this.sync();
                 if (revision !== this.#revision)
                     throw new Error("MCP Skill configuration changed.");
+
+                // 静态资料与本人业务授权解耦：按已启用连接加载，避免缺少票证时整库 Skill 消失。
+                // 资料可读不代表工具可用，工具仍按 Run 的授权快照筛选并在调用时再次鉴权。
+                const skillRuntimes = [...this.#entries.values()]
+                    .filter((entry) => entry.enabled && entry.runtime)
+                    .map((entry) => entry.runtime!);
                 const results = await Promise.allSettled(
-                    runtimes.map(
+                    skillRuntimes.map(
                         async (runtime) => (await runtime.loadSkills?.(principal, runId)) ?? [],
                     ),
                 );

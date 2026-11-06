@@ -107,7 +107,7 @@ test("Mock: owner manages, tests and approves personal MCP; token never reaches 
     );
 });
 
-test("HTTP Mock: personal registry is independent, cannot accept owner injection or alter shared registry", async () => {
+test("HTTP Mock: personal MCP entry is retired and cannot create or list connections", async () => {
     const personal = new PersonalMcpConnections({
         MODEL_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
     });
@@ -122,7 +122,6 @@ test("HTTP Mock: personal registry is independent, cannot accept owner injection
         identity: { authenticate: async () => alice },
         service: {},
         mcpManagement: shared,
-        personalMcp: personal,
     });
 
     /** 请求当前状态。 */
@@ -135,17 +134,17 @@ test("HTTP Mock: personal registry is independent, cannot accept owner injection
             }),
         );
     try {
-        assert.equal((await request("/mcp/connections")).status, 403);
-        assert.equal((await request("/mcp/personal/connections", "POST", input())).status, 201);
+        // 退役后个人入口对所有平台账号返回 410：既不能新建，也不能读取或复用旧记录。
+        assert.equal((await request("/mcp/personal/connections", "POST", input())).status, 410);
+        assert.equal((await request("/mcp/personal/connections")).status, 410);
         assert.equal(
             (await request("/mcp/personal/connections", "POST", { ...input(1), userId: bob.id }))
                 .status,
-            400,
+            410,
         );
+        // 旧记录保留在库中但不被接口读取，也不会转成共享连接。
+        assert.equal((await personal.forUser(alice)).list(alice).connections.length, 0);
         assert.equal((await personal.forUser(bob)).list(bob).connections.length, 0);
-        assert.equal((await personal.forUser(alice)).list(alice).connections.length, 1);
-        const listed = await (await request("/mcp/personal/connections")).json();
-        assert.ok(!JSON.stringify(listed).includes("fake-personal-token"));
         assert.equal(
             shared.list({ ...alice, permissionScopes: ["platform:admin"] }).connections.length,
             0,

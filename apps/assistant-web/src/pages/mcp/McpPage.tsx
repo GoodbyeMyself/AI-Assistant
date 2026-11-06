@@ -100,12 +100,6 @@ export function McpPage({
     );
 }
 
-/** 个人 MCP 工作区入口，逻辑与平台管理共用 McpManager。 */
-export function PersonalMcpManager({ transport }: { transport: AssistantApiTransport }) {
-    if (!transportKeys.has(transport)) transportKeys.set(transport, ++nextTransportKey);
-    return <McpManager key={transportKeys.get(transport)} transport={transport} personal />;
-}
-
 /** 连接 CRUD、测试与工具/Skill 标签页的主面板。 */
 function McpManager({
     transport,

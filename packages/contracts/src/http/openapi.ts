@@ -207,21 +207,21 @@ export const openApiDocument = {
             post: { summary: "Save a disabled MCP connection" },
         },
         "/api/v1/mcp/personal/connections": {
-            get: { summary: "List current user's personal MCP connections" },
-            post: { summary: "Create an owner-isolated personal MCP connection" },
+            get: { summary: "Retired (410): personal MCP connections are administrator-managed" },
+            post: { summary: "Retired (410): returns a controlled retirement error" },
         },
         "/api/v1/mcp/personal/connections/{id}": {
-            put: { summary: "Edit personal connection or replace its encrypted access token" },
-            delete: { summary: "Remove own personal MCP connection" },
+            put: { summary: "Retired (410): use the platform-managed connection registry" },
+            delete: { summary: "Retired (410): use the platform-managed connection registry" },
         },
         "/api/v1/mcp/personal/connections/{id}/test": {
-            post: { summary: "Discover personal MCP tools without executing business operations" },
+            post: { summary: "Retired (410): discovery happens through platform credentials" },
         },
         "/api/v1/mcp/personal/connections/{id}/approval": {
-            post: { summary: "Approve discovered tools for the current user" },
+            post: { summary: "Retired (410): tool approval is platform-admin only" },
         },
         "/api/v1/mcp/personal/connections/{id}/state": {
-            post: { summary: "Enable or disable own personal connection" },
+            post: { summary: "Retired (410): connection state is platform-admin only" },
         },
         "/api/v1/mcp/connections/{id}": {
             put: { summary: "Edit MCP connection" },

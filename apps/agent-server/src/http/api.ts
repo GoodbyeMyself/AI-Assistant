@@ -1,7 +1,5 @@
 /** HTTP API：身份解析、Session/Run、MCP 管理与 AG-UI SSE 路由。 */
 
-import { isPlatformAccount } from "../modules/identity/accounts/service.js";
-import type { PersonalMcpConnections } from "../modules/mcp/personal-connections.js";
 import type { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import type { PlatformAccountService } from "../modules/identity/accounts/service.js";
 import type { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
@@ -147,7 +145,6 @@ export function createApiHandler(options: {
     traceOperations?: TraceOperationsService;
     usage?: UsageService;
     mcpManagement?: McpConnectionService;
-    personalMcp?: PersonalMcpConnections;
     identity: IdentityProvider;
     accounts?: PlatformAccountService;
     hostHandoff?: HostHandoffService;
@@ -513,15 +510,15 @@ export function createApiHandler(options: {
                     { "cache-control": "no-store" },
                 );
             }
-            const personalMcpRequest = url.pathname.startsWith("/api/v1/mcp/personal/connections");
-            if (personalMcpRequest && !isPlatformAccount(principal))
-                throw new ServiceError("FORBIDDEN", "Platform account required.", 403);
-            const mcpManagement = personalMcpRequest
-                ? await options.personalMcp?.forUser(principal)
-                : options.mcpManagement;
-            const mcpPath = personalMcpRequest
-                ? url.pathname.replace("/mcp/personal/connections", "/mcp/connections")
-                : url.pathname;
+            // 个人自定义 MCP 已退役：入口返回受控提示，旧记录与密文保留但不被读取或加载。
+            if (url.pathname.startsWith("/api/v1/mcp/personal/connections"))
+                throw new ServiceError(
+                    "MCP_PERSONAL_RETIRED",
+                    "个人自定义 MCP 已退役，请由平台管理员登记连接并审批工具。",
+                    410,
+                );
+            const mcpManagement = options.mcpManagement;
+            const mcpPath = url.pathname;
             if (mcpPath === "/api/v1/mcp/connections" && mcpManagement) {
                 if (request.method === "GET")
                     return json(mcpManagement.list(principal), 200, {

@@ -78,7 +78,7 @@ function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
 
     if (page === "mcp")
         return platformAccount && !isAdmin ? (
-            <MyMcpConnectionsPage isAdmin={false} />
+            <MyMcpConnectionsPage />
         ) : (
             <McpPage transport={transport} isAdmin={isAdmin} />
         );
@@ -146,7 +146,7 @@ function AppRoutes({
                         path="/my-connections"
                         element={
                             platformUser ? (
-                                <MyMcpConnectionsPage isAdmin={platformUser.isAdmin} />
+                                <MyMcpConnectionsPage />
                             ) : (
                                 <Navigate to="/assistant" replace />
                             )
