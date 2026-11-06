@@ -12,6 +12,9 @@ import { compileSchema, projectResult, type ConfiguredTool } from "./schema.js";
 import { protectConfiguredResult } from "../security/data-protection.js";
 import { persistProtectionAudit, prepareProtectionAudit } from "../audit/protection-audit.js";
 
+/** 审计持久化发生在保护处理后，写请求可能已经在上游生效。 */
+export class ProtectionAuditWriteOutcomeUnknown extends Error {}
+
 /** 单次 Tool 调用的完整网关往返与结果治理流水线。 */
 export async function executeConfiguredTool(
     tool: ConfiguredTool,
@@ -82,9 +85,14 @@ export async function executeConfiguredTool(
 
     /** 对网关 JSON 结果应用 YAML 声明的脱敏规则并写审计。 */
     const protect = (data: unknown) =>
-        protectConfiguredResult(data, tool.response.protection, tool.name, (event) =>
-            persistProtectionAudit(event, auth),
-        );
+        protectConfiguredResult(data, tool.response.protection, tool.name, (event) => {
+            try {
+                persistProtectionAudit(event, auth);
+            } catch (error) {
+                if (tool.risk !== "read") throw new ProtectionAuditWriteOutcomeUnknown();
+                throw error;
+            }
+        });
     let receipt: ReturnType<typeof beginWrite> | undefined;
     if (tool.risk !== "read") {
         const key = writeReceiptKey(auth);

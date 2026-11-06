@@ -15,6 +15,8 @@ export interface ProductAAuthSource {
     readonly signal: AbortSignal;
     /** 可选幂等键，仅用于去重，不构成业务授权。 */
     readonly writeKey?: unknown;
+    /** 平台派发关联值，仅用于审计，不构成授权。 */
+    readonly auditCallRef?: unknown;
     /** SDK 校验后的访问令牌；`token` 字段即转发统一网关的 Bearer。 */
     readonly authInfo?: AuthInfo;
     readonly request?: Request;

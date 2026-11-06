@@ -91,6 +91,8 @@ export function resolveAuthInfoFromRequest(
     if (token === undefined) {
         return undefined;
     }
+    // 同步凭据只用于固定审计端点，禁止送给业务身份内省。
+    if (token === process.env["PRODUCT_A_PLATFORM_AUDIT_TOKEN"]) return undefined;
     const discovery = authenticateDiscoveryToken(token);
     if (discovery) return discovery;
     if (process.env["PRODUCT_A_AUTH_MODE"] === "business") {

@@ -13,6 +13,7 @@ export function productAAuthFromToolContext(context: {
         throw new Error("Discovery credentials cannot execute business Tools.");
     return {
         signal: context.mcpReq.signal,
+        auditCallRef: context.mcpReq._meta?.["com.deep-agents.platform/call-ref"],
         writeKey: context.mcpReq._meta?.["com.deep-agents.platform/write-key"],
         ...(context.http?.authInfo !== undefined ? { authInfo: context.http.authInfo } : {}),
         ...(context.http?.req !== undefined ? { request: context.http.req } : {}),

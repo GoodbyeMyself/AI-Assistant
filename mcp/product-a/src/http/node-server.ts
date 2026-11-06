@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import type { ProductAHttpServerConfig } from "./config.js";
 import { resolveAuthInfoFromRequest, unauthorizedResponse } from "./verify-bearer.js";
+import { handlePlatformAudit } from "./platform-audit.js";
 import { handleProtectionAuditAdmin } from "./protection-audit-admin.js";
 
 /** 读取请求正文，非 GET/HEAD/DELETE 时聚合流并限制 256 KiB。 */
@@ -86,6 +87,14 @@ export function startProductAMcpNodeHttpServer(
             if (pathname === "/health" && req.method === "GET") {
                 res.writeHead(200, { "content-type": "application/json" });
                 res.end('{"status":"ready","businessData":"upstream-api"}');
+                return;
+            }
+            if (pathname === "/internal/platform-audit/events/query") {
+                const body = await readRequestBody(req);
+                await writeWebResponse(
+                    res,
+                    await handlePlatformAudit(toWebRequest(req, body, publicOrigin)),
+                );
                 return;
             }
             if (pathname === "/admin/protection-audit/query") {

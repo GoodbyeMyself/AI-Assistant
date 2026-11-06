@@ -61,7 +61,7 @@ const filePattern = /^\d{8}T\d{9}Z-[0-9a-f-]{36}\.json$/;
 const dbName = "protection-audit.sqlite";
 const cursorSchema = z.object({ timestamp: z.string().datetime(), id: z.string().uuid() }).strict();
 
-/** 打开单节点 SQLite；schema 迁移仅向前兼容，user_version 最高为 2。 */
+/** 打开单节点 SQLite；schema 迁移仅向前兼容，user_version 最高为 3。 */
 function openAuditDatabase(directory: string): DatabaseSync {
     const path = join(directory, dbName);
     try {
@@ -78,7 +78,7 @@ function openAuditDatabase(directory: string): DatabaseSync {
         db.exec("BEGIN IMMEDIATE");
         const row = db.prepare("PRAGMA user_version").get();
         const version = Number(row?.["user_version"]);
-        if (version > 2 || !Number.isInteger(version))
+        if (version > 3 || !Number.isInteger(version))
             throw new Error("Unsupported audit schema version.");
         if (version === 0) {
             db.exec(`CREATE TABLE protection_events (
@@ -95,6 +95,17 @@ function openAuditDatabase(directory: string): DatabaseSync {
       );
       CREATE INDEX protection_events_tenant_time ON protection_events(json_extract(record, '$.tenantRef'), timestamp DESC, id DESC);
       PRAGMA user_version = 2;`);
+        }
+        // 新 outbox 独立起算，旧记录不参与平台同步。
+        if (version < 3) {
+            db.exec(`CREATE TABLE platform_audit_source (
+                singleton INTEGER PRIMARY KEY CHECK(singleton = 1), instance_id TEXT NOT NULL
+            );
+            CREATE TABLE platform_audit_outbox (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL
+            );
+            PRAGMA user_version = 3;`);
+            db.prepare("INSERT INTO platform_audit_source VALUES(1, ?)").run(randomUUID());
         }
         db.exec("COMMIT");
         return db;
@@ -181,9 +192,59 @@ export function persistProtectionAudit(
         throw new Error("Invalid audit directory.");
     const db = openAuditDatabase(directory);
     try {
+        // 处理记录和事件必须一起持久化，平台恢复后可按序号补采。
+        db.exec("BEGIN IMMEDIATE");
         db.prepare(
             "INSERT INTO protection_events(id,timestamp,tool,status,record) VALUES(?,?,?,?,?)",
         ).run(id, timestamp, record.tool, record.status, JSON.stringify(record));
+        const callRef = z.string().uuid().safeParse(auth.auditCallRef);
+        // 首版仅导出安全摘要，规则描述和路径留在本地。
+        const envelope = {
+            version: 1,
+            eventId: id,
+            occurredAt: timestamp,
+            ...(callRef.success ? { callRef: callRef.data } : {}),
+            toolName: record.tool,
+            status: record.status,
+            policyDigest: record.policyDigest,
+            removedCount: record.removed,
+            maskedCount: record.masked,
+            snapshotStatus: "redacted",
+        };
+        db.prepare("INSERT INTO platform_audit_outbox(event) VALUES(?)").run(
+            JSON.stringify(envelope),
+        );
+        db.exec("COMMIT");
+    } finally {
+        db.close();
+    }
+}
+
+/** 按持久序号读取完整事件，读取不会删除或确认事件。 */
+export function readPlatformAuditPage(directory: string, afterSequence: number, limit: number) {
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const stat = lstatSync(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Invalid audit directory.");
+    const db = openAuditDatabase(directory);
+    try {
+        const source = db.prepare("SELECT instance_id FROM platform_audit_source").get();
+        const sourceInstanceId = z.string().uuid().parse(source?.["instance_id"]);
+        const events = db
+            .prepare(
+                "SELECT sequence, event FROM platform_audit_outbox WHERE sequence > ? ORDER BY sequence LIMIT ?",
+            )
+            .all(afterSequence, limit)
+            .map((row) => ({
+                ...(JSON.parse(z.string().parse(row["event"])) as Record<string, unknown>),
+                sourceInstanceId,
+                sequence: z
+                    .number()
+                    .int()
+                    .max(Number.MAX_SAFE_INTEGER)
+                    .positive()
+                    .parse(row["sequence"]),
+            }));
+        return { sourceInstanceId, events, nextSequence: events.at(-1)?.sequence ?? afterSequence };
     } finally {
         db.close();
     }

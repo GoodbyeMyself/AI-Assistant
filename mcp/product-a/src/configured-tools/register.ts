@@ -3,7 +3,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { productAAuthFromToolContext } from "../mcp/auth-context.js";
 import { PLATFORM_GOVERNANCE_META_KEY } from "../mcp/governance.js";
-import { executeConfiguredTool } from "./execute.js";
+import { executeConfiguredTool, ProtectionAuditWriteOutcomeUnknown } from "./execute.js";
 import { compileSchema, type ConfiguredTool } from "./schema.js";
 import { ProductABusinessRejection } from "./business-error.js";
 import { DATA_PROTECTION_POLICY, protectionDigest } from "../security/data-protection.js";
@@ -44,6 +44,20 @@ export function registerConfiguredTools(server: McpServer, tools: readonly Confi
                         structuredContent: result,
                     };
                 } catch (error) {
+                    if (error instanceof ProtectionAuditWriteOutcomeUnknown) {
+                        const message =
+                            "审计记录写入失败，业务写操作结果不确定。请核对原系统记录。";
+                        return {
+                            isError: true,
+                            content: [{ type: "text", text: message }],
+                            _meta: {
+                                "com.deep-agents.platform/public-error": {
+                                    code: "MCP_WRITE_OUTCOME_UNKNOWN",
+                                    message,
+                                },
+                            },
+                        };
+                    }
                     if (error instanceof ProductABusinessRejection)
                         return {
                             isError: true,
