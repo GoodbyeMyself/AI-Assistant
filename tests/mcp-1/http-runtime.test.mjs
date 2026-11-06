@@ -206,11 +206,21 @@ test("public, bearer and current-user MCP credentials stay isolated through disc
                     readManagementCredential: async () => "fixture-only-management-token".repeat(2),
                 };
             }
-            const runtime = await connectApprovedHttpMcps(config, async (context) => {
-                assert.equal(authentication, "stored-current-user-ticket");
-                assert.equal(context.principalId, "viewer");
-                return "fixture-only-viewer-personal-token";
-            });
+            let rejectDispatch = false;
+            const runtime = await connectApprovedHttpMcps(
+                config,
+                async (context) => {
+                    assert.equal(authentication, "stored-current-user-ticket");
+                    assert.equal(context.principalId, "viewer");
+                    return "fixture-only-viewer-personal-token";
+                },
+                {
+                    auditDispatch: () =>
+                        rejectDispatch
+                            ? Promise.reject(new Error("Fixture dispatch storage unavailable."))
+                            : Promise.resolve(undefined),
+                },
+            );
             try {
                 const context = {
                     principalId: "viewer",
@@ -236,6 +246,26 @@ test("public, bearer and current-user MCP credentials stay isolated through disc
                         authorizedObjectIds: [],
                     }),
                     { ok: true },
+                );
+                // 派发失败时允许验证元数据，但工具与 Evidence 均不得送出实际业务调用。
+                const callsBeforeFailure = received.filter(
+                    (item) => item.method === "tools/call",
+                ).length;
+                rejectDispatch = true;
+                await assert.rejects(runtime.tools[0].invoke({}, { context }));
+                await assert.rejects(
+                    runtime.resolveEvidence(query, {
+                        id: context.principalId,
+                        tenantId: context.tenantId,
+                        displayName: "Viewer",
+                        authorizationRef: "platform-account:test-only",
+                        permissionScopes: [],
+                        authorizedObjectIds: [],
+                    }),
+                );
+                assert.equal(
+                    received.filter((item) => item.method === "tools/call").length,
+                    callsBeforeFailure,
                 );
                 assert.ok(received.some((item) => item.method === "tools/call"));
                 for (const item of received) {

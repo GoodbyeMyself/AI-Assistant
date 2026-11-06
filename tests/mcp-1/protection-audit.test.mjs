@@ -26,11 +26,16 @@ test(
         const sourceId = randomUUID();
         const token = "s".repeat(64);
         const events = [];
+        let unavailable = false;
         const remote = createServer(async (req, res) => {
             const chunks = [];
             for await (const chunk of req) chunks.push(chunk);
             assert.equal(req.url, "/internal/platform-audit/events/query");
             assert.equal(req.headers.authorization, `Bearer ${token}`);
+            if (unavailable) {
+                res.writeHead(503).end();
+                return;
+            }
             const { afterSequence, limit } = JSON.parse(Buffer.concat(chunks).toString());
             const page = events.filter((event) => event.sequence > afterSequence).slice(0, limit);
             res.setHeader("content-type", "application/json");
@@ -155,15 +160,37 @@ test(
                 0,
             );
 
+            // 远端短暂不可用时历史仍可查询，恢复后从同一个游标补采。
+            events.push({ ...sample, eventId: randomUUID(), sequence: 4, callRef });
+            unavailable = true;
+            await assert.rejects(
+                audit.syncSource(
+                    {
+                        instanceId: sourceId,
+                        serverId: server.serverId,
+                        endpoint: server.endpoint,
+                        credentialEnv: "MCP_AUDIT_TEST_TOKEN",
+                    },
+                    server,
+                    "test-target",
+                ),
+                /audit unavailable/,
+            );
+            assert.equal((await audit.query({}, tenant)).items.length, 3);
+            unavailable = false;
+            await audit.sync();
+            await audit.sync();
+            assert.equal((await audit.query({}, tenant)).items.length, 4);
+
             // 重复标识发生冲突时，本批新增事件和游标都必须回滚。
-            const uncommitted = { ...sample, eventId: randomUUID(), sequence: 4, callRef };
-            events.push(uncommitted, { ...events[0], sequence: 5, removedCount: 9 });
+            const uncommitted = { ...sample, eventId: randomUUID(), sequence: 5, callRef };
+            events.push(uncommitted, { ...events[0], sequence: 6, removedCount: 9 });
             await audit.sync();
             const state = await pool.query(
                 "SELECT cursor, last_error FROM assistant.mcp_audit_sync_state WHERE source_id=$1",
                 [sourceId],
             );
-            assert.equal(Number(state.rows[0].cursor), 3);
+            assert.equal(Number(state.rows[0].cursor), 4);
             assert.equal(state.rows[0].last_error, "AUDIT_SYNC_FAILED");
 
             await new Promise((resolve) => remote.close(resolve));
@@ -173,7 +200,7 @@ test(
             assert.equal(
                 first.items[0].id,
                 events
-                    .slice(0, 3)
+                    .slice(0, 4)
                     .map((event) => event.eventId)
                     .sort()
                     .at(-1),
