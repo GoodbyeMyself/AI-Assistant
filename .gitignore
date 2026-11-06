@@ -51,6 +51,12 @@ auto-imports.d.ts
 # Private platform account bootstrap configuration
 /deploy/platform-accounts/
 
+# 本地密钥与私有环境配置：只允许提交 .env.example 模板。
+# 已提交过真实值的仓库仍需轮换密钥，忽略规则不能撤回历史暴露。
+.env
+.env.*
+!.env.example
+
 # Python parser local environments and caches
 __pycache__/
 *.pyc
