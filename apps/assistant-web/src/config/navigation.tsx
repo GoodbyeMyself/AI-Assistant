@@ -82,7 +82,7 @@ export function visibleNavigation(isAdmin: boolean, platformAccount: boolean): S
             return [{ path: "/run-traces", name: "运行追踪", icon: <NodeIndexOutlined /> }];
         if (item.path === "/mcp")
             return platformAccount
-                ? [{ ...item, path: "/my-connections", name: "我的 MCP 连接" }]
+                ? [{ ...item, path: "/my-connections", name: "我的业务票证" }]
                 : [];
         return [item];
     });

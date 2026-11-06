@@ -10,7 +10,7 @@ import type {
     McpSkillReview,
 } from "@assistant/contracts";
 import type { McpToolCandidate } from "@assistant/mcp-client-runtime";
-import { createRestrictedMcpFetch, parseMcpSkillApprovals } from "@assistant/mcp-client-runtime";
+import { parseMcpSkillApprovals } from "@assistant/mcp-client-runtime";
 import {
     discoverHttpMcpConnection,
     discoverHttpMcpSkills,
@@ -73,60 +73,6 @@ export function mcpTargetFingerprint(
 }
 
 const invalid = (message: string) => new ServiceError("MCP_CONFIGURATION_INVALID", message, 400);
-const auditQuerySchema = z
-    .object({
-        serverId: z
-            .string()
-            .regex(/^[a-z0-9][a-z0-9._-]{1,63}$/)
-            .optional(),
-        limit: z.coerce.number().int().min(1).max(100).default(10),
-        before: z.string().max(256).optional(),
-        tool: z
-            .string()
-            .regex(/^[a-z][a-z0-9_]{0,63}$/)
-            .optional(),
-        status: z.enum(["processed", "blocked"]).optional(),
-        from: z.string().datetime().optional(),
-        to: z.string().datetime().optional(),
-    })
-    .strict();
-const auditRecordSchema = z
-    .object({
-        event: z.literal("data_protection"),
-        tool: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
-        policyDigest: z.string().regex(/^[a-f0-9]{64}$/),
-        policySnapshot: z
-            .object({
-                version: z.string().min(1).max(100),
-                rules: z
-                    .array(
-                        z
-                            .object({
-                                target: z.string().min(1).max(500),
-                                action: z.string().min(1).max(100),
-                                description: z.string().min(1).max(4000),
-                            })
-                            .strict(),
-                    )
-                    .max(100),
-            })
-            .strict(),
-        status: z.enum(["processed", "blocked"]),
-        removed: z.number().int().min(0).max(50000),
-        masked: z.number().int().min(0).max(50000),
-        id: z.string().uuid(),
-        timestamp: z.string().datetime(),
-        tenantRef: z.string().regex(/^[a-f0-9]{64}$/),
-        actorRef: z.string().regex(/^[a-f0-9]{64}$/),
-    })
-    .strict();
-const auditResponseSchema = z
-    .object({
-        items: z.array(auditRecordSchema).max(100),
-        nextCursor: z.string().max(256).optional(),
-    })
-    .strict();
-
 /** 管理员控制面：变更先持久化再发布 runtime 快照，避免运行中读到半套配置。 */
 export class McpConnectionService {
     private state!: McpRegistryState;
@@ -171,7 +117,6 @@ export class McpConnectionService {
         private readonly discoverSkills: (
             config: HttpMcpConfiguration,
         ) => Promise<McpSkillReview> = discoverHttpMcpSkills,
-        private readonly owner?: { tenantId: string; userId: string; prefix: string },
     ) {
         this.deploymentProfiles = z
             .array(profileSchema)
@@ -191,15 +136,6 @@ export class McpConnectionService {
 
     /** 初始化依赖与当前状态。 */
     async initialize() {
-        if (this.owner) {
-            this.state = await this.repository.initialize(() => ({
-                revision: 0,
-                connections: [],
-                profiles: [],
-            }));
-            this.runtimeConfiguration();
-            return;
-        }
         this.state = await this.repository.initialize(() => {
             let initial: HttpMcpConfiguration | undefined;
             try {
@@ -267,86 +203,15 @@ export class McpConnectionService {
 
     /** 校验平台管理员权限，不满足时拒绝访问。 */
     private admin(principal: VerifiedPrincipal) {
-        if (this.owner) {
-            if (principal.id !== this.owner.userId || principal.tenantId !== this.owner.tenantId)
-                throw new ServiceError("FORBIDDEN", "Personal MCP owner mismatch.", 403);
-            return;
-        }
         if (!principal.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "需要平台管理员权限。", 403);
     }
-    auditCredentialFor?: (principal: VerifiedPrincipal, serverId: string) => Promise<string>;
-
-    /** 代理查询 MCP Server 侧 data_protection 审计（需管理员与有效 Bearer）。 */
-    async protectionAudit(input: Record<string, unknown>, principal: VerifiedPrincipal) {
+    /** 平台审计入库尚待 I3；旧远程代理已关闭，不读取业务凭据。 */
+    protectionAudit(_input: Record<string, unknown>, principal: VerifiedPrincipal): Promise<never> {
         this.admin(principal);
-        const parsed = auditQuerySchema.safeParse(input);
-        if (
-            !parsed.success ||
-            (parsed.data.from && parsed.data.to && parsed.data.from > parsed.data.to)
-        )
-            throw new ServiceError("INVALID_INPUT", "审计查询条件不合法。", 400);
-        const candidates = this.runtimeConfiguration().servers.filter((entry) => entry.enabled);
-        const serverId =
-            parsed.data.serverId ??
-            (this.environment["MCP_AUDIT_SERVER_ID"]?.trim() ||
-                (candidates.length === 1 ? candidates[0]!.serverId : ""));
-        if (
-            !serverId ||
-            (this.environment["NODE_ENV"] === "production" &&
-                this.repository.persistence !== "postgres")
-        )
-            throw new ServiceError("AUDIT_SOURCE_REQUIRED", "请选择已启用的 MCP 审计来源。", 400);
-        const server = this.runtimeConfiguration().servers.find(
-            (entry) => entry.serverId === serverId && entry.enabled,
+        return Promise.reject(
+            new ServiceError("AUDIT_PIPELINE_NOT_READY", "平台审计入库链路尚未启用。", 503),
         );
-        if (!server) throw new ServiceError("AUDIT_UNAVAILABLE", "审计来源未启用。", 503);
-        let token: string;
-        if (server.authentication === "current-user") {
-            // 业务审计也不能借用旧连接级票证，管理员须具备自己的业务审计授权。
-            if (!this.auditCredentialFor)
-                throw new ServiceError("MCP_AUTH_REQUIRED", "请先授权本人的业务账号。", 403);
-            token = await this.auditCredentialFor(principal, serverId);
-        } else {
-            token =
-                this.state.tokens?.[serverId] ??
-                (server.bearerTokenEnv
-                    ? (this.environment[server.bearerTokenEnv]?.trim() ?? "")
-                    : "");
-        }
-        if (!token || token.length > 16384 || /[\r\n]/.test(token))
-            throw new ServiceError("MCP_AUTH_REQUIRED", "请配置有审计权限的 MCP 访问凭证。", 403);
-        await this.repository.auditProtectionRead(principal, serverId);
-        const query = { ...parsed.data };
-        delete query.serverId;
-        const body = JSON.stringify(query);
-        try {
-            const endpoint = new URL("/admin/protection-audit/query", server.endpoint).toString();
-            const restrictedFetch = createRestrictedMcpFetch({ ...server, endpoint });
-            const response = await restrictedFetch(endpoint, {
-                method: "POST",
-                headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-                body,
-                signal: AbortSignal.timeout(5000),
-            });
-            if (response.status === 401 || response.status === 403)
-                throw new ServiceError("FORBIDDEN", "MCP 凭证无效或没有业务审计权限。", 403);
-            if (response.status === 404 || response.status === 405)
-                throw new ServiceError(
-                    "AUDIT_UNSUPPORTED",
-                    "该 MCP 未提供兼容的脱敏审计接口。",
-                    404,
-                );
-            if (!response.ok) throw new Error("Audit source unavailable.");
-            return auditResponseSchema.parse(await response.json());
-        } catch (error) {
-            if (error instanceof ServiceError) throw error;
-            throw new ServiceError(
-                "AUDIT_UNAVAILABLE",
-                "审计来源不可用，请联系管理员检查配置。",
-                503,
-            );
-        }
     }
 
     /** Zod 解析管理 API 入参，失败统一为 MCP_CONFIGURATION_INVALID。 */
@@ -371,13 +236,7 @@ export class McpConnectionService {
     /** 将存储的连接与 authProfile 合并为 HttpMcpServer（含 allowedHosts 与认证模式）。 */
     private effective(config: HttpMcpServer, profileId: string): HttpMcpServer {
         const url = new URL(config.endpoint);
-        if (this.owner && !["public", "personal-token"].includes(profileId))
-            throw invalid("Unsupported personal authentication.");
-        if (
-            profileId === "public" ||
-            profileId === "access-token" ||
-            (this.owner && profileId === "personal-token")
-        ) {
+        if (profileId === "public" || profileId === "access-token") {
             if (url.protocol !== "https:") throw invalid("公开连接必须使用 HTTPS。");
             return {
                 serverId: config.serverId,
@@ -385,11 +244,8 @@ export class McpConnectionService {
                 endpoint: config.endpoint,
                 allowedHosts: [url.host],
                 enabled: config.enabled,
-                authentication:
-                    profileId === "personal-token" || profileId === "access-token"
-                        ? "bearer"
-                        : "none",
-                ...(["personal-token", "access-token"].includes(profileId)
+                authentication: profileId === "access-token" ? "bearer" : "none",
+                ...(profileId === "access-token"
                     ? { bearerTokenEnv: "STORED_MCP_CREDENTIAL" }
                     : {}),
                 localDemoHttp: false,
@@ -430,7 +286,7 @@ export class McpConnectionService {
         return server;
     }
 
-    /** 列出各连接的运行时 server 配置及目标指纹，供账号绑定迁移比对。 */
+    /** 列出各连接的运行时 server 配置及目标指纹，供本人凭据绑定校验。 */
     accountTargets() {
         return this.state.connections.map((entry) => {
             const server = this.runtimeServer(entry.config, entry.authProfileId);
@@ -447,34 +303,6 @@ export class McpConnectionService {
             ...this.environment,
             MCP_HTTP_SERVERS: JSON.stringify(servers),
         })!;
-        if (this.owner) {
-            const owner = this.owner;
-            configuration.secret = hash([owner.tenantId, owner.userId, state.revision]);
-            return {
-                ...configuration,
-                readCredential: (id, identity) => {
-                    if (
-                        identity &&
-                        (identity.principalId !== owner.userId ||
-                            identity.tenantId !== owner.tenantId)
-                    )
-                        return Promise.reject(
-                            new ServiceError("FORBIDDEN", "Personal MCP owner mismatch.", 403),
-                        );
-                    const raw = id.startsWith(owner.prefix) ? id.slice(owner.prefix.length) : id;
-                    const token = state.tokens?.[raw];
-                    if (!token || state !== this.state)
-                        return Promise.reject(
-                            new ServiceError(
-                                "MCP_AUTH_REQUIRED",
-                                "Personal MCP credential changed or missing.",
-                                403,
-                            ),
-                        );
-                    return Promise.resolve(token);
-                },
-            };
-        }
         return {
             ...configuration,
             credentialRevision: state.revision,
@@ -521,19 +349,12 @@ export class McpConnectionService {
         };
     }
 
-    /** 当前进程可见的 MCP 运行时配置（含个人连接 serverId 前缀）。 */
+    /** 当前进程可见的平台 MCP 运行时配置。 */
     runtimeConfiguration(): HttpMcpConfiguration {
         const servers = this.state.connections.map((c) =>
             this.runtimeServer(c.config, c.authProfileId),
         );
-        return this.configuration(
-            this.owner
-                ? servers.map((server) => ({
-                      ...server,
-                      serverId: this.owner!.prefix + server.serverId,
-                  }))
-                : servers,
-        );
+        return this.configuration(servers, this.state);
     }
 
     /** 列出当前状态。 */
@@ -583,26 +404,12 @@ export class McpConnectionService {
                     origin: "公网 HTTPS",
                     authentication: "none",
                 },
-                ...(this.owner
-                    ? [
-                          {
-                              id: "personal-token",
-                              label: "个人访问票证",
-                              origin: "HTTPS",
-                              authentication: "bearer",
-                          },
-                      ]
-                    : []),
-                ...(!this.owner
-                    ? [
-                          {
-                              id: "access-token",
-                              label: "访问令牌",
-                              origin: "HTTPS",
-                              authentication: "bearer",
-                          },
-                      ]
-                    : []),
+                {
+                    id: "access-token",
+                    label: "访问令牌",
+                    origin: "HTTPS",
+                    authentication: "bearer",
+                },
                 ...this.profiles().map(({ id, label, origin, authentication }) => ({
                     id,
                     label,
@@ -651,11 +458,10 @@ export class McpConnectionService {
         const toolNames = new Set<string>();
         for (const entry of next.connections.filter((c) => c.config.enabled)) {
             for (const approval of entry.config.approvals) {
-                const name =
-                    `mcp_${this.owner?.prefix ?? ""}${entry.config.serverId}_${approval.toolName}`.replaceAll(
-                        /[^a-zA-Z0-9_-]/g,
-                        "_",
-                    );
+                const name = `mcp_${entry.config.serverId}_${approval.toolName}`.replaceAll(
+                    /[^a-zA-Z0-9_-]/g,
+                    "_",
+                );
                 if (name.length > 128 || toolNames.has(name))
                     throw invalid("工具标识过长或发生冲突，请调整连接标识或批准清单。");
                 toolNames.add(name);
@@ -693,8 +499,6 @@ export class McpConnectionService {
             }),
             input,
         );
-        if (this.owner && value.serverId.length > 37)
-            throw invalid("Personal server ID is limited to 37 characters.");
         this.version(value.revision);
         if (existingId && existingId !== value.serverId) throw invalid("连接标识不能修改。");
         const old = existingId ? this.entry(existingId) : undefined;
@@ -724,11 +528,7 @@ export class McpConnectionService {
             old.authProfileId === value.authProfileId
                 ? this.state.tokens?.[value.serverId]
                 : undefined;
-        if (
-            ["personal-token", "access-token"].includes(value.authProfileId) &&
-            !token &&
-            !previousToken
-        )
+        if (value.authProfileId === "access-token" && !token && !previousToken)
             throw invalid("Access token is required.");
         const sameTarget =
             old?.config.endpoint === value.endpoint &&

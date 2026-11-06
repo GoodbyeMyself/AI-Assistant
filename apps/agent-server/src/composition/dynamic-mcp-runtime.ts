@@ -191,7 +191,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                         server.enabled &&
                         (!serverIds ||
                             serverIds.includes(server.serverId) ||
-                            server.skillApproval !== undefined ||
+                            Boolean(server.skillApproval) ||
                             environmentSkillServers.has(server.serverId)),
                 )
                 .map(async (server) => {
@@ -301,7 +301,10 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                 this.sync();
                 if (revision !== this.#revision)
                     throw new Error("MCP Skill configuration changed.");
-                return skills;
+                const available = new Set(tools.map((tool) => tool.name));
+                return skills.filter((skill) =>
+                    (skill.requiredToolNames ?? []).every((name) => available.has(name)),
+                );
             },
         };
     }

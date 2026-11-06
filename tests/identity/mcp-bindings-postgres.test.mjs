@@ -1,9 +1,7 @@
-/** 验证MCP绑定PostgreSQL的行为与边界。 */
-
+/** 专用 PostgreSQL 上验证 v2 凭据归属、Run 版本、密文和平台会话撤销；不请求业务接口。 */
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
-import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { PlatformAccountService } from "../../apps/agent-server/dist/modules/identity/accounts/service.js";
 import { platformAccountsConfigSchema } from "../../apps/agent-server/dist/modules/identity/accounts/config.js";
@@ -15,7 +13,7 @@ const databaseUrl = process.env.PLATFORM_ACCOUNTS_TEST_DATABASE_URL;
 if (databaseUrl && !decodeURIComponent(new URL(databaseUrl).pathname).endsWith("_accounts_test"))
     throw Error("Use an empty dedicated *_accounts_test database only.");
 
-/** 请求当前状态。 */
+/** 构造真实平台登录请求，只使用测试账号。 */
 const request = (cookie = "", method = "GET") =>
     new Request("http://localhost/api/v1/auth/session", {
         method,
@@ -25,8 +23,9 @@ const request = (cookie = "", method = "GET") =>
             "x-platform-request": "1",
         },
     });
+
 test(
-    "real PostgreSQL + Mock upstream: per-owner bindings, revocation, wrong-key failure, target changes and audit roles",
+    "PostgreSQL: v2 owner isolation, ciphertext, Run pinning, host mapping and revocation",
     { skip: !databaseUrl },
     async () => {
         const { Pool } = require("pg");
@@ -34,27 +33,6 @@ test(
         const lease = await pool.connect();
         let locked = false,
             created = false;
-        let rejectA = false;
-        const profile = createServer((req, res) => {
-            const scope = req.url === "/profile-a" ? "a" : "b";
-            const token = req.headers.authorization;
-            if (token !== `Bearer test-${scope}-token` || (scope === "a" && rejectA)) {
-                res.writeHead(401);
-                res.end();
-                return;
-            }
-            res.writeHead(200, { "content-type": "application/json" });
-            res.end(
-                JSON.stringify({
-                    id: `business-${scope}-user`,
-                    name: `Mock ${scope}`,
-                    role: scope === "b" ? "ADMIN" : "USER",
-                    status: "ACTIVE",
-                }),
-            );
-        });
-        await new Promise((resolve) => profile.listen(0, "127.0.0.1", resolve));
-        const origin = `http://127.0.0.1:${profile.address().port}`;
         try {
             locked = (await lease.query("SELECT pg_try_advisory_lock(74102832) AS locked")).rows[0]
                 .locked;
@@ -65,35 +43,19 @@ test(
                 null,
                 "Use empty account test database",
             );
-            created = true;
-
-            /** 提供身份。 */
-            const identity = (id) => ({
-                endpoint: `${origin}/profile-${id}`,
-                allowedOrigin: origin,
-                cookieName: `business_${id}`,
-                tenantId: `business-${id}`,
-                localHttp: true,
-                idPath: "id",
-                displayNamePath: "name",
-                statusPath: "status",
-                activeStatus: "ACTIVE",
-            });
             const config = platformAccountsConfigSchema.parse({
                 tenantId: "platform:test",
                 browserOrigins: ["http://localhost:8080"],
                 localHttp: true,
+                hostGrantTargets: [{ serverId: "mcp-a", issuerRef: "issuer-a" }],
                 bootstrapAdmin: {
                     username: "admin",
                     displayName: "Admin",
                     passwordHash: await hashPassword("test-password-admin"),
                 },
-                mcpAccounts: [
-                    { serverId: "mcp-a", identity: identity("a") },
-                    { serverId: "mcp-b", identity: identity("b") },
-                ],
             });
             const accounts = new PlatformAccountService(pool, config);
+            created = true;
             await accounts.setup();
             const admin = await accounts.authenticate(
                 request(
@@ -117,107 +79,21 @@ test(
             );
             let targets = ["a", "b"].map((id) => ({
                 server: {
-                    serverId: `mcp-${id}`,
-                    name: `MCP ${id}`,
+                    serverId: "mcp-" + id,
+                    endpoint: "https://mcp-" + id + ".example/mcp",
+                    allowedHosts: ["mcp-" + id + ".example"],
                     enabled: true,
-                    endpoint: `${origin}/mcp-${id}`,
-                    allowedHosts: [new URL(origin).host],
-                    localDemoHttp: true,
+                    localDemoHttp: false,
                     authentication: "current-user",
                     approvals: [],
                 },
-                fingerprint: `target-${id}`,
+                fingerprint: "target-" + id,
             }));
             const cipher = new McpCredentialCipher("a".repeat(64));
-
-            /** 提供probe。 */
-            const probe = async (target, token) =>
-                assert.equal(token, `test-${target.server.serverId.slice(-1)}-token`); // Mock MCP handshake, not a real business call.
-            const bindings = new McpAccountBindings(pool, cipher, () => targets, config, probe);
+            const bindings = new McpAccountBindings(pool, cipher, () => targets, config);
             await bindings.setup();
             accounts.revokeMcpBindings = (client, id) => bindings.revokeForAccount(client, id);
-            await assert.rejects(bindings.configure("mcp-a", { identity: identity("a") }, user), {
-                code: "FORBIDDEN",
-            });
-            await assert.rejects(
-                bindings.configure(
-                    "mcp-a",
-                    {
-                        identity: {
-                            ...identity("a"),
-                            endpoint: "http://169.254.169.254/me",
-                            allowedOrigin: "http://169.254.169.254",
-                        },
-                    },
-                    admin,
-                ),
-                { code: "INVALID_INPUT" },
-            );
-            await assert.rejects(
-                bindings.bind(
-                    "mcp-a",
-                    { mode: "token", token: "test-b-token" },
-                    admin,
-                    request("", "POST"),
-                ),
-                { code: "MCP_AUTH_REQUIRED" },
-            );
-            await bindings.bind(
-                "mcp-a",
-                { mode: "token", token: "test-a-token" },
-                admin,
-                request("", "POST"),
-            );
-            await bindings.bind(
-                "mcp-b",
-                { mode: "token", token: "test-b-token" },
-                admin,
-                request("", "POST"),
-            );
-            assert.ok(!JSON.stringify(await bindings.list(admin)).includes("test-a-token"));
-            assert.equal((await bindings.list(user)).items[0].status, "unbound");
-            await bindings.bind(
-                "mcp-a",
-                { mode: "session" },
-                user,
-                new Request("http://localhost/api/v1/auth/mcp-connections/mcp-a", {
-                    method: "POST",
-                    headers: {
-                        origin: "http://localhost:8080",
-                        "x-platform-request": "1",
-                        cookie: "business_a=test-a-token",
-                    },
-                }),
-            );
-            assert.equal((await bindings.list(user)).items[0].accountName, "Mock a");
-            let releaseProbe;
-            let enteredProbe;
-            const probeEntered = new Promise((resolve) => {
-                enteredProbe = resolve;
-            });
-            const probeReleased = new Promise((resolve) => {
-                releaseProbe = resolve;
-            });
-            const pendingBindings = new McpAccountBindings(
-                pool,
-                cipher,
-                () => targets,
-                config,
-                async () => {
-                    enteredProbe();
-                    await probeReleased;
-                },
-            );
-            const pendingBind = pendingBindings.bind(
-                "mcp-a",
-                { mode: "token", token: "test-a-token" },
-                user,
-                request("", "POST"),
-            );
-            await probeEntered;
-            await bindings.disconnect("mcp-a", user);
-            releaseProbe();
-            await assert.rejects(pendingBind, { code: "MCP_BINDING_CHANGED" });
+            await bindings.bind("mcp-a", { mode: "token", token: "test-a-token" }, admin);
             assert.equal((await bindings.list(user)).items[0].status, "unbound");
             const ctx = {
                 principalId: admin.id,
@@ -232,123 +108,65 @@ test(
             await assert.rejects(bindings.credentialFor({ ...ctx, tenantId: "platform:other" }), {
                 code: "MCP_AUTH_REQUIRED",
             });
-            const run = randomUUID();
-            await bindings.forRun(admin, run);
-            assert.equal(await bindings.credentialFor({ ...ctx, runId: run }), "test-a-token");
+            const row = (
+                await pool.query(
+                    "SELECT * FROM assistant.mcp_business_credentials WHERE user_id=$1",
+                    [admin.id],
+                )
+            ).rows[0];
+            assert.equal(row.credential_version, 2);
+            assert.ok(!row.credential.includes("test-a-token"));
             const wrong = new McpAccountBindings(
                 pool,
                 new McpCredentialCipher("b".repeat(64)),
                 () => targets,
                 config,
-                probe,
             );
-            await assert.rejects(wrong.setup());
-            const restarted = new McpAccountBindings(pool, cipher, () => targets, config, probe);
-            await restarted.setup();
-            assert.equal(await restarted.credentialFor(ctx), "test-a-token");
-            await assert.rejects(bindings.auditCredentialFor(admin, "mcp-a"), {
-                code: "FORBIDDEN",
-            });
-            // I1 不再从业务角色生成 platform:admin；旧审计链路失败关闭，后续由平台入库替代。
-            await assert.rejects(bindings.auditCredentialFor(admin, "mcp-b"), {
-                code: "FORBIDDEN",
-            });
-            await bindings.bind(
-                "mcp-a",
-                { mode: "token", token: "test-a-token" },
-                admin,
-                request("", "POST"),
-            );
-            await assert.rejects(bindings.credentialFor({ ...ctx, runId: run }), {
+            await assert.rejects(wrong.credentialFor(ctx));
+            const runId = randomUUID();
+            await bindings.forRun(admin, runId);
+            assert.equal(await bindings.credentialFor({ ...ctx, runId }), "test-a-token");
+            await bindings.bind("mcp-a", { mode: "token", token: "replacement-token" }, admin);
+            await assert.rejects(bindings.credentialFor({ ...ctx, runId }), {
                 code: "MCP_BINDING_CHANGED",
             });
-            await bindings.disconnect("mcp-a", admin);
+            targets = targets.map((target) => ({
+                ...target,
+                fingerprint: target.fingerprint + "-changed",
+            }));
             await assert.rejects(bindings.credentialFor(ctx), { code: "MCP_AUTH_REQUIRED" });
-            assert.equal(
-                await bindings.credentialFor({ ...ctx, serverId: "mcp-b" }),
-                "test-b-token",
+
+            // 宿主凭据只写入当前关联平台用户的 mcp-a，mcp-b 保持原手动值。
+            await bindings.bind("mcp-b", { mode: "token", token: "manual-b" }, user);
+            const persist = await bindings.prepareHostGrants(
+                { ...user, id: "business-user", tenantId: "business-a" },
+                async () => "host-token",
+                "issuer-a",
             );
-            targets = targets.map((target) =>
-                target.server.serverId === "mcp-b"
-                    ? { ...target, fingerprint: "replaced-target" }
-                    : target,
-            );
-            await assert.rejects(bindings.credentialFor({ ...ctx, serverId: "mcp-b" }), {
-                code: "MCP_AUTH_REQUIRED",
-            });
-            targets = targets.map((target) =>
-                target.server.serverId === "mcp-b"
-                    ? { ...target, fingerprint: "target-b" }
-                    : target,
-            );
-            await bindings.bind(
-                "mcp-a",
-                { mode: "token", token: "test-a-token" },
-                admin,
-                request("", "POST"),
-            );
-            // Actual PostgreSQL transaction with a Mock identity endpoint: host A must not grant B.
-            const hostBindings = new McpAccountBindings(
-                pool,
-                cipher,
-                () => targets,
-                config,
-                probe,
-                identity("a"),
-            );
-            await hostBindings.setup();
-            const persistHost = await hostBindings.prepareHostGrants(
-                { ...user, id: "business-a-user", tenantId: "business-a" },
-                async () => "test-a-token",
-            );
-            const transaction = await pool.connect();
+            const client = await pool.connect();
             try {
-                await transaction.query("BEGIN");
-                await persistHost(transaction, user.id);
-                await transaction.query("ROLLBACK");
-                assert.equal(
-                    (await hostBindings.list(user)).items.find((r) => r.serverId === "mcp-a")
-                        .status,
-                    "unbound",
-                );
-                await transaction.query("BEGIN");
-                await persistHost(transaction, user.id);
-                await transaction.query("COMMIT");
-                assert.equal(
-                    (await hostBindings.list(user)).items.find((r) => r.serverId === "mcp-a")
-                        .authorizationSource,
-                    "host",
-                );
-                assert.equal(
-                    (await hostBindings.list(user)).items.find((r) => r.serverId === "mcp-b")
-                        .status,
-                    "unbound",
-                );
-                assert.equal(
-                    await hostBindings.credentialFor({
-                        principalId: user.id,
-                        tenantId: user.tenantId,
-                        authorizationRef: user.authorizationRef,
-                        serverId: "mcp-a",
-                    }),
-                    "test-a-token",
-                );
-                await transaction.query("BEGIN");
-                await hostBindings.revokeHostGrants(transaction, user.id);
-                await transaction.query("COMMIT");
+                await client.query("BEGIN");
+                await persist(client, user.id);
+                await client.query("COMMIT");
             } catch (error) {
-                await transaction.query("ROLLBACK");
+                await client.query("ROLLBACK");
                 throw error;
             } finally {
-                transaction.release();
+                client.release();
             }
-            rejectA = true;
-            const eligible = await bindings.forRun(admin, randomUUID());
-            assert.deepEqual(eligible.serverIds, ["mcp-b"]);
+            assert.equal((await bindings.list(user)).items[0].authorizationSource, "host");
             assert.equal(
-                (await bindings.list(admin)).items.find((row) => row.serverId === "mcp-a").status,
-                "expired",
+                await bindings.credentialFor({
+                    ...ctx,
+                    principalId: user.id,
+                    authorizationRef: user.authorizationRef,
+                    serverId: "mcp-b",
+                }),
+                "manual-b",
             );
+            await bindings.disconnect("mcp-a", user);
+            assert.equal((await bindings.list(user)).items[0].status, "revoked");
+
             await accounts.changePassword(
                 { currentPassword: "test-password-admin", password: "test-new-password-admin" },
                 admin,
@@ -356,24 +174,21 @@ test(
             assert.equal(
                 (
                     await pool.query(
-                        "SELECT COUNT(*)::int AS count FROM assistant.mcp_user_bindings WHERE user_id=$1",
+                        "SELECT COUNT(*)::int AS count FROM assistant.mcp_business_credentials WHERE user_id=$1",
                         [admin.id],
                     )
                 ).rows[0].count,
                 0,
             );
-            await assert.rejects(bindings.credentialFor({ ...ctx, serverId: "mcp-b" }), {
-                code: "UNAUTHENTICATED",
-            });
+            await assert.rejects(bindings.credentialFor(ctx), { code: "UNAUTHENTICATED" });
         } finally {
             if (created)
                 await pool.query(
-                    "DROP TABLE IF EXISTS assistant.mcp_user_bindings,assistant.mcp_binding_epochs,assistant.mcp_binding_runs,assistant.mcp_binding_audit,assistant.mcp_account_providers,assistant.platform_account_sessions,assistant.platform_login_attempts,assistant.platform_account_audit,assistant.platform_accounts",
+                    "DROP TABLE IF EXISTS assistant.mcp_business_credentials,assistant.mcp_binding_runs,assistant.mcp_binding_audit,assistant.platform_account_sessions,assistant.platform_login_attempts,assistant.platform_account_audit,assistant.platform_accounts",
                 );
             if (locked) await lease.query("SELECT pg_advisory_unlock(74102832)");
             lease.release();
             await pool.end();
-            await new Promise((resolve) => profile.close(resolve));
         }
     },
 );

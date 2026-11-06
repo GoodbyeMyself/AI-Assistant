@@ -19,6 +19,8 @@ export interface VerifiedMcpSkill {
     serverId: string;
     name: string;
     files: readonly { path: string; text: string }[];
+    /** 经过批准目录核验的模型工具名，供 Run 按实际可用工具过滤依赖。 */
+    requiredToolNames?: readonly string[];
 }
 
 /** SHA-256 十六进制摘要，用于 catalog 与单文件内容绑定校验。 */
@@ -226,7 +228,12 @@ export async function readApprovedMcpSkills(options: {
 
         if (!files.some((file) => file.path === "SKILL.md"))
             throw new Error("MCP Skill entrypoint missing.");
-        skills.push({ serverId: approval.serverId, name, files });
+        skills.push({
+            serverId: approval.serverId,
+            name,
+            files,
+            requiredToolNames: [...bindings.values()],
+        });
     }
 
     if (selected && skills.length !== selected.size)

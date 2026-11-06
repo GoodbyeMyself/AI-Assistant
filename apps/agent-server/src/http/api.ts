@@ -239,20 +239,14 @@ export function createApiHandler(options: {
                 const providerMatch = url.pathname.match(
                     /^\/api\/v1\/auth\/mcp-connections\/([a-z0-9][a-z0-9._-]{1,63})\/provider$/,
                 );
-                if (providerMatch?.[1] && options.mcpAccounts) {
-                    if (request.method === "GET")
-                        return json(
-                            await options.mcpAccounts.providerSettings(providerMatch[1], account),
-                        );
-                    if (request.method === "PUT")
-                        return json(
-                            await options.mcpAccounts.configure(
-                                providerMatch[1],
-                                await body(request),
-                                account,
-                            ),
-                        );
-                }
+                if (providerMatch?.[1])
+                    return json(
+                        {
+                            code: "MCP_PROVIDER_RETIRED",
+                            message: "业务认证表单已退役，请保存本人的业务票证。",
+                        },
+                        410,
+                    );
                 const bindingMatch = url.pathname.match(
                     /^\/api\/v1\/auth\/mcp-connections\/([a-z0-9][a-z0-9._-]{1,63})$/,
                 );
@@ -263,7 +257,6 @@ export function createApiHandler(options: {
                                 bindingMatch[1],
                                 await body(request),
                                 account,
-                                request,
                             ),
                         );
                     if (request.method === "DELETE")

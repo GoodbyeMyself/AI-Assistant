@@ -1,534 +1,503 @@
-/** 验证 user-bindings 的行为与边界。 */
+/** 验证 v2 本人业务凭据：AAD、保存、解析、Run 钉扎、宿主接续与管理面状态。 */
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createServer } from "node:http";
-import { createHash } from "node:crypto";
-import { mcpTargetFingerprint } from "../../apps/agent-server/dist/modules/mcp/connection-service.js";
-import { McpCredentialCipher } from "../../apps/agent-server/dist/modules/mcp/accounts/crypto.js";
 import {
-    McpAccountBindings,
-    bindingScope,
-} from "../../apps/agent-server/dist/modules/mcp/accounts/service.js";
-import { DynamicMcpRuntime } from "../../apps/agent-server/dist/composition/dynamic-mcp-runtime.js";
+    BusinessCredentials,
+    businessCredentialScope,
+} from "../../apps/agent-server/dist/modules/mcp/accounts/business-credentials.js";
+import { McpCredentialCipher } from "../../apps/agent-server/dist/modules/mcp/accounts/crypto.js";
+import { McpAccountBindings } from "../../apps/agent-server/dist/modules/mcp/accounts/service.js";
 import { platformAccountsConfigSchema } from "../../apps/agent-server/dist/modules/identity/accounts/config.js";
-import { renameMcpBinding } from "../../scripts/rename-mcp-connection.mjs";
 
-test("maintenance and runtime use the existing target fingerprint serialization", () => {
-    const config = {
-        serverId: "source",
-        endpoint: "https://source.example/mcp",
-        authentication: "current-user",
-        localDemoHttp: false,
-    };
-    const entry = { config, authProfileId: "profile-a", bindingId: "binding-a" };
-    const expected = createHash("sha256")
-        .update(
-            JSON.stringify({
-                bindingId: "binding-a",
-                endpoint: config.endpoint,
-                authProfileId: "profile-a",
-                authentication: "current-user",
-                localDemoHttp: false,
-            }),
+const cipher = () => new McpCredentialCipher("ab".repeat(32));
+
+/** 构造只覆盖 v2 语句的内存池；未知 SQL 直接失败，避免测试假装覆盖。 */
+function fakePool() {
+    const credentials = new Map();
+    const runs = new Map();
+    const audit = [];
+
+    const key = (values) => `${values[0]}|${values[1]}|${values[2]}`;
+
+    /** 按语句前缀模拟数据库行为。 */
+    const query = async (sql, values = []) => {
+        if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql)) return { rowCount: 0, rows: [] };
+        if (sql.startsWith("CREATE TABLE") || sql.startsWith("CREATE INDEX"))
+            return { rowCount: 0, rows: [] };
+        if (sql.startsWith("SELECT 1 FROM assistant.platform_account_sessions"))
+            return { rowCount: 1, rows: [] };
+        if (sql.startsWith("INSERT INTO assistant.platform_login_attempts"))
+            return { rowCount: 1, rows: [{ attempts: 1 }] };
+        if (sql.startsWith("INSERT INTO assistant.mcp_business_credentials")) {
+            const [
+                tenant_id,
+                user_id,
+                server_id,
+                binding_id,
+                target_fingerprint,
+                credential,
+                source,
+                source_issuer_ref,
+                hours,
+            ] = values;
+            credentials.set(key(values), {
+                tenant_id,
+                user_id,
+                server_id,
+                binding_id,
+                credential_version: 2,
+                target_fingerprint,
+                credential,
+                source,
+                source_issuer_ref,
+                expires_at: new Date(Date.now() + Number(hours) * 3_600_000),
+                status: "saved",
+            });
+            return { rowCount: 1, rows: [] };
+        }
+        if (
+            sql.startsWith(
+                "SELECT * FROM assistant.mcp_business_credentials WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3",
+            )
+        ) {
+            const row = credentials.get(key(values));
+            return { rows: row ? [row] : [] };
+        }
+        if (
+            sql.startsWith(
+                "SELECT * FROM assistant.mcp_business_credentials WHERE tenant_id=$1 AND user_id=$2",
+            )
         )
-        .digest("hex");
-    assert.equal(mcpTargetFingerprint(entry, config), expected);
-    assert.notEqual(
-        mcpTargetFingerprint(entry, { ...config, endpoint: "https://destination.example/mcp" }),
-        expected,
-    );
-});
-
-test("connection rename rebinds ciphertext without extending identity, expiry or status", () => {
-    const cipher = new McpCredentialCipher("ab".repeat(32));
-    const source = {
-        tenant_id: "tenant-a",
-        user_id: "user-a",
-        server_id: "old-server",
-        id: "binding-a",
-        fingerprint: "old-fingerprint",
-        expires_at: "2026-01-01",
-        status: "expired",
+            return {
+                rows: [...credentials.values()].filter(
+                    (row) => row.tenant_id === values[0] && row.user_id === values[1],
+                ),
+            };
+        if (sql.startsWith("UPDATE assistant.mcp_business_credentials SET status='revoked'")) {
+            const row = credentials.get(key(values));
+            if (row) {
+                row.status = "revoked";
+                row.credential = "";
+            }
+            return { rowCount: row ? 1 : 0, rows: [] };
+        }
+        if (
+            sql.startsWith(
+                "DELETE FROM assistant.mcp_business_credentials WHERE user_id=$1 AND source='host'",
+            )
+        ) {
+            const removed = [...credentials.values()].filter(
+                (row) => row.user_id === values[0] && row.source === "host",
+            );
+            for (const row of removed)
+                credentials.delete(key([row.tenant_id, row.user_id, row.server_id]));
+            return {
+                rowCount: removed.length,
+                rows: removed.map((row) => ({
+                    tenant_id: row.tenant_id,
+                    server_id: row.server_id,
+                })),
+            };
+        }
+        if (sql.startsWith("DELETE FROM assistant.mcp_business_credentials WHERE user_id=$1")) {
+            const removed = [...credentials.values()].filter((row) => row.user_id === values[0]);
+            for (const row of removed)
+                credentials.delete(key([row.tenant_id, row.user_id, row.server_id]));
+            return {
+                rowCount: removed.length,
+                rows: removed.map((row) => ({
+                    tenant_id: row.tenant_id,
+                    server_id: row.server_id,
+                })),
+            };
+        }
+        if (sql.startsWith("INSERT INTO assistant.mcp_binding_runs")) {
+            const pin = values.slice(0, 2).join("|");
+            if (!runs.has(pin)) runs.set(pin, values.join("|"));
+            return { rowCount: 1, rows: [] };
+        }
+        if (sql.startsWith("SELECT 1 FROM assistant.mcp_binding_runs"))
+            return {
+                rowCount: runs.get(values.slice(0, 2).join("|")) === values.join("|") ? 1 : 0,
+                rows: [],
+            };
+        if (sql.startsWith("INSERT INTO assistant.mcp_binding_audit")) {
+            // 审计动作是 SQL 字面量，不在参数数组里。
+            audit.push(/'([a-z-]+)'\)$/.exec(sql.trim())?.[1] ?? "unknown");
+            return { rowCount: 1, rows: [] };
+        }
+        throw new Error(`Unexpected SQL in fake pool: ${sql.slice(0, 90)}`);
     };
-    const payload = JSON.stringify({
-        token: "test-only-token",
-        subjectId: "subject-a",
-        tenantId: "tenant-a",
-    });
-    source.credential = cipher.encrypt(bindingScope(source), payload);
-    const next = renameMcpBinding(
-        source,
-        "new-server",
-        "old-fingerprint",
-        "new-fingerprint",
-        cipher,
-        bindingScope,
-    );
-    assert.equal(cipher.decrypt(bindingScope(next), next.credential), payload);
-    assert.equal(next.status, "expired");
-    assert.equal(next.expires_at, source.expires_at);
-    assert.equal(next.fingerprint, "new-fingerprint");
-    assert.equal(source.server_id, "old-server");
-    assert.throws(() => cipher.decrypt(bindingScope(source), next.credential));
-    assert.throws(() =>
-        cipher.decrypt(bindingScope({ ...next, user_id: "user-b" }), next.credential),
-    );
-});
 
-test("connection rename preserves drifted fingerprints and rejects tampered credentials", () => {
-    const cipher = new McpCredentialCipher("ab".repeat(32));
-    const source = {
-        tenant_id: "tenant-a",
-        user_id: "user-a",
-        server_id: "old-server",
-        id: "binding-a",
-        fingerprint: "drifted",
-        status: "bound",
+    return {
+        pool: { query, connect: async () => ({ query, release() {} }) },
+        credentials,
+        runs,
+        audit,
     };
-    source.credential = cipher.encrypt(bindingScope(source), "test-only-token");
-    const next = renameMcpBinding(
-        source,
-        "new-server",
-        "expected-old",
-        "expected-new",
-        cipher,
-        bindingScope,
-    );
-    assert.equal(next.fingerprint, "drifted");
-    assert.throws(() =>
-        renameMcpBinding(
-            { ...source, user_id: "other" },
-            "new-server",
-            "expected-old",
-            "expected-new",
-            cipher,
-            bindingScope,
-        ),
-    );
-});
-const config = platformAccountsConfigSchema.parse({
-    tenantId: "platform:test",
-    browserOrigins: ["https://assistant.example"],
-});
+}
 
-/** 提供服务端。 */
-const server = (id) => ({
+const server = (id, enabled = true) => ({
     serverId: id,
     endpoint: `https://${id}.example/mcp`,
     allowedHosts: [`${id}.example`],
-    enabled: true,
+    enabled,
     authentication: "current-user",
     localDemoHttp: false,
     approvals: [],
 });
 
-test("Mock upstream and SQL: host handoff grants only its approved MCP, survives reload, supersedes manual grants and revalidates expiry", async () => {
-    let revoked = false,
-        requests = 0;
-    const upstream = createServer((req, res) => {
-        requests++;
-        if (revoked || req.headers.authorization !== "Bearer fake-host-token") {
-            res.writeHead(401);
-            res.end();
-            return;
-        }
-        res.setHeader("content-type", "application/json");
-        res.end(
-            JSON.stringify({
-                id: "business-user",
-                name: "Host User",
-                role: "USER",
-                status: "ACTIVE",
-            }),
-        );
-    });
-    await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
-    const origin = `http://127.0.0.1:${upstream.address().port}`;
-    const profile = {
-        endpoint: `${origin}/me`,
-        allowedOrigin: origin,
-        cookieName: "business_token",
-        tenantId: "business-a",
-        localHttp: true,
-        idPath: "id",
-        displayNamePath: "name",
-        statusPath: "status",
-        activeStatus: "ACTIVE",
-        browserOrigins: [],
+const principal = (id = "platform-user:alice") => ({
+    id,
+    tenantId: "platform:test",
+    displayName: "Alice",
+    authorizationRef: "platform-account:session",
+    permissionScopes: [],
+    authorizedObjectIds: [],
+});
+
+test("credential AAD binds tenant, user, target and binding identity", () => {
+    const row = {
+        tenant_id: "tenant-a",
+        user_id: "user-a",
+        server_id: "server-a",
+        binding_id: "binding-a",
+        target_fingerprint: "fingerprint-a",
     };
+    const scope = businessCredentialScope(row);
+    const value = cipher().encrypt(scope, JSON.stringify({ token: "test-only-token" }));
+    assert.equal(cipher().decrypt(scope, value), JSON.stringify({ token: "test-only-token" }));
+
+    for (const key of ["tenant_id", "user_id", "server_id", "binding_id", "target_fingerprint"]) {
+        assert.throws(
+            () => cipher().decrypt(businessCredentialScope({ ...row, [key]: "other" }), value),
+            `changing ${key} must invalidate the ciphertext`,
+        );
+    }
+});
+
+test("save replaces the binding and Run pins cannot outlive a replaced credential", async () => {
+    const { pool } = fakePool();
+    const store = new BusinessCredentials(pool, cipher());
+    await store.setup();
+
+    const first = await store.save({
+        tenantId: "t",
+        userId: "u",
+        serverId: "s",
+        fingerprint: "f",
+        token: "token-1",
+        source: "manual",
+        hours: 8,
+    });
+    assert.equal(
+        await store.resolve({ tenantId: "t", userId: "u", serverId: "s", fingerprint: "f" }),
+        "token-1",
+    );
+
+    const second = await store.save({
+        tenantId: "t",
+        userId: "u",
+        serverId: "s",
+        fingerprint: "f",
+        token: "token-2",
+        source: "manual",
+        hours: 8,
+    });
+    assert.notEqual(first, second);
+
+    // 旧 Run 钉扎在 first 上，凭据已被替换后必须拒绝而不是沿用新身份。
+    await pool.query(
+        "INSERT INTO assistant.mcp_binding_runs(run_id,server_id,tenant_id,user_id,binding_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(run_id,server_id) DO NOTHING",
+        ["run-old", "s", "t", "u", first],
+    );
+    await assert.rejects(
+        store.resolve({
+            tenantId: "t",
+            userId: "u",
+            serverId: "s",
+            fingerprint: "f",
+            runId: "run-old",
+        }),
+        { code: "MCP_BINDING_CHANGED" },
+    );
+
+    await store.markRun(pool, {
+        runId: "run-new",
+        tenantId: "t",
+        userId: "u",
+        serverId: "s",
+        bindingId: second,
+    });
+    assert.equal(
+        await store.resolve({
+            tenantId: "t",
+            userId: "u",
+            serverId: "s",
+            fingerprint: "f",
+            runId: "run-new",
+        }),
+        "token-2",
+    );
+});
+
+test("resolve rejects missing, expired, drifted and foreign credentials", async () => {
+    const { pool, credentials } = fakePool();
+    const store = new BusinessCredentials(pool, cipher());
+    await store.setup();
+    await assert.rejects(
+        store.resolve({ tenantId: "t", userId: "u", serverId: "s", fingerprint: "f" }),
+        { code: "MCP_AUTH_REQUIRED" },
+    );
+
+    await store.save({
+        tenantId: "t",
+        userId: "u",
+        serverId: "s",
+        fingerprint: "f",
+        token: "token",
+        source: "manual",
+        hours: 8,
+    });
+    const row = credentials.get("t|u|s");
+
+    row.expires_at = new Date(Date.now() - 1_000);
+    await assert.rejects(
+        store.resolve({ tenantId: "t", userId: "u", serverId: "s", fingerprint: "f" }),
+        { code: "MCP_AUTH_REQUIRED" },
+    );
+
+    row.expires_at = new Date(Date.now() + 3_600_000);
+    await assert.rejects(
+        store.resolve({ tenantId: "t", userId: "u", serverId: "s", fingerprint: "changed" }),
+        { code: "MCP_AUTH_REQUIRED" },
+    );
+
+    row.status = "revoked";
+    await assert.rejects(
+        store.resolve({ tenantId: "t", userId: "u", serverId: "s", fingerprint: "f" }),
+        { code: "MCP_AUTH_REQUIRED" },
+    );
+
+    row.status = "saved";
+    await assert.rejects(
+        store.resolve({ tenantId: "t", userId: "other", serverId: "s", fingerprint: "f" }),
+        { code: "MCP_AUTH_REQUIRED" },
+    );
+});
+
+test("manual ticket saves without a provider and never touches MCP discovery", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => {
+        throw new Error("Saving must not contact business or MCP");
+    });
+    const { pool, audit } = fakePool();
     const settings = platformAccountsConfigSchema.parse({
         tenantId: "platform:test",
         browserOrigins: ["https://assistant.example"],
     });
-    let targets = [{ server: server("mcp-a"), fingerprint: "approved-a" }];
-    const providers = new Map();
-    const rows = new Map(),
-        audit = [];
+    const targets = [{ server: server("mcp-a"), fingerprint: "fingerprint-a" }];
+    const bindings = new McpAccountBindings(pool, cipher(), () => targets, settings);
+    await bindings.setup();
 
-    /** 提供键。 */
-    const key = (values) => JSON.stringify(values.slice(0, 3));
+    // 没有配置任何 provider：保存仍必须成功，且不发起 tools/list。
+    await bindings.bind("mcp-a", { mode: "token", token: "business-token" }, principal());
+    assert.deepEqual(audit, ["bind"]);
 
-    /** 提供查询。 */
-    const query = async (sql, values = []) => {
-        if (sql.startsWith("INSERT INTO assistant.mcp_account_providers") && providers.size === 0)
-            providers.set(values[0], {
-                server_id: values[0],
-                target_fingerprint: values[1],
-                record: JSON.parse(values[2]),
-            });
-        if (sql.startsWith("SELECT * FROM assistant.mcp_account_providers"))
-            return { rows: [...providers.values()] };
-        if (sql.startsWith("SELECT 1 FROM assistant.platform_account_sessions"))
-            return { rowCount: 1, rows: [] };
-        if (sql.startsWith("INSERT INTO assistant.platform_login_attempts"))
-            return { rowCount: 1, rows: [{ attempts: 1 }] };
-        if (
-            sql.startsWith(
-                "SELECT * FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2 AND server_id=$3",
-            )
-        ) {
-            const row = rows.get(key(values));
-            return { rows: row ? [row] : [] };
-        }
-        if (
-            sql.startsWith(
-                "SELECT * FROM assistant.mcp_user_bindings WHERE tenant_id=$1 AND user_id=$2",
-            )
-        )
-            return {
-                rows: [...rows.values()].filter(
-                    (r) => r.tenant_id === values[0] && r.user_id === values[1],
-                ),
-            };
-        if (sql.startsWith("SELECT * FROM assistant.mcp_user_bindings WHERE user_id=$1"))
-            return { rows: [...rows.values()].filter((r) => r.user_id === values[0]) };
-        if (sql.startsWith("SELECT * FROM assistant.mcp_user_bindings"))
-            return { rows: [...rows.values()] };
-        if (sql.startsWith("INSERT INTO assistant.mcp_user_bindings")) {
-            const [tenant_id, user_id, server_id, id, fingerprint, credential, hours] = values;
-            rows.set(key(values), {
-                tenant_id,
-                user_id,
-                server_id,
-                id,
-                fingerprint,
-                credential,
-                expires_at: new Date(Date.now() + hours * 3600000),
-                status: "bound",
-            });
-        }
-        if (sql.startsWith("SELECT 1 FROM assistant.mcp_user_bindings")) {
-            const row = rows.get(key(values));
-            return {
-                rowCount:
-                    row?.id === values[3] && row.status === "bound" && row.expires_at > new Date()
-                        ? 1
-                        : 0,
-                rows: [],
-            };
-        }
-        if (sql.startsWith("UPDATE assistant.mcp_user_bindings SET status='expired'"))
-            rows.get(key(values)).status = "expired";
-        if (sql.startsWith("DELETE FROM assistant.mcp_user_bindings")) {
-            const row = rows.get(key(values));
-            if (row?.id === values[3]) rows.delete(key(values));
-        }
-        if (sql.startsWith("INSERT INTO assistant.mcp_binding_audit")) audit.push(sql);
-        return { rowCount: 1, rows: [] };
-    };
-    const pool = { query };
-    const cipher = new McpCredentialCipher("a".repeat(64));
-
-    /** 创建当前状态。 */
-    const create = () =>
-        new McpAccountBindings(
-            pool,
-            cipher,
-            () => targets,
-            settings,
-            async () => {
-                throw Error("must not probe MCP during login");
-            },
-            profile,
-        );
-    const user = {
-        id: "platform-user:host",
-        tenantId: "platform:test",
-        displayName: "Host User",
-        permissionScopes: [],
-        authorizedObjectIds: [],
-        authorizationRef: "platform-account:test",
-    };
-    const business = {
-        ...user,
-        id: "business-user",
-        tenantId: "business-a",
-        authorizationRef: "host:verified",
-    };
-    const context = {
-        principalId: user.id,
-        tenantId: user.tenantId,
-        authorizationRef: user.authorizationRef,
-        serverId: "mcp-a",
-    };
-    try {
-        let bindings = create();
-        await bindings.setup();
-        const persist = await bindings.prepareHostGrants(business, async () => "fake-host-token");
-        await persist(pool, user.id);
-        assert.equal(rows.size, 1);
-        assert.ok(!JSON.stringify([...rows.values()]).includes("fake-host-token"));
-        assert.equal((await bindings.list(user)).items[0].authorizationSource, "host");
-        const other = { ...user, id: "platform-user:other" };
-        assert.equal((await bindings.list(other)).items[0].status, "unbound");
-        assert.equal(await bindings.credentialFor(context), "fake-host-token");
-        assert.ok(requests >= 2); // Handoff and every credential use recheck the upstream.
-        // 停用目标不开放普通调用或 Run，管理元数据也不再借用本人票证。
-        const admin = { ...user, permissionScopes: ["platform:admin"] };
-        targets[0].server.enabled = false;
-        await assert.rejects(bindings.credentialFor(context), { code: "MCP_AUTH_REQUIRED" });
-        assert.deepEqual((await bindings.forRun(admin, "test-disabled-run")).serverIds, []);
-        // 普通用户在进入身份校验前即拒绝；管理员可到达真实 IdP 校验和测试探测边界。
-        await assert.rejects(
-            bindings.bind(
-                "mcp-a",
-                { mode: "token", token: "fake-host-token" },
-                user,
-                new Request("https://assistant.example"),
-            ),
-            { code: "MCP_BINDING_UNAVAILABLE" },
-        );
-        let adminProbes = 0;
-        const bootstrap = new McpAccountBindings(
-            pool,
-            cipher,
-            () => targets,
-            settings,
-            async () => {
-                adminProbes++;
-                throw new Error("Explicit test probe rejection; never persist a new credential");
-            },
-            profile,
-        );
-        await bootstrap.setup();
-        await assert.rejects(
-            bootstrap.bind(
-                "mcp-a",
-                { mode: "token", token: "fake-host-token" },
-                admin,
-                new Request("https://assistant.example"),
-            ),
-            { code: "MCP_AUTH_REQUIRED" },
-        );
-        assert.equal(adminProbes, 1);
-        targets[0].server.enabled = true;
-        bindings = create();
-        await bindings.setup();
-        assert.equal(await bindings.credentialFor(context), "fake-host-token");
-        targets.push({ server: server("mcp-b"), fingerprint: "unrelated-b" });
-        bindings = create();
-        await bindings.setup();
-        await (
-            await bindings.prepareHostGrants(business, async () => "fake-host-token")
-        )(pool, user.id);
-        assert.equal(rows.size, 1);
-        assert.equal(
-            (await bindings.list(user)).items.find((r) => r.serverId === "mcp-b").status,
-            "configuration-required",
-        );
-        let stored = [...rows.values()][0];
-        const originalFingerprint = stored.fingerprint;
-        stored.fingerprint = "test-only-stale-target";
-        assert.equal(
-            (await bindings.list(user)).items.find((r) => r.serverId === "mcp-a").status,
-            "reauthorize",
-        );
-        stored.fingerprint = originalFingerprint;
-        let payload = JSON.parse(cipher.decrypt(bindingScope(stored), stored.credential));
-        delete payload.source;
-        stored.credential = cipher.encrypt(bindingScope(stored), JSON.stringify(payload));
-        const manualId = stored.id;
-        await (
-            await bindings.prepareHostGrants(business, async () => "fake-host-token")
-        )(pool, user.id);
-        assert.notEqual([...rows.values()][0].id, manualId);
-        stored = [...rows.values()][0];
-        payload = JSON.parse(cipher.decrypt(bindingScope(stored), stored.credential));
-        assert.equal(payload.source, "host"); // 可信宿主重新进入后优先使用当前业务身份。
-        revoked = true;
-        await assert.rejects(bindings.credentialFor(context), { code: "MCP_AUTH_REQUIRED" });
-        assert.equal(stored.status, "expired");
-        await bindings.revokeHostGrants(pool, user.id);
-        assert.equal(rows.size, 0);
-        assert.ok(audit.length >= 3);
-        targets = [{ server: server("mcp-a"), fingerprint: "changed-a" }];
-        bindings = create();
-        await bindings.setup();
-        assert.equal((await bindings.list(user)).items[0].status, "configuration-required");
-        await assert.rejects(
-            bindings.legacyCredentialFor("mcp-a", async () => "fake-host-token"),
-            { code: "MCP_AUTH_REQUIRED" },
-        );
-        let reads = 0;
-        await (
-            await bindings.prepareHostGrants(business, async () => {
-                reads++;
-                return "fake-host-token";
-            })
-        )(pool, user.id);
-        assert.equal(reads, 0); // Changed destination never receives the credential.
-        targets = [{ server: server("replacement"), fingerprint: "new-server" }];
-        bindings = create();
-        await bindings.setup();
-        await (
-            await bindings.prepareHostGrants(business, async () => {
-                reads++;
-                return "fake-host-token";
-            })
-        )(pool, user.id);
-        assert.equal(reads, 0); // Removing A must not repin the legacy identity to a new sole MCP.
-    } finally {
-        upstream.closeAllConnections();
-        await new Promise((resolve) => upstream.close(resolve));
-    }
-});
-test("encrypted credentials cannot be moved between users, tenants, connections or grant versions", () => {
-    const cipher = new McpCredentialCipher("a".repeat(64));
-    const row = {
-        tenant_id: "platform:a",
-        user_id: "platform-user:a",
-        server_id: "mcp-a",
-        id: "grant-a",
-        fingerprint: "target-a",
-    };
-    const ciphertext = cipher.encrypt(bindingScope(row), "test-only-business-token");
-    assert.equal(cipher.decrypt(bindingScope(row), ciphertext), "test-only-business-token");
-    assert.notEqual(cipher.encrypt(bindingScope(row), "test-only-business-token"), ciphertext);
-    for (const [key, value] of Object.entries({
-        tenant_id: "platform:b",
-        user_id: "platform-user:b",
-        server_id: "mcp-b",
-        id: "grant-b",
-        fingerprint: "target-b",
-    }))
-        assert.throws(() => cipher.decrypt(bindingScope({ ...row, [key]: value }), ciphertext));
-    assert.throws(() =>
-        new McpCredentialCipher("b".repeat(64)).decrypt(bindingScope(row), ciphertext),
+    const listed = await bindings.list(principal());
+    assert.equal(listed.items[0].status, "saved");
+    assert.equal(listed.items[0].canBind, true);
+    assert.equal(
+        await bindings.credentialFor({
+            principalId: "platform-user:alice",
+            tenantId: "platform:test",
+            authorizationRef: "platform-account:session",
+            serverId: "mcp-a",
+        }),
+        "business-token",
     );
-    const parts = ciphertext.split(".");
-    parts[2] = (parts[2][0] === "A" ? "B" : "A") + parts[2].slice(1);
-    assert.throws(() => cipher.decrypt(bindingScope(row), parts.join(".")));
+
+    // 停用连接不接受新票证。
+    targets[0] = { server: server("mcp-a", false), fingerprint: "fingerprint-a" };
+    await assert.rejects(
+        bindings.bind("mcp-a", { mode: "token", token: "business-token" }, principal()),
+        { code: "MCP_BINDING_UNAVAILABLE" },
+    );
 });
-test("legacy Product A credentials do not reach an added MCP or changed target", async () => {
-    let targets = [{ server: server("mcp-a"), fingerprint: "original-a" }];
-    let reads = 0;
-    const legacy = {
-        endpoint: "https://business.example/me",
-        allowedOrigin: "https://business.example",
-        cookieName: "business_token",
-        tenantId: "business-a",
-        localHttp: false,
-        idPath: "id",
-        displayNamePath: "name",
-        statusPath: "status",
-        activeStatus: "ACTIVE",
-        browserOrigins: [],
-    };
-    const bindings = new McpAccountBindings(
-        {},
-        new McpCredentialCipher("a".repeat(64)),
-        () => targets,
-        config,
-        async () => {},
-        legacy,
+
+test("account revoke removes every credential of that user", async () => {
+    const { pool, credentials, audit } = fakePool();
+    const settings = platformAccountsConfigSchema.parse({
+        tenantId: "platform:test",
+        browserOrigins: ["https://assistant.example"],
+    });
+    const targets = [
+        { server: server("mcp-a"), fingerprint: "fingerprint-a" },
+        { server: server("mcp-b"), fingerprint: "fingerprint-b" },
+    ];
+    const bindings = new McpAccountBindings(pool, cipher(), () => targets, settings);
+    await bindings.setup();
+    await bindings.bind("mcp-a", { mode: "token", token: "token-a" }, principal());
+    await bindings.bind("mcp-b", { mode: "token", token: "token-b" }, principal());
+    assert.equal(credentials.size, 2);
+
+    const client = await pool.connect();
+    await bindings.revokeForAccount(client, "platform-user:alice");
+    assert.equal(credentials.size, 0);
+    assert.deepEqual(audit.filter((action) => action === "account-revoke").length, 2);
+});
+
+test("host handoff only replaces the explicit owner's matching target without probing identity", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => {
+        throw new Error("Host identity must not be probed again");
+    });
+    const { pool, credentials } = fakePool();
+    const settings = platformAccountsConfigSchema.parse({
+        tenantId: "platform:test",
+        browserOrigins: ["https://assistant.example"],
+        hostGrantTargets: [
+            { serverId: "mcp-a", issuerRef: "issuer-a" },
+            { serverId: "mcp-b", issuerRef: "issuer-b" },
+        ],
+    });
+    const targets = [
+        { server: server("mcp-a"), fingerprint: "fingerprint-a" },
+        { server: server("mcp-b"), fingerprint: "fingerprint-b" },
+    ];
+    const bindings = new McpAccountBindings(pool, cipher(), () => targets, settings);
+    await bindings.setup();
+    await bindings.bind("mcp-a", { mode: "token", token: "manual-a" }, principal());
+    await bindings.bind("mcp-b", { mode: "token", token: "manual-b" }, principal());
+    await bindings.bind(
+        "mcp-a",
+        { mode: "token", token: "other-owner" },
+        principal("platform-user:bob"),
+    );
+    const previous = credentials.get("platform:test|platform-user:alice|mcp-a").binding_id;
+    const persist = await bindings.prepareHostGrants(
+        { ...principal(), id: "business-user", tenantId: "business-a" },
+        async () => "host-token",
+        "issuer-a",
+    );
+    await persist(await pool.connect(), "platform-user:alice");
+    const a = credentials.get("platform:test|platform-user:alice|mcp-a");
+    assert.equal(a.source, "host");
+    assert.equal(a.source_issuer_ref, "issuer-a");
+    assert.notEqual(a.binding_id, previous);
+    assert.equal(credentials.get("platform:test|platform-user:alice|mcp-b").source, "manual");
+    assert.equal(credentials.get("platform:test|platform-user:bob|mcp-a").source, "manual");
+
+    const changed = await bindings.prepareHostGrants(
+        principal(),
+        async () => "new-token",
+        "issuer-a",
+    );
+    targets[0] = { ...targets[0], fingerprint: "changed" };
+    await assert.rejects(changed(await pool.connect(), "platform-user:alice"), {
+        code: "MCP_AUTH_REQUIRED",
+    });
+    let read = false;
+    const empty = await bindings.prepareHostGrants(
+        principal(),
+        async () => {
+            read = true;
+            return "unused";
+        },
+        "unknown",
+    );
+    await empty(await pool.connect(), "platform-user:alice");
+    assert.equal(read, false);
+});
+
+test("new deployment config rejects provider fields and ambiguous host targets", () => {
+    const base = { tenantId: "platform:test", browserOrigins: ["https://assistant.example"] };
+    assert.equal(
+        platformAccountsConfigSchema.safeParse({ ...base, mcpAccounts: [] }).success,
+        false,
     );
     assert.equal(
-        await bindings.legacyCredentialFor("mcp-a", async () => {
-            reads++;
-            return "a-token";
-        }),
-        "a-token",
+        platformAccountsConfigSchema.safeParse({ ...base, businessCredentialHours: 25 }).success,
+        false,
     );
-    targets.push({ server: server("mcp-b"), fingerprint: "new-b" });
-    await assert.rejects(
-        bindings.legacyCredentialFor("mcp-b", async () => {
-            reads++;
-            return "a-token";
-        }),
-        { code: "MCP_AUTH_REQUIRED" },
+    assert.equal(
+        platformAccountsConfigSchema.safeParse({
+            ...base,
+            hostGrantTargets: [
+                { serverId: "mcp-a", issuerRef: "one" },
+                { serverId: "mcp-a", issuerRef: "two" },
+            ],
+        }).success,
+        false,
     );
-    targets = [{ server: server("mcp-a"), fingerprint: "replaced-a" }];
-    await assert.rejects(
-        bindings.legacyCredentialFor("mcp-a", async () => {
-            reads++;
-            return "a-token";
-        }),
-        { code: "MCP_AUTH_REQUIRED" },
-    );
-    assert.equal(reads, 1);
-});
-test("snapshots contain only the selected user's connections, even after another user's discovery", async () => {
-    const connected = [];
-    const runtime = new DynamicMcpRuntime(
-        () => ({ secret: "test-secret-".repeat(8), servers: [server("mcp-a"), server("mcp-b")] }),
-        undefined,
-        async (cfg) => {
-            const id = cfg.servers[0].serverId;
-            connected.push(id);
-            return {
-                tools: [{ name: id }],
-                serverStatuses: [],
-                toolStatuses: [{ serverId: id }],
-                loadSkills: async () => [],
-                close: async () => {},
-            };
-        },
-    );
-    try {
-        assert.deepEqual(
-            (await runtime.snapshot(["mcp-a"])).tools.map((t) => t.name),
-            ["mcp-a"],
-        );
-        assert.deepEqual(connected, ["mcp-a"]);
-        assert.deepEqual(
-            (await runtime.snapshot(["mcp-b"])).tools.map((t) => t.name),
-            ["mcp-b"],
-        );
-        assert.deepEqual((await runtime.snapshot([])).tools, []);
-        assert.deepEqual(
-            (await runtime.snapshot(["mcp-a"])).tools.map((t) => t.name),
-            ["mcp-a"],
-        );
-    } finally {
-        await runtime.close();
-    }
 });
 
-test("one MCP's invalid skills do not block another authorized MCP", async () => {
-    const runtime = new DynamicMcpRuntime(
-        () => ({ secret: "test-secret-".repeat(8), servers: [server("mcp-a"), server("mcp-b")] }),
-        undefined,
-        async (cfg) => {
-            const id = cfg.servers[0].serverId;
-            return {
-                tools: [],
-                serverStatuses: [],
-                toolStatuses: [],
-                loadSkills: async () => {
-                    if (id === "mcp-a") throw Error("Expired user authorization");
-                    return [{ serverId: id, name: "approved-skill" }];
-                },
-                close: async () => {},
-            };
+test("credential retention is bounded and unsupported versions are rejected", async () => {
+    const { pool, credentials } = fakePool();
+    const store = new BusinessCredentials(pool, cipher());
+    const input = {
+        tenantId: "t",
+        userId: "u",
+        serverId: "s",
+        fingerprint: "f",
+        token: "test-token",
+        source: "manual",
+        hours: 8,
+    };
+    for (const hours of [0, 25, 1.5])
+        await assert.rejects(store.save({ ...input, hours }), { code: "MCP_AUTH_REQUIRED" });
+    await store.save(input);
+    credentials.get("t|u|s").credential_version = 1;
+    await assert.rejects(store.resolve(input), { code: "MCP_AUTH_REQUIRED" });
+});
+
+test("revocation while reading a pinned credential cannot return its token", async () => {
+    const { pool, credentials } = fakePool();
+    const input = {
+        tenantId: "t",
+        userId: "u",
+        serverId: "s",
+        fingerprint: "f",
+        token: "test-token",
+        source: "manual",
+        hours: 8,
+    };
+    await new BusinessCredentials(pool, cipher()).save(input);
+    let reads = 0;
+    const racingPool = {
+        ...pool,
+        query: async (sql, values) => {
+            if (sql.startsWith("SELECT * FROM assistant.mcp_business_credentials") && ++reads === 2)
+                credentials.delete("t|u|s");
+            return pool.query(sql, values);
         },
+    };
+    await assert.rejects(new BusinessCredentials(racingPool, cipher()).resolve(input), {
+        code: "MCP_AUTH_REQUIRED",
+    });
+});
+
+test("disconnect clears the ciphertext and exposes revoked state without changing another owner", async () => {
+    const { pool, credentials } = fakePool();
+    const settings = platformAccountsConfigSchema.parse({
+        tenantId: "platform:test",
+        browserOrigins: ["https://assistant.example"],
+    });
+    const bindings = new McpAccountBindings(
+        pool,
+        cipher(),
+        () => [{ server: server("mcp-a"), fingerprint: "f" }],
+        settings,
     );
-    try {
-        const snapshot = await runtime.snapshot(["mcp-a", "mcp-b"]);
-        assert.deepEqual(await snapshot.loadSkills({}), [
-            { serverId: "mcp-b", name: "approved-skill" },
-        ]);
-    } finally {
-        await runtime.close();
-    }
+    await bindings.setup();
+    await bindings.bind("mcp-a", { mode: "token", token: "alice-token" }, principal());
+    await bindings.bind(
+        "mcp-a",
+        { mode: "token", token: "bob-token" },
+        principal("platform-user:bob"),
+    );
+    await bindings.disconnect("mcp-a", principal());
+    assert.equal(credentials.get("platform:test|platform-user:alice|mcp-a").credential, "");
+    assert.equal((await bindings.list(principal())).items[0].status, "revoked");
+    assert.equal((await bindings.list(principal())).items[0].hasBinding, false);
+    assert.equal((await bindings.list(principal("platform-user:bob"))).items[0].status, "saved");
 });

@@ -36,8 +36,8 @@ export function McpPersonalCredentialModal({
         >
             <Typography.Paragraph type="secondary">
                 用于你本人调用该系统的业务接口，加密保存且不回显，不共享给其他用户。
-                管理发现使用独立发现凭证；首次使用请先核对“业务认证设置”。
-                后续从对应业务系统助手进入时，优先接续当时的业务身份。
+                保存不代表业务授权已通过，业务有效性由实际调用校验。平台最长保留 24 小时，不延长
+                Token 自身有效期。 后续从对应业务系统助手进入时，优先接续当时的业务身份。
             </Typography.Paragraph>
             {error && <Alert type="error" showIcon title={error} />}
             <Form

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
+import { platformAccountsConfigSchema } from "../modules/identity/accounts/config.js";
 import { McpConnectionService } from "../modules/mcp/connection-service.js";
 import type {
     McpConnectionRepository,
@@ -80,13 +81,11 @@ export async function collectAuthConfigurationPreflight(
                 value: JSON.parse(readFileSync(identityFile, "utf8")) as unknown,
             });
         const accountFile = environment["PLATFORM_ACCOUNTS_CONFIG_FILE"];
-        if (accountFile) {
-            const config = JSON.parse(readFileSync(accountFile, "utf8")) as {
-                mcpAccounts?: { identity: unknown }[];
-            };
-            for (const provider of config.mcpAccounts ?? [])
-                profiles.push({ location: "deployment", value: provider.identity });
-        }
+        // 只验证当前平台配置格式，不读取业务 provider 或秘密记录。
+        if (accountFile)
+            platformAccountsConfigSchema.parse(
+                JSON.parse(readFileSync(accountFile, "utf8")) as unknown,
+            );
         const configuredProfiles = new Map(state.profiles.map((profile) => [profile.id, profile]));
         const overrides = JSON.parse(
             environment["MCP_AUTH_PROFILES"] ?? "[]",

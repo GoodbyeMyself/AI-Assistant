@@ -1,6 +1,5 @@
 /** 平台身份与账号认证。 */
 
-import { httpProfileConfigSchema } from "../http-profile-identity.js";
 import { z } from "zod";
 
 export const platformAccountsConfigSchema = z
@@ -9,15 +8,13 @@ export const platformAccountsConfigSchema = z
         browserOrigins: z.array(z.string().url()).min(1).max(20),
         localHttp: z.boolean().default(false),
         sessionHours: z.number().int().min(1).max(24).default(8),
-        mcpIdentityOrigins: z.array(z.string().url()).max(50).default([]),
-        mcpAccounts: z
+        businessCredentialHours: z.number().int().min(1).max(24).default(8),
+        hostGrantTargets: z
             .array(
                 z
                     .object({
                         serverId: z.string().regex(/^[a-z0-9][a-z0-9._-]{1,63}$/),
-                        identity: httpProfileConfigSchema,
-                        loginUrl: z.string().url().optional(),
-                        bindingHours: z.number().int().min(1).max(24).default(8),
+                        issuerRef: z.string().min(1).max(200).regex(/^\S+$/),
                     })
                     .strict(),
             )
@@ -34,43 +31,15 @@ export const platformAccountsConfigSchema = z
     })
     .strict()
     .superRefine((config, ctx) => {
-        for (const raw of config.mcpIdentityOrigins) {
-            const url = new URL(raw);
-            if (url.origin !== raw || !["http:", "https:"].includes(url.protocol))
-                ctx.addIssue({
-                    code: "custom",
-                    message: "Invalid approved business identity origin.",
-                    path: ["mcpIdentityOrigins"],
-                });
-        }
-        if (new Set(config.mcpAccounts.map((p) => p.serverId)).size !== config.mcpAccounts.length)
+        if (
+            new Set(config.hostGrantTargets.map((target) => target.serverId)).size !==
+            config.hostGrantTargets.length
+        )
             ctx.addIssue({
                 code: "custom",
-                message: "Duplicate MCP account providers.",
-                path: ["mcpAccounts"],
+                message: "Each MCP target must have one explicit host issuer.",
+                path: ["hostGrantTargets"],
             });
-        for (const provider of config.mcpAccounts) {
-            if (provider.loginUrl) {
-                const url = new URL(provider.loginUrl);
-                if (
-                    url.username ||
-                    url.password ||
-                    url.hash ||
-                    url.search ||
-                    (url.protocol !== "https:" &&
-                        !(
-                            provider.identity.localHttp &&
-                            url.protocol === "http:" &&
-                            ["127.0.0.1", "localhost"].includes(url.hostname)
-                        ))
-                )
-                    ctx.addIssue({
-                        code: "custom",
-                        message: "Invalid approved business login URL.",
-                        path: ["mcpAccounts"],
-                    });
-            }
-        }
         for (const raw of config.browserOrigins) {
             const url = new URL(raw);
             if (

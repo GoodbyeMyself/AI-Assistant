@@ -3,7 +3,6 @@
 import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createServer } from "node:http";
 import { McpConnectionService } from "../../apps/agent-server/dist/modules/mcp/connection-service.js";
 import {
     MemoryMcpConnectionRepository,
@@ -101,84 +100,10 @@ test("connection test status follows principal, result, expiry and current confi
     assert.equal(service.list(admin).connections[0].status, "disconnected");
 });
 
-test("audit reads use normal MCP credentials and preserve platform authorization", async (t) => {
-    let status = 200;
-    let body = { items: [] };
-    const server = createServer(async (request, response) => {
-        assert.equal(request.headers.authorization, "Bearer test-business-token");
-        let raw = "";
-        for await (const part of request) raw += part;
-        assert.equal(JSON.parse(raw).serverId, undefined);
-        response.writeHead(status, { "content-type": "application/json" });
-        response.end(JSON.stringify(body));
-    });
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    t.after(() => new Promise((resolve) => server.close(resolve)));
-    const port = server.address().port;
-    const service = await fixture({
-        environment: { ASSISTANT_LOCAL_DEMO: "true", TEST_MCP_TOKEN: "test-business-token" },
-        seed: () => ({
-            secret: "",
-            servers: [
-                {
-                    serverId: "business-mcp",
-                    endpoint: `http://127.0.0.1:${port}/mcp`,
-                    allowedHosts: [`127.0.0.1:${port}`],
-                    localDemoHttp: true,
-                    enabled: true,
-                    authentication: "bearer",
-                    bearerTokenEnv: "TEST_MCP_TOKEN",
-                    approvals: [],
-                },
-            ],
-        }),
-    });
-    await assert.rejects(service.protectionAudit({}, user), { code: "FORBIDDEN" });
-    assert.deepEqual(await service.protectionAudit({}, admin), { items: [] });
-    assert.deepEqual(await service.protectionAudit({ serverId: "business-mcp" }, admin), {
-        items: [],
-    });
-    status = 403;
-    await assert.rejects(service.protectionAudit({}, admin), { code: "FORBIDDEN" });
-    status = 404;
-    await assert.rejects(service.protectionAudit({}, admin), { code: "AUDIT_UNSUPPORTED" });
-    status = 200;
-    body = { items: [{ event: "data_protection" }] };
-    await assert.rejects(service.protectionAudit({}, admin), { code: "AUDIT_UNAVAILABLE" });
-    // 同一目标改为个人模式后，即使残留连接级票证，也必须使用当前管理员授权。
-    const repository = new MemoryMcpConnectionRepository();
-    const initialize = repository.initialize.bind(repository);
-    repository.initialize = async (seed) => ({
-        ...(await initialize(seed)),
-        tokens: { "business-mcp": "test-legacy-ticket-must-not-be-used" },
-    });
-    const personal = await fixture({
-        repository,
-        environment: { ASSISTANT_LOCAL_DEMO: "true" },
-        seed: () => ({
-            secret: "",
-            servers: [
-                {
-                    serverId: "business-mcp",
-                    endpoint: `http://127.0.0.1:${port}/mcp`,
-                    allowedHosts: [`127.0.0.1:${port}`],
-                    localDemoHttp: true,
-                    enabled: true,
-                    authentication: "current-user",
-                    approvals: [],
-                },
-            ],
-        }),
-    });
-    await assert.rejects(personal.protectionAudit({}, admin), { code: "MCP_AUTH_REQUIRED" });
-    let auditOwner;
-    personal.auditCredentialFor = async (principal) => {
-        auditOwner = principal.id;
-        return "test-business-token";
-    };
-    body = { items: [] };
-    assert.deepEqual(await personal.protectionAudit({}, admin), { items: [] });
-    assert.equal(auditOwner, admin.id);
+test("audit proxy is closed without reading personal or service business credentials", async () => {
+    const service = await fixture();
+    assert.throws(() => service.protectionAudit({}, user), { code: "FORBIDDEN" });
+    await assert.rejects(service.protectionAudit({}, admin), { code: "AUDIT_PIPELINE_NOT_READY" });
 });
 
 test("address and token connection stores encrypted credentials and resets approvals on change", async () => {
@@ -280,7 +205,7 @@ test("current-user ignores legacy shared tickets and requires each user's own au
         query: async (sql) => {
             if (sql.startsWith("SELECT 1 FROM assistant.platform_account_sessions"))
                 return { rowCount: 1, rows: [{}] };
-            if (sql.startsWith("SELECT * FROM assistant.mcp_user_bindings"))
+            if (sql.startsWith("SELECT * FROM assistant.mcp_business_credentials"))
                 return { rowCount: 0, rows: [] };
             throw new Error("Unexpected database access in test");
         },
@@ -289,7 +214,12 @@ test("current-user ignores legacy shared tickets and requires each user's own au
         pool,
         new McpCredentialCipher("a".repeat(64)),
         () => service.accountTargets(),
-        { tenantId: "tenant", browserOrigins: [], mcpIdentityOrigins: [], mcpAccounts: [] },
+        {
+            tenantId: "tenant",
+            browserOrigins: [],
+            hostGrantTargets: [],
+            businessCredentialHours: 8,
+        },
     );
     const platformUser = { ...user, authorizationRef: "platform-account:test-session" };
     assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, []);
@@ -313,7 +243,7 @@ test("current-user ignores legacy shared tickets and requires each user's own au
     assert.equal(service.list(admin).connections[0].authentication, "current-user");
     assert.equal(service.list(admin).connections[0].tokenConfigured, false);
     assert.deepEqual((await bindings.forRun(platformUser, randomUUID())).serverIds, []);
-    assert.equal((await bindings.list(platformUser)).items[0].status, "configuration-required");
+    assert.equal((await bindings.list(platformUser)).items[0].status, "unbound");
     await assert.rejects(runtime.readCredential("business-mcp"), { code: "MCP_AUTH_REQUIRED" });
     assert.ok(!JSON.stringify(service.list(admin)).includes("test-only-legacy-shared-ticket"));
     // 编辑保存时清除废弃票证；旧发现闭包不能沿用新配置。

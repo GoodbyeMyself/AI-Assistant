@@ -21,7 +21,6 @@ import {
 import { useEffect, useState } from "react";
 import { McpSkillsPanel } from "./McpSkillsPanel.js";
 import { McpToolsPanel } from "./McpToolsPanel.js";
-import { McpProviderModal } from "../mcp-accounts/McpProviderModal.js";
 import { McpPersonalCredentialModal } from "../mcp-accounts/McpPersonalCredentialModal.js";
 import "./mcp.css";
 import type {
@@ -101,20 +100,13 @@ export function McpPage({
 }
 
 /** 连接 CRUD、测试与工具/Skill 标签页的主面板。 */
-function McpManager({
-    transport,
-    personal = false,
-}: {
-    transport: AssistantApiTransport;
-    personal?: boolean;
-}) {
+function McpManager({ transport }: { transport: AssistantApiTransport }) {
     const [configuration, setConfiguration] = useState<McpConfigurationDto>();
     const [error, setError] = useState<string>();
     const [setNotice, noticeContext] = useOperationMessage();
     const [working, setWorking] = useState<string>();
     const [revision, setRevision] = useState(0);
     const [editor, setEditor] = useState<{ row?: McpConnectionDto }>();
-    const [provider, setProvider] = useState<McpConnectionDto>();
     const [credential, setCredential] = useState<McpConnectionDto>();
     const [replacingToken, setReplacingToken] = useState(false);
     const [activeServer, setActiveServer] = useState<string>();
@@ -142,17 +134,12 @@ function McpManager({
                 }
             })
             .catch((failure) => {
-                if (!disposed)
-                    setError(
-                        personal && failure instanceof AssistantApiError && failure.status === 404
-                            ? "当前后端尚未部署个人 MCP 管理接口。最新页面已加载，请更新后端后再管理个人连接。"
-                            : errorMessage(failure),
-                    );
+                if (!disposed) setError(errorMessage(failure));
             });
         return () => {
             disposed = true;
         };
-    }, [transport, revision, personal]);
+    }, [transport, revision]);
 
     /** 带 revision 乐观锁的写操作；失败时保留原 configuration。 */
     const update = async (
@@ -383,27 +370,19 @@ function McpManager({
                                     </Typography.Paragraph>
                                 </div>
                                 <Space wrap>
-                                    {!personal && connection.authentication === "current-user" && (
-                                        <>
-                                            <Button
-                                                disabled={!!working}
-                                                onClick={() => setProvider(connection)}
-                                            >
-                                                业务认证设置
-                                            </Button>
-                                            <Button
-                                                disabled={!!working}
-                                                onClick={() => setCredential(connection)}
-                                            >
-                                                我的业务票证
-                                            </Button>
-                                        </>
+                                    {connection.authentication === "current-user" && (
+                                        <Button
+                                            disabled={!!working}
+                                            onClick={() => setCredential(connection)}
+                                        >
+                                            我的业务票证
+                                        </Button>
                                     )}
                                     <Button disabled={!!working} onClick={() => edit(connection)}>
                                         编辑连接
                                     </Button>
                                     <Button
-                                        color={personal ? "primary" : "orange"}
+                                        color="orange"
                                         variant="solid"
                                         loading={working === `test:${connection.serverId}`}
                                         disabled={!!working}
@@ -462,7 +441,7 @@ function McpManager({
                                             />
                                         ),
                                     },
-                                ].filter((item) => !personal || item.key !== "skills")}
+                                ]}
                             />
                         </>
                     ) : (
@@ -526,17 +505,15 @@ function McpManager({
                         rules={[
                             { required: true },
                             {
-                                pattern: personal
-                                    ? /^[a-z0-9][a-z0-9._-]{1,36}$/
-                                    : /^[a-z0-9][a-z0-9._-]{1,63}$/,
-                                message: `使用 2–${personal ? 37 : 64} 位小写字母、数字、点、下划线或连字符`,
+                                pattern: /^[a-z0-9][a-z0-9._-]{1,63}$/,
+                                message: "使用 2–64 位小写字母、数字、点、下划线或连字符",
                             },
                         ]}
                     >
                         <Input
                             disabled={!!editor?.row}
                             placeholder="例如 business-mcp"
-                            maxLength={personal ? 37 : 64}
+                            maxLength={64}
                         />
                     </Form.Item>
                     <Form.Item
@@ -588,11 +565,7 @@ function McpManager({
                         name="authProfileId"
                         label="认证配置"
                         rules={[{ required: true }]}
-                        extra={
-                            personal
-                                ? "个人连接仅供本人使用，支持 HTTPS 无认证或个人访问票证。"
-                                : "选择与服务地址匹配的认证方式。"
-                        }
+                        extra="选择与服务地址匹配的认证方式。"
                     >
                         <Select
                             options={
@@ -603,7 +576,7 @@ function McpManager({
                             }
                         />
                     </Form.Item>
-                    {["personal-token", "access-token"].includes(authProfile ?? "") && (
+                    {authProfile === "access-token" && (
                         <Form.Item
                             label={
                                 <span className="mcp-token-label">
@@ -615,14 +588,10 @@ function McpManager({
                             }
                             extra={
                                 savedToken && !replacingToken
-                                    ? personal
-                                        ? "已加密保存，仅当前用户的此连接使用。"
-                                        : "已加密保存；此为显式服务凭证连接，可访问连接的用户共享该业务身份。个人权限继承请选择当前用户认证。"
+                                    ? "已加密保存；此为显式服务凭证连接，可访问连接的用户共享该业务身份。个人权限继承请选择当前用户认证。"
                                     : savedToken
                                       ? "填写新票证；留空保留原票证。"
-                                      : personal
-                                        ? "仅用于此个人连接，请填写对应服务的访问票证。"
-                                        : "此为共享服务票证。若仅本人使用，请在“我的 MCP 连接”绑定个人业务账号。"
+                                      : "此为共享服务票证。若仅本人使用，请在“我的业务票证”保存本人 Token。"
                             }
                         >
                             {savedToken && !replacingToken ? (
@@ -668,7 +637,7 @@ function McpManager({
                             type="info"
                             showIcon
                             title="按当前用户的业务身份访问"
-                            description="从业务系统助手进入时自动接续本人业务授权。管理员可在当前管理页通过“业务认证设置”和“我的业务票证”手动配置，仅本人使用。工具和 Skills 的管理发现使用独立发现凭证，不授予业务调用权限。"
+                            description="从已配置的业务系统助手进入时自动接续本人业务票证。独立登录后可在“我的业务票证”保存本人 Token，仅本人使用。工具和 Skills 的发现与审批使用独立管理通道。"
                         />
                     )}
                     <Alert
@@ -680,28 +649,14 @@ function McpManager({
                     />
                 </Form>
             </Modal>
-            {!personal && (
-                <McpProviderModal
-                    connection={provider}
-                    onClose={() => setProvider(undefined)}
-                    onSaved={() => {
-                        setProvider(undefined);
-                        setNotice(
-                            "业务认证设置已保存，请重新设置本人票证，或从对应业务系统助手重新进入。",
-                        );
-                    }}
-                />
-            )}
-            {!personal && credential && (
+            {credential && (
                 <McpPersonalCredentialModal
                     key={credential.serverId}
                     connection={credential}
                     onClose={() => setCredential(undefined)}
                     onSaved={() => {
                         setCredential(undefined);
-                        setNotice(
-                            "本人业务票证已保存，不与其他用户共享。管理发现与工具审批独立进行。",
-                        );
+                        setNotice("本人业务票证已保存，业务有效性由调用时校验。");
                     }}
                 />
             )}

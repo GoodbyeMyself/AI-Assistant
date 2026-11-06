@@ -289,13 +289,39 @@ export async function createAgentApplication(options: {
                                   );
                               return mcpAccounts.credentialFor(context);
                           }
+                          // 直接宿主身份也只允许部署明确关联的目标，不能将 A Token 转发给 B。
+                          const profile =
+                              legacyIdentity instanceof HttpProfileIdentityProvider
+                                  ? legacyIdentity.config
+                                  : undefined;
+                          const issuerRef = profile
+                              ? createHash("sha256")
+                                    .update(
+                                        JSON.stringify([
+                                            profile.endpoint,
+                                            profile.allowedOrigin,
+                                            profile.tenantId,
+                                            profile.idPath,
+                                        ]),
+                                    )
+                                    .digest("hex")
+                              : undefined;
+                          if (
+                              !issuerRef ||
+                              !options.platformAccounts?.hostGrantTargets.some(
+                                  (mapping) =>
+                                      mapping.issuerRef === issuerRef &&
+                                      mapping.serverId === context.serverId,
+                              )
+                          )
+                              throw new ServiceError(
+                                  "MCP_AUTH_REQUIRED",
+                                  "该宿主来源未关联此 MCP。",
+                                  403,
+                              );
                           if (!options.managedMcp?.credentialFor)
                               throw new ServiceError("MCP_AUTH_REQUIRED", "业务身份不可用。", 403);
-                          return mcpAccounts
-                              ? mcpAccounts.legacyCredentialFor(context.serverId, () =>
-                                    options.managedMcp!.credentialFor!(context),
-                                )
-                              : options.managedMcp.credentialFor(context);
+                          return options.managedMcp.credentialFor(context);
                       }
                     : options.managedMcp.credentialFor,
             );
@@ -521,17 +547,11 @@ export async function createAgentApplication(options: {
                 ),
                 () => management.accountTargets(),
                 options.platformAccounts,
-                undefined,
-                legacyIdentity instanceof HttpProfileIdentityProvider
-                    ? legacyIdentity.config
-                    : undefined,
             );
             await mcpAccounts.setup();
             const bindings = mcpAccounts;
             accounts.revokeMcpBindings = (client, userId) =>
                 bindings.revokeForAccount(client, userId);
-            mcpManagement.auditCredentialFor = (principal, serverId) =>
-                bindings.auditCredentialFor(principal, serverId);
         }
         const identity = accounts ? withPlatformAccounts(legacyIdentity, accounts) : legacyIdentity;
         let hostHandoff: HostHandoffService | undefined;
@@ -557,13 +577,17 @@ export async function createAgentApplication(options: {
             if (mcpAccounts) {
                 const bindings = mcpAccounts;
                 const hostIdentity = legacyIdentity;
+                // 宿主接续按部署计算的 issuer 摘要匹配，只有显式声明该来源的目标才会被替换。
                 hostHandoff.prepareMcpGrants = (principal) =>
-                    bindings.prepareHostGrants(principal, () =>
-                        hostIdentity.credentialFor({
-                            principalId: principal.id,
-                            tenantId: principal.tenantId,
-                            authorizationRef: principal.authorizationRef,
-                        }),
+                    bindings.prepareHostGrants(
+                        principal,
+                        () =>
+                            hostIdentity.credentialFor({
+                                principalId: principal.id,
+                                tenantId: principal.tenantId,
+                                authorizationRef: principal.authorizationRef,
+                            }),
+                        issuer,
                     );
                 hostHandoff.revokeHostMcpGrants = (client, accountId) =>
                     bindings.revokeHostGrants(client, accountId);

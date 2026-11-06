@@ -87,7 +87,15 @@ test("snapshot without business grants still loads Skills from approved connecti
             ...runtime("business"),
             loadSkills: async (principal) => {
                 loadedFor.push(principal.id);
-                return [{ name: "guide", description: "fixture skill", files: [] }];
+                return [
+                    {
+                        name: "guide",
+                        description: "fixture skill",
+                        files: [],
+                        requiredToolNames: [],
+                    },
+                    { name: "query-guide", files: [], requiredToolNames: ["mcp_business_read"] },
+                ];
             },
         }),
     );
