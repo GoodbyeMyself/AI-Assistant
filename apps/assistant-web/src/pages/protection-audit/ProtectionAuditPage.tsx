@@ -290,12 +290,29 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                     key: "snapshot",
                                     label: "规则快照",
                                     children:
-                                        selected.snapshotStatus === "redacted"
+                                        selected.policySnapshot?.version ??
+                                        (selected.snapshotStatus === "redacted"
                                             ? "规则正文已隐藏"
-                                            : "未采集规则正文",
+                                            : "未采集规则正文"),
                                 },
                             ]}
                         />
+                        {selected.policySnapshot && (
+                            <Table
+                                size="small"
+                                pagination={false}
+                                rowKey={(rule) =>
+                                    JSON.stringify([rule.target, rule.action, rule.description])
+                                }
+                                dataSource={selected.policySnapshot.rules}
+                                locale={{ emptyText: "该策略未声明规则" }}
+                                columns={[
+                                    { title: "字段 / 范围", dataIndex: "target" },
+                                    { title: "处理方式", dataIndex: "action" },
+                                    { title: "规则正文", dataIndex: "description" },
+                                ]}
+                            />
+                        )}
                     </Space>
                 )}
             </Drawer>

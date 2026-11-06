@@ -1,6 +1,7 @@
 /** 平台审计派发、独立服务拉取及按平台租户查询。 */
 
 import { createHash, randomUUID } from "node:crypto";
+import { assertSensitiveInputSafe, SensitiveDataError } from "@assistant/contracts";
 import { createRestrictedMcpFetch } from "@assistant/mcp-client-runtime";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -29,9 +30,29 @@ const eventSchema = z
         policyDigest: z.string().regex(/^[a-f0-9]{64}$/),
         removedCount: z.number().int().min(0).max(50000),
         maskedCount: z.number().int().min(0).max(50000),
-        snapshotStatus: z.enum(["redacted", "missing"]),
+        snapshotStatus: z.enum(["present", "redacted", "missing"]),
+        policySnapshot: z
+            .object({
+                version: z.string().min(1).max(100),
+                rules: z
+                    .array(
+                        z
+                            .object({
+                                target: z.string().min(1).max(500),
+                                action: z.string().min(1).max(100),
+                                description: z.string().min(1).max(4000),
+                            })
+                            .strict(),
+                    )
+                    .max(100),
+            })
+            .strict()
+            .optional(),
     })
-    .strict();
+    .strict()
+    .refine(
+        (event) => (event.snapshotStatus === "present") === (event.policySnapshot !== undefined),
+    );
 const querySchema = z
     .object({
         serverId: z.string().max(64).optional(),
@@ -357,6 +378,18 @@ export class ProtectionAudit {
                     );
                     continue;
                 }
+                // 命中敏感策略时仅隐藏快照，事件摘要继续入库。
+                let protectedEvent = event;
+                try {
+                    if (event.policySnapshot) assertSensitiveInputSafe(event.policySnapshot);
+                } catch (error) {
+                    if (!(error instanceof SensitiveDataError)) throw error;
+                    protectedEvent = {
+                        ...event,
+                        snapshotStatus: "redacted",
+                        policySnapshot: undefined,
+                    };
+                }
                 await db.query(
                     `INSERT INTO assistant.mcp_protection_audit_events
                         (source_id,event_id,sequence,server_id,source_name,tenant_id,owner_id,session_id,run_id,occurred_at,event,digest)
@@ -372,7 +405,7 @@ export class ProtectionAudit {
                         owner.session_id,
                         owner.run_id,
                         event.occurredAt,
-                        event,
+                        protectedEvent,
                         digest,
                     ],
                 );
@@ -439,6 +472,7 @@ export class ProtectionAudit {
                 removed: event.removedCount,
                 masked: event.maskedCount,
                 snapshotStatus: event.snapshotStatus,
+                ...(event.policySnapshot ? { policySnapshot: event.policySnapshot } : {}),
                 serverId: row.server_id,
                 serverName: row.source_name,
             };

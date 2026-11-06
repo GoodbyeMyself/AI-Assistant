@@ -82,7 +82,11 @@ test(
                 policyDigest: "a".repeat(64),
                 removedCount: 1,
                 maskedCount: 0,
-                snapshotStatus: "redacted",
+                snapshotStatus: "present",
+                policySnapshot: {
+                    version: "1",
+                    rules: [{ target: "name", action: "mask", description: "Mask the field" }],
+                },
             };
             events.push(
                 { ...sample, eventId: randomUUID(), sequence: 1, callRef },
@@ -111,6 +115,7 @@ test(
             await new Promise((resolve) => remote.close(resolve));
             const first = await audit.query({ limit: 1 }, tenant);
             assert.equal(first.items.length, 1);
+            assert.deepEqual(first.items[0].policySnapshot, sample.policySnapshot);
             assert.equal(
                 first.items[0].id,
                 events[2].eventId > events[0].eventId ? events[2].eventId : events[0].eventId,

@@ -33,7 +33,11 @@ export interface ProtectionAuditRecord {
     tool: string;
     policyDigest: string;
     /** 平台摘要中规则快照的可用状态。 */
-    snapshotStatus: "redacted" | "missing";
+    snapshotStatus: "present" | "redacted" | "missing";
+    policySnapshot?: {
+        version: string;
+        rules: { target: string; action: string; description: string }[];
+    };
     serverId: string;
     serverName: string;
     status: "processed" | "blocked";
