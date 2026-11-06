@@ -102,6 +102,7 @@ export function RunTracesPage({
     const [params] = useSearchParams();
     const [sessionId, setSessionId] = useState(params.get("sessionId") ?? "");
     const [filter, setFilter] = useState(params.get("sessionId") ?? "");
+    const [runSession, setRunSession] = useState<string>();
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
     const cursor = cursors.at(-1);
     const [page, setPage] = useState<RunTracePage>({ items: [] });
@@ -123,7 +124,8 @@ export function RunTracesPage({
         void transport
             .listRunTraces({
                 ...(cursor ? { cursor } : {}),
-                ...(filter ? { sessionId: filter } : {}),
+                ...((runSession ?? filter) ? { sessionId: runSession ?? filter } : {}),
+                ...(runSession ? {} : { groupBy: "session" as const }),
             })
             .then((result) => {
                 if (!disposed) setPage(result);
@@ -140,7 +142,7 @@ export function RunTracesPage({
         return () => {
             disposed = true;
         };
-    }, [transport, isAdmin, cursor, filter, refresh]);
+    }, [transport, isAdmin, cursor, filter, runSession, refresh]);
     useEffect(() => {
         generation.current++;
         setBody(undefined);
@@ -221,7 +223,7 @@ export function RunTracesPage({
             header={{
                 title: "会话管理",
                 subTitle: isAdmin
-                    ? "查看本租户运行，沿调用关系检查执行异常"
+                    ? "按会话查看本租户的运行记录与执行详情"
                     : "仅展示你的运行记录、调用步骤与执行状态",
             }}
         >
@@ -235,7 +237,19 @@ export function RunTracesPage({
                 <ProCard
                     title={
                         <Space wrap className="run-traces-header-toolbar">
+                            {runSession && (
+                                <Button
+                                    onClick={() => {
+                                        setCursors([undefined]);
+                                        setPage({ items: [] });
+                                        setRunSession(undefined);
+                                    }}
+                                >
+                                    返回会话列表
+                                </Button>
+                            )}
                             <Input.Search
+                                disabled={runSession !== undefined}
                                 aria-label="按会话 ID 筛选"
                                 placeholder="输入会话 ID"
                                 value={sessionId}
@@ -252,32 +266,36 @@ export function RunTracesPage({
                 >
                     {error ? <Alert type="error" showIcon title={error} /> : null}
                     <Table
-                        rowKey="id"
+                        rowKey={runSession ? "id" : "sessionId"}
                         loading={loading}
                         dataSource={page.items}
                         pagination={false}
                         scroll={{ x: 1200 }}
                         columns={[
+                            ...(runSession
+                                ? [
+                                        {
+                                            title: "运行 ID",
+                                            dataIndex: "id",
+                                            render: (id: string, run: RunTraceSummary) => (
+                                                <Button
+                                                    type="link"
+                                                    disabled={run.sessionStatus === "deleted"}
+                                                    title={
+                                                        run.sessionStatus === "deleted"
+                                                            ? "会话已删除，仅保留运行摘要"
+                                                            : "查看运行详情"
+                                                    }
+                                                    onClick={() => setSelected(id)}
+                                                >
+                                                    {id}
+                                                </Button>
+                                            ),
+                                        },
+                                  ]
+                                : []),
                             {
-                                title: "运行 ID",
-                                dataIndex: "id",
-                                render: (id: string, run: RunTraceSummary) => (
-                                    <Button
-                                        type="link"
-                                        disabled={run.sessionStatus === "deleted"}
-                                        title={
-                                            run.sessionStatus === "deleted"
-                                                ? "会话已删除，仅保留运行摘要"
-                                                : "查看运行详情"
-                                        }
-                                        onClick={() => setSelected(id)}
-                                    >
-                                        {id}
-                                    </Button>
-                                ),
-                            },
-                            {
-                                title: "关联会话",
+                                title: "会话",
                                 key: "session",
                                 width: 320,
                                 render: (_value: unknown, run: RunTraceSummary) => (
@@ -285,9 +303,12 @@ export function RunTracesPage({
                                 ),
                             },
                             { title: "用户", dataIndex: "ownerId" },
-                            { title: "模型版本", dataIndex: "modelConfigVersion" },
                             {
-                                title: "状态",
+                                title: runSession ? "模型版本" : "最近运行模型",
+                                dataIndex: "modelConfigVersion",
+                            },
+                            {
+                                title: runSession ? "状态" : "最近运行状态",
                                 dataIndex: "status",
                                 render: (status: string) => (
                                     <Tag
@@ -304,10 +325,30 @@ export function RunTracesPage({
                                 ),
                             },
                             {
-                                title: "开始时间",
+                                title: runSession ? "开始时间" : "最近运行时间",
                                 dataIndex: "createdAt",
                                 render: (value: string) => new Date(value).toLocaleString(),
                             },
+                            ...(runSession
+                                ? []
+                                : [
+                                        {
+                                            title: "操作",
+                                            key: "runs",
+                                            render: (_value: unknown, run: RunTraceSummary) => (
+                                                <Button
+                                                    type="link"
+                                                    onClick={() => {
+                                                        setCursors([undefined]);
+                                                        setPage({ items: [] });
+                                                        setRunSession(run.sessionId);
+                                                    }}
+                                                >
+                                                    查看运行
+                                                </Button>
+                                            ),
+                                        },
+                                  ]),
                         ]}
                     />
                     <ListPagination

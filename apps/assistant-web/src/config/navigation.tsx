@@ -3,11 +3,10 @@
 import type { ReactNode } from "react";
 import {
     AppstoreOutlined,
-    AuditOutlined,
     ApiOutlined,
     BarChartOutlined,
     HomeOutlined,
-    NodeIndexOutlined,
+    MessageOutlined,
     SecurityScanOutlined,
     SettingOutlined,
     PieChartOutlined,
@@ -50,33 +49,24 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
     path: "/",
     routes: [
         { path: "/assistant", name: "智能对话", icon: <HomeOutlined /> },
+        { path: "/run-traces", name: "会话管理", icon: <MessageOutlined /> },
         { path: "/models", name: "模型配置", icon: <SettingOutlined /> },
         { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
         { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
         { path: "/token-usage", name: "Token 用量", icon: <BarChartOutlined /> },
         { path: "/security/overview", name: "额度概览", icon: <PieChartOutlined /> },
         { path: "/security/rules", name: "安全防护", icon: <SecurityScanOutlined /> },
-        {
-            path: "/audit",
-            name: "审计中心",
-            icon: <AuditOutlined />,
-            children: [
-                { path: "/run-traces", name: "会话管理", icon: <NodeIndexOutlined /> },
-                { path: "/protection-audit", name: "脱敏审计", icon: <SecurityScanOutlined /> },
-                { path: "/trace-operations", name: "审计运维", icon: <SettingOutlined /> },
-            ],
-        },
+        { path: "/protection-audit", name: "脱敏审计", icon: <SecurityScanOutlined /> },
+        { path: "/trace-operations", name: "审计运维", icon: <SettingOutlined /> },
     ],
 };
 
-/** 普通用户隐藏平台治理项；非平台账号将 MCP 管理改为「我的连接」。 */
+/** 普通用户隐藏平台治理项；平台账号显示「我的业务票证」。 */
 export function visibleNavigation(isAdmin: boolean, platformAccount: boolean): SidebarItem[] {
     if (isAdmin) return shellRoute.routes.filter((item) => item.path !== "/token-usage");
     return shellRoute.routes.flatMap<SidebarItem>((item) => {
-        if (["/platform-extensions", "/security/overview", "/security/rules"].includes(item.path))
-            return [];
-        if (item.path === "/audit")
-            return [{ path: "/run-traces", name: "会话管理", icon: <NodeIndexOutlined /> }];
+        // 会话管理入口仅对管理员显示，运行记录仍按服务端归属校验。
+        if (ADMIN_PAGE_PATHS.has(item.path) || item.path === "/run-traces") return [];
         if (item.path === "/mcp")
             return platformAccount
                 ? [{ ...item, path: "/my-connections", name: "我的业务票证" }]

@@ -434,7 +434,9 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 分页列出 Run 追踪索引。 */
-    listRunTraces(query: { cursor?: string; sessionId?: string } = {}): Promise<RunTracePage> {
+    listRunTraces(
+        query: { cursor?: string; sessionId?: string; groupBy?: "session" } = {},
+    ): Promise<RunTracePage> {
         return this.#traces.listRunTraces(query);
     }
 

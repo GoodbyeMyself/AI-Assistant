@@ -125,26 +125,53 @@ export class TraceRepository {
         cursor: [string, string] | undefined,
         sessionId?: string,
         ownerId?: string,
+        groupBySession = false,
     ): Promise<TraceRoot[]> {
-        if (!this.pool)
-            return [...this.roots.values()]
+        if (!this.pool) {
+            const ordered = [...this.roots.values()]
                 .filter(
                     ({ run }) =>
                         run.tenantId === tenant &&
                         (ownerId === undefined || run.ownerId === ownerId) &&
-                        (!sessionId || run.sessionId === sessionId) &&
-                        (!cursor ||
-                            run.createdAt < cursor[0] ||
-                            (run.createdAt === cursor[0] && run.id < cursor[1])),
+                        (!sessionId || run.sessionId === sessionId),
                 )
                 .sort(
                     (a, b) =>
                         b.run.createdAt.localeCompare(a.run.createdAt) ||
                         b.run.id.localeCompare(a.run.id),
+                );
+            const seen = new Set<string>();
+            // 先取每个会话最新的运行，再应用分页游标。
+            return ordered
+                .filter(({ run }) => {
+                    if (!groupBySession) return true;
+                    if (seen.has(run.sessionId)) return false;
+                    seen.add(run.sessionId);
+                    return true;
+                })
+                .filter(
+                    ({ run }) =>
+                        !cursor ||
+                        run.createdAt < cursor[0] ||
+                        (run.createdAt === cursor[0] && run.id < cursor[1]),
                 )
                 .slice(0, 11);
+        }
+
         const result = await this.pool.query<{ record: TraceRoot }>(
-            `SELECT t.record FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
+            groupBySession
+                ? `SELECT record FROM (
+         SELECT t.record,t.created_at,t.run_id,
+                row_number() OVER (PARTITION BY r.session_id ORDER BY t.created_at DESC,t.run_id DESC) AS position
+         FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
+         JOIN assistant.sessions s ON s.id=r.session_id AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
+         WHERE t.tenant_id=$1 AND ($5::text IS NULL OR s.record->>'status'<>'deleted')
+         AND ($4::uuid IS NULL OR r.session_id=$4) AND ($5::text IS NULL OR r.owner_id=$5)
+       ) visible
+       WHERE position=1
+       AND ($2::text IS NULL OR (created_at,run_id)<($2,$3::uuid))
+       ORDER BY created_at DESC,run_id DESC LIMIT 11`
+                : `SELECT t.record FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
        JOIN assistant.sessions s ON s.id=r.session_id AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
        WHERE t.tenant_id=$1 AND ($5::text IS NULL OR s.record->>'status'<>'deleted')
        AND ($2::text IS NULL OR (t.created_at,t.run_id)<($2,$3::uuid))

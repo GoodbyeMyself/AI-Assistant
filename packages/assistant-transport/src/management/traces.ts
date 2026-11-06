@@ -150,12 +150,14 @@ export function createTracesClient(http: HttpClient) {
         },
 
         /** 分页索引 Run 追踪；可按 sessionId 过滤。 */
-        listRunTraces(query: { cursor?: string; sessionId?: string } = {}): Promise<RunTracePage> {
+        listRunTraces(
+            query: { cursor?: string; sessionId?: string; groupBy?: "session" } = {},
+        ): Promise<RunTracePage> {
             const params = new URLSearchParams();
 
             if (query.cursor) params.set("cursor", query.cursor);
             if (query.sessionId) params.set("sessionId", query.sessionId);
-
+            if (query.groupBy) params.set("groupBy", query.groupBy);
             return http.request(`/run-traces?${params}`);
         },
 

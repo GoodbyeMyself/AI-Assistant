@@ -85,7 +85,7 @@ export class TraceService {
     async list(params: URLSearchParams, principal: VerifiedPrincipal): Promise<RunTracePage> {
         await this.authorize(principal, "trace.list", "runs");
         for (const key of params.keys()) {
-            if (!["cursor", "sessionId"].includes(key) || params.getAll(key).length !== 1)
+            if (!["cursor", "sessionId", "groupBy"].includes(key) || params.getAll(key).length !== 1)
                 throw new ServiceError("INVALID_INPUT", "无效的查询条件。", 400);
         }
         let cursor: [string, string] | undefined;
@@ -97,6 +97,7 @@ export class TraceService {
                     .tuple([z.iso.datetime(), z.string().uuid()])
                     .parse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
             }
+            if (params.has("groupBy")) z.literal("session").parse(params.get("groupBy"));
             if (params.has("sessionId")) z.string().uuid().parse(params.get("sessionId"));
         } catch {
             throw new ServiceError("INVALID_INPUT", "无效的查询条件。", 400);
@@ -106,6 +107,7 @@ export class TraceService {
             cursor,
             params.get("sessionId") ?? undefined,
             principal.permissionScopes.includes("platform:admin") ? undefined : principal.id,
+            params.get("groupBy") === "session",
         );
         const items: RunTraceSummary[] = [];
         for (const row of rows.slice(0, 10)) {
