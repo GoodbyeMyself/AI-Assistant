@@ -86,6 +86,8 @@ test("audit outbox is replayable, bounded and isolated from business credentials
         const first = await (await query(token)).json();
         assert.equal(first.events.length, 1);
         assert.equal(first.events[0].callRef, callRef);
+        assert.equal(first.events[0].snapshotStatus, "present");
+        assert.deepEqual(first.events[0].policySnapshot, event.policySnapshot);
         assert.equal(first.events[0].sourceInstanceId, first.sourceInstanceId);
         assert.equal(JSON.stringify(first).includes("private-"), false);
         assert.deepEqual(await (await query(token)).json(), first);

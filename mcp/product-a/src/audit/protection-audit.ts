@@ -198,7 +198,7 @@ export function persistProtectionAudit(
             "INSERT INTO protection_events(id,timestamp,tool,status,record) VALUES(?,?,?,?,?)",
         ).run(id, timestamp, record.tool, record.status, JSON.stringify(record));
         const callRef = z.string().uuid().safeParse(auth.auditCallRef);
-        // 首版仅导出安全摘要，规则描述和路径留在本地。
+        // 规则快照仅包含策略定义；超限时保留处理摘要。
         const envelope = {
             version: 1,
             eventId: id,
@@ -209,10 +209,14 @@ export function persistProtectionAudit(
             policyDigest: record.policyDigest,
             removedCount: record.removed,
             maskedCount: record.masked,
-            snapshotStatus: "redacted",
+            snapshotStatus: "present",
+            policySnapshot: record.policySnapshot,
         };
+        const serialized = JSON.stringify(envelope);
+        const summary = { ...envelope, snapshotStatus: "missing", policySnapshot: undefined };
+        // 预留来源 ID、序号和分页结构的字节开销。
         db.prepare("INSERT INTO platform_audit_outbox(event) VALUES(?)").run(
-            JSON.stringify(envelope),
+            Buffer.byteLength(serialized) <= 16000 ? serialized : JSON.stringify(summary),
         );
         db.exec("COMMIT");
     } finally {
@@ -244,7 +248,16 @@ export function readPlatformAuditPage(directory: string, afterSequence: number, 
                     .positive()
                     .parse(row["sequence"]),
             }));
-        return { sourceInstanceId, events, nextSequence: events.at(-1)?.sequence ?? afterSequence };
+        let bytes = 256;
+        const page = events.filter((event) => {
+            bytes += Buffer.byteLength(JSON.stringify(event)) + 1;
+            return bytes <= 256 * 1024;
+        });
+        return {
+            sourceInstanceId,
+            events: page,
+            nextSequence: page.at(-1)?.sequence ?? afterSequence,
+        };
     } finally {
         db.close();
     }
