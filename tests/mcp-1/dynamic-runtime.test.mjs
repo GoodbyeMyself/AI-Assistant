@@ -375,3 +375,44 @@ test("official Deep Agents platform boots without connecting and can run while M
         await host.close();
     }
 });
+
+test("principal capacity retires idle snapshots and keeps active snapshots usable", async (t) => {
+    let nextConnection = 0;
+    const closed = [];
+    const host = new DynamicMcpRuntime(
+        () => config([server("business")]),
+        undefined,
+        async () => {
+            const connection = nextConnection++;
+            return {
+                ...runtime("business"),
+                close: async () => {
+                    closed.push(connection);
+                },
+            };
+        },
+    );
+    t.after(() => host.close());
+
+    const principal = (authorizationRef) => ({ id: "alice", tenantId: "tenant", authorizationRef });
+    const snapshots = [];
+    for (let index = 0; index < 1000; index++) {
+        snapshots.push(await host.snapshot(undefined, principal(String(index))));
+    }
+    await assert.rejects(
+        host.snapshot(undefined, principal("overflow")),
+        { code: "MCP_UNAVAILABLE", status: 503 },
+    );
+
+    snapshots[1].release();
+    snapshots[1].release();
+    const replacement = await host.snapshot(undefined, principal("overflow"));
+    assert.deepEqual(closed, [1]);
+    assert.equal(nextConnection, 1001);
+
+    const stillActive = await host.snapshot(undefined, principal("0"));
+    assert.equal(stillActive.tools[0], snapshots[0].tools[0]);
+    stillActive.release();
+    snapshots[0].release();
+    replacement.release();
+});

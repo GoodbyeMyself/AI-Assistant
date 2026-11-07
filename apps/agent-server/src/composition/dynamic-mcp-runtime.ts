@@ -18,6 +18,12 @@ type Connector = (
 
 /** 对配置或主体键做稳定 SHA-256 摘要，用于 runtime revision 与分片键。 */
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+interface PrincipalShard {
+    runtime: DynamicMcpRuntime;
+    users: number;
+    ready: Promise<void>;
+}
+
 interface Entry {
     serverId: string;
     enabled: boolean;
@@ -32,7 +38,7 @@ interface Entry {
 
 /** 构造阶段不做网络 I/O；每个 server 独立重连与失败边界。 */
 export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
-    readonly #principals = new Map<string, DynamicMcpRuntime>();
+    readonly #principals = new Map<string, PrincipalShard>();
     readonly #entries = new Map<string, Entry>();
     #revision = "";
     #invalid = false;
@@ -47,23 +53,53 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         private readonly now: () => number = Date.now,
     ) {}
 
-    /** 元数据使用管理通道；执行闭包仍按主体隔离并校验本人票证。 */
-    private forPrincipal(principal: VerifiedPrincipal): DynamicMcpRuntime {
+    /** 为当前操作保留主体分片。容量不足时只淘汰最早闲置的分片。 */
+    private acquirePrincipal(principal: VerifiedPrincipal) {
         if (this.#closed) throw new Error("MCP runtime is closed.");
         const key = digest([principal.tenantId, principal.id, principal.authorizationRef]);
-        const existing = this.#principals.get(key);
-        if (existing) return existing;
-        if (this.#principals.size >= 1000)
-            throw new Error("MCP principal runtime capacity reached.");
-        const credentials: CredentialFor = async (context) => {
-            if (context.principalId !== principal.id || context.tenantId !== principal.tenantId)
-                throw new Error("MCP discovery owner mismatch.");
-            if (!this.credentials) throw new Error("Current-user credential provider missing.");
-            return this.credentials(context);
+        let shard = this.#principals.get(key);
+        if (!shard) {
+            let ready = Promise.resolve();
+            if (this.#principals.size >= 1000) {
+                const idle = [...this.#principals].find(([, entry]) => entry.users === 0);
+                if (!idle)
+                    throw new ServiceError("MCP_UNAVAILABLE", "MCP 连接繁忙，请稍后重试。", 503);
+
+                this.#principals.delete(idle[0]);
+                ready = this.retire(idle[1].runtime) ?? ready;
+            }
+
+            const credentials: CredentialFor = async (context) => {
+                if (context.principalId !== principal.id || context.tenantId !== principal.tenantId)
+                    throw new Error("MCP discovery owner mismatch.");
+                if (!this.credentials) throw new Error("Current-user credential provider missing.");
+                return this.credentials(context);
+            };
+            shard = {
+                runtime: new DynamicMcpRuntime(this.loadConfig, credentials, this.connect, this.now),
+                users: 0,
+                ready,
+            };
+            this.#principals.set(key, shard);
+        }
+
+        const leased = shard;
+        leased.users++;
+        let released = false;
+        return {
+            runtime: leased.runtime,
+            ready: leased.ready,
+            release: () => {
+                if (released) return;
+                released = true;
+                leased.users--;
+                // 按最后释放顺序维护空闲淘汰次序。关闭后不再写回 Map。
+                if (leased.users === 0 && !this.#closed) {
+                    this.#principals.delete(key);
+                    this.#principals.set(key, leased);
+                }
+            },
         };
-        const runtime = new DynamicMcpRuntime(this.loadConfig, credentials, this.connect, this.now);
-        this.#principals.set(key, runtime);
-        return runtime;
     }
 
     /**
@@ -74,7 +110,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         return (
             this.#principals.get(
                 digest([principal.tenantId, principal.id, principal.authorizationRef]),
-            )?.serverStatuses ?? this.serverStatuses
+            )?.runtime.serverStatuses ?? this.serverStatuses
         );
     }
 
@@ -86,6 +122,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
             .catch(() => undefined);
         this.#retiring.add(closing);
         void closing.then(() => this.#retiring.delete(closing));
+        return closing;
     }
 
     /** 加载 registry 并比对 revision；配置变更时退役全部 entry 并重置连接状态。 */
@@ -96,7 +133,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
             config = this.loadConfig();
         } catch {
             this.#invalid = true;
-            for (const entry of this.#entries.values()) this.retire(entry.runtime);
+            for (const entry of this.#entries.values()) void this.retire(entry.runtime);
             this.#entries.clear();
             this.#revision = "invalid";
             throw new Error("MCP configuration is invalid.");
@@ -109,7 +146,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                 : [],
         });
         if (revision !== this.#revision) {
-            for (const entry of this.#entries.values()) this.retire(entry.runtime);
+            for (const entry of this.#entries.values()) void this.retire(entry.runtime);
             this.#entries.clear();
             for (const server of config?.servers ?? []) {
                 this.#entries.set(server.serverId, {
@@ -168,9 +205,19 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         tools: ConfiguredMcpRuntime["tools"];
         version: string;
         loadSkills?: NonNullable<ConfiguredMcpRuntime["loadSkills"]>;
+        release?: () => void;
     }> {
         if (this.#closed) throw new Error("MCP runtime is closed.");
-        if (principal) return this.forPrincipal(principal).snapshot(serverIds);
+        if (principal) {
+            const lease = this.acquirePrincipal(principal);
+            try {
+                await lease.ready;
+                return { ...(await lease.runtime.snapshot(serverIds)), release: lease.release };
+            } catch (error) {
+                lease.release();
+                throw error;
+            }
+        }
         let config: Config | undefined;
         try {
             config = this.sync();
@@ -210,7 +257,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                                 throw new Error("MCP configuration changed; begin a new run.");
                         },
                         onUnavailable: () => {
-                            this.retire(entry.runtime);
+                            void this.retire(entry.runtime);
                             entry.runtime = undefined;
                             entry.state = "unavailable";
                             entry.errorCode = "MCP_UNAVAILABLE";
@@ -230,7 +277,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                             if (this.#closed) {
                                 return;
                             }
-                            this.retire(entry.runtime);
+                            void this.retire(entry.runtime);
                             entry.runtime = runtime;
                             connected = undefined;
                             entry.state = "ready";
@@ -239,7 +286,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                             entry.checkedAt = this.now();
                             entry.retryAt = 0;
                         } catch (error) {
-                            this.retire(entry.runtime);
+                            void this.retire(entry.runtime);
                             entry.runtime = undefined;
                             entry.state = "unavailable";
                             // 保留受控错误码，使管理页能区分"缺少管理凭据"与网络/协议故障。
@@ -247,7 +294,7 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
                                 error instanceof ServiceError ? error.code : "MCP_UNAVAILABLE";
                             entry.retryAt = this.now() + 5000;
                         } finally {
-                            this.retire(connected);
+                            void this.retire(connected);
                             delete entry.pending;
                         }
                     })();
@@ -314,18 +361,23 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         principal,
         context,
     ) => {
-        const scoped = this.forPrincipal(principal);
-        await scoped.snapshot([query.serverId]);
-        const entry = scoped.#entries.get(query.serverId);
-        if (!entry?.enabled || !entry.runtime?.resolveEvidence)
-            throw new Error("MCP evidence source is unavailable.");
-        return entry.runtime.resolveEvidence(query, principal, context);
+        const lease = this.acquirePrincipal(principal);
+        try {
+            await lease.ready;
+            await lease.runtime.snapshot([query.serverId]);
+            const entry = lease.runtime.#entries.get(query.serverId);
+            if (!entry?.enabled || !entry.runtime?.resolveEvidence)
+                throw new Error("MCP evidence source is unavailable.");
+            return await entry.runtime.resolveEvidence(query, principal, context);
+        } finally {
+            lease.release();
+        }
     };
 
     /** 关闭当前状态。 */
     async close() {
         this.#closed = true;
-        await Promise.allSettled([...this.#principals.values()].map((runtime) => runtime.close()));
+        await Promise.allSettled([...this.#principals.values()].map(({ runtime }) => runtime.close()));
         this.#principals.clear();
         await Promise.allSettled(
             [...this.#entries.values()].map(async (entry) => {

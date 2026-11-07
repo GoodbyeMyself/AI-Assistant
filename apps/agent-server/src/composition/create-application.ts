@@ -113,6 +113,7 @@ export async function createAgentApplication(options: {
         ): Promise<{
             tools: readonly StructuredToolInterface[];
             version: string;
+            release?: () => void;
             loadSkills?: (
                 principal: VerifiedPrincipal,
                 runId?: string,
@@ -373,6 +374,7 @@ export async function createAgentApplication(options: {
                 const snapshot: {
                     tools: readonly StructuredToolInterface[];
                     version: string;
+                    release?: () => void;
                     loadSkills?: (
                         principal: VerifiedPrincipal,
                         runId?: string,
@@ -385,31 +387,40 @@ export async function createAgentApplication(options: {
                           principal,
                       )
                     : { tools: [], version: "none" };
-                if (grants) snapshot.version += ":" + grants.version;
-                if (run.resumedFromRunId) {
-                    const previous = await store.requireRun(run.resumedFromRunId, principal);
-                    if (previous.mcpConfigVersion !== snapshot.version)
-                        throw new ServiceError(
-                            "MCP_CONFIGURATION_CHANGED",
-                            "MCP 配置或可用工具已变化，请重新发起操作并确认。",
-                            409,
-                        );
-                }
-                await store.setRunMcpConfigVersion(run.id, snapshot.version);
-                const tools = [...(options.tools ?? []), ...snapshot.tools];
-                if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
-                    throw new Error("Configured Tool names conflict.");
-                const mcpSkills = (await snapshot.loadSkills?.(principal, run.id)) ?? [];
-                const skillSnapshot = mcpSkills.length
-                    ? await createRunSkillSnapshot({
-                          mcpSkills,
-                          ...(options.workspaceRoot
-                              ? { workspaceRoot: options.workspaceRoot }
-                              : {}),
-                          ...(options.skills ? { skills: options.skills } : {}),
-                      })
-                    : undefined;
+                let skillSnapshot: Awaited<ReturnType<typeof createRunSkillSnapshot>> | undefined;
+                // 快照工具会在整个 Run 内使用。初始化失败与执行结束都必须释放。
+                const dispose = async () => {
+                    try {
+                        await skillSnapshot?.close();
+                    } finally {
+                        snapshot.release?.();
+                    }
+                };
                 try {
+                    if (grants) snapshot.version += ":" + grants.version;
+                    if (run.resumedFromRunId) {
+                        const previous = await store.requireRun(run.resumedFromRunId, principal);
+                        if (previous.mcpConfigVersion !== snapshot.version)
+                            throw new ServiceError(
+                                "MCP_CONFIGURATION_CHANGED",
+                                "MCP 配置或可用工具已变化，请重新发起操作并确认。",
+                                409,
+                            );
+                    }
+                    await store.setRunMcpConfigVersion(run.id, snapshot.version);
+                    const tools = [...(options.tools ?? []), ...snapshot.tools];
+                    if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
+                        throw new Error("Configured Tool names conflict.");
+                    const mcpSkills = (await snapshot.loadSkills?.(principal, run.id)) ?? [];
+                    skillSnapshot = mcpSkills.length
+                        ? await createRunSkillSnapshot({
+                              mcpSkills,
+                              ...(options.workspaceRoot
+                                  ? { workspaceRoot: options.workspaceRoot }
+                                  : {}),
+                              ...(options.skills ? { skills: options.skills } : {}),
+                          })
+                        : undefined;
                     const agent = createAgentPlatformRuntime({
                         ...options,
                         model,
@@ -429,12 +440,10 @@ export async function createAgentApplication(options: {
                         ...(agent.getState
                             ? { getState: (config: unknown) => agent.getState!(config) }
                             : {}),
-                        dispose: async () => {
-                            await skillSnapshot?.close();
-                        },
+                        dispose,
                     };
                 } catch (error) {
-                    await skillSnapshot?.close();
+                    await dispose();
                     throw error;
                 }
             },
