@@ -4,7 +4,7 @@ import type { ChatAgentPort, RunFeedback } from "@assistant/assistant-transport"
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
 import { UserOutlined } from "@ant-design/icons";
 import { Bubble } from "@ant-design/x";
-import { Alert, Avatar, Button, Input, Modal, Space } from "antd";
+import { Alert, Avatar, Button, Input, Modal, Space, Typography } from "antd";
 import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
 import { MessageActions, type Reaction } from "../../components/message-actions.js";
 import { OperationFeedback } from "../../components/OperationFeedback.js";
@@ -154,10 +154,15 @@ function AssistantMessageActions({
                     placeholder="可选说明"
                     value={note}
                     maxLength={500}
-                    showCount
                     disabled={saving}
                     onChange={(event) => setNote(event.target.value)}
                 />
+                <Typography.Text
+                    type="secondary"
+                    style={{ display: "block", marginTop: 4, textAlign: "end" }}
+                >
+                    {note.length} / 500
+                </Typography.Text>
             </Modal>
         </>
     );

@@ -2,13 +2,12 @@
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Button, Input, Modal, Space, Table, Tag, Typography } from "antd";
+import { Badge, Button, Input, Modal, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { ApartmentOutlined, ArrowLeftOutlined, UnorderedListOutlined } from "@ant-design/icons";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RunTraceSummary, RunTracePage } from "@assistant/contracts";
-import { RunFeedbackPanel } from "./RunFeedbackPanel.js";
 import { TraceGovernancePanel } from "./TraceGovernancePanel.js";
 import { TrajectoryScopeView } from "./TrajectoryScopeView.js";
 import type { TrajectoryScope } from "./trajectory-feed.js";
@@ -16,15 +15,21 @@ import { statusLabels } from "./trajectory-model.js";
 import { accountRequest, type AccountRow, type PlatformUser } from "../accounts/api.js";
 import "./run-traces.css";
 
-/** 会话删除后仅允许摘要，按钮遵循服务端详情与正文边界。 */
+/** 展示会话名称及删除状态。 */
 function TraceSessionName({ run }: { run: RunTraceSummary }) {
     return (
-        <Space size={6} wrap>
+        <span className="run-traces-session-name">
             <Typography.Text ellipsis style={{ maxWidth: 240 }} title={run.sessionTitle}>
                 {run.sessionTitle || "未命名会话"}
             </Typography.Text>
-            {run.sessionStatus === "deleted" && <Tag>会话已删除</Tag>}
-        </Space>
+            {run.sessionStatus === "deleted" && (
+                <Tooltip title="已删除" trigger={["hover", "focus"]}>
+                    <span tabIndex={0} aria-label="已删除">
+                        <Badge status="error" />
+                    </span>
+                </Tooltip>
+            )}
+        </span>
     );
 }
 
@@ -35,7 +40,8 @@ export function RunTracesPage({
     transport: AssistantApiTransport;
     isAdmin: boolean;
 }) {
-    const [params] = useSearchParams();
+    const [params, setParams] = useSearchParams();
+    const linkedRunId = isAdmin ? params.get("runId") : null;
     const [sessionId, setSessionId] = useState(params.get("sessionId") ?? "");
     const [filter, setFilter] = useState(params.get("sessionId") ?? "");
     const [runSession, setRunSession] = useState<string>();
@@ -45,7 +51,9 @@ export function RunTracesPage({
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string>();
     const [refresh, setRefresh] = useState(0);
-    const [scope, setScope] = useState<TrajectoryScope>();
+    const [selectedScope, setScope] = useState<TrajectoryScope>();
+    const scope: TrajectoryScope | undefined =
+        selectedScope ?? (linkedRunId ? { kind: "run", id: linkedRunId } : undefined);
     const [scopeTitle, setScopeTitle] = useState("");
     const [ownerNames, setOwnerNames] = useState<Record<string, string>>({});
 
@@ -132,15 +140,7 @@ export function RunTracesPage({
                 <ProCard
                     title={
                         <Space wrap className="run-traces-header-toolbar">
-                            {isAdmin && (
-                                <RunFeedbackPanel
-                                    transport={transport}
-                                    onOpenRun={(id) => {
-                                        setScopeTitle("Run 反馈对应的执行轨迹");
-                                        setScope({ kind: "run", id });
-                                    }}
-                                />
-                            )}
+                            {isAdmin && <Link to="/run-feedback">用户反馈</Link>}
                             {runSession && (
                                 <Button
                                     type="primary"
@@ -302,10 +302,15 @@ export function RunTracesPage({
                     />
                 </ProCard>
                 <Modal
-                    title={scopeTitle}
+                    title={selectedScope ? scopeTitle : "运行轨迹"}
                     open={!!scope}
                     onCancel={() => {
                         setScope(undefined);
+                        if (linkedRunId) {
+                            const next = new URLSearchParams(params);
+                            next.delete("runId");
+                            setParams(next, { replace: true });
+                        }
                         setRefresh((value) => value + 1);
                     }}
                     footer={null}

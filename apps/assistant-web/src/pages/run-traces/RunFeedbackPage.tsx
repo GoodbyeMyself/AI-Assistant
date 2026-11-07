@@ -1,18 +1,14 @@
-/** 会话管理中的反馈筛选和 Run 定位。 */
+/** 管理端用户反馈列表。 */
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import type { AssistantApiTransport, RunFeedbackReview } from "@assistant/assistant-transport";
-import { Button, Modal, Select, Space, Table } from "antd";
+import { PageContainer, ProCard } from "@ant-design/pro-components";
+import { Link } from "react-router-dom";
+import { Button, Select, Space, Table } from "antd";
 import { useEffect, useState } from "react";
 
-interface RunFeedbackPanelProps {
-    transport: AssistantApiTransport;
-    onOpenRun: (runId: string) => void;
-}
-
-/** 管理员按评分筛选当前租户的反馈并打开对应追踪。 */
-export function RunFeedbackPanel({ transport, onOpenRun }: RunFeedbackPanelProps) {
-    const [open, setOpen] = useState(false);
+/** 管理员筛选当前租户的用户反馈并打开对应运行轨迹。 */
+export function RunFeedbackPage({ transport }: { transport: AssistantApiTransport }) {
     const [rating, setRating] = useState<RunFeedbackReview["rating"]>();
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
     const [items, setItems] = useState<RunFeedbackReview[]>([]);
@@ -23,7 +19,6 @@ export function RunFeedbackPanel({ transport, onOpenRun }: RunFeedbackPanelProps
     const cursor = cursors.at(-1);
 
     useEffect(() => {
-        if (!open) return;
         let active = true;
         setLoading(true);
         setError(undefined);
@@ -41,12 +36,11 @@ export function RunFeedbackPanel({ transport, onOpenRun }: RunFeedbackPanelProps
         return () => {
             active = false;
         };
-    }, [cursor, open, rating, revision, transport]);
+    }, [cursor, rating, revision, transport]);
 
     return (
-        <>
-            <Button onClick={() => setOpen(true)}>Run 反馈</Button>
-            <Modal title="Run 反馈" open={open} onCancel={() => setOpen(false)} footer={null} width={860}>
+        <PageContainer header={{ title: "用户反馈", subTitle: "查看本租户最近 30 天的反馈" }}>
+            <ProCard id="main-content">
                 <OperationFeedback content={error} />
                 <Space wrap>
                     <Select
@@ -74,19 +68,17 @@ export function RunFeedbackPanel({ transport, onOpenRun }: RunFeedbackPanelProps
                     columns={[
                         { title: "评分", render: (_, row) => row.rating === "up" ? "有帮助" : "无帮助" },
                         { title: "说明", dataIndex: "note", render: (note: string) => note || "—" },
+                        {
+                            title: "提交时间",
+                            render: (_, row) => new Date(row.createdAt).toLocaleString(),
+                        },
                         { title: "运行状态", render: (_, row) => row.errorCode ?? row.status },
                         {
                             title: "追踪",
                             render: (_, row) => (
-                                <Button
-                                    type="link"
-                                    onClick={() => {
-                                        setOpen(false);
-                                        onOpenRun(row.runId);
-                                    }}
-                                >
-                                    查看 Run
-                                </Button>
+                                <Link to={`/run-traces?runId=${encodeURIComponent(row.runId)}`}>
+                                    查看运行轨迹
+                                </Link>
                             ),
                         },
                     ]}
@@ -105,7 +97,7 @@ export function RunFeedbackPanel({ transport, onOpenRun }: RunFeedbackPanelProps
                         下一页
                     </Button>
                 </Space>
-            </Modal>
-        </>
+            </ProCard>
+        </PageContainer>
     );
 }

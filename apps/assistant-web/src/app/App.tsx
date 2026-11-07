@@ -7,6 +7,7 @@ import type { PlatformUser } from "../pages/accounts/api.js";
 import { QuotaOverviewPage } from "../pages/security/QuotaOverviewPage.js";
 import { ProtectionRulesPage } from "../pages/security/ProtectionRulesPage.js";
 import { TraceOperationsPage } from "../pages/run-traces/TraceOperationsPage.js";
+import { RunFeedbackPage } from "../pages/run-traces/RunFeedbackPage.js";
 import { RunTracesPage } from "../pages/run-traces/RunTracesPage.js";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ConfigProvider } from "antd";
@@ -53,6 +54,13 @@ function TraceOperationsRoute() {
 function RunTracesRoute() {
     const { transport, isAdmin, profile } = useAppOutletContext();
     return <RunTracesPage key={profile} transport={transport} isAdmin={isAdmin} />;
+}
+
+/** 用户反馈独立入口，仅平台管理员可访问。 */
+function RunFeedbackRoute() {
+    const { transport, isAdmin, profile } = useAppOutletContext();
+    if (!isAdmin) return <Navigate to="/assistant" replace />;
+    return <RunFeedbackPage key={profile} transport={transport} />;
 }
 
 /** 防护审计记录查询，权限由后端按当前身份过滤。 */
@@ -163,6 +171,7 @@ function AppRoutes({
                     <Route path="/token-usage" element={<TokenUsageRoute />} />
                     <Route path="/trace-operations" element={<TraceOperationsRoute />} />
                     <Route path="/run-traces" element={<RunTracesRoute />} />
+                    <Route path="/run-feedback" element={<RunFeedbackRoute />} />
                     <Route path="/protection-audit" element={<ProtectionAuditRoute />} />
                     <Route path="/models" element={<DeploymentRoute page="models" />} />
                     <Route path="/mcp" element={<DeploymentRoute page="mcp" />} />

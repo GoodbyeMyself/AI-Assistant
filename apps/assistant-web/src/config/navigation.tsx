@@ -9,6 +9,7 @@ import {
     MessageOutlined,
     SecurityScanOutlined,
     SettingOutlined,
+    CommentOutlined,
     PieChartOutlined,
 } from "@ant-design/icons";
 
@@ -20,6 +21,7 @@ export const PAGE_PATHS = [
     "/platform-extensions",
     "/models",
     "/run-traces",
+    "/run-feedback",
     "/trace-operations",
     "/protection-audit",
     "/token-usage",
@@ -50,6 +52,7 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
     routes: [
         { path: "/assistant", name: "智能对话", icon: <HomeOutlined /> },
         { path: "/run-traces", name: "会话管理", icon: <MessageOutlined /> },
+        { path: "/run-feedback", name: "反馈与评测", icon: <CommentOutlined /> },
         { path: "/models", name: "模型配置", icon: <SettingOutlined /> },
         { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
         { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
@@ -76,6 +79,7 @@ export function visibleNavigation(isAdmin: boolean, platformAccount: boolean): S
 }
 
 export const ADMIN_PAGE_PATHS = new Set([
+    "/run-feedback",
     "/accounts",
     "/platform-extensions",
     "/security",

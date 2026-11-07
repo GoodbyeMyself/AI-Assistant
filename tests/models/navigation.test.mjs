@@ -34,6 +34,7 @@ test("Web navigation exposes personal models while hiding session management fro
         "/security",
         "/mcp",
         "/run-traces",
+        "/run-feedback",
     ])
         assert.ok(!paths.includes(path));
     for (const path of ["/accounts", "/protection-audit", "/trace-operations", "/security/rules"])
@@ -42,6 +43,8 @@ test("Web navigation exposes personal models while hiding session management fro
     assert.ok(!exports.ADMIN_PAGE_PATHS.has("/models"));
     const adminItems = exports.visibleNavigation(true, true);
     assert.equal(adminItems[1]?.path, "/run-traces");
+    assert.equal(adminItems.find((item) => item.path === "/run-feedback")?.name, "反馈与评测");
+    assert.ok(exports.ADMIN_PAGE_PATHS.has("/run-feedback"));
     assert.ok(!adminItems.some((item) => item.path === "/token-usage"));
     for (const path of ["/security/overview", "/security/rules"]) {
         assert.ok(adminItems.some((item) => item.path === path && !item.children));
