@@ -719,8 +719,22 @@ export function TokenUsageStatistics({
                                                       label: "按用户统计",
                                                       children: (
                                                           <GroupTable
-                                                              dimension="用户（租户 / 用户标识）"
-                                                              rows={report.users}
+                                                              dimension="用户"
+                                                              rows={report.users.map((user) => {
+                                                                  // 仅隐藏末尾身份说明，保留原 key 以区分同名用户。
+                                                                  const suffix =
+                                                                      user.label.lastIndexOf(" · ");
+                                                                  return {
+                                                                      ...user,
+                                                                      label:
+                                                                          suffix < 0
+                                                                              ? user.label
+                                                                              : user.label.slice(
+                                                                                    0,
+                                                                                    suffix,
+                                                                                ),
+                                                                  };
+                                                              })}
                                                           />
                                                       ),
                                                   },
