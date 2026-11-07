@@ -46,8 +46,15 @@ test("Web navigation exposes personal models while hiding session management fro
     assert.equal(adminItems.find((item) => item.path === "/run-feedback")?.name, "反馈与评测");
     assert.ok(exports.ADMIN_PAGE_PATHS.has("/run-feedback"));
     assert.ok(!adminItems.some((item) => item.path === "/token-usage"));
-    for (const path of ["/security/overview", "/security/rules"]) {
-        assert.ok(adminItems.some((item) => item.path === path && !item.children));
+    assert.ok(adminItems.some((item) => item.path === "/security/overview" && !item.children));
+    assert.ok(!paths.includes("/security/overview"));
+    assert.ok(!paths.includes("/more"));
+    const more = adminItems.find((item) => item.path === "/more");
+    assert.equal(more?.name, "更多");
+    const groupedPaths = ["/security/rules", "/protection-audit", "/trace-operations"];
+    assert.deepEqual(Array.from(more.children, (child) => child.path), groupedPaths);
+    for (const path of groupedPaths) {
+        assert.ok(!adminItems.some((item) => item.path === path));
         assert.ok(!paths.includes(path));
     }
 });

@@ -9,7 +9,7 @@ import { AssistantApiTransport } from "@assistant/assistant-transport";
 import { AssistantBrandIcon } from "@assistant/assistant-ui";
 import { UserOutlined } from "@ant-design/icons";
 import { Button, Popover, Tooltip } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { assistantAppName } from "../config/brand.js";
@@ -145,17 +145,22 @@ export function AppLayout({
                             item.children?.length ? (
                                 <RailSubmenu key={item.path} item={item} />
                             ) : (
-                                <Tooltip title={item.name} placement="right" key={item.path}>
-                                    <NavLink
-                                        to={item.path}
-                                        className={({ isActive }) =>
-                                            `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
-                                        }
-                                        aria-label={item.name}
-                                    >
-                                        {item.icon}
-                                    </NavLink>
-                                </Tooltip>
+                                <Fragment key={item.path}>
+                                    {item.path === "/models" && (
+                                        <hr className="assistant-desktop-rail-divider" />
+                                    )}
+                                    <Tooltip title={item.name} placement="right">
+                                        <NavLink
+                                            to={item.path}
+                                            className={({ isActive }) =>
+                                                `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
+                                            }
+                                            aria-label={item.name}
+                                        >
+                                            {item.icon}
+                                        </NavLink>
+                                    </Tooltip>
+                                </Fragment>
                             ),
                         )}
                 </div>
