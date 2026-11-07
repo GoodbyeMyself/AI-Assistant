@@ -1,6 +1,6 @@
 /** Chat Shell 与 SDK 共用的传输端口类型；不含管理台专用 API。 */
 
-import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
+import type { RunFeedback, SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
     AssistantEvent,
     AttachmentPolicy,
@@ -18,6 +18,15 @@ type JsonObject = Record<string, unknown>;
  * 管理台、MCP 治理与追踪等 API 不在此边界内；TEvent 由实现决定（如 AssistantEvent、AgUiEvent）。
  */
 export interface ChatAgentPort<TEvent> {
+    /** 批量读取会话中的本人反馈。 */
+    sessionFeedback?(sessionId: string): Promise<{ items: RunFeedback[] }>;
+
+    /** 读取、保存或撤回当前用户的 Run 反馈。 */
+    runFeedback?(
+        runId: string,
+        input?: Pick<RunFeedback, "rating" | "note"> | null,
+    ): Promise<RunFeedback | null>;
+
     /** 可选：查询当前主体可用的附件策略。 */
     attachmentPolicy?(): Promise<AttachmentPolicy>;
 

@@ -1,5 +1,6 @@
 /** 组装 agent-server 依赖图：身份、MCP 运行时、Session/Run、模型、追踪与 HTTP API。 */
 
+import { RunFeedbackService } from "../modules/session/run-feedback.js";
 import { ProtectionAudit } from "../modules/mcp/protection-audit.js";
 import { connectApprovedHttpMcps } from "./http-mcp-bootstrap.js";
 import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
@@ -622,7 +623,17 @@ export async function createAgentApplication(options: {
             await hostHandoff.setup();
         }
         const embedTickets = new EmbedTicketService(identity);
+        const runFeedback = storage ? new RunFeedbackService(storage.store.pool) : undefined;
+        const purgeFeedback = () => {
+            void runFeedback?.purgeExpired().catch(() => {
+                console.error("Failed to purge expired run feedback.");
+            });
+        };
+        purgeFeedback();
+        const feedbackTimer = runFeedback ? setInterval(purgeFeedback, 60 * 60 * 1000) : undefined;
+        feedbackTimer?.unref();
         const handler = createApiHandler({
+            ...(runFeedback ? { runFeedback } : {}),
             identity,
             ...(accounts ? { accounts } : {}),
             ...(hostHandoff ? { hostHandoff } : {}),
@@ -640,6 +651,7 @@ export async function createAgentApplication(options: {
             ...boot,
             checkpointer,
             dispose: async () => {
+                clearInterval(feedbackTimer);
                 await runner.close();
                 await operations.close();
                 await attachments?.close();

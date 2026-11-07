@@ -1,5 +1,6 @@
 /** 平台 REST 与 SSE 的统一入口，组合域客户端并实现 ChatAgentPort。 */
 
+import type { RunFeedback, RunFeedbackReview } from "../types/resources.js";
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
     SecurityConfiguration,
@@ -63,6 +64,35 @@ type JsonObject = Record<string, unknown>;
  * 除 security 等少量直连接口外，方法均转发至对应子客户端。
  */
 export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
+    /** 批量读取会话中的本人反馈。 */
+    sessionFeedback(sessionId: string): Promise<{ items: RunFeedback[] }> {
+        return this.#http.request(`/sessions/${encodeURIComponent(sessionId)}/feedback`);
+    }
+
+    /** 读取、保存或撤回当前用户的 Run 反馈。 */
+    async runFeedback(
+        runId: string,
+        input?: Pick<RunFeedback, "rating" | "note"> | null,
+    ): Promise<RunFeedback | null> {
+        const path = `/runs/${encodeURIComponent(runId)}/feedback`;
+        if (input === undefined) return this.#http.request(path);
+        if (input === null) {
+            await this.#http.request(path, { method: "DELETE" });
+            return null;
+        }
+        return this.#http.request(path, { method: "PUT", body: JSON.stringify(input) });
+    }
+
+    /** 获取当前租户的管理反馈列表。 */
+    listRunFeedback(rating?: RunFeedback["rating"], before?: string) {
+        const query = new URLSearchParams();
+        if (rating) query.set("rating", rating);
+        if (before) query.set("before", before);
+        return this.#http.request<{ items: RunFeedbackReview[]; nextCursor: string | null }>(
+            `/run-feedback?${query}`,
+        );
+    }
+
     readonly #http: HttpClient;
     readonly #options: AssistantTransportOptions;
     /** 克隆 Transport 并将 MCP 连接治理固定为 personal 作用域。 */

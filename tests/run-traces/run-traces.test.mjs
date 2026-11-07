@@ -16,6 +16,7 @@ import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/s
 import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/persistence/repository.js";
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
 import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
+import { RunFeedbackService } from "../../apps/agent-server/dist/modules/session/run-feedback.js";
 import { AgentRunner } from "../../apps/agent-server/dist/modules/session/execution/runner.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/composition/postgres-storage.js";
@@ -97,6 +98,55 @@ async function makeRun(store, principal = user) {
     });
     return { session, run };
 }
+
+test("postgres: Run feedback is owner-bound, tenant-scoped and expires from first submission", {
+    skip: !process.env.TEST_DATABASE_URL,
+}, async () => {
+    assert.ok(new URL(process.env.TEST_DATABASE_URL).pathname.endsWith("_test"));
+    const storage = await createPostgresStorage(process.env.TEST_DATABASE_URL, "feedback-test@1");
+    const tenantId = randomUUID();
+    const owner = { ...user, tenantId };
+    const reviewer = { ...admin, tenantId };
+    const feedback = new RunFeedbackService(storage.store.pool);
+    try {
+        const { session, run } = await makeRun(storage.store, owner);
+        await storage.store.finishRun(run.id, "failed", { code: "TEST_FAILURE" }, "TEST_FAILURE");
+        assert.equal(await feedback.get(run.id, owner), null);
+        const first = await feedback.save(run.id, owner, { rating: "down", note: "缺少说明" });
+        const updated = await feedback.save(run.id, owner, { rating: "up", note: "已说明限制" });
+        assert.deepEqual(updated.createdAt, first.createdAt);
+        assert.equal((await feedback.forSession(session.id, owner)).items.length, 1);
+        assert.equal((await feedback.list(reviewer, "up", null)).items[0].note, "已说明限制");
+        assert.equal((await feedback.list(reviewer, "up", null)).items[0].errorCode, "TEST_FAILURE");
+        assert.equal((await feedback.list(admin, null, null)).items.some((row) => row.runId === run.id), false);
+        await assert.rejects(feedback.list(owner, null, null), { code: "FORBIDDEN" });
+        await assert.rejects(feedback.get(run.id, reviewer), { code: "NOT_FOUND" });
+        await assert.rejects(feedback.save(run.id, reviewer, { rating: "up" }), { code: "NOT_FOUND" });
+
+        await storage.store.pool.query(
+            "UPDATE assistant.run_feedback SET created_at = now() - interval '720 hours' WHERE run_id = $1",
+            [run.id],
+        );
+        assert.equal(await feedback.get(run.id, owner), null);
+        assert.equal((await feedback.list(reviewer, null, null)).items.length, 0);
+        await feedback.purgeExpired();
+        const expired = await storage.store.pool.query(
+            "SELECT run_id FROM assistant.run_feedback WHERE run_id = $1",
+            [run.id],
+        );
+        assert.equal(expired.rowCount, 0);
+
+        await feedback.save(run.id, owner, { rating: "up" });
+        await feedback.remove(run.id, owner);
+        assert.equal(await feedback.get(run.id, owner), null);
+        await feedback.save(run.id, owner, { rating: "down" });
+        await storage.store.deleteSession(session.id, owner);
+        await assert.rejects(feedback.get(run.id, owner), { code: "NOT_FOUND" });
+        assert.equal((await feedback.list(reviewer, null, null)).items.length, 0);
+    } finally {
+        await storage.close();
+    }
+});
 
 test("payloads are bounded, redacted, encrypted and bound to tenant/run/span/side", () => {
     const codec = new TracePayloadCodec(key);

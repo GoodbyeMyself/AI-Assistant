@@ -20,7 +20,7 @@ export interface MessageActionsProps extends Omit<ComponentProps<"div">, "childr
     reaction: Reaction;
     regenerating: boolean;
     onCopy: () => void;
-    onReactionChange: (reaction: Reaction) => void;
+    onReactionChange?: (reaction: Reaction) => void;
     onRegenerate?: () => void;
     onMore?: () => void;
 }
@@ -64,7 +64,8 @@ export function MessageActions({
                 type="button"
                 aria-label="回答有帮助"
                 aria-pressed={reaction === "up"}
-                onClick={() => onReactionChange(reaction === "up" ? null : "up")}
+                disabled={!onReactionChange}
+                onClick={() => onReactionChange?.(reaction === "up" ? null : "up")}
                 className={cn(
                     buttonClassName,
                     reaction === "up" &&
@@ -77,7 +78,8 @@ export function MessageActions({
                 type="button"
                 aria-label="回答无帮助"
                 aria-pressed={reaction === "down"}
-                onClick={() => onReactionChange(reaction === "down" ? null : "down")}
+                disabled={!onReactionChange}
+                onClick={() => onReactionChange?.(reaction === "down" ? null : "down")}
                 className={cn(
                     buttonClassName,
                     reaction === "down" &&

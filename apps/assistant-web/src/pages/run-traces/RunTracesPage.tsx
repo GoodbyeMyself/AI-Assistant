@@ -8,6 +8,7 @@ import { ApartmentOutlined, ArrowLeftOutlined, UnorderedListOutlined } from "@an
 import { useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RunTraceSummary, RunTracePage } from "@assistant/contracts";
+import { RunFeedbackPanel } from "./RunFeedbackPanel.js";
 import { TraceGovernancePanel } from "./TraceGovernancePanel.js";
 import { TrajectoryScopeView } from "./TrajectoryScopeView.js";
 import type { TrajectoryScope } from "./trajectory-feed.js";
@@ -131,6 +132,15 @@ export function RunTracesPage({
                 <ProCard
                     title={
                         <Space wrap className="run-traces-header-toolbar">
+                            {isAdmin && (
+                                <RunFeedbackPanel
+                                    transport={transport}
+                                    onOpenRun={(id) => {
+                                        setScopeTitle("Run 反馈对应的执行轨迹");
+                                        setScope({ kind: "run", id });
+                                    }}
+                                />
+                            )}
                             {runSession && (
                                 <Button
                                     type="primary"

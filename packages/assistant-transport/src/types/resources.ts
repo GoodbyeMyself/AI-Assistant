@@ -144,3 +144,18 @@ export interface EvidenceDto {
     methodology?: string;
     retrievedAt?: string;
 }
+
+/** 当前用户保存的单次 Run 反馈。 */
+export interface RunFeedback {
+    runId: string;
+    rating: "up" | "down";
+    note: string;
+    createdAt: string;
+}
+
+/** 管理台反馈列表项，提供追踪定位及失败分类。 */
+export interface RunFeedbackReview extends RunFeedback {
+    sessionId: string;
+    status: string;
+    errorCode: string | null;
+}

@@ -1,12 +1,13 @@
 /** 消息列表：Bubble 渲染、欢迎页、会话导航轨与自动滚底策略。 */
 
-import type { ChatAgentPort } from "@assistant/assistant-transport";
+import type { ChatAgentPort, RunFeedback } from "@assistant/assistant-transport";
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
 import { UserOutlined } from "@ant-design/icons";
 import { Bubble } from "@ant-design/x";
-import { Alert, Avatar, Space } from "antd";
+import { Alert, Avatar, Button, Input, Modal, Space } from "antd";
 import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
 import { MessageActions, type Reaction } from "../../components/message-actions.js";
+import { OperationFeedback } from "../../components/OperationFeedback.js";
 import { useCopyToClipboard } from "../../hooks/use-copy-to-clipboard.js";
 
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
@@ -15,7 +16,7 @@ import { useAnswerPresentation } from "./useAnswerPresentation.js";
 import { ConversationMap } from "./conversation-map/ConversationMap.js";
 import { conversationMapEntries } from "./conversation-map/model.js";
 import { useConversationMap } from "./conversation-map/use-conversation-map.js";
-import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 
 import { EvidencePanel } from "../../evidence/EvidencePanel.js";
 import { ExecutionTimeline } from "../../execution/ExecutionTimeline.js";
@@ -68,11 +69,37 @@ const bubbleRoles = {
 function AssistantMessageActions({
     content,
     referenceIds,
+    runId,
+    initialFeedback,
+    transport,
 }: {
     content: string;
     referenceIds: readonly string[];
+    runId: string | undefined;
+    initialFeedback: RunFeedback | undefined;
+    transport: ChatAgentPort<AgUiEvent>;
 }) {
-    const [reaction, setReaction] = useState<Reaction>(null);
+    const [savedFeedback, setFeedback] = useState<RunFeedback | null>();
+    const feedback = savedFeedback === undefined ? initialFeedback : savedFeedback;
+    const [rating, setRating] = useState<Reaction>(null);
+    const [note, setNote] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string>();
+    /** 保存或撤回成功后再更新回复下方的状态。 */
+    async function submitFeedback(input: Pick<RunFeedback, "rating" | "note"> | null) {
+        if (!runId || !transport.runFeedback || saving) return;
+        setSaving(true);
+        setError(undefined);
+        try {
+            setFeedback(await transport.runFeedback(runId, input));
+            setRating(null);
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : "保存反馈失败，请重试。");
+        } finally {
+            setSaving(false);
+        }
+    }
+
     const { isCopied, copyToClipboard } = useCopyToClipboard();
     const text = content
         .trim()
@@ -82,14 +109,57 @@ function AssistantMessageActions({
         });
     if (text.length === 0) return null;
     return (
-        <MessageActions
-            className="assistant-ai-elements assistant-message-actions"
-            copied={isCopied}
-            reaction={reaction}
-            regenerating={false}
-            onCopy={() => copyToClipboard(text)}
-            onReactionChange={setReaction}
-        />
+        <>
+            <MessageActions
+                className="assistant-ai-elements assistant-message-actions"
+                copied={isCopied}
+                reaction={feedback?.rating ?? null}
+                regenerating={false}
+                onCopy={() => copyToClipboard(text)}
+                {...(runId && transport.runFeedback
+                    ? {
+                          onReactionChange: (next: Reaction) => {
+                              setNote(feedback?.note ?? "");
+                              setRating(next ?? feedback?.rating ?? null);
+                          },
+                      }
+                    : {})}
+            />
+            <OperationFeedback content={error} />
+            <Modal
+                title={rating === "up" ? "回答有帮助" : "回答无帮助"}
+                open={rating !== null}
+                onCancel={() => setRating(null)}
+                closable={!saving}
+                mask={{ closable: !saving }}
+                footer={[
+                    feedback && (
+                        <Button key="remove" disabled={saving} onClick={() => void submitFeedback(null)}>
+                            撤回反馈
+                        </Button>
+                    ),
+                    <Button
+                        key="save"
+                        type="primary"
+                        loading={saving}
+                        onClick={() => rating && void submitFeedback({ rating, note })}
+                    >
+                        保存反馈
+                    </Button>,
+                ]}
+            >
+                <p>反馈保留 30 天，同租户管理员可查看你填写的说明。</p>
+                <Input.TextArea
+                    aria-label="可选说明"
+                    placeholder="可选说明"
+                    value={note}
+                    maxLength={500}
+                    showCount
+                    disabled={saving}
+                    onChange={(event) => setNote(event.target.value)}
+                />
+            </Modal>
+        </>
     );
 }
 
@@ -213,6 +283,25 @@ export function MessageList({
     ) => void;
     onHostAction?: (action: HostNavigationAction) => void;
 }) {
+    const sessionId = messages.find((message) => message.sessionId)?.sessionId;
+    const [sessionFeedback, setSessionFeedback] = useState<{
+        sessionId: string;
+        items: Map<string, RunFeedback>;
+    }>();
+    useEffect(() => {
+        if (!sessionId || !transport.sessionFeedback) return;
+        let active = true;
+        void transport.sessionFeedback(sessionId).then(({ items }) => {
+            if (active)
+                setSessionFeedback({ sessionId, items: new Map(items.map((item) => [item.runId, item])) });
+        }).catch(() => {
+            // 反馈读取失败不阻断消息和复制功能。
+        });
+        return () => {
+            active = false;
+        };
+    }, [sessionId, transport]);
+
     const listRef = useRef<ComponentRef<typeof Bubble.List>>(null);
     const followBottom = useRef(true);
     const mapEntries = useMemo(() => conversationMapEntries(messages), [messages]);
@@ -394,8 +483,16 @@ export function MessageList({
                             ? {
                                   footer: (
                                       <AssistantMessageActions
+                                          key={message.runId}
                                           content={message.content}
                                           referenceIds={message.evidenceIds}
+                                          runId={message.runId}
+                                          initialFeedback={
+                                              sessionFeedback?.sessionId === sessionId && message.runId
+                                                  ? sessionFeedback?.items.get(message.runId)
+                                                  : undefined
+                                          }
+                                          transport={transport}
                                       />
                                   ),
                               }

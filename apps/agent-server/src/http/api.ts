@@ -1,5 +1,6 @@
 /** HTTP API：身份解析、Session/Run、MCP 管理与 AG-UI SSE 路由。 */
 
+import type { RunFeedbackService } from "../modules/session/run-feedback.js";
 import type { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import type { PlatformAccountService } from "../modules/identity/accounts/service.js";
 import type { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
@@ -142,6 +143,7 @@ export class FixedWindowRateLimiter {
 /** 创建APIHandler。 */
 export function createApiHandler(options: {
     traces?: TraceService;
+    runFeedback?: RunFeedbackService;
     traceOperations?: TraceOperationsService;
     usage?: UsageService;
     mcpManagement?: McpConnectionService;
@@ -400,6 +402,36 @@ export function createApiHandler(options: {
                     "content-disposition": `attachment; filename="run-trace-${exportMatch[1]}.json"`,
                 });
             }
+            const feedbackRun = url.pathname.match(
+                /^\/api\/v1\/runs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/feedback$/i,
+            )?.[1];
+            const feedback = options.runFeedback;
+            const privateResponse = { "cache-control": "no-store" };
+            const feedbackSession = url.pathname.match(
+                /^\/api\/v1\/sessions\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/feedback$/i,
+            )?.[1];
+            if (feedback && feedbackSession && request.method === "GET")
+                return json(await feedback.forSession(feedbackSession, principal), 200, privateResponse);
+            if (feedback && feedbackRun) {
+                if (request.method === "GET")
+                    return json(await feedback.get(feedbackRun, principal), 200, privateResponse);
+                if (request.method === "PUT")
+                    return json(
+                        await feedback.save(feedbackRun, principal, await body(request)),
+                        200,
+                        privateResponse,
+                    );
+                if (request.method === "DELETE") {
+                    await feedback.remove(feedbackRun, principal);
+                    return new Response(null, { status: 204, headers: privateResponse });
+                }
+            }
+            if (feedback && request.method === "GET" && url.pathname === "/api/v1/run-feedback")
+                return json(
+                    await feedback.list(principal, url.searchParams.get("rating"), url.searchParams.get("before")),
+                    200,
+                    privateResponse,
+                );
             if (request.method === "GET" && url.pathname === "/api/v1/run-traces") {
                 if (!options.traces)
                     throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);

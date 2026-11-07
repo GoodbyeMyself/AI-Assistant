@@ -1,5 +1,6 @@
 /** AG-UI 事件版 ChatAgentPort，REST 与流式均委托同一 AssistantApiTransport。 */
 
+import type { RunFeedback } from "../types/resources.js";
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type { AgUiEvent, ModelDto, ResumeRunRequest } from "@assistant/contracts";
 import type { SessionDto, MessageListDto, RunDto, EvidenceDto } from "../types/resources.js";
@@ -13,6 +14,19 @@ type JsonObject = Record<string, unknown>;
  * REST 与凭证行为与 AssistantApiTransport 一致，仅 Run 订阅走 ag-ui/events。
  */
 export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
+    /** 批量读取会话中的本人反馈。 */
+    sessionFeedback(sessionId: string): Promise<{ items: RunFeedback[] }> {
+        return this.transport.sessionFeedback(sessionId);
+    }
+
+    /** 读取、保存或撤回当前用户的 Run 反馈。 */
+    runFeedback(
+        runId: string,
+        input?: Pick<RunFeedback, "rating" | "note"> | null,
+    ): Promise<RunFeedback | null> {
+        return this.transport.runFeedback(runId, input);
+    }
+
     /** 注入已配置的 Transport，不在此层重复实现 HTTP 或 SSE。 */
     constructor(private readonly transport: AssistantApiTransport) {}
 
