@@ -83,7 +83,7 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
         return this.#http.request(path, { method: "PUT", body: JSON.stringify(input) });
     }
 
-    /** 获取当前租户的管理反馈列表。 */
+    /** 获取平台管理员可见的反馈列表。 */
     listRunFeedback(rating?: RunFeedback["rating"], before?: string) {
         const query = new URLSearchParams();
         if (rating) query.set("rating", rating);

@@ -155,6 +155,7 @@ export interface RunFeedback {
 
 /** 管理台反馈列表项，提供追踪定位及失败分类。 */
 export interface RunFeedbackReview extends RunFeedback {
+    tenantId: string;
     sessionId: string;
     status: string;
     errorCode: string | null;

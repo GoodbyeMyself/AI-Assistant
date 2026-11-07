@@ -148,7 +148,7 @@ function AssistantMessageActions({
                     </Button>,
                 ]}
             >
-                <p>反馈保留 30 天，同租户管理员可查看你填写的说明。</p>
+                <p>反馈保留 30 天，平台管理员可查看你填写的说明。</p>
                 <Input.TextArea
                     aria-label="可选说明"
                     placeholder="可选说明"

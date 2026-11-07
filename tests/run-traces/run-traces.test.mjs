@@ -99,7 +99,7 @@ async function makeRun(store, principal = user) {
     return { session, run };
 }
 
-test("postgres: Run feedback is owner-bound, tenant-scoped and expires from first submission", {
+test("postgres: Run feedback is owner-bound, globally reviewable and expires from first submission", {
     skip: !process.env.TEST_DATABASE_URL,
 }, async () => {
     assert.ok(new URL(process.env.TEST_DATABASE_URL).pathname.endsWith("_test"));
@@ -118,7 +118,12 @@ test("postgres: Run feedback is owner-bound, tenant-scoped and expires from firs
         assert.equal((await feedback.forSession(session.id, owner)).items.length, 1);
         assert.equal((await feedback.list(reviewer, "up", null)).items[0].note, "已说明限制");
         assert.equal((await feedback.list(reviewer, "up", null)).items[0].errorCode, "TEST_FAILURE");
-        assert.equal((await feedback.list(admin, null, null)).items.some((row) => row.runId === run.id), false);
+        const crossTenant = (await feedback.list(admin, "up", null)).items.find((row) => row.runId === run.id);
+        assert.equal(crossTenant?.tenantId, tenantId);
+        assert.equal(crossTenant?.note, "已说明限制");
+        assert.equal((await feedback.traceReader(run.id, admin)).tenantId, tenantId);
+        const foreignUser = { ...owner, tenantId: admin.tenantId };
+        assert.equal((await feedback.traceReader(run.id, foreignUser)).tenantId, foreignUser.tenantId);
         await assert.rejects(feedback.list(owner, null, null), { code: "FORBIDDEN" });
         await assert.rejects(feedback.get(run.id, reviewer), { code: "NOT_FOUND" });
         await assert.rejects(feedback.save(run.id, reviewer, { rating: "up" }), { code: "NOT_FOUND" });
@@ -128,7 +133,7 @@ test("postgres: Run feedback is owner-bound, tenant-scoped and expires from firs
             [run.id],
         );
         assert.equal(await feedback.get(run.id, owner), null);
-        assert.equal((await feedback.list(reviewer, null, null)).items.length, 0);
+        assert.ok(!(await feedback.list(reviewer, null, null)).items.some((row) => row.runId === run.id));
         await feedback.purgeExpired();
         const expired = await storage.store.pool.query(
             "SELECT run_id FROM assistant.run_feedback WHERE run_id = $1",
@@ -138,11 +143,12 @@ test("postgres: Run feedback is owner-bound, tenant-scoped and expires from firs
 
         await feedback.save(run.id, owner, { rating: "up" });
         await feedback.remove(run.id, owner);
+        assert.equal((await feedback.traceReader(run.id, admin)).tenantId, admin.tenantId);
         assert.equal(await feedback.get(run.id, owner), null);
         await feedback.save(run.id, owner, { rating: "down" });
         await storage.store.deleteSession(session.id, owner);
         await assert.rejects(feedback.get(run.id, owner), { code: "NOT_FOUND" });
-        assert.equal((await feedback.list(reviewer, null, null)).items.length, 0);
+        assert.ok(!(await feedback.list(reviewer, null, null)).items.some((row) => row.runId === run.id));
     } finally {
         await storage.close();
     }

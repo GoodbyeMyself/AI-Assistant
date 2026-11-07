@@ -6,18 +6,20 @@ import { PAGE_SIZE } from "../config/pagination.js";
 export function ListPagination({
     page,
     hasNext,
+    pageSize = PAGE_SIZE,
     loading = false,
     onChange,
 }: {
     page: number;
     hasNext: boolean;
+    pageSize?: number;
     loading?: boolean;
     onChange: (page: number) => void;
 }) {
     return (
         <nav className="assistant-list-pagination" aria-label="列表分页">
             <Typography.Text type="secondary" aria-live="polite">
-                第 {page} 页 · 每页 {PAGE_SIZE} 条
+                第 {page} 页 · 每页 {pageSize} 条
             </Typography.Text>
             <Space size={8}>
                 <Button size="small" disabled={loading || page === 1} onClick={() => onChange(1)}>

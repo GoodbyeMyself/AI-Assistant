@@ -4,10 +4,13 @@ import { OperationFeedback } from "@assistant/assistant-ui";
 import type { AssistantApiTransport, RunFeedbackReview } from "@assistant/assistant-transport";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Link } from "react-router-dom";
-import { Button, Select, Space, Table } from "antd";
+import { Select, Space, Table } from "antd";
 import { useEffect, useState } from "react";
+import { ListPagination } from "../../components/ListPagination.js";
+import { RefreshButton } from "../../components/RefreshButton.js";
+import "./run-traces.css";
 
-/** 管理员筛选当前租户的用户反馈并打开对应运行轨迹。 */
+/** 管理员筛选所有租户的用户反馈并打开对应运行轨迹。 */
 export function RunFeedbackPage({ transport }: { transport: AssistantApiTransport }) {
     const [rating, setRating] = useState<RunFeedbackReview["rating"]>();
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
@@ -39,10 +42,10 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
     }, [cursor, rating, revision, transport]);
 
     return (
-        <PageContainer header={{ title: "用户反馈", subTitle: "查看本租户最近 30 天的反馈" }}>
+        <PageContainer header={{ title: "用户反馈", subTitle: "查看所有租户最近 30 天的反馈" }}>
             <ProCard id="main-content">
                 <OperationFeedback content={error} />
-                <Space wrap>
+                <Space wrap className="run-traces-toolbar">
                     <Select
                         aria-label="筛选反馈评分"
                         placeholder="全部评分"
@@ -58,7 +61,11 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
                             setCursors([undefined]);
                         }}
                     />
-                    <Button onClick={() => setRevision((previous) => previous + 1)}>刷新</Button>
+                    <RefreshButton
+                        label="刷新用户反馈"
+                        loading={loading}
+                        onClick={() => setRevision((previous) => previous + 1)}
+                    />
                 </Space>
                 <Table<RunFeedbackReview>
                     rowKey="runId"
@@ -67,6 +74,7 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
                     pagination={false}
                     columns={[
                         { title: "评分", render: (_, row) => row.rating === "up" ? "有帮助" : "无帮助" },
+                        { title: "租户", dataIndex: "tenantId" },
                         { title: "说明", dataIndex: "note", render: (note: string) => note || "—" },
                         {
                             title: "提交时间",
@@ -83,20 +91,19 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
                         },
                     ]}
                 />
-                <Space>
-                    <Button
-                        disabled={loading || cursors.length < 2}
-                        onClick={() => setCursors((previous) => previous.slice(0, -1))}
-                    >
-                        上一页
-                    </Button>
-                    <Button
-                        disabled={loading || !nextCursor}
-                        onClick={() => setCursors((previous) => [...previous, nextCursor ?? undefined])}
-                    >
-                        下一页
-                    </Button>
-                </Space>
+                <ListPagination
+                    page={cursors.length}
+                    pageSize={20}
+                    hasNext={nextCursor !== null}
+                    loading={loading}
+                    onChange={(page) =>
+                        setCursors((previous) =>
+                            page <= previous.length
+                                ? previous.slice(0, page)
+                                : [...previous, nextCursor ?? undefined],
+                        )
+                    }
+                />
             </ProCard>
         </PageContainer>
     );

@@ -443,20 +443,21 @@ export function createApiHandler(options: {
             if (request.method === "GET" && traceMatch?.[1]) {
                 if (!options.traces)
                     throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
+                const reader = feedback ? await feedback.traceReader(traceMatch[1], principal) : principal;
                 if (traceMatch[2] && (traceMatch[3] === "input" || traceMatch[3] === "output"))
                     return json(
                         await options.traces.content(
                             traceMatch[1],
                             traceMatch[2],
                             traceMatch[3],
-                            principal,
+                            reader,
                         ),
                     );
                 return json(
                     await options.traces.detail(
                         traceMatch[1],
                         url.searchParams.get("cursor"),
-                        principal,
+                        reader,
                     ),
                 );
             }
