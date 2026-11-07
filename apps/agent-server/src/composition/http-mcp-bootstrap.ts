@@ -9,6 +9,7 @@ import {
     createApprovedMcpToolSnapshot,
     createMcpLangChainTools,
     discoverMcpTools,
+    McpToolInvocationError,
     validateHttpMcpEndpoint,
     type McpToolApproval,
     parseMcpSkillApprovals,
@@ -462,6 +463,7 @@ export async function connectApprovedHttpMcps(
                         const connection = await connectApprovedHttpMcp(
                             server,
                             credential(identity),
+                            { personalCredential: server.authentication === "current-user" },
                         );
                         try {
                             options.signal?.throwIfAborted();
@@ -510,7 +512,12 @@ export async function connectApprovedHttpMcps(
                                 });
                             }
                             return await callCurrent(request);
-                        } catch {
+                        } catch (error) {
+                            if (
+                                error instanceof McpToolInvocationError &&
+                                error.code === "MCP_AUTH_REQUIRED"
+                            )
+                                throw error;
                             throw new Error(`MCP Tool request failed for '${server.serverId}'.`);
                         } finally {
                             await connection.close();

@@ -20,6 +20,7 @@ import type { McpClientPort, McpJsonObjectSchema } from "./types.js";
 export class McpToolInvocationError extends Error {
     constructor(
         readonly code:
+            | "MCP_AUTH_REQUIRED"
             | "MCP_TOOL_ERROR"
             | "MCP_BUSINESS_REJECTED"
             | "MCP_WRITE_OUTCOME_UNKNOWN"

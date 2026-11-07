@@ -589,6 +589,14 @@ export class AgentRunner {
                     message: "检测到敏感信息，已阻止其进入助手。请在原业务页面处理。",
                 };
             if (
+                (current instanceof McpToolInvocationError || current instanceof ServiceError) &&
+                current.code === "MCP_AUTH_REQUIRED"
+            )
+                return {
+                    code: current.code,
+                    message: "业务票证已失效或不可用。请重新登录业务系统，或在「我的业务票证」中更新票证后重试。",
+                };
+            if (
                 current instanceof McpToolInvocationError &&
                 (current.code === "MCP_BUSINESS_REJECTED" ||
                     current.code === "MCP_WRITE_OUTCOME_UNKNOWN")

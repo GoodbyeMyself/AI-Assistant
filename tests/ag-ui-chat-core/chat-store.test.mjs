@@ -213,6 +213,15 @@ test("public business rejection survives the resumed-run failure fallback", () =
     );
 });
 
+test("shows the renewal instruction when the business credential is rejected", () => {
+    const message = "业务票证已失效或不可用。请更新票证后重试。";
+    const state = reduceSourceEvents([
+        assistantEvent(15, "run.failed", { code: "MCP_AUTH_REQUIRED", message }),
+    ]);
+    assert.equal(state.messages.at(-1).content, message);
+    assert.equal(state.messages.at(-1).status, "error");
+});
+
 test("configuration changes explain why an old approval cannot resume", () => {
     const message = "MCP 配置或可用工具已变化，请重新发起操作并确认。";
     let state = reduceSourceEvents([

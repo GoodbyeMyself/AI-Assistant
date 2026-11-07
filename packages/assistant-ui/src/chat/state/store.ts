@@ -324,6 +324,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         // 部分错误码可向用户展示原文；其余保留已有正文，避免泄露内部细节。
         const safePublicMessage =
             event.code === "MCP_BUSINESS_REJECTED" ||
+            event.code === "MCP_AUTH_REQUIRED" ||
             event.code === "GRAPH_RECURSION_LIMIT" ||
             event.code === "SENSITIVE_DATA_BLOCKED" ||
             event.code === "MCP_CONFIGURATION_CHANGED" ||

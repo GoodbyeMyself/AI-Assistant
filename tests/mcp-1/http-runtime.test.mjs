@@ -11,6 +11,7 @@ import {
     readHttpMcpDeploymentConfig,
 } from "../../apps/agent-server/dist/index.js";
 import {
+    connectApprovedHttpMcp,
     createRestrictedMcpFetch,
     discoverMcpTools,
     validateHttpMcpEndpoint,
@@ -482,4 +483,24 @@ test("HTTP MCP uses signed per-principal requests, rechecks Schema and never fol
         server.closeAllConnections();
         await new Promise((resolve) => server.close(resolve));
     }
+});
+
+test("HTTP 401 prompts renewal only on the personal credential channel", async (t) => {
+    const server = createServer((_request, response) => {
+        response.writeHead(401).end();
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    t.after(() => new Promise((resolve) => server.close(resolve)));
+    const { port } = server.address();
+    const endpoint = {
+        serverId: "test-http",
+        endpoint: `http://127.0.0.1:${port}/mcp`,
+        allowedHosts: [`127.0.0.1:${port}`],
+        localDemoHttp: true,
+    };
+    const token = async () => "fixture";
+    await assert.rejects(connectApprovedHttpMcp(endpoint, token, { personalCredential: true }), {
+        code: "MCP_AUTH_REQUIRED",
+    });
+    await assert.rejects(connectApprovedHttpMcp(endpoint, token), /MCP HTTP connection failed/);
 });

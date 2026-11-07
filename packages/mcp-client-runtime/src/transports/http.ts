@@ -7,6 +7,7 @@ import { lookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
+import { McpToolInvocationError } from "../tool-factory.js";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { McpClientConnection } from "./stdio.js";
 
@@ -182,10 +183,22 @@ export function createRestrictedMcpFetch(
 export async function connectApprovedHttpMcp(
     config: ApprovedHttpMcpEndpoint,
     token?: () => Promise<string>,
+    options?: { personalCredential?: boolean },
 ): Promise<McpClientConnection> {
     const client = new Client({ name: "assistant-http-host", version: "0.1.0" });
+    const restrictedFetch = createRestrictedMcpFetch(config);
+    let authenticationRejected = false;
     const transport = new StreamableHTTPClientTransport(validateHttpMcpEndpoint(config), {
-        fetch: createRestrictedMcpFetch(config),
+        fetch: async (input, init) => {
+            const response = await restrictedFetch(input, init);
+            // 仅执行通道的个人票证认证拒绝映射为可公开错误。
+            if (options?.personalCredential && response.status === 401) {
+                authenticationRejected = true;
+                await response.body?.cancel();
+                throw new McpToolInvocationError("MCP_AUTH_REQUIRED", "业务票证未通过认证。");
+            }
+            return response;
+        },
         ...(token === undefined ? {} : { authProvider: { token } }),
         requestInit: { redirect: "error" },
     });
@@ -195,8 +208,14 @@ export async function connectApprovedHttpMcp(
         if (protocolEra === undefined)
             throw new Error("MCP protocol negotiation did not complete.");
         return { client, serverId: config.serverId, protocolEra, close: () => client.close() };
-    } catch {
+    } catch (error) {
         await client.close().catch(() => undefined);
+        if (
+            options?.personalCredential &&
+            (authenticationRejected ||
+                (error instanceof Error && "code" in error && error.code === "MCP_AUTH_REQUIRED"))
+        )
+            throw new McpToolInvocationError("MCP_AUTH_REQUIRED", "业务票证未通过认证。");
         throw new Error(`MCP HTTP connection failed for '${config.serverId}'.`);
     }
 }
