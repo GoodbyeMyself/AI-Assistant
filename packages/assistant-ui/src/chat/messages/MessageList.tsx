@@ -117,8 +117,18 @@ function AssistantMessageBody({
     // 流式或打字机未结束时只展示时间线与 Evidence 流，避免半成品 View/审批闪烁。
     const showStructuredResults = !isStreaming && !presentation.presenting;
 
+    // 分隔线跟随实际显示的输出，避免打字机尚未出字时提前出现。
+    const hasVisibleOutput =
+        presentation.text.trim().length > 0 ||
+        (showStructuredResults && message.views.length > 0);
+
     return (
-        <Space orientation="vertical" size={12} className="assistant-message-content">
+        <Space
+            orientation="vertical"
+            size={12}
+            className="assistant-message-content"
+            data-has-visible-output={hasVisibleOutput}
+        >
             <ExecutionTimeline
                 steps={message.executionSteps}
                 approvals={message.approvals}

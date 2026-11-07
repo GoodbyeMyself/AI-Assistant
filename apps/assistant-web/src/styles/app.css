@@ -255,8 +255,21 @@ select {
 .codex-workspace .assistant-message-actions {
     margin-top: 2px;
 }
-/* 将公开执行过程与最终回答分隔，线条沿回答正文宽度展开。 */
-.codex-workspace .assistant-message-content .assistant-execution {
+/* 助手消息占满头像右侧可用空间。 */
+.codex-workspace .assistant-message-list .ant-bubble-start > .ant-bubble-body {
+    flex: 1;
+    min-width: 0;
+}
+.codex-workspace .assistant-message-list .ant-bubble-start .ant-bubble-content {
+    width: 100%;
+}
+
+.codex-workspace .assistant-message-content {
+    width: 100%;
+}
+
+/* 只在已有可见输出时分隔执行过程与回答。 */
+.codex-workspace .assistant-message-content[data-has-visible-output="true"] .assistant-execution {
     padding-bottom: 8px;
     border-bottom: 1px solid #eceef0;
 }
