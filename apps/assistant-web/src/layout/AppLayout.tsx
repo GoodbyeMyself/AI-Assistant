@@ -123,6 +123,11 @@ export function AppLayout({
     if (!outletContext.isAdmin && ADMIN_PAGE_PATHS.has(pathname))
         return <Navigate to="/assistant" replace />;
 
+    // 额度入口由原可见菜单选取，只调整位置，不扩大普通用户的管理权限。
+    const navigation = visibleNavigation(outletContext.isAdmin, Boolean(platformUser));
+    const usagePath = outletContext.isAdmin ? "/security/overview" : "/token-usage";
+    const usageNavigation = navigation.find((item) => item.path === usagePath);
+
     return (
         <div className="assistant-desktop-shell">
             <nav className="assistant-desktop-rail" aria-label="主导航">
@@ -134,24 +139,69 @@ export function AppLayout({
                     <AssistantBrandIcon />
                 </Link>
                 <div className="assistant-desktop-rail-links">
-                    {visibleNavigation(outletContext.isAdmin, Boolean(platformUser)).map((item) =>
-                        item.children?.length ? (
-                            <RailSubmenu key={item.path} item={item} />
-                        ) : (
-                            <Tooltip title={item.name} placement="right" key={item.path}>
-                                <NavLink
-                                    to={item.path}
-                                    className={({ isActive }) =>
-                                        `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
-                                    }
-                                    aria-label={item.name}
-                                >
-                                    {item.icon}
-                                </NavLink>
-                            </Tooltip>
-                        ),
-                    )}
+                    {navigation
+                        .filter((item) => item.path !== usagePath)
+                        .map((item) =>
+                            item.children?.length ? (
+                                <RailSubmenu key={item.path} item={item} />
+                            ) : (
+                                <Tooltip title={item.name} placement="right" key={item.path}>
+                                    <NavLink
+                                        to={item.path}
+                                        className={({ isActive }) =>
+                                            `assistant-desktop-rail-link${isActive ? " is-active" : ""}`
+                                        }
+                                        aria-label={item.name}
+                                    >
+                                        {item.icon}
+                                    </NavLink>
+                                </Tooltip>
+                            ),
+                        )}
                 </div>
+                {usageNavigation && (
+                    <Tooltip title={usageNavigation.name} placement="right">
+                        <Link
+                            to={usageNavigation.path}
+                            className="assistant-desktop-rail-link assistant-usage-entry"
+                            aria-label={usageNavigation.name}
+                        >
+                            <svg
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="9"
+                                    stroke="currentColor"
+                                    strokeOpacity="0.18"
+                                    strokeWidth="1.6"
+                                />
+                                <path
+                                    d="M5.1 6.2A9 9 0 0 0 12 21"
+                                    stroke="currentColor"
+                                    strokeWidth="1.6"
+                                    strokeLinecap="round"
+                                />
+                                <path
+                                    d="m12 7 4 5-4 5-4-5 4-5Z"
+                                    fill="currentColor"
+                                    fillOpacity="0.3"
+                                />
+                                <circle
+                                    cx="7.4"
+                                    cy="4.3"
+                                    r="1.2"
+                                    fill="var(--assistant-brand, #1677ff)"
+                                />
+                            </svg>
+                        </Link>
+                    </Tooltip>
+                )}
                 <Popover
                     rootClassName="assistant-account-popover"
                     arrow={false}
@@ -187,10 +237,12 @@ export function AppLayout({
                 <div
                     className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}
                 >
-                    {outletContext.isAdmin ? (
-                        <TraceAlertBanner key={outletContext.profile} transport={transport} />
-                    ) : null}
-                    <SecurityAlertBanner key={outletContext.profile} transport={transport} />
+                    <div className="assistant-global-notices" aria-label="平台状态提示">
+                        {outletContext.isAdmin ? (
+                            <TraceAlertBanner key={outletContext.profile} transport={transport} />
+                        ) : null}
+                        <SecurityAlertBanner key={outletContext.profile} transport={transport} />
+                    </div>
                     <Outlet context={outletContext} />
                 </div>
             </div>

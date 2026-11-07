@@ -1,5 +1,5 @@
 /**
- * 助手回答区的 Evidence 容器：Markdown 内联引用 + 来源列表 + 核验抽屉。
+ * 助手回答区的 Evidence 容器：Markdown 内联引用与核验抽屉。
  * 打开引用时经 transport.resolveEvidence 按当前身份二次鉴权，不能仅凭模型输出的 opaque id 授权。
  */
 
@@ -9,17 +9,7 @@ import {
     type EvidenceDto,
 } from "@assistant/assistant-transport";
 import type { AgUiEvent } from "@assistant/contracts";
-import {
-    Alert,
-    Button,
-    Card,
-    Collapse,
-    Descriptions,
-    Drawer,
-    Skeleton,
-    Space,
-    Typography,
-} from "antd";
+import { Alert, Collapse, Descriptions, Drawer, Skeleton, Space, Typography } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
@@ -102,25 +92,7 @@ export function EvidencePanel({
                 )}
                 {children}
 
-                {/* 流式阶段引用 id 可能未齐，隐藏列表避免点击无效 reference。 */}
-                {referenceIds.length > 0 && !streaming && (
-                    <Card
-                        className="assistant-evidence-card"
-                        size="small"
-                        title={`数据来源 · ${referenceIds.length} 条查询依据`}
-                    >
-                        <Space orientation="vertical" style={{ width: "100%" }}>
-                            <Typography.Text type="secondary">
-                                来源由服务端查询记录生成；模型分析请结合数据核对。
-                            </Typography.Text>
-                            {referenceIds.map((referenceId, index) => (
-                                <Button key={referenceId} block onClick={() => open(referenceId)}>
-                                    来源 {index + 1} · 查看查询依据
-                                </Button>
-                            ))}
-                        </Space>
-                    </Card>
-                )}
+                {/* 来源统一从正文引用编号进入，避免底部重复展示查询依据列表。 */}
             </Space>
             <Drawer
                 title="数据来源核验"

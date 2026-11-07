@@ -105,7 +105,13 @@ function platformHostAction(
 }
 
 /** 在用户消息前注入服务端背景（时间、当前对象、可用宿主动作），不构成授权依据。 */
-function messageWithContext(message: string, snapshot: ContextSnapshot, createdAt: string): string {
+async function messageWithContext(
+    message: string,
+    snapshot: ContextSnapshot,
+    createdAt: string,
+    attachments: string,
+    trace: TraceCollector | undefined,
+): Promise<HumanMessage> {
     const object = snapshot.context.object;
     const hostActions = snapshot.context.hostActions;
     const annotations = [
@@ -121,7 +127,13 @@ function messageWithContext(message: string, snapshot: ContextSnapshot, createdA
             ? []
             : [`available_host_actions=${JSON.stringify(hostActions)}`]),
     ];
-    return `${annotations.join("\n")}\n\n【用户】\n${message}`;
+    const background = annotations.join("\n");
+    if (trace) {
+        await trace.recordInput("context", "server-background", background);
+        if (attachments) await trace.recordInput("context", "attachments", attachments);
+    }
+    // 模型输入保持原样；来源已经作为独立追踪事件记录，不向消息附加重复的轨迹元数据。
+    return new HumanMessage(`${background}\n\n【用户】\n${message}${attachments}`);
 }
 
 export class AgentRunner {
@@ -231,6 +243,9 @@ export class AgentRunner {
         let runAgent: StreamingAgent | undefined;
         try {
             trace = await this.traceForRun?.(run);
+            // 原话属于已接受的本轮输入，模型装配失败也应可追溯；背景只在实际组装时记录。
+            if (trace && input.type === "message")
+                await trace.recordInput("user", "user", run.message);
 
             // 按 Run 解析专用 Agent 实例（如动态 MCP 快照），并合并用户取消与策略超时。
             const agent =
@@ -269,10 +284,12 @@ export class AgentRunner {
                     ? {
                           skillsMetadata: null,
                           messages: [
-                              new HumanMessage(
-                                  messageWithContext(run.message, snapshot, run.createdAt) +
-                                      ((await this.attachmentContextProvider?.(run, principal)) ??
-                                          ""),
+                              await messageWithContext(
+                                  run.message,
+                                  snapshot,
+                                  run.createdAt,
+                                  (await this.attachmentContextProvider?.(run, principal)) ?? "",
+                                  trace,
                               ),
                           ],
                       }

@@ -579,6 +579,15 @@ export function TokenUsageStatistics({
                                                 <Statistic
                                                     title={
                                                         <Space size={6}>
+                                                            {scope === "platform" &&
+                                                                metricIcons[card.label] && (
+                                                                    <span
+                                                                        className="quota-history-metric-icon"
+                                                                        aria-hidden="true"
+                                                                    >
+                                                                        {metricIcons[card.label]}
+                                                                    </span>
+                                                                )}
                                                             {card.label}
                                                             {card.label === "用量未知调用" && (
                                                                 <Tooltip

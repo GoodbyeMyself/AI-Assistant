@@ -121,9 +121,8 @@ function QuotaOverviewManager({
                                 <div className="quota-platform-budget">
                                     {platform ? (
                                         <>
-                                            <span className="quota-hero-eyebrow">平台共享额度</span>
                                             <BudgetCard
-                                                label="剩余可用 Token"
+                                                label="平台共享 · 剩余可用 Token"
                                                 scope={platform}
                                                 kind="platform"
                                             />

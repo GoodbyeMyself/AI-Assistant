@@ -523,7 +523,7 @@ export class TraceRepository {
                 root.run.tenantId !== tenantId ||
                 span.startedAt < from ||
                 span.startedAt >= to ||
-                span.kind === "chain"
+                (span.kind !== "model" && span.kind !== "tool")
             )
                 return [];
             return [

@@ -1073,24 +1073,50 @@
     outline-offset: 2px;
 }
 .quota-summary-block > .ant-row:has(.token-usage-metric) {
-    margin: 0 24px !important;
-    padding: 12px 0 20px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 !important;
+    padding: 16px 20px;
 }
-.quota-summary-block .ant-col:has(.token-usage-metric) + .ant-col {
-    border-left: 1px solid var(--ant-color-border-secondary, #e8edf3);
+.quota-summary-block .ant-col:has(.token-usage-metric) {
+    width: 100%;
+    max-width: 100%;
+    padding-inline: 0 !important;
+    border-left: 0;
 }
 .quota-summary-block .token-usage-metric .ant-pro-card-body {
-    padding: 0 24px;
+    padding: 16px 18px;
 }
-.quota-summary-block .ant-col:first-child .token-usage-metric .ant-pro-card-body {
-    padding-left: 0;
+/* 与今日资源指标统一：首项浅蓝强调，其余指标以中性浅底承载。 */
+.quota-summary-block .token-usage-metric {
+    height: 100%;
+    background: #f8fafc;
+    border: 0;
+    border-radius: 10px;
+}
+.quota-summary-block .token-usage-metric-primary {
+    background: #f2f7ff;
 }
 .quota-summary-block .token-usage-metric .ant-statistic-title {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
+    color: #64748b;
+    font-size: 13px;
 }
 .quota-summary-block .token-usage-metric .ant-statistic-content {
     font-size: 26px;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
+}
+.quota-history-metric-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--assistant-brand, #1677ff);
+    background: #e8f1ff;
 }
 .quota-summary-block > .quota-unknown-notice {
     border: 0;
@@ -1115,7 +1141,8 @@
         gap: 8px;
     }
     .quota-summary-block > .ant-row:has(.token-usage-metric) {
-        margin-inline: 16px !important;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px;
     }
     .quota-summary-block .token-usage-metric .ant-pro-card-body {
         padding-inline: 10px;
@@ -1161,13 +1188,7 @@
 .quota-overview-page .quota-budget-note {
     margin-top: 12px;
 }
-.quota-hero-eyebrow {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    color: var(--ant-color-text-tertiary, #8993a3);
-}
+
 .quota-overview-page .quota-platform-budget .quota-summary-value {
     /* 大数字与小号说明按中心对齐，避免文案随基线偏下。 */
     align-items: center;

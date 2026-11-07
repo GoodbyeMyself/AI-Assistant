@@ -1661,3 +1661,44 @@ body.assistant-evidence-drawer-active #root {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* 可选会话视图槽：切换只隐藏消息面板，Composer 与执行订阅继续存活。 */
+.assistant-conversation-tabs {
+    display: flex;
+    flex: none;
+    height: 34px;
+    gap: 24px;
+    padding: 0 22px;
+    border-bottom: 1px solid #eceef0;
+    background: #fff;
+}
+.assistant-conversation-tabs > button {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 0 1px;
+    background: transparent;
+    color: #87909d;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.assistant-conversation-tabs > button[aria-selected="true"] {
+    color: var(--assistant-brand, #1677ff);
+    border-bottom-color: var(--assistant-brand, #1677ff);
+}
+.assistant-conversation-tabs > button:focus-visible {
+    outline: 2px solid var(--assistant-brand, #1677ff);
+    outline-offset: -2px;
+}
+.assistant-chat-scroll[hidden],
+.assistant-composer-region[hidden] {
+    display: none !important;
+}
+.assistant-trajectory-region {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    background: #fff;
+}

@@ -22,8 +22,8 @@ import { ProtectionAuditPage } from "../pages/protection-audit/ProtectionAuditPa
 
 /** 从 Outlet 注入 transport 与 profile，供助手聊天页复用同一 API 客户端。 */
 function AssistantRoute() {
-    const { transport, profile } = useAppOutletContext();
-    return <AssistantChatPage transport={transport} profileKey={profile} />;
+    const { transport, profile, isAdmin } = useAppOutletContext();
+    return <AssistantChatPage transport={transport} profileKey={profile} isAdmin={isAdmin} />;
 }
 
 /** 安全子路由：overview 与 rules 共用 Outlet 上下文，切换页时用 profile 强制重挂载。 */
@@ -51,8 +51,8 @@ function TraceOperationsRoute() {
 
 /** 运行追踪只读列表，管理员与普通用户共用 transport 权限边界。 */
 function RunTracesRoute() {
-    const { transport, isAdmin } = useAppOutletContext();
-    return <RunTracesPage transport={transport} isAdmin={isAdmin} />;
+    const { transport, isAdmin, profile } = useAppOutletContext();
+    return <RunTracesPage key={profile} transport={transport} isAdmin={isAdmin} />;
 }
 
 /** 防护审计记录查询，权限由后端按当前身份过滤。 */

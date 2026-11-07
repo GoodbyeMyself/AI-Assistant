@@ -29,6 +29,7 @@ import { Alert, Button, Divider, Drawer, Dropdown, Popover, Spin } from "antd";
 import {
     useCallback,
     useEffect,
+    useId,
     useReducer,
     useRef,
     useState,
@@ -111,6 +112,7 @@ export function ChatWorkspace({
     layout = "default",
     onHostAction,
     showArchiveDrawer = false,
+    renderTrajectory,
 }: {
     transport: ChatAgentPort<AgUiEvent>;
     selectedObject?: SelectedBusinessObject;
@@ -123,6 +125,12 @@ export function ChatWorkspace({
     layout?: "default" | "panel";
     onHostAction?: (action: HostNavigationAction) => void;
     showArchiveDrawer?: boolean;
+    /** 壳层提供只读轨迹内容；Shared Chat Core 不依赖管理应用或追踪 HTTP 实现。 */
+    renderTrajectory?: (context: {
+        sessionId: string | undefined;
+        activeRunId: string | undefined;
+        latestRunId: string | undefined;
+    }) => ReactNode;
 }) {
     const resolvedHeading =
         headingTitle ?? (mode === "standalone" ? "数据证据工作台" : "业务智能助手");
@@ -179,6 +187,12 @@ export function ChatWorkspace({
     }, [transport]);
     const [sessionAction, setSessionAction] = useState<SessionAction>();
     const [state, dispatch] = useReducer(chatReducer, initialChatState);
+    const [conversationView, setConversationView] = useState<"conversation" | "trajectory">(
+        "conversation",
+    );
+    const viewId = useId();
+    useEffect(() => setConversationView("conversation"), [activeSessionId]);
+    const latestRunId = state.messages.findLast((message) => message.runId !== undefined)?.runId;
 
     // 同一 interrupt 防重复 resume（双击审批/表单提交）。
     const resolvingInterrupts = useRef(new Set<string>());
@@ -329,7 +343,8 @@ export function ChatWorkspace({
         void transport
             .listSessions()
             .then(({ items }) => {
-                if (!disposed) setArchivedSessions(items.filter((item) => item.status === "archived"));
+                if (!disposed)
+                    setArchivedSessions(items.filter((item) => item.status === "archived"));
             })
             .catch(() => !disposed && setArchiveError(true))
             .finally(() => !disposed && setArchiveLoading(false));
@@ -602,7 +617,9 @@ export function ChatWorkspace({
                 }
             } else {
                 removedSessionIds.current.delete(sessionId);
-                setArchivedSessions((current) => current.filter((session) => session.id !== sessionId));
+                setArchivedSessions((current) =>
+                    current.filter((session) => session.id !== sessionId),
+                );
                 setSessions((current) =>
                     mergeSessionItems(current, [updated], true, removedSessionIds.current),
                 );
@@ -728,6 +745,33 @@ export function ChatWorkspace({
     );
     const activeSessionMenu = activeSessionId ? sessionMenu({ key: activeSessionId }) : undefined;
 
+    // 会话头部直接复用页签，避免重复标题和两行导航。
+    const conversationTabs = renderTrajectory ? (
+        <div className="assistant-conversation-tabs" role="tablist" aria-label="会话视图">
+            {(["conversation", "trajectory"] as const).map((view) => (
+                <button
+                    key={view}
+                    type="button"
+                    role="tab"
+                    id={viewId + "-" + view}
+                    aria-selected={conversationView === view}
+                    aria-controls={viewId + "-panel-" + view}
+                    tabIndex={conversationView === view ? 0 : -1}
+                    onClick={() => setConversationView(view)}
+                    onKeyDown={(event) => {
+                        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                        event.preventDefault();
+                        const next = view === "conversation" ? "trajectory" : "conversation";
+                        setConversationView(next);
+                        document.getElementById(viewId + "-" + next)?.focus();
+                    }}
+                >
+                    {view === "conversation" ? "对话" : "轨迹"}
+                </button>
+            ))}
+        </div>
+    ) : null;
+
     return (
         <div
             className={[
@@ -793,15 +837,19 @@ export function ChatWorkspace({
                     {useSessionHeader ? (
                         <>
                             <h1 className="assistant-sr-only">{resolvedHeading}</h1>
-                            <div className="assistant-session-title">
-                                <FolderOutlined aria-hidden />
-                                <span
-                                    className="assistant-session-title-text"
-                                    title={activeSessionTitle}
-                                >
-                                    {activeSessionTitle}
-                                </span>
-                            </div>
+                            {renderTrajectory ? (
+                                conversationTabs
+                            ) : (
+                                <div className="assistant-session-title">
+                                    <FolderOutlined aria-hidden />
+                                    <span
+                                        className="assistant-session-title-text"
+                                        title={activeSessionTitle}
+                                    >
+                                        {activeSessionTitle}
+                                    </span>
+                                </div>
+                            )}
                             <div className="assistant-session-actions">
                                 {showArchiveDrawer && (
                                     <Button
@@ -890,6 +938,7 @@ export function ChatWorkspace({
                         </div>
                     )}
                 </header>
+                {!useSessionHeader && conversationTabs}
                 {error && (
                     <Alert
                         closable
@@ -902,7 +951,17 @@ export function ChatWorkspace({
                 <div className="assistant-live-region" aria-live="polite">
                     {state.activeRunId ? "助手正在执行" : "助手已就绪"}
                 </div>
-                <div className="assistant-chat-scroll">
+                <div
+                    className="assistant-chat-scroll"
+                    hidden={conversationView === "trajectory"}
+                    {...(renderTrajectory
+                        ? {
+                              role: "tabpanel",
+                              id: viewId + "-panel-conversation",
+                              "aria-labelledby": viewId + "-conversation",
+                          }
+                        : {})}
+                >
                     {loading ? (
                         <Spin />
                     ) : (
@@ -937,7 +996,25 @@ export function ChatWorkspace({
                         />
                     )}
                 </div>
-                <div className="assistant-composer-region">
+                {renderTrajectory && conversationView === "trajectory" && (
+                    <div
+                        className="assistant-trajectory-region"
+                        role="tabpanel"
+                        id={viewId + "-panel-trajectory"}
+                        aria-labelledby={viewId + "-trajectory"}
+                    >
+                        {renderTrajectory({
+                            sessionId: activeSessionId,
+                            activeRunId: state.activeRunId,
+                            latestRunId,
+                        })}
+                    </div>
+                )}
+                {/* 轨迹只读浏览时隐藏整个输入区，保留挂载以保存草稿和附件状态。 */}
+                <div
+                    className="assistant-composer-region"
+                    hidden={conversationView === "trajectory"}
+                >
                     <div className="assistant-composer-shell">
                         {/* 切换会话时 remount Composer，清空附件队列与输入草稿。 */}
                         <ChatComposer
@@ -1051,7 +1128,9 @@ export function ChatWorkspace({
                         {archiveLoading ? (
                             <p className="assistant-session-menu-empty">正在加载归档…</p>
                         ) : archiveError ? (
-                            <p className="assistant-session-menu-empty">归档加载失败，请重新展开。</p>
+                            <p className="assistant-session-menu-empty">
+                                归档加载失败，请重新展开。
+                            </p>
                         ) : archivedSessions.length === 0 ? (
                             <p className="assistant-session-menu-empty">暂无已归档会话</p>
                         ) : (
@@ -1064,7 +1143,9 @@ export function ChatWorkspace({
                                             type="link"
                                             aria-label={`恢复会话：${session.title}`}
                                             disabled={sessionBusy || archiveBusy}
-                                            onClick={() => void changeSessionArchive(session.id, false)}
+                                            onClick={() =>
+                                                void changeSessionArchive(session.id, false)
+                                            }
                                         >
                                             恢复
                                         </Button>

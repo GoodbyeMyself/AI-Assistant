@@ -16,16 +16,28 @@ export interface RunTraceSpan {
     toolName?: string;
     schemaDigest?: string;
     inputStage?: "tool-request" | "mcp-invocation";
-    kind: "chain" | "model" | "tool";
+    kind: "chain" | "model" | "tool" | "input";
+    /** 真实输入事件的来源类型，正文仅通过受控接口读取。 */
+    inputRole?: "user" | "context";
     name: string;
     startedAt: string;
     finishedAt?: string;
+    /** 官方流式回调首次非空片段的服务端时间。 */
+    firstTokenAt?: string;
+    /** 同一 Run 内由服务端回调分配的开始顺序，解决毫秒时间相同的排序。 */
+    sequence?: number;
     status: "running" | "completed" | "failed" | "interrupted" | "unknown";
     input: TracePayloadInfo;
     output?: TracePayloadInfo;
     errorCode?: string;
     errorStatus?: number;
-    usage?: { inputTokens: number; outputTokens: number; totalTokens: number };
+    usage?: {
+        inputTokens: number;
+        outputTokens: number;
+        totalTokens: number;
+        cachedInputTokens?: number;
+        reasoningTokens?: number;
+    };
 }
 
 export interface RunTraceSummary {

@@ -39,7 +39,7 @@
         "format:check": "prettier --check .",
         "lint": "eslint . --max-warnings=0",
         "test:identity-http": "pnpm --filter @assistant/agent-server... build && node --test tests/identity/http-profile-identity.test.mjs",
-        "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:mcp-skills && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:session-history && pnpm test:run-traces && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui && pnpm test:attachments && pnpm test:transport && pnpm test:charts && pnpm test:security && pnpm test:platform-accounts && pnpm test:identity-http && pnpm test:auth-configuration",
+        "test": "pnpm test:privacy && pnpm test:mcp-1 && pnpm test:mcp-http && pnpm test:mcp-skills && pnpm test:platform-extensions && pnpm test:runtime-policy && pnpm test:ag-ui-poc && pnpm test:ag-ui-endpoint && pnpm test:ag-ui-command && pnpm test:ag-ui-hitl && pnpm test:session-history && pnpm test:run-traces && pnpm test:trajectory-ui && pnpm test:ag-ui-host-action && pnpm test:ag-ui-chat-core && pnpm test:copilotkit-spike && pnpm test:models && pnpm test:usage && pnpm test:a2ui && pnpm test:attachments && pnpm test:transport && pnpm test:charts && pnpm test:security && pnpm test:platform-accounts && pnpm test:identity-http && pnpm test:auth-configuration",
         "test:a2ui": "pnpm --filter @assistant/agent-server... --filter @assistant/assistant-ui... build && node --test tests/a2ui/forms.test.mjs",
         "test:postgres": "pnpm --filter @assistant/agent-server... build && node --env-file=deploy/.env.local --test tests/postgres/persistence.test.mjs",
         "test:privacy": "pnpm --filter @assistant/agent-server... build && node --test tests/privacy/sensitive-data.test.mjs",
@@ -71,7 +71,8 @@
         "test:platform-accounts": "pnpm --filter @assistant/agent-server... build && node --test --test-concurrency=1 tests/identity/platform-accounts.test.mjs tests/identity/host-handoff.test.mjs tests/identity/host-handoff-browser.test.mjs tests/mcp-1/user-bindings.test.mjs tests/identity/platform-accounts-postgres.test.mjs tests/identity/mcp-bindings-postgres.test.mjs",
         "test:document-parser": "node tests/document-parser/run-container-tests.mjs",
         "test:auth-configuration": "pnpm --filter @assistant/agent-server... build && node --test tests/identity/auth-configuration-preflight.test.mjs",
-        "preflight:auth": "pnpm --filter @assistant/agent-server... build && node apps/agent-server/dist/operations/auth-configuration-preflight.js"
+        "preflight:auth": "pnpm --filter @assistant/agent-server... build && node apps/agent-server/dist/operations/auth-configuration-preflight.js",
+        "test:trajectory-ui": "node --experimental-strip-types --test tests/run-traces/trajectory-ui.test.mjs tests/run-traces/trajectory-feed.test.mjs"
     },
     "devDependencies": {
         "@eslint/js": "9.39.2",

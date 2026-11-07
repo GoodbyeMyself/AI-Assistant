@@ -3,6 +3,7 @@
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { Alert, Button, Descriptions, Modal, Space, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
+import { FileSearchOutlined } from "@ant-design/icons";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { TraceCleanupPlan, TraceGovernancePolicy } from "@assistant/contracts";
 
@@ -166,6 +167,9 @@ export function TraceGovernancePanel({
                                 >
                                     <span tabIndex={!policy.canCleanup ? 0 : undefined}>
                                         <Button
+                                            color="primary"
+                                            variant="filled"
+                                            icon={<FileSearchOutlined />}
                                             disabled={!policy.canCleanup || busy}
                                             loading={busy}
                                             onClick={() => void preview()}

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes, randomUUID } from "node:crypto";
-import { AIMessage, AIMessageChunk, HumanMessage } from "@langchain/core/messages";
+import { AIMessage, AIMessageChunk, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { ChatGenerationChunk } from "@langchain/core/outputs";
 import { FakeStreamingChatModel } from "@langchain/core/utils/testing";
 import { tool } from "@langchain/core/tools";
@@ -16,6 +16,7 @@ import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/s
 import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/persistence/repository.js";
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
 import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
+import { AgentRunner } from "../../apps/agent-server/dist/modules/session/execution/runner.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/composition/postgres-storage.js";
 import { HttpProfileIdentityProvider } from "../../apps/agent-server/dist/modules/identity/http-profile-identity.js";
@@ -450,7 +451,7 @@ test("pagination is bounded and chain metadata never snapshots arbitrary state",
         });
 });
 
-test("collector records a provider HTTP status without persisting error messages or reasoning blocks", async () => {
+test("collector records provider reasoning in protected payloads while hiding it from metadata", async () => {
     const store = new InMemoryAgentStore(),
         repo = new TraceRepository();
     const service = new TraceService(repo, new TracePayloadCodec(key), store);
@@ -478,7 +479,8 @@ test("collector records a provider HTTP status without persisting error messages
     const detail = await service.detail(run.id, null, admin);
     assert.equal(detail.spans[0].errorStatus, 401);
     const body = await service.content(run.id, id, "input", auditor);
-    assert.equal(JSON.stringify(body).includes("private-reasoning"), false);
+    assert.equal(JSON.stringify(body).includes("private-reasoning"), true);
+    assert.equal(JSON.stringify(detail).includes("private-reasoning"), false);
     assert.equal(JSON.stringify(detail).includes("private-error-body"), false);
 });
 
@@ -631,6 +633,16 @@ test("official Deep Agents callbacks and HTTP expose actual Mock model/tool call
         const detail = await response.json();
         assert.equal(detail.spans.filter((s) => s.kind === "model").length, 2);
         assert.equal(detail.spans.filter((s) => s.kind === "tool").length, 1);
+        const inputEvent = detail.spans.find((s) => s.kind === "input" && s.inputRole === "user");
+        assert.ok(inputEvent);
+        const userInputBody = await app.handler(
+            new Request(`http://local/api/v1/run-traces/${run.id}/spans/${inputEvent.id}/input`, {
+                headers,
+            }),
+        );
+        assert.equal(userInputBody.status, 200);
+        assert.equal((await userInputBody.json()).value.content, "execute test");
+        assert.ok(!JSON.stringify(inputEvent).includes("execute test"));
         assert.ok(detail.spans.some((s) => s.parentId));
         const model = detail.spans.find((s) => s.kind === "model");
         const body = await app.handler(
@@ -639,7 +651,20 @@ test("official Deep Agents callbacks and HTTP expose actual Mock model/tool call
             }),
         );
         assert.equal(body.status, 200);
-        assert.ok(JSON.stringify(await body.json()).includes("execute test"));
+        const capturedInput = (await body.json()).value;
+        const originalUser = capturedInput.messages[0].find((message) => message.role === "human");
+        const backgroundEvent = detail.spans.find(
+            (span) => span.kind === "input" && span.name === "server-background",
+        );
+        const backgroundBody = await app.handler(
+            new Request(
+                `http://local/api/v1/run-traces/${run.id}/spans/${backgroundEvent.id}/input`,
+                { headers },
+            ),
+        );
+        const background = (await backgroundBody.json()).value.content;
+        assert.match(background, /服务端背景/);
+        assert.equal(originalUser.content, background + "\n\n【用户】\nexecute test");
         const events = await app.store.listEvents(run.id, user);
         assert.equal(JSON.stringify(events).includes("technical-result"), false);
         // ADR-080 permits the owner to read metadata, while raw content stays privileged.
@@ -679,4 +704,193 @@ test("audit session names use the existing sensitive-output protection", async (
     assert.equal(deleted.items[0].sessionTitle, "会话名称不可显示");
     assert.equal(deleted.items[0].sessionStatus, "deleted");
     assert.equal(JSON.stringify(deleted).includes(secretPattern), false);
+});
+
+test("trajectory records first real streamed content, source metadata and provider reasoning", async () => {
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run),
+        id = randomUUID();
+    await collector.handleChatModelStart(
+        serialized,
+        [
+            [
+                new HumanMessage({
+                    content: "Question",
+                    name: "request-context",
+                    additional_kwargs: { source: { kind: "page-context" } },
+                }),
+            ],
+        ],
+        id,
+        undefined,
+        {
+            invocation_params: {
+                model: "test-model",
+                tools: [
+                    {
+                        type: "function",
+                        function: { name: "query", parameters: { type: "object" } },
+                    },
+                ],
+            },
+        },
+    );
+    await collector.handleLLMNewToken("", { prompt: 0, completion: 0 }, id);
+    assert.equal((await repo.span(id, run.id)).firstTokenAt, undefined);
+    await collector.handleLLMNewToken("first", { prompt: 0, completion: 0 }, id);
+    const first = (await repo.span(id, run.id)).firstTokenAt;
+    assert.ok(Number.isFinite(Date.parse(first)));
+    await collector.handleLLMNewToken("next", { prompt: 0, completion: 1 }, id);
+    assert.equal((await repo.span(id, run.id)).firstTokenAt, first);
+    await collector.handleLLMEnd(
+        {
+            generations: [
+                [
+                    {
+                        text: "Answer",
+                        message: new AIMessage({
+                            content: "Answer",
+                            additional_kwargs: {
+                                reasoning_content: "Provider returned explanation",
+                            },
+                        }),
+                    },
+                ],
+            ],
+        },
+        id,
+    );
+    const input = (await service.content(run.id, id, "input", admin)).value;
+    assert.equal(input.messages[0][0].role, "human");
+    assert.equal(input.messages[0][0].name, "request-context");
+    assert.equal(input.messages[0][0].source.kind, "page-context");
+    assert.equal(input.parameters.tools[0].function.name, "query");
+    const output = (await service.content(run.id, id, "output", admin)).value;
+    assert.equal(output.generations[0][0].reasoning, "Provider returned explanation");
+    const metadata = (await service.detail(run.id, null, admin)).spans[0];
+    assert.equal(metadata.firstTokenAt, first);
+    assert.equal(metadata.sequence, 1);
+    assert.ok(!JSON.stringify(metadata).includes("Provider returned explanation"));
+    await assert.rejects(service.content(run.id, id, "output", user), { code: "FORBIDDEN" });
+    const reasoningId = randomUUID();
+    await collector.handleLLMStart(serialized, ["x".repeat(70_000)], reasoningId);
+    assert.equal((await repo.span(reasoningId, run.id)).input.state, "captured");
+    await collector.handleLLMNewToken(
+        "",
+        { prompt: 0, completion: 0 },
+        reasoningId,
+        undefined,
+        undefined,
+        {
+            chunk: { message: { additional_kwargs: { reasoning_content: "Thinking fragment" } } },
+        },
+    );
+    assert.ok((await repo.span(reasoningId, run.id)).firstTokenAt);
+    await collector.handleLLMEnd({ generations: [[{ text: "Done" }]] }, reasoningId);
+});
+
+test("input events are protected, exclude request history, deduplicate unchanged context and stay out of metrics", async () => {
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store),
+        collector = await service.begin(run);
+    await collector.recordInput("user", "user", "本次原话");
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    for (let index = 0; index < ids.length; index++) {
+        const id = ids[index];
+        await collector.handleChatModelStart(
+            serialized,
+            [
+                [
+                    new SystemMessage("Initial system"),
+                    new HumanMessage("历史用户原话"),
+                    new AIMessage("历史回复"),
+                    new SystemMessage(index === 2 ? "Changed context" : "Injected context"),
+                ],
+            ],
+            id,
+        );
+        await collector.handleLLMEnd(
+            {
+                generations: [
+                    [
+                        {
+                            text: "Done",
+                            message: new AIMessage({
+                                content: "Done",
+                                usage_metadata: {
+                                    input_tokens: 20,
+                                    output_tokens: 5,
+                                    total_tokens: 25,
+                                    input_token_details: { cache_read: 7 },
+                                    output_token_details: { reasoning: 2 },
+                                },
+                            }),
+                        },
+                    ],
+                ],
+            },
+            id,
+        );
+    }
+    const detail = await service.detail(run.id, null, admin);
+    const events = detail.spans.filter((span) => span.kind === "input");
+    assert.equal(events.filter((span) => span.inputRole === "user").length, 1);
+    assert.equal(events.filter((span) => span.inputRole === "context").length, 2);
+    assert.ok(!JSON.stringify(detail).includes("本次原话"));
+    const userEvent = events.find((span) => span.inputRole === "user");
+    assert.equal(
+        (await service.content(run.id, userEvent.id, "input", admin)).value.content,
+        "本次原话",
+    );
+    await assert.rejects(service.content(run.id, userEvent.id, "input", user), {
+        code: "FORBIDDEN",
+    });
+    const firstContext = events.find((span) => span.parentId === ids[0]);
+    const firstModel = detail.spans.find((span) => span.id === ids[0]);
+    assert.ok(firstContext.sequence < firstModel.sequence);
+    assert.equal(firstModel.usage.cachedInputTokens, 7);
+    assert.equal(firstModel.usage.reasoningTokens, 2);
+    const metrics = repo.metricSamples(user.tenantId, "2000-01-01", "2999-01-01");
+    assert.equal(metrics.length, 3);
+    assert.ok(metrics.every((sample) => sample.kind === "model"));
+});
+
+test("accepted user input remains traceable when agent assembly fails before a model request", async () => {
+    const store = new InMemoryAgentStore(),
+        repo = new TraceRepository();
+    const service = new TraceService(repo, new TracePayloadCodec(key), store);
+    const { run } = await makeRun(store);
+    let streamed = false;
+    const runner = new AgentRunner(
+        {
+            stream: async () => {
+                streamed = true;
+                throw new Error("Unexpected model call");
+            },
+        },
+        store,
+        undefined,
+        async () => {
+            throw new Error("Agent unavailable");
+        },
+    );
+    runner.traceForRun = (record) => service.begin(record);
+    runner.start(run, user);
+    await runner.wait(run.id);
+    assert.equal(streamed, false);
+    assert.equal((await store.requireRun(run.id, user)).status, "failed");
+    const detail = await service.detail(run.id, null, admin);
+    assert.equal(detail.spans.length, 1);
+    assert.equal(detail.spans[0].inputRole, "user");
+    assert.equal(
+        (await service.content(run.id, detail.spans[0].id, "input", admin)).value.content,
+        run.message,
+    );
+    assert.equal(repo.metricSamples(user.tenantId, "2000-01-01", "2999-01-01").length, 0);
+    await runner.close();
 });

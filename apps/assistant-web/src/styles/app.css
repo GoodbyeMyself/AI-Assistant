@@ -248,6 +248,18 @@ select {
     margin-inline: auto;
     box-sizing: border-box;
 }
+/* 回答操作条与正文的两层间距减半，保留按钮本身的点击区域。 */
+.codex-workspace .assistant-message-list .ant-bubble-start .ant-bubble-footer {
+    margin-block-start: 8px;
+}
+.codex-workspace .assistant-message-actions {
+    margin-top: 2px;
+}
+/* 将公开执行过程与最终回答分隔，线条沿回答正文宽度展开。 */
+.codex-workspace .assistant-message-content .assistant-execution {
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eceef0;
+}
 
 .codex-workspace .assistant-independent-welcome--independent {
     flex: 1;
@@ -439,6 +451,8 @@ select {
     box-shadow: none;
 }
 .assistant-desktop-main {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-width: 0;
     min-height: 0;
@@ -473,7 +487,7 @@ select {
 .codex-workspace .assistant-conversations {
     padding: 20px 10px 12px;
     background: #fafbfc;
-    border-right-color: #e9ecf0;
+    border-right-color: #f1f3f5;
 }
 .codex-workspace .assistant-sidebar-brand {
     padding: 0 12px 22px;
@@ -502,6 +516,10 @@ select {
     display: none;
 }
 .codex-workspace .assistant-conversations .ant-conversations-item {
+    height: 36px;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding-block: 0;
     border-radius: 8px;
     font-size: 13px;
 }
@@ -512,7 +530,18 @@ select {
     height: 48px;
     flex-shrink: 0;
     padding: 0 20px;
+    border-bottom: 1px solid #ececf1;
+}
+/* 页签与右侧操作合并为单行，左侧沿用头部内边距。 */
+.codex-workspace .assistant-conversation-tabs {
+    align-self: stretch;
+    align-items: stretch;
+    height: auto;
+    padding: 0;
     border-bottom: 0;
+}
+.codex-workspace .assistant-conversation-tabs > button {
+    padding-inline: 0;
 }
 .codex-workspace:has(.assistant-independent-welcome) .assistant-session-title {
     visibility: hidden;
@@ -580,11 +609,62 @@ select {
 }
 
 .assistant-ops-alert-banner {
-    position: fixed;
-    top: 12px;
-    right: 20px;
-    z-index: 40;
-    max-width: min(520px, calc(100vw - 90px));
+    min-width: 0;
+}
+
+/* 状态提示按正常布局排列，避免浮层遮挡页面或另一条告警。 */
+.assistant-global-notices {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+}
+.assistant-global-notices:not(:has(.ant-alert)) {
+    display: none;
+}
+.assistant-desktop-main > .codex-workspace {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+}
+
+/* 统一 Web 提示的留白和长文处理，保留各风险等级的主题颜色。 */
+.assistant-desktop-shell .ant-alert {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+.assistant-desktop-shell .ant-alert-content {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.assistant-desktop-shell .ant-alert-icon {
+    margin-top: 3px;
+}
+.assistant-desktop-shell .ant-alert-actions {
+    flex: none;
+    margin-inline-start: auto;
+}
+.assistant-desktop-shell .ant-alert .ant-btn {
+    letter-spacing: normal;
+}
+.codex-workspace .assistant-chat > .ant-alert {
+    margin: 12px 16px;
+}
+@media (max-width: 600px) {
+    .assistant-global-notices {
+        padding: 10px;
+    }
+    .assistant-desktop-shell .ant-alert {
+        flex-wrap: wrap;
+    }
+    .assistant-desktop-shell .ant-alert-actions {
+        margin-inline-start: 24px;
+    }
 }
 
 .assistant-list-pagination {

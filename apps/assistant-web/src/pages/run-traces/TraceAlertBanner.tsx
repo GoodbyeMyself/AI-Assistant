@@ -1,6 +1,6 @@
 /** 顶栏轮询未处理运行告警；页签重新可见时立即刷新。 */
 
-import { Alert } from "antd";
+import { Alert, Button } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
@@ -13,6 +13,7 @@ export function TraceAlertBanner({ transport }: { transport: AssistantApiTranspo
         let active = true,
             pending = false;
         setCount(0);
+        setCritical(false);
         setFailed(false);
 
         /** 隐藏页签时不请求；合并告警列表与运维策略健康度。 */
@@ -57,12 +58,19 @@ export function TraceAlertBanner({ transport }: { transport: AssistantApiTranspo
         <div className="assistant-ops-alert-banner">
             <Alert
                 showIcon
-                type={failed ? "warning" : critical ? "error" : "warning"}
+                type={critical ? "error" : count ? "warning" : "info"}
                 title={
                     <span>
-                        {failed ? "告警状态暂不可用" : `有 ${count} 条待处理运行告警`} ·{" "}
-                        <Link to="/trace-operations">查看审计运维</Link>
+                        {count ? `有 ${count} 条待处理运行告警` : "暂时无法获取运行告警状态"}
+                        {count > 0 && failed ? "，状态更新暂不可用" : ""}
                     </span>
+                }
+                action={
+                    <Link to="/trace-operations">
+                        <Button size="small" autoInsertSpace={false}>
+                            查看运行告警
+                        </Button>
+                    </Link>
                 }
             />
         </div>

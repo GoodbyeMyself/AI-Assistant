@@ -8,6 +8,7 @@ import {
 import type { BaseMessage } from "@langchain/core/messages";
 import type { Serialized } from "@langchain/core/load/serializable";
 import type { LLMResult } from "@langchain/core/outputs";
+import { createHash, randomUUID } from "node:crypto";
 import type { RunTraceSpan } from "@assistant/contracts";
 import type { TraceRepository, StoredSpan } from "../persistence/repository.js";
 import type { TracePayloadCodec } from "../security/payload.js";
@@ -17,16 +18,22 @@ import { readTokenUsage } from "../../usage/usage-collector.js";
 const object = (value: unknown): Record<string, unknown> =>
     typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 
-/** 多模态内容只保留文本块；其余块仅记录类型以免泄露二进制。 */
+/** 保存供应商实际返回的文本/思考块；二进制只记录类型。 */
 function content(value: unknown): unknown {
     if (!Array.isArray(value)) return value;
     return value.map((block) => {
         const item = object(block);
         const type = typeof item["type"] === "string" ? item["type"] : "unknown";
-        return ["text", "input_text", "output_text"].includes(type) &&
+        if (
+            ["text", "input_text", "output_text"].includes(type) &&
             typeof item["text"] === "string"
-            ? { type, text: item["text"] }
-            : { type, omitted: true };
+        )
+            return { type, text: item["text"] };
+        if (["reasoning", "thinking"].includes(type)) {
+            const value = item["reasoning"] ?? item["thinking"] ?? item["text"];
+            if (typeof value === "string") return { type, text: value };
+        }
+        return { type, omitted: true };
     });
 }
 
@@ -35,6 +42,16 @@ function message(value: unknown): unknown {
     const m = object(value);
     return {
         content: content(m["content"]),
+        ...(typeof m["name"] === "string" ? { name: m["name"].slice(0, 200) } : {}),
+        ...(typeof m["tool_call_id"] === "string"
+            ? { toolCallId: m["tool_call_id"].slice(0, 200) }
+            : {}),
+        ...(typeof object(m["additional_kwargs"])["reasoning_content"] === "string"
+            ? { reasoning: object(m["additional_kwargs"])["reasoning_content"] }
+            : {}),
+        ...(object(m["additional_kwargs"])["source"] !== undefined
+            ? { source: object(m["additional_kwargs"])["source"] }
+            : {}),
         ...(Array.isArray(m["tool_calls"]) ? { toolCalls: m["tool_calls"] } : {}),
     };
 }
@@ -43,7 +60,19 @@ function message(value: unknown): unknown {
 function parameters(extra?: Record<string, unknown>): unknown {
     const params = object(extra?.["invocation_params"]);
     return Object.fromEntries(
-        ["model", "temperature", "top_p", "max_tokens", "tools", "tool_choice", "response_format"]
+        [
+            "model",
+            "temperature",
+            "top_p",
+            "max_tokens",
+            "max_completion_tokens",
+            "tools",
+            "tool_choice",
+            "response_format",
+            "stop",
+            "seed",
+            "reasoning_effort",
+        ]
             .filter((key) => params[key] !== undefined)
             .map((key) => [key, params[key]]),
     );
@@ -55,6 +84,8 @@ export class TraceCollector extends BaseCallbackHandler {
     override awaitHandlers = true;
     override raiseError = true;
     private readonly active = new Map<string, StoredSpan>();
+    private sequence = 0;
+    private readonly contextDigests = new Map<string, string>();
 
     /** 初始化实例依赖与状态。 */
     constructor(
@@ -81,6 +112,42 @@ export class TraceCollector extends BaseCallbackHandler {
         return `${this.tenantId}:${this.runId}:${id}:${side}`;
     }
 
+    /** 输入作为独立事件落库，不能从请求历史反向冒充本轮用户或工具事件。 */
+    async recordInput(
+        role: "user" | "context",
+        source: "user" | "server-background" | "attachments" | "model-context",
+        value: unknown,
+        requestId?: string,
+        producer?: unknown,
+    ): Promise<void> {
+        const id = randomUUID();
+        const at = new Date().toISOString();
+        await this.persist({
+            id,
+            runId: this.runId,
+            kind: "input",
+            inputRole: role,
+            name: source,
+            sequence: ++this.sequence,
+            startedAt: at,
+            finishedAt: at,
+            status: "completed",
+            ...(requestId ? { parentId: requestId } : {}),
+            input: this.codec.capture(
+                {
+                    content: value,
+                    source: {
+                        kind: source,
+                        runId: this.runId,
+                        ...(producer === undefined ? {} : { producer }),
+                    },
+                },
+                this.binding(id, "input"),
+                1_048_576,
+            ),
+        });
+    }
+
     /** 启动当前状态。 */
     private async start(
         id: string,
@@ -99,12 +166,13 @@ export class TraceCollector extends BaseCallbackHandler {
             ...(parent ? { parentId: parent } : {}),
             ...(toolCallId ? { toolCallId } : {}),
             startedAt: new Date().toISOString(),
+            sequence: ++this.sequence,
             status: "running",
             ...(kind === "tool" ? { inputStage: "tool-request" as const } : {}),
             input:
                 kind === "chain"
                     ? { state: "disabled", policyVersion: "metadata-only" }
-                    : this.codec.capture(input, this.binding(id, "input")),
+                    : this.codec.capture(input, this.binding(id, "input"), 1_048_576),
         };
         await this.persist(span);
         this.active.set(id, span);
@@ -127,7 +195,9 @@ export class TraceCollector extends BaseCallbackHandler {
             ...(output === undefined
                 ? {}
                 : {
-                      output: span.output ?? this.codec.capture(output, this.binding(id, "output")),
+                      output:
+                          span.output ??
+                          this.codec.capture(output, this.binding(id, "output"), 1_048_576),
                   }),
             ...(errorCode ? { errorCode } : {}),
             ...(errorStatus === undefined ? {} : { errorStatus }),
@@ -153,12 +223,12 @@ export class TraceCollector extends BaseCallbackHandler {
                 toolName: data["toolName"],
                 schemaDigest: data["schemaDigest"],
                 inputStage: "mcp-invocation",
-                input: this.codec.capture(data["arguments"], this.binding(id, "input")),
+                input: this.codec.capture(data["arguments"], this.binding(id, "input"), 1_048_576),
             };
         } else if (name === "platform.mcp.returned" && span.inputStage === "mcp-invocation") {
             updated = {
                 ...span,
-                output: this.codec.capture(data["result"], this.binding(id, "output")),
+                output: this.codec.capture(data["result"], this.binding(id, "output"), 1_048_576),
             };
         } else return;
         await this.persist(updated);
@@ -195,14 +265,31 @@ export class TraceCollector extends BaseCallbackHandler {
     }
 
     /** Chat 模型调用开始：快照消息结构与 invocation 参数。 */
-    override handleChatModelStart(
+    override async handleChatModelStart(
         _llm: Serialized,
         messages: BaseMessage[][],
         id: string,
         parent?: string,
         extra?: Record<string, unknown>,
     ): Promise<void> {
-        return this.start(
+        // 首条 system 是系统状态，其余 system 是本次中间件注入的上下文；只记录有效变化。
+        for (const [groupIndex, group] of messages.entries()) {
+            let systemIndex = 0;
+            for (const m of group) {
+                if (m.getType() !== "system") continue;
+                if (systemIndex++ === 0) continue;
+                const key = `${groupIndex}:${systemIndex}`;
+                const value = content(m.content);
+                const producer = object(m.additional_kwargs)["source"];
+                const digest = createHash("sha256")
+                    .update(JSON.stringify({ value, producer }))
+                    .digest("hex");
+                if (this.contextDigests.get(key) === digest) continue;
+                await this.recordInput("context", "model-context", value, id, producer);
+                this.contextDigests.set(key, digest);
+            }
+        }
+        await this.start(
             id,
             "model",
             {
@@ -254,19 +341,41 @@ export class TraceCollector extends BaseCallbackHandler {
                     inputTokens: usage.inputTokens,
                     outputTokens: usage.outputTokens,
                     totalTokens: usage.totalTokens,
+                    ...(usage.cachedInputTokens === undefined
+                        ? {}
+                        : { cachedInputTokens: usage.cachedInputTokens }),
+                    ...(usage.reasoningTokens === undefined
+                        ? {}
+                        : { reasoningTokens: usage.reasoningTokens }),
                 },
             });
     }
 
     /** 流式 token：从 chunk metadata 增量更新 span 用量。 */
-    override handleLLMNewToken(
-        _token: string,
+    override async handleLLMNewToken(
+        token: string,
         _indices: NewTokenIndices,
         id: string,
         _parent?: string,
         _tags?: string[],
         fields?: HandleLLMNewTokenCallbackFields,
-    ): void {
+    ): Promise<void> {
+        const span = this.active.get(id);
+        const chunk = object(fields?.chunk);
+        const providerThinking =
+            object(object(chunk["message"])["additional_kwargs"])["reasoning_content"] ??
+            object(chunk["additional_kwargs"])["reasoning_content"];
+        // 计时只取真实非空流式内容，不将回调元数据或请求开始时间冒充首 token。
+        if (
+            span &&
+            !span.firstTokenAt &&
+            (token.length > 0 ||
+                (typeof providerThinking === "string" && providerThinking.length > 0))
+        ) {
+            const updated = { ...span, firstTokenAt: new Date().toISOString() };
+            this.active.set(id, updated);
+            await this.persist(updated);
+        }
         this.recordUsage(id, readTokenUsage({ generations: [[fields?.chunk]] }));
     }
 

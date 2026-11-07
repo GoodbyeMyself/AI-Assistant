@@ -3,12 +3,7 @@
 .run-traces-page {
     padding-bottom: 24px;
 }
-.run-traces-detail {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-}
-.run-traces-detail .run-traces-governance {
+.run-traces-governance {
     margin: 16px 0 0;
 }
 .run-traces-detail .run-traces-summary {
@@ -42,45 +37,6 @@
     width: 360px;
     max-width: 100%;
 }
-.run-traces-next {
-    margin-top: 16px;
-}
-.run-traces-summary {
-    margin: 20px 0;
-    overflow-wrap: anywhere;
-}
-.run-traces-spans {
-    list-style: none;
-    padding: 0;
-    margin: 20px 0;
-}
-.run-traces-spans > li {
-    border-left: 2px solid #dce6ef;
-    padding: 4px 0 20px 16px;
-    display: grid;
-    gap: 10px;
-}
-.run-traces-span-heading {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-}
-.run-traces-identifiers {
-    color: #697586;
-    font-size: 12px;
-    overflow-wrap: anywhere;
-}
-.run-traces-body {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 13px;
-    line-height: 1.7;
-    background: #f5f7fa;
-    padding: 16px;
-    border-radius: 8px;
-}
-
 .run-traces-retention {
     display: flex;
     align-items: center;

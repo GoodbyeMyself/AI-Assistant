@@ -5,13 +5,16 @@ import { ChatWorkspace } from "@assistant/assistant-ui";
 import { useMemo } from "react";
 
 import { assistantAppName } from "../../config/brand.js";
+import { TrajectoryScopeView } from "../run-traces/TrajectoryScopeView.js";
 
 export function AssistantChatPage({
     transport,
     profileKey,
+    isAdmin,
 }: {
     transport: AssistantApiTransport;
     profileKey: string;
+    isAdmin: boolean;
 }) {
     // transport 引用变化时才重建 AG-UI 端口，避免 ChatWorkspace 无意义 remount。
     const chatTransport = useMemo(() => new AgUiChatAgentPort(transport), [transport]);
@@ -25,6 +28,22 @@ export function AssistantChatPage({
                 sidebarHeader={<span title={assistantAppName}>Copilot AI</span>}
                 mode="standalone"
                 showArchiveDrawer
+                renderTrajectory={({ sessionId, activeRunId, latestRunId }) =>
+                    sessionId ? (
+                        <TrajectoryScopeView
+                            key={sessionId + ":" + profileKey}
+                            scope={{ kind: "session", id: sessionId }}
+                            transport={transport}
+                            isAdmin={isAdmin}
+                            activeRunId={activeRunId}
+                            latestRunId={latestRunId}
+                        />
+                    ) : (
+                        <div className="trajectory-empty">
+                            新会话还没有轨迹，发送消息后即可查看。
+                        </div>
+                    )
+                }
             />
         </div>
     );
