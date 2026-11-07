@@ -48,6 +48,23 @@ test("history exposes only explicit same-session and same-tenant resume lineage"
     assert.equal(output.resumedFromRunId, undefined);
 });
 
+test("history restores business credential guidance from the failed run code", () => {
+    const run = {
+        id: "run",
+        sessionId: "session",
+        tenantId: "tenant",
+        status: "failed",
+        errorCode: "MCP_AUTH_REQUIRED",
+        createdAt: "2026-10-31T00:00:00Z",
+    };
+    const [restored] = restoreMessageHistory([], [run], []);
+    assert.match(restored.content, /业务票证已失效或不可用/);
+    assert.equal(restored.runStatus, "failed");
+
+    const [other] = restoreMessageHistory([], [{ ...run, errorCode: "RUN_TIMEOUT" }], []);
+    assert.equal(other.content, "");
+});
+
 for (const backend of ["memory", "postgres"]) {
     test(
         `${backend}: newest sessions come first and identity isolation is preserved`,

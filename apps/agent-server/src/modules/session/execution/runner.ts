@@ -29,7 +29,7 @@ import type { TraceCollector } from "../../traces/collection/collector.js";
 import type { RunRecord } from "../persistence/store.js";
 import type { AgentStore } from "../persistence/agent-store.js";
 import { AnswerValidationError, validateAnswer } from "./answer-validator.js";
-import { ServiceError } from "../../../shared/errors.js";
+import { MCP_AUTH_REQUIRED_MESSAGE, ServiceError } from "../../../shared/errors.js";
 import { McpToolConfirmationCancelled } from "../../mcp/tool-confirmation.js";
 import { McpToolInvocationError, MCP_QUERY_EVIDENCE_ARTIFACT } from "@assistant/mcp-client-runtime";
 
@@ -594,7 +594,7 @@ export class AgentRunner {
             )
                 return {
                     code: current.code,
-                    message: "业务票证已失效或不可用。请重新登录业务系统，或在「我的业务票证」中更新票证后重试。",
+                    message: MCP_AUTH_REQUIRED_MESSAGE,
                 };
             if (
                 current instanceof McpToolInvocationError &&

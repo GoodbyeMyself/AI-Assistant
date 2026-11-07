@@ -1,6 +1,7 @@
 /** 会话运行、历史恢复与持久化。 */
 
 import { assistantViewSchema, type AssistantEvent } from "@assistant/contracts";
+import { MCP_AUTH_REQUIRED_MESSAGE } from "../../../shared/errors.js";
 import type { MessageRecord, RunRecord } from "../persistence/store.js";
 
 /** Only public execution metadata; never return arbitrary persisted event payloads. */
@@ -65,6 +66,10 @@ export function restoreMessageHistory(
         void storedParent;
         return {
             ...messageFields,
+            // 按已保存的错误码恢复实时提示，避免将任意异常正文暴露给历史接口。
+            ...(run?.status === "failed" && run.errorCode === "MCP_AUTH_REQUIRED"
+                ? { content: MCP_AUTH_REQUIRED_MESSAGE }
+                : {}),
             ...(run ? { runStatus: run.status } : {}),
             ...(run?.resumedFromRunId &&
             runsById.get(run.resumedFromRunId)?.sessionId === run.sessionId &&
