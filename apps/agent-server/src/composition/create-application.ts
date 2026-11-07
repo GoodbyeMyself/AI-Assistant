@@ -514,13 +514,14 @@ export async function createAgentApplication(options: {
             attachments,
         );
         service.admission = async (principal, modelVersion) => {
-            // Resolve scope through the owner-checked registry, never a client-provided flag.
-            if (
-                modelVersion &&
-                models?.describeVersion(modelVersion, principal).scope === "personal"
-            )
-                return { started: () => undefined, release: () => undefined };
-            const lease = await security.acquire(principal);
+            // 从已校验归属的模型版本解析范围，个人模型只使用平台频率和并发准入。
+            const isPersonal =
+                modelVersion !== undefined &&
+                models?.describeVersion(modelVersion, principal).scope === "personal";
+            const lease = await security.acquire(principal, isPersonal ? "personal" : "platform");
+            if (isPersonal)
+                return { started: () => undefined, release: lease.release };
+
             let runId: string | undefined;
             return {
                 started: (id) => {

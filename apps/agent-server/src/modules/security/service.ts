@@ -176,6 +176,7 @@ export class SecurityService {
     /** Run 启动前获取并发 lease 与 policy；release 在 Run 结束或创建失败时调用。 */
     async acquire(
         principal: VerifiedPrincipal,
+        modelScope: "platform" | "personal" = "platform",
     ): Promise<{ policy: SecurityPolicy; release: () => void }> {
         const policy = await this.policy();
         const key = identityKey(principal.tenantId, principal.id),
@@ -183,7 +184,8 @@ export class SecurityService {
         for (const [k, times] of this.starts)
             if ((times.at(-1) ?? 0) <= now - 60000) this.starts.delete(k);
         const times = (this.starts.get(key) ?? []).filter((t) => t > now - 60000);
-        if (policy.paused)
+        // 管理员暂停只控制平台模型，两类对话仍共享频率与并发计数。
+        if (modelScope === "platform" && policy.paused)
             this.reject(principal, "MODEL_CALLS_PAUSED", "管理员已暂停新的模型调用。", 503);
         if (times.length >= policy.runsPerMinute)
             this.reject(principal, "RUN_RATE_LIMITED", "运行请求过于频繁，请在一分钟后重试。");

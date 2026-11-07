@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
-test("Web navigation exposes personal models and own traces while hiding administrative pages", async () => {
+test("Web navigation exposes personal models while hiding session management from ordinary users", async () => {
     const source = await readFile(
         new URL("../../apps/assistant-web/src/config/navigation.tsx", import.meta.url),
         "utf8",
@@ -26,16 +26,22 @@ test("Web navigation exposes personal models and own traces while hiding adminis
     runInNewContext(output, { exports, require, Set });
     const items = exports.visibleNavigation(false, true);
     const paths = Array.from(items, (item) => item.path);
-    for (const path of ["/models", "/run-traces", "/my-connections", "/token-usage"])
+    for (const path of ["/models", "/my-connections", "/token-usage"])
         assert.ok(paths.includes(path));
-    for (const path of ["/audit", "/platform-extensions", "/security", "/mcp"])
+    for (const path of [
+        "/audit",
+        "/platform-extensions",
+        "/security",
+        "/mcp",
+        "/run-traces",
+    ])
         assert.ok(!paths.includes(path));
     for (const path of ["/accounts", "/protection-audit", "/trace-operations", "/security/rules"])
         assert.ok(exports.ADMIN_PAGE_PATHS.has(path));
     assert.ok(!exports.ADMIN_PAGE_PATHS.has("/run-traces"));
     assert.ok(!exports.ADMIN_PAGE_PATHS.has("/models"));
-    assert.ok(exports.visibleNavigation(true, true).some((item) => item.path === "/audit"));
     const adminItems = exports.visibleNavigation(true, true);
+    assert.equal(adminItems[1]?.path, "/run-traces");
     assert.ok(!adminItems.some((item) => item.path === "/token-usage"));
     for (const path of ["/security/overview", "/security/rules"]) {
         assert.ok(adminItems.some((item) => item.path === path && !item.children));
