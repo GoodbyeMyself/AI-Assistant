@@ -1,5 +1,6 @@
 /** 连接详情内 Skill 发现、批准与撤销（需 current-user 认证）。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -161,7 +162,7 @@ export function McpSkillsPanel({
                     title="此认证方式暂不支持 Skills，需要当前用户认证配置。"
                 />
             )}
-            {error && <Alert type="error" role="alert" showIcon title={error} />}
+            {error && <OperationFeedback content={error} />}
             {singleBlocked && (
                 <Alert
                     type="warning"

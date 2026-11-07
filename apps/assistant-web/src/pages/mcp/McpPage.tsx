@@ -1,5 +1,6 @@
 /** 平台/个人 MCP 连接目录、连接测试与工具/Skill 批准管理页。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
@@ -18,7 +19,7 @@ import {
     Typography,
     Tabs,
 } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { McpSkillsPanel } from "./McpSkillsPanel.js";
 import { McpToolsPanel } from "./McpToolsPanel.js";
 import { McpPersonalCredentialModal } from "../mcp-accounts/McpPersonalCredentialModal.js";
@@ -245,17 +246,27 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         configuration?.connections.find((row) => row.serverId === activeServer) ??
         configuration?.connections[0];
     const tools = connection?.approvals ?? [];
+    const refreshConfigurationAction = useMemo(
+        () => (
+            <Button
+                onClick={() => {
+                    setError(undefined);
+                    setRevision((n) => n + 1);
+                }}
+            >
+                刷新配置
+            </Button>
+        ),
+        [],
+    );
     return (
         <main id="main-content" className="assistant-web-runtime-sections">
             {modalContext}
             {noticeContext}
-            {error && !editor && (
-                <Alert
-                    role="alert"
-                    showIcon
-                    type="error"
-                    title={error}
-                    action={<Button onClick={() => setRevision((n) => n + 1)}>刷新配置</Button>}
+            {error && (
+                <OperationFeedback
+                    content={error}
+                    action={!editor ? refreshConfigurationAction : undefined}
                 />
             )}
 
@@ -460,15 +471,6 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                 confirmLoading={working === "save"}
                 onOk={() => form.submit()}
             >
-                {error && (
-                    <Alert
-                        role="alert"
-                        type="error"
-                        showIcon
-                        title={error}
-                        style={{ marginBottom: 16 }}
-                    />
-                )}
                 <Form
                     form={form}
                     layout="vertical"

@@ -1,8 +1,9 @@
 /** 壳层账户菜单：MCP 入口、改密（本地账号）与退出，并处理会话失效事件。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Form, Input, Modal, Typography } from "antd";
+import { Form, Input, Modal, Typography } from "antd";
 import {
     ApiOutlined,
     TeamOutlined,
@@ -106,11 +107,7 @@ export function PlatformAccountMenu({
                     {busy ? <LoadingOutlined /> : <LogoutOutlined />}
                     <span>{busy ? "正在退出…" : "退出登录"}</span>
                 </button>
-                {!open && error && (
-                    <p className="platform-account-menu-error" role="alert">
-                        {error}
-                    </p>
-                )}
+                <OperationFeedback content={error} />
             </div>
             <Modal
                 title="修改密码"
@@ -128,7 +125,6 @@ export function PlatformAccountMenu({
                 <Typography.Paragraph type="secondary">
                     修改后所有平台登录会话与业务 MCP 绑定失效，请重新登录并绑定业务账号。
                 </Typography.Paragraph>
-                {error && <Alert type="error" title={error} />}
                 <Form
                     form={form}
                     layout="vertical"

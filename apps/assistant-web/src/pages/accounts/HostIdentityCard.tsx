@@ -1,7 +1,8 @@
 /** 展示宿主 SSO 关联身份；启用 hostHandoff 时才加载，解除关联会清会话。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useState } from "react";
-import { Alert, Button, Popconfirm, Descriptions, Tag, Typography } from "antd";
+import { Button, Popconfirm, Descriptions, Tag, Typography } from "antd";
 import { ProCard } from "@ant-design/pro-components";
 import { accountRequest, sessionExpiredEvent } from "./api.js";
 
@@ -35,7 +36,7 @@ export function HostIdentityCard() {
     if (!enabled && !error) return null;
     return (
         <ProCard title="业务系统登录" className="mcp-host-identity">
-            {error && <Alert type="error" showIcon title={error} />}
+            {error && <OperationFeedback content={error} />}
             <Typography.Paragraph type="secondary">
                 查看你从哪个业务系统、以哪个账号进入助手。这里管理登录身份，下方管理助手访问业务服务的授权。
             </Typography.Paragraph>

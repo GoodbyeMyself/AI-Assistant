@@ -1,5 +1,6 @@
 /** 脱敏审计入口与按 MCP 来源分页查询保护处理记录。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
@@ -220,8 +221,8 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                         }}
                     />
                 </div>
-                {sourceError && <Alert type="error" showIcon title={sourceError} />}
-                {error ? <Alert type="error" showIcon title={error} /> : null}
+                {sourceError && <OperationFeedback content={sourceError} />}
+                {error ? <OperationFeedback content={error} /> : null}
                 {source && (
                     <section className="protection-audit-sync" aria-label="来源同步">
                         <Space wrap size={[12, 8]}>

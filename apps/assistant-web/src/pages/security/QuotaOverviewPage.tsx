@@ -1,5 +1,6 @@
 /** 管理员额度概览：平台/租户/用户预算卡片与近期用量趋势。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { TokenUsageStatistics } from "../token-usage/TokenUsagePage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { useEffect, useState } from "react";
@@ -82,10 +83,10 @@ function QuotaOverviewManager({
             header={{ title: "额度概览" }}
         >
             <main id="main-content" className="security-page quota-overview-page">
-                {error && <Alert type="error" showIcon title={error} />}
+                {error && <OperationFeedback content={error} />}
                 {status?.paused && <Alert type="warning" showIcon title="模型调用已暂停" />}
                 {status && !platform && (
-                    <Alert type="warning" showIcon title="平台额度数据暂不可用，请刷新重试。" />
+                    <OperationFeedback type="warning" content="平台额度数据暂不可用，请刷新重试。" />
                 )}
                 <TokenUsageStatistics
                     transport={transport}

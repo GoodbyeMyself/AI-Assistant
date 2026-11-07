@@ -1,7 +1,8 @@
 /** 会话管理：会话轨迹、执行记录与单次轨迹弹窗，保留外层正文治理。 */
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Input, Modal, Space, Table, Tag, Typography } from "antd";
+import { Button, Input, Modal, Space, Table, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { ApartmentOutlined, ArrowLeftOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import { useSearchParams } from "react-router-dom";
@@ -159,7 +160,7 @@ export function RunTracesPage({
                         </Space>
                     }
                 >
-                    {error && <Alert type="error" showIcon title={error} />}
+                    {error && <OperationFeedback content={error} />}
                     <Table
                         rowKey={runSession ? "id" : "sessionId"}
                         loading={loading}

@@ -3,6 +3,7 @@
  * 不注入 HTML、URL、脚本或可调用函数，仅使用 contracts 中的组件类型。
  */
 
+import { OperationFeedback } from "../../components/OperationFeedback.js";
 import { Alert, Button, Checkbox, Form, Input, InputNumber, Select, Space, Tag } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -237,7 +238,7 @@ export function A2uiFormCard({
                 来源：{surface.serverId} / {surface.toolName}
             </p>
             <p>{approval.message}</p>
-            {error ? <Alert type="error" title={error} /> : null}
+            {error ? <OperationFeedback content={error} /> : null}
             <Form
                 component="div"
                 role="form"

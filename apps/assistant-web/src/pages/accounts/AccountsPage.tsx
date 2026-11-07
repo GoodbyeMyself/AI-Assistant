@@ -1,5 +1,6 @@
 /** 平台管理员维护本地账号：列表、创建、重置密码与启停。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useCallback, useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from "antd";
@@ -43,7 +44,7 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                 subTitle: "管理平台独立账号；业务系统访问权限由对应 MCP 单独校验",
             }}
         >
-            {error && <Alert type="error" title={error} showIcon />}
+            {error && <OperationFeedback content={error} />}
             <ProCard
                 title="平台账号"
                 extra={
@@ -169,7 +170,6 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                     type="info"
                     title="重置后该用户的平台会话和业务 MCP 绑定立即失效，请通过安全渠道交付新密码。"
                 />
-                {error && <Alert type="error" title={error} />}
                 <Form
                     form={resetForm}
                     layout="vertical"
@@ -237,7 +237,6 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                             .finally(() => setBusy(false));
                     }}
                 >
-                    {error && <Alert type="error" title={error} />}
                     <Form.Item
                         name="username"
                         label="账号"

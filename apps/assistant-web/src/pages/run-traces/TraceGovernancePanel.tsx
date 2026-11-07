@@ -1,5 +1,6 @@
 /** 运行追踪页的导出与过期正文清理（策略来自 traceGovernancePolicy）。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { Alert, Button, Descriptions, Modal, Space, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
@@ -120,7 +121,7 @@ export function TraceGovernancePanel({
     };
     return (
         <section className="run-traces-governance" aria-label={runId ? "运行导出" : "正文保留治理"}>
-            {error ? <Alert type="error" showIcon title={error} /> : null}
+            {error ? <OperationFeedback content={error} /> : null}
             {noticeContext}
             {policy ? (
                 <div className={runId ? "run-traces-export-controls" : "run-traces-retention"}>
@@ -208,7 +209,6 @@ export function TraceGovernancePanel({
                     </Space>
                 }
             >
-                {error ? <Alert type="error" showIcon title={error} /> : null}
                 {plan ? (
                     <>
                         <Typography.Paragraph>

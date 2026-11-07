@@ -1,8 +1,9 @@
 /** 平台账号门禁：legacy Cookie 身份、宿主交接与表单登录的统一入口。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Form, Popconfirm, Space, Spin } from "antd";
+import { Form, Popconfirm, Space, Spin } from "antd";
 import {
     ArrowRightOutlined,
     EyeInvisibleOutlined,
@@ -277,7 +278,7 @@ export function PlatformAccountGate({
                                 </details>
                             </div>
                         ) : (
-                            <Alert type="error" showIcon title={error} />
+                            <OperationFeedback content={error} />
                         ))}
                     {state === "loading" ? (
                         <div className="platform-login-progress" role="status" aria-live="polite">

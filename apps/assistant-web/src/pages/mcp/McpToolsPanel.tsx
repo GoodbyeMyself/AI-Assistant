@@ -1,5 +1,6 @@
 /** 连接详情内工具发现、风险展示与批准/替换批准范围。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useRef, useState } from "react";
 import {
     Alert,
@@ -137,7 +138,7 @@ export function McpToolsPanel({
     return (
         <div className="mcp-skills-panel">
             {context}
-            {error && <Alert type="error" showIcon role="alert" title={error} />}
+            {error && <OperationFeedback content={error} />}
             {singleBlocked && (
                 <Alert
                     type="warning"

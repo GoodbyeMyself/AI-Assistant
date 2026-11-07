@@ -1,7 +1,8 @@
 /** 管理员在 MCP 管理页设置本人的业务票证，复用逐用户加密绑定接口。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useState } from "react";
-import { Alert, Form, Input, Modal, Typography } from "antd";
+import { Form, Input, Modal, Typography } from "antd";
 import { accountRequest } from "../accounts/api.js";
 
 /** 仅提交当前账号的业务 Token；连接共享凭据和管理发现凭据不在这里修改。 */
@@ -39,7 +40,7 @@ export function McpPersonalCredentialModal({
                 保存不代表业务授权已通过，业务有效性由实际调用校验。平台最长保留 24 小时，不延长
                 Token 自身有效期。 后续从对应业务系统助手进入时，优先接续当时的业务身份。
             </Typography.Paragraph>
-            {error && <Alert type="error" showIcon title={error} />}
+            {error && <OperationFeedback content={error} />}
             <Form
                 form={form}
                 layout="vertical"

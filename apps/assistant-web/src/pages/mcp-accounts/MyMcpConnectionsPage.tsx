@@ -1,7 +1,8 @@
 /** 本人业务票证管理：仅操作当前平台账号的凭据，不提供连接发现或审批。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Space, Tag, Typography } from "antd";
+import { Button, Card, Space, Tag, Typography } from "antd";
 import { PageContainer } from "@ant-design/pro-components";
 import { accountRequest } from "../accounts/api.js";
 import { McpPersonalCredentialModal } from "./McpPersonalCredentialModal.js";
@@ -73,7 +74,7 @@ export function MyMcpConnectionsPage() {
             }}
         >
             <Space orientation="vertical" style={{ width: "100%" }}>
-                {error && <Alert type="error" showIcon title={error} />}
+                {error && <OperationFeedback content={error} />}
                 {items.length === 0 && (
                     <Typography.Text type="secondary">暂无平台连接。</Typography.Text>
                 )}

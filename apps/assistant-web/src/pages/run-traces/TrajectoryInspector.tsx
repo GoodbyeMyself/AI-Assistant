@@ -1,7 +1,7 @@
 /** 轨迹右侧检视器：按记录类型组织快照、历史 Schema、来源与真实计时。 */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { RightOutlined, ToolOutlined } from "@ant-design/icons";
-import { SafeContent } from "@assistant/assistant-ui";
+import { OperationFeedback, SafeContent } from "@assistant/assistant-ui";
 import type { RunTraceSpan } from "@assistant/contracts";
 import {
     formatDuration,
@@ -141,6 +141,14 @@ export function TrajectoryInspector({
     initialTab?: string;
 }) {
     const [tab, setTab] = useState(initialTab ?? "");
+    const retryAction = useMemo(
+        () => (
+            <button className="trajectory-retry-action" type="button" onClick={onRetry}>
+                重试
+            </button>
+        ),
+        [onRetry],
+    );
     useEffect(() => setTab(initialTab ?? ""), [row.id, initialTab]);
     const body = bodies[span.id];
     const input = body?.input;
@@ -334,14 +342,7 @@ export function TrajectoryInspector({
                         读取已采集快照…
                     </p>
                 )}
-                {error && (
-                    <div className="trajectory-error" role="alert">
-                        {error}{" "}
-                        <button type="button" onClick={onRetry}>
-                            重试
-                        </button>
-                    </div>
-                )}
+                <OperationFeedback content={error} action={retryAction} />
                 {!canRead && (
                     <p className="trajectory-muted">
                         当前账号只能查看步骤元数据，正文需平台管理员权限。

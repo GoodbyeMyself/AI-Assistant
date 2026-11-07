@@ -387,13 +387,7 @@
 .trajectory-empty {
     padding: 20px;
 }
-.trajectory-error {
-    padding: 8px;
-    border: 1px solid #f5d3ce;
-    background: #fff6f5;
-    color: #ae4a41;
-}
-.trajectory-error button {
+.trajectory-retry-action {
     color: inherit;
     border: 0;
     background: transparent;

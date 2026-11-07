@@ -1,5 +1,6 @@
 /** Token 用量报表：趋势图、分组统计与单次调用明细（管理员可看全平台）。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION, PAGE_SIZE } from "../../config/pagination.js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -13,7 +14,6 @@ import {
 } from "@ant-design/icons";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
-    Alert,
     Button,
     Col,
     Empty,
@@ -432,7 +432,7 @@ export function TokenUsageStatistics({
                         </Form>
                     </ProCard>
                 )}
-                {current?.error && <Alert type="error" showIcon title={current.error} />}
+                {current?.error && <OperationFeedback content={current.error} />}
                 {loading ? (
                     <Skeleton active paragraph={{ rows: 6 }} />
                 ) : (

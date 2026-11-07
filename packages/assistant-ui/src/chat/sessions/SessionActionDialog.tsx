@@ -1,8 +1,9 @@
 /** 会话重命名与删除的确认对话框，删除前需用户显式确认。 */
 
+import { OperationFeedback } from "../../components/OperationFeedback.js";
 import type { SessionDto } from "@assistant/assistant-transport";
 import { AssistantApiError } from "@assistant/assistant-transport";
-import { Alert, Input, Modal, Typography } from "antd";
+import { Input, Modal, Typography } from "antd";
 import { useState } from "react";
 
 export interface SessionAction {
@@ -78,9 +79,6 @@ export function SessionActionDialog({
                         disabled={saving}
                         {...(error === undefined ? {} : { status: "error" as const })}
                         aria-invalid={error !== undefined}
-                        aria-describedby={
-                            error === undefined ? undefined : "assistant-session-action-error"
-                        }
                         onChange={(event) => {
                             setTitle(event.target.value);
                             setError(undefined);
@@ -96,15 +94,7 @@ export function SessionActionDialog({
                     ”吗？删除后将从会话列表移除，无法在当前界面恢复。
                 </Typography.Paragraph>
             )}
-            {error !== undefined && (
-                <Alert
-                    id="assistant-session-action-error"
-                    role="alert"
-                    type="error"
-                    showIcon
-                    title={error}
-                />
-            )}
+            {error !== undefined && <OperationFeedback content={error} />}
         </Modal>
     );
 }

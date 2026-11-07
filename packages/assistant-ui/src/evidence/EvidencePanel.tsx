@@ -3,6 +3,7 @@
  * 打开引用时经 transport.resolveEvidence 按当前身份二次鉴权，不能仅凭模型输出的 opaque id 授权。
  */
 
+import { OperationFeedback } from "../components/OperationFeedback.js";
 import {
     AssistantApiError,
     type ChatAgentPort,
@@ -125,7 +126,7 @@ export function EvidencePanel({
                     setSelected(undefined);
                 }}
             >
-                {error && <Alert type="error" showIcon title={error} />}
+                {error && <OperationFeedback content={error} />}
                 {!error && !evidence && <Skeleton active />}
                 {evidence && (
                     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>

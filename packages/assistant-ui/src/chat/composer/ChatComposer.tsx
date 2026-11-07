@@ -3,6 +3,7 @@
  * 提交结果由父组件 `onSubmit` 决定；`accepted === false` 时保留草稿与附件。
  */
 
+import { OperationFeedback } from "../../components/OperationFeedback.js";
 import {
     CloudUploadOutlined,
     LineChartOutlined,
@@ -17,7 +18,7 @@ import {
     type AttachmentsProps,
     type SenderProps,
 } from "@ant-design/x";
-import { Alert, Badge, Button, Dropdown, Flex, Upload, type MenuProps } from "antd";
+import { Badge, Button, Dropdown, Flex, Upload, type MenuProps } from "antd";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 
 import type { AttachmentPolicy, AttachmentDto, AttachmentSummary } from "@assistant/contracts";
@@ -223,6 +224,7 @@ export function ChatComposer({
 
     return (
         <div className="assistant-composer">
+            <OperationFeedback type="warning" content={attachmentError} />
             {topSlot}
             <Suggestion
                 block
@@ -261,9 +263,6 @@ export function ChatComposer({
                                     },
                                 }}
                             >
-                                {attachmentError && (
-                                    <Alert type="warning" showIcon title={attachmentError} />
-                                )}
                                 {attachments.some((file) => file.status === "error") && (
                                     <Button
                                         size="small"

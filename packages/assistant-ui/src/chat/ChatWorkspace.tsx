@@ -3,6 +3,7 @@
  * 消息态由 chatReducer 驱动；Run/SSE、审批恢复与会话 CRUD 均经 ChatAgentPort。
  */
 
+import { OperationFeedback } from "../components/OperationFeedback.js";
 import type { ChatAgentPort, MessageListDto, SessionDto } from "@assistant/assistant-transport";
 import { AssistantApiError } from "@assistant/assistant-transport";
 import type {
@@ -25,7 +26,7 @@ import {
     UnorderedListOutlined,
 } from "@ant-design/icons";
 import { Conversations } from "@ant-design/x";
-import { Alert, Button, Divider, Drawer, Dropdown, Popover, Spin } from "antd";
+import { Button, Divider, Drawer, Dropdown, Popover, Spin } from "antd";
 import {
     useCallback,
     useEffect,
@@ -939,15 +940,7 @@ export function ChatWorkspace({
                     )}
                 </header>
                 {!useSessionHeader && conversationTabs}
-                {error && (
-                    <Alert
-                        closable
-                        onClose={() => setError(undefined)}
-                        type="error"
-                        showIcon
-                        title={error}
-                    />
-                )}
+                {error && <OperationFeedback content={error} />}
                 <div className="assistant-live-region" aria-live="polite">
                     {state.activeRunId ? "助手正在执行" : "助手已就绪"}
                 </div>
@@ -1124,7 +1117,7 @@ export function ChatWorkspace({
                     destroyOnHidden
                 >
                     <div aria-live="polite">
-                        {restoreError && <Alert type="error" message="恢复会话失败，请重试。" />}
+                        {restoreError && <OperationFeedback content="恢复会话失败，请重试。" />}
                         {archiveLoading ? (
                             <p className="assistant-session-menu-empty">正在加载归档…</p>
                         ) : archiveError ? (

@@ -1,12 +1,12 @@
 /** 个人与平台模型配置的列表、编辑、连通性测试与默认模型设置。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
-    Alert,
     Button,
     Collapse,
     Form,
@@ -99,7 +99,7 @@ function SharedModels({ transport }: { transport: AssistantApiTransport }) {
         <PageContainer
             header={{ title: false, subTitle: "可在聊天中使用；配置和密钥由平台管理员维护。" }}
         >
-            {error && <Alert type="error" title={error} />}
+            {error && <OperationFeedback content={error} />}
             <Table<ModelDto>
                 rowKey="id"
                 dataSource={items}
@@ -225,16 +225,8 @@ function ModelManager({
         >
             {noticeContext}
             <main id="main-content">
+                <OperationFeedback content={error} />
                 <Space vertical size="middle" style={{ width: "100%" }}>
-                    {error && (
-                        <Alert
-                            closable
-                            type="error"
-                            showIcon
-                            title={error}
-                            onClose={() => setError(undefined)}
-                        />
-                    )}
                     <ProCard
                         title="可用模型"
                         extra={

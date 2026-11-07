@@ -1,5 +1,6 @@
 /** 管理员审计运维：指标、告警、加密归档与密钥轮换。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
@@ -218,7 +219,7 @@ export function TraceOperationsPage({
             header={{ title: "审计运维", subTitle: "性能、平台内告警、加密归档与密钥版本管理" }}
         >
             <main id="main-content" className="run-traces-page">
-                {error ? <Alert type="error" showIcon title={error} /> : null}
+                {error ? <OperationFeedback content={error} /> : null}
                 {noticeContext}
                 <ProCard
                     className="trace-operations-card"
@@ -632,7 +633,6 @@ export function TraceOperationsPage({
                         })
                     }
                 >
-                    {error ? <Alert type="error" showIcon title={error} /> : null}
                     <Typography.Paragraph>
                         目标版本：{rotation?.activeKeyId}；本批 {rotation?.spanCount ?? 0} 个步骤、
                         {rotation?.payloadCount ?? 0} 份旧版本正文。只更新加密信封，保留正文摘要。

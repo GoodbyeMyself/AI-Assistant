@@ -42,3 +42,5 @@ export {
     type AssistantColorTheme,
 } from "./theme/theme.js";
 export { AssistantXProvider } from "./theme/AssistantXProvider.js";
+
+export { OperationFeedback } from "./components/OperationFeedback.js";

@@ -1,5 +1,6 @@
 /** 运行时资源只读面板：按 resource 调用不同 list API，身份切换时丢弃旧 rows。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { ProCard } from "@ant-design/pro-components";
@@ -112,7 +113,7 @@ export function ResourcePanel({
                     <span> 正在加载…</span>
                 </div>
             ) : current?.error ? (
-                <Alert role="alert" type="error" showIcon title={current.error} />
+                <OperationFeedback content={current.error} />
             ) : current?.rows.length === 0 ? (
                 <Empty description="当前部署未返回相关配置" />
             ) : (

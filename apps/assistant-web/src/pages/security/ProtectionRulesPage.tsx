@@ -1,5 +1,6 @@
 /** 平台安全防护策略表单：频率、额度、单次运行上限与告警阈值。 */
 
+import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
@@ -301,15 +302,7 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
             }}
         >
             <main id="main-content" className="security-page">
-                {error && (
-                    <Alert
-                        type="error"
-                        showIcon
-                        title={error}
-                        closable
-                        onClose={() => setError(undefined)}
-                    />
-                )}
+                {error && <OperationFeedback content={error} />}
                 {noticeContext}
                 <ProCard className="security-settings">
                     <Form

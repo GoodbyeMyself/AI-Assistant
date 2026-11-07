@@ -1,8 +1,9 @@
 /** 用户消息附件列表与下载入口。 */
+import { OperationFeedback } from "../../components/OperationFeedback.js";
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, AttachmentSection, AttachmentSummary } from "@assistant/contracts";
 import { FileCard } from "@ant-design/x";
-import { Alert, Button, Empty, Flex, Modal, Spin } from "antd";
+import { Button, Empty, Flex, Modal, Spin } from "antd";
 import { useState } from "react";
 
 export function MessageAttachments({
@@ -115,7 +116,7 @@ export function MessageAttachments({
                         </span>
                     )}
                 </div>
-                {error && <Alert type="error" title={error} />}
+                {error && <OperationFeedback content={error} />}
                 {busy ? (
                     <div className="assistant-attachment-preview-loading">
                         <Spin tip="正在读取附件">
