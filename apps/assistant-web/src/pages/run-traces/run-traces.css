@@ -3,6 +3,11 @@
 .run-traces-page {
     padding-bottom: 24px;
 }
+.run-traces-session-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
 .run-traces-governance {
     margin: 16px 0 0;
 }
