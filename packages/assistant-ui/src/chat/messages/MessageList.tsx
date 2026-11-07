@@ -133,6 +133,7 @@ function AssistantMessageBody({
                 steps={message.executionSteps}
                 approvals={message.approvals}
                 status={message.status}
+                answer={message.content}
                 answering={
                     message.content.trim().length > 0 ||
                     (showStructuredResults && message.views.length > 0)

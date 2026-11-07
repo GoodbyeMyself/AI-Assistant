@@ -15,10 +15,12 @@ export function ExecutionTimeline({
     status,
     answering = false,
     approvals = [],
+    answer,
 }: {
     steps: PublicExecutionStep[];
     status: "loading" | "success" | "error" | "abort";
     answering?: boolean;
+    answer?: string;
     approvals?: readonly ApprovalRequest[];
 }) {
     const view = executionPresentation(approvalExecutionSteps(steps, approvals), status, answering);
@@ -28,6 +30,8 @@ export function ExecutionTimeline({
     const open = disclosure?.phase === view.phase ? disclosure.open : view.defaultOpen;
     const historyNote =
         view.runDetail === "历史执行记录；工具完成表示调用返回，不代表业务最终成功。";
+    // 失败详情和对话正文相同时，只在正文展示一次。
+    const duplicatesAnswer = status === "error" && view.runDetail?.trim() === answer?.trim();
     if (steps.length === 0 && !view.running) return null;
 
     return (
@@ -60,7 +64,7 @@ export function ExecutionTimeline({
                                 本次运行未收到公开的工具或协作调用记录。
                             </p>
                         ) : null}
-                        {view.runDetail && !historyNote ? (
+                        {view.runDetail && !historyNote && !duplicatesAnswer ? (
                             <p className="assistant-execution-detail">{view.runDetail}</p>
                         ) : null}
                         {!view.running &&

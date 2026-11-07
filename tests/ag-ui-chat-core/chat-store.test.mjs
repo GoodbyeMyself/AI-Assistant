@@ -220,6 +220,7 @@ test("shows the renewal instruction when the business credential is rejected", (
     ]);
     assert.equal(state.messages.at(-1).content, message);
     assert.equal(state.messages.at(-1).status, "error");
+    assert.equal(state.messages.at(-1).executionSteps.find((step) => step.key === "run").detail, undefined);
 });
 
 test("configuration changes explain why an old approval cannot resume", () => {

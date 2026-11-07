@@ -339,7 +339,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             executionSteps: upsertStep(message.executionSteps, {
                 key: "run",
                 title: "执行失败",
-                ...(event.code === undefined
+                // 票证续期指引已在对话正文显示，执行详情无需重复。
+                ...(event.code === undefined || event.code === "MCP_AUTH_REQUIRED"
                     ? {}
                     : { detail: safePublicMessage ? event.message : event.code }),
                 status: "error",
