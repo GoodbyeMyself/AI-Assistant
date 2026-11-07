@@ -2,7 +2,7 @@
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
-import { Alert, Button, Descriptions, Modal, Space, Tooltip, Typography } from "antd";
+import { Alert, Button, Descriptions, Empty, Modal, Space, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { FileSearchOutlined } from "@ant-design/icons";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
@@ -119,9 +119,11 @@ export function TraceGovernancePanel({
             if (version.current === current) setBusy(false);
         }
     };
+    const hasPayloads = Boolean(plan?.payloadCount);
+
     return (
         <section className="run-traces-governance" aria-label={runId ? "运行导出" : "正文保留治理"}>
-            {error ? <OperationFeedback content={error} /> : null}
+            {error && !plan ? <OperationFeedback content={error} /> : null}
             {noticeContext}
             {policy ? (
                 <div className={runId ? "run-traces-export-controls" : "run-traces-retention"}>
@@ -185,8 +187,9 @@ export function TraceGovernancePanel({
                 </div>
             ) : null}
             <Modal
-                title="确认清理过期追踪正文"
+                title={hasPayloads ? "确认清理过期追踪正文" : "过期追踪正文清理预览"}
                 open={!!plan}
+                centered
                 onCancel={() => {
                     if (!busy) setPlan(undefined);
                 }}
@@ -195,62 +198,64 @@ export function TraceGovernancePanel({
                 footer={
                     <Space>
                         <Button disabled={busy} onClick={() => setPlan(undefined)}>
-                            取消
+                            {hasPayloads ? "取消" : "关闭"}
                         </Button>
-                        <Button
-                            danger
-                            type="primary"
-                            loading={busy}
-                            disabled={!plan?.payloadCount}
-                            onClick={() => void confirm()}
-                        >
-                            清理这批正文
-                        </Button>
+                        {hasPayloads && (
+                            <Button
+                                danger
+                                type="primary"
+                                loading={busy}
+                                onClick={() => void confirm()}
+                            >
+                                清理这批正文
+                            </Button>
+                        )}
                     </Space>
                 }
             >
-                {plan ? (
-                    <>
-                        <Typography.Paragraph>
-                            本操作移除本租户下已结束运行的过期追踪正文，包含已软删除会话的追踪正文。会话消息、调用元数据和审计记录保留。
-                        </Typography.Paragraph>
-                        <Descriptions
-                            column={1}
-                            items={[
-                                {
-                                    key: "cutoff",
-                                    label: "截止时间",
-                                    children: new Date(plan.cutoff).toLocaleString(),
-                                },
-                                {
-                                    key: "count",
-                                    label: "本批范围",
-                                    children: `${plan.spanCount} 个步骤 / ${plan.payloadCount} 份正文`,
-                                },
-                                {
-                                    key: "bytes",
-                                    label: "原正文体积",
-                                    children: `${(plan.bytes / 1024).toFixed(1)} KiB`,
-                                },
-                                {
-                                    key: "expires",
-                                    label: "确认有效期",
-                                    children: new Date(plan.expiresAt).toLocaleString(),
-                                },
-                            ]}
-                        />
-                        {plan.hasMore ? (
+                {plan &&
+                    (hasPayloads ? (
+                        <Space orientation="vertical" size={12} style={{ display: "flex" }}>
                             <Alert
-                                type="info"
+                                type="warning"
                                 showIcon
-                                title="还有更多过期记录，本批完成后可再次预览。"
+                                title={`本批将清理 ${plan.payloadCount} 份正文`}
+                                description={`涉及 ${plan.spanCount} 个步骤，原正文体积 ${(plan.bytes / 1024).toFixed(1)} KiB。`}
                             />
-                        ) : null}
-                        {plan.payloadCount === 0 ? (
-                            <Alert type="info" showIcon title="当前没有可清理的过期正文。" />
-                        ) : null}
-                    </>
-                ) : null}
+                            <Typography.Text type="secondary">
+                                清理范围包括本租户已结束运行的过期追踪正文，含已软删除会话。
+                                会话消息、调用元数据和审计记录将保留。
+                            </Typography.Text>
+                            <Descriptions
+                                bordered
+                                size="small"
+                                column={1}
+                                items={[
+                                    {
+                                        key: "cutoff",
+                                        label: "正文过期截止时间",
+                                        children: new Date(plan.cutoff).toLocaleString(),
+                                    },
+                                    {
+                                        key: "expires",
+                                        label: "本次确认有效至",
+                                        children: new Date(plan.expiresAt).toLocaleString(),
+                                    },
+                                ]}
+                            />
+                            {plan.hasMore && (
+                                <Typography.Text type="secondary">
+                                    还有更多过期正文，本批完成后可再次预览。
+                                </Typography.Text>
+                            )}
+                            {error && <OperationFeedback content={error} />}
+                        </Space>
+                    ) : (
+                        <Empty
+                            image={Empty.PRESENTED_IMAGE_SIMPLE}
+                            description="当前没有可清理的过期正文"
+                        />
+                    ))}
             </Modal>
         </section>
     );
