@@ -41,7 +41,7 @@ export async function productAApprovals() {
         "iot-collection/update_device_collection_task.yaml":
             "79c88523028bb4c3e86c0754e0f3a64affcc2b20092aa763db5ad652b7ade5b6",
         "iot-device/create_device.yaml":
-            "9beefbe3ae35865bb05bd63db7f0194f096b97689595c2d41b288dc5f776d2e8",
+            "7e2ea4614f670b032e0a4ff966a66b59b12f364b3bb736ab3157468af8105c4f",
         "iot-device/delete_device.yaml":
             "a24283780026e7eee20eda88ce2d30de9311a2130b7129b83674a9388643c183",
         "iot-device/get_device.yaml":
@@ -50,6 +50,9 @@ export async function productAApprovals() {
             "62536af8db3b7b808fa6c21f0e4e2b39fb56e620d475117721bf865757c5456e",
         "iot-device/update_device.yaml":
             "ebee7f6cdffe465d673cb17e65129e669761aee979f7780a52261c30526c9ef8",
+        // REL-P7 已审阅的设备只读预检，与创建 Schema 的 CSV 映射配套。
+        "iot-device/validate_create_device.yaml":
+            "c58f83139d93308c23501de11691bc0b10723dafa3fda1da5cf89eccbccbb62f",
     };
     const directory = new URL("../mcp/product-a/tools/", import.meta.url);
     const { parseToolYaml, listToolYamlFiles } =
@@ -71,7 +74,7 @@ export async function productAApprovals() {
             );
         return parseToolYaml(source);
     });
-    if (tools.length !== 22 || new Set(tools.map((tool) => tool.name)).size !== tools.length)
+    if (tools.length !== 23 || new Set(tools.map((tool) => tool.name)).size !== tools.length)
         throw new Error("Unexpected business Tool list.");
     const server = new McpServer({ name: "product-a-business-approval", version: "1" });
     registerConfiguredTools(server, tools);

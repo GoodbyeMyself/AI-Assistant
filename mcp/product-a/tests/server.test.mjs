@@ -13,8 +13,8 @@ test("only reviewed microservice tools, no legacy mock tools", async () => {
     try {
         await Promise.all([server.connect(b), client.connect(a)]);
         const { tools } = await client.listTools();
-        assert.equal(tools.length, 22);
-        assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 10);
+        assert.equal(tools.length, 23);
+        assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 11);
         assert.equal(tools.filter((t) => t.annotations.destructiveHint).length, 4);
         const denied = await client.callTool({ name: "get_workbench_overview", arguments: {} });
         assert.equal(denied.isError, true);

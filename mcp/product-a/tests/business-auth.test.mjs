@@ -112,7 +112,7 @@ test("dedicated discovery identity lists tools and static Skills but cannot exec
     });
     try {
         await client.connect(transport);
-        assert.equal((await client.listTools()).tools.length, 22);
+        assert.equal((await client.listTools()).tools.length, 23);
         const catalog = await client.readResource({ uri: "assistant-skill://catalog/v1" });
         assert.equal(JSON.parse(catalog.contents[0].text).skills.length, 2);
         assert.ok(

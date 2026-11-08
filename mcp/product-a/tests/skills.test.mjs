@@ -20,7 +20,7 @@ test("Skill catalog and documents are served over MCP Resources without changing
     const [a, b] = InMemoryTransport.createLinkedPair();
     try {
         await Promise.all([server.connect(b), client.connect(a)]);
-        assert.equal((await client.listTools()).tools.length, 22);
+        assert.equal((await client.listTools()).tools.length, 23);
         const catalog = await client.readResource({ uri: SKILL_CATALOG_URI });
         assert.equal(catalog.contents[0].text, skills.text);
         const manifest = JSON.parse(skills.text);

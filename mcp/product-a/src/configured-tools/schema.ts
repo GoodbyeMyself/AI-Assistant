@@ -35,6 +35,13 @@ export function compileSchema(raw: unknown, depth = 0): z.ZodType {
         .object({
             title: z.string().min(1).max(100).optional(),
             description: z.string().max(500).optional(),
+            "x-csv-draft": z
+                .object({
+                    preflightTool: z.string().min(1).max(100),
+                    columns: z.record(z.string(), z.string().min(1).max(100)),
+                })
+                .strict()
+                .optional(),
             "x-a2ui-form": z
                 .object({ version: z.literal(1), title: z.string().min(1).max(100) })
                 .strict()
@@ -42,10 +49,19 @@ export function compileSchema(raw: unknown, depth = 0): z.ZodType {
         })
         .passthrough()
         .parse(raw);
-    const { title, description, "x-a2ui-form": form, ...validation } = annotated;
+    const {
+        title,
+        description,
+        "x-a2ui-form": form,
+        "x-csv-draft": draft,
+        ...validation
+    } = annotated;
     if (form !== undefined && (depth !== 0 || validation["type"] !== "object"))
         throw new Error("Form declarations are only supported on root object inputs.");
+    if (draft !== undefined && (depth !== 0 || validation["type"] !== "object"))
+        throw new Error("CSV draft declarations require a root object.");
     return compileCoreSchema(validation, depth).meta({
+        ...(draft === undefined ? {} : { "x-csv-draft": draft }),
         ...(title === undefined ? {} : { title }),
         ...(description === undefined ? {} : { description }),
         ...(form === undefined ? {} : { "x-a2ui-form": form }),

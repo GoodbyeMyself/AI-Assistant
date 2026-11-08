@@ -5,6 +5,23 @@ tools:
     risk: write
     inputSchema:
       type: object
+      x-csv-draft:
+        preflightTool: validate_create_device
+        columns:
+          deviceCode: deviceCode
+          deviceName: deviceName
+          productKey: productKey
+          productName: productName
+          deviceType: deviceType
+          protocolType: protocolType
+          endpoint: endpoint
+          connectionHost: connectionHost
+          connectionPort: connectionPort
+          topicOrPath: topicOrPath
+          enabled: enabled
+          onlineStatus: onlineStatus
+          status: status
+          description: description
       additionalProperties: false
       required:
         - deviceCode

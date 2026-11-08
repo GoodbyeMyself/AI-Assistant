@@ -65,9 +65,23 @@ test("data source form is explicitly declared in discovered schema while busines
         await server.close();
     }
 });
-test("four service directories expose 22 one-tool files", () => {
+test("device preflight uses the create input schema and a separate read-only endpoint", () => {
+    const tools = loadConfiguredTools(fileURLToPath(new URL("../tools/", import.meta.url)));
+    const create = tools.find((tool) => tool.name === "create_device");
+    const preflight = tools.find((tool) => tool.name === "validate_create_device");
+    const { "x-csv-draft": draft, ...createInput } = create.inputSchema;
+    assert.deepEqual(preflight.inputSchema, createInput);
+    assert.equal(draft.preflightTool, preflight.name);
+    assert.deepEqual(Object.keys(draft.columns).sort(), Object.keys(createInput.properties).sort());
+    assert.deepEqual(preflight.request.body, create.request.body);
+    assert.equal(preflight.risk, "read");
+    assert.equal(preflight.request.method, "POST");
+    assert.equal(preflight.request.path, "/iot-device/devices/validate-create");
+});
+
+test("four service directories expose 23 one-tool files", () => {
     const paths = listToolYamlFiles(fileURLToPath(new URL("../tools/", import.meta.url)));
-    assert.equal(paths.length, 22);
+    assert.equal(paths.length, 23);
     assert.ok(paths.every((path) => path.split("/").length === 2));
     for (const path of paths) {
         const definitions = parseToolYaml(
@@ -77,8 +91,8 @@ test("four service directories expose 22 one-tool files", () => {
         assert.equal(path.split("/").at(-1), `${definitions[0].name}.yaml`);
     }
     const tools = loadConfiguredTools(fileURLToPath(new URL("../tools/", import.meta.url)));
-    assert.equal(tools.length, 22);
-    assert.equal(tools.filter((tool) => tool.risk === "read").length, 10);
+    assert.equal(tools.length, 23);
+    assert.equal(tools.filter((tool) => tool.risk === "read").length, 11);
     assert.equal(tools.filter((tool) => tool.risk === "write").length, 8);
     assert.equal(tools.filter((tool) => tool.risk === "destructive").length, 4);
 });

@@ -23,12 +23,12 @@ metadata:
 | --- | --- | --- |
 | 数据源 | 查询列表 `list_data_sources`、查看详情 `get_data_source`、新增 `create_data_source`、修改 `update_data_source`、删除 `delete_data_source` | 查找当前用户可访问的数据源，查看名称、类型等摘要，按用户明确请求维护数据源信息。 |
 | 元数据采集任务 | 查询列表 `list_metadata_tasks`、查看详情 `get_metadata_task`、新增 `create_metadata_task`、修改 `update_metadata_task`、删除 `delete_metadata_task` | 查找采集任务、查看当前任务摘要、维护任务信息，结合返回字段进行状态排查。 |
-| 设备 | 查询列表 `list_devices`、查看详情 `get_device`、新增 `create_device`、修改 `update_device`、删除 `delete_device` | 查找设备、查看设备摘要，按用户明确请求维护设备信息。 |
+| 设备 | 查询列表 `list_devices`、查看详情 `get_device`、新增前预检 `validate_create_device`、新增 `create_device`、修改 `update_device`、删除 `delete_device` | 查找设备、查看设备摘要，按用户明确请求维护设备信息。 |
 | 设备采集任务 | 查询列表 `list_device_collection_tasks`、查看详情 `get_device_collection_task`、新增 `create_device_collection_task`、修改 `update_device_collection_task`、删除 `delete_device_collection_task` | 查找设备采集任务、查看摘要，按用户明确请求维护采集任务。 |
 | 工作台概览 | `get_workbench_overview` | 查看接口提供的数据源、采集任务等数量统计。 |
 | 遥测概览 | `get_telemetry_overview` | 查看已入库遥测记录和指标的数量概览；没有实际数据时可以返回零。 |
 
-这份清单对应当前源码中的 22 个业务工具：10 个只读查询、8 个新增/修改、4 个删除。只有核对本轮清单全部具备这些工具后，才可将这个数量称为“当前可调用数量”；通常不需要向普通用户展示工具数量和英文名称。
+这份清单对应当前源码中的 23 个业务工具：11 个只读工具（含新增设备预检）、8 个新增/修改、4 个删除。只有核对本轮清单全部具备这些工具后，才可将这个数量称为“当前可调用数量”；通常不需要向普通用户展示工具数量和英文名称。
 
 “元数据任务排查”Skill 提供查询与分析方法，复用上述任务工具，不是额外的数据接口，也不证明具备日志分析、任务重跑或自动修复能力。
 
