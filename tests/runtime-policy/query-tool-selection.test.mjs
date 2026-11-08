@@ -438,7 +438,9 @@ test("REL-P5 输出工具检索召回评测", async () => {
     const samples = [
         ["正式用语", "查询温度观测", temperature],
         ["口语", "看看现在热不热", temperature],
+        ["口语改写", "查看温度观测概览", temperature],
         ["简称", "温观", temperature],
+        ["简称展开", "温度观测概览", temperature],
         ["准确工具名", temperature, temperature],
         ["相近描述", "查询资料分组9", "alpha_lookup_9"],
         ["多轮指代原文", "那它呢", temperature],
@@ -480,5 +482,10 @@ test("REL-P5 输出工具检索召回评测", async () => {
     assert.equal(byLabel.get("只读入口查询写工具").matched, 0);
     for (const label of ["正式用语", "准确工具名", "相近描述", "多轮补全检索词"]) {
         assert.equal(byLabel.get(label).rank, 1, label);
+    }
+    for (const label of ["口语改写", "简称展开", "多轮补全检索词"]) {
+        const sample = byLabel.get(label);
+        assert.equal(sample.rank, 1, label);
+        assert.ok(sample.matched > 0, label);
     }
 });
