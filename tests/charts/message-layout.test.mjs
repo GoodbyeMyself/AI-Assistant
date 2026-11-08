@@ -71,17 +71,18 @@ function render(value) {
     );
 }
 
-test("message composition with a Markdown test double renders answer, chart, then sources", () => {
+test("message composition with a Markdown test double renders the answer before the chart", () => {
     const html = render(message);
     assert.ok(html.indexOf("正文内容") >= 0);
     assert.ok(html.indexOf("正文内容") < html.indexOf("图表内容"));
-    assert.ok(html.indexOf("图表内容") < html.indexOf("数据来源 ·"));
+    // 来源从正文引用进入，消息底部不再重复列出查询依据。
+    assert.equal(html.includes("数据来源 ·"), false);
     assert.equal(html.includes("本轮执行未完成，下方仅为已生成的部分结果"), false);
 });
 
-test("a failed run preserves chart with a partial-result disclosure before the final sources", () => {
+test("a failed run preserves the chart after the partial-result disclosure", () => {
     const html = render({ ...message, status: "error", content: "本轮执行达到图步骤上限" });
     assert.ok(html.indexOf("本轮执行达到图步骤上限") < html.indexOf("图表内容"));
     assert.ok(html.indexOf("本轮执行未完成，下方仅为已生成的部分结果") < html.indexOf("图表内容"));
-    assert.ok(html.indexOf("图表内容") < html.indexOf("数据来源 ·"));
+    assert.equal(html.includes("数据来源 ·"), false);
 });
