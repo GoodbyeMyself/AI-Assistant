@@ -11,6 +11,8 @@ export interface ChatMessage {
     role: "user" | "assistant";
     content: string;
     status: "loading" | "success" | "error" | "abort";
+    /** 当前运行最后处理的执行事件游标，供等待状态按新进展重置。 */
+    progressEventId?: string;
     executionSteps: PublicExecutionStep[];
     evidenceIds: string[];
     views: AssistantView[];

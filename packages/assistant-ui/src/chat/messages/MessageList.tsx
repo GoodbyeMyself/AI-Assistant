@@ -209,6 +209,7 @@ function AssistantMessageBody({
         >
             <ExecutionTimeline
                 steps={message.executionSteps}
+                progressKey={`${message.id}:${message.progressEventId ?? "initial"}`}
                 approvals={message.approvals}
                 status={message.status}
                 answer={message.content}

@@ -178,10 +178,20 @@ test("deduplicates projected AG-UI events by the enterprise projection cursor", 
     );
     let state = submittedState();
     for (const event of projected.events) state = chatReducer(state, { type: "event", event });
+    const progress = state.messages.at(-1).progressEventId;
+    assert.equal(typeof progress, "string");
+    const beforeReplay = state;
     for (const event of projected.events) state = chatReducer(state, { type: "event", event });
 
-    assert.equal(state.messages.at(-1).content, "只追加一次");
-    assert.equal(state.seenEventIds.size, 2);
+    assert.equal(state, beforeReplay);
+    assert.equal(state.messages.at(-1).progressEventId, progress);
+    const next = projectAssistantEventToAgUi(
+        assistantEvent(11, "message.delta", { delta: "新进展" }),
+    );
+    for (const event of next.events) state = chatReducer(state, { type: "event", event });
+    assert.notEqual(state.messages.at(-1).progressEventId, progress);
+    assert.equal(state.messages.at(-1).content, "只追加一次新进展");
+    assert.equal(state.seenEventIds.size, 4);
 });
 
 test("maps AG-UI cancellation and failure to terminal chat states", () => {

@@ -71,3 +71,26 @@ test("failure collapses once content is available while keeping its error label 
     assert.equal(after.runDetail, "GRAPH_RECURSION_LIMIT");
     assert.notEqual(before.phase, after.phase);
 });
+
+test("等待状态在 30 秒出现，新进展及结束后恢复，审批等待不参与", () => {
+    const loading = { ...run, status: "loading" };
+    assert.equal(executionPresentation([loading], "loading", false, 29).waitingForProgress, false);
+    const idle = executionPresentation([loading], "loading", false, 30);
+    assert.equal(idle.label, "仍在等待响应 · 已等待 30 秒");
+    assert.equal(idle.active, true);
+    assert.equal(executionPresentation([loading], "loading", false, 0).label, "思考中");
+    for (const status of ["success", "error", "abort"]) {
+        assert.equal(executionPresentation([run], status, false, 60).waitingForProgress, false);
+    }
+    assert.equal(
+        executionPresentation([{ ...run, status: "pending" }], "loading", false, 60).waitingForProgress,
+        false,
+    );
+    assert.equal(
+        executionPresentation([{
+            ...loading,
+            interaction: { kind: "form", status: "submitting" },
+        }], "loading", false, 60).waitingForProgress,
+        false,
+    );
+});

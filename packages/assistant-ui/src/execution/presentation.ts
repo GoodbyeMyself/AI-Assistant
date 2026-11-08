@@ -9,6 +9,7 @@ export function executionPresentation(
     steps: readonly PublicExecutionStep[],
     status: "loading" | "success" | "error" | "abort",
     answering: boolean,
+    idleSeconds = 0,
 ) {
     // 以下标志从消息 status 与公开步骤推导，供 label / defaultOpen 优先级使用。
     const running = status === "loading";
@@ -36,6 +37,17 @@ export function executionPresentation(
 
     const submitting = activity.some((step) => step.interaction?.status === "submitting");
 
+    const waitingForProgress =
+        running &&
+        !failed &&
+        idleSeconds >= 30 &&
+        !steps.some(
+            (step) =>
+                step.status === "pending" ||
+                step.interaction?.status === "pending" ||
+                step.interaction?.status === "submitting",
+        );
+
     const label =
         status === "abort"
             ? "执行已停止"
@@ -46,9 +58,11 @@ export function executionPresentation(
                     ? "正在提交决定"
                     : "等待你的操作"
                 : running
-                  ? answering
-                      ? "正在整理回答"
-                      : "思考中"
+                  ? waitingForProgress
+                      ? `仍在等待响应 · 已等待 ${Math.floor(idleSeconds)} 秒`
+                      : answering
+                        ? "正在整理回答"
+                        : "思考中"
                   : historicalPause
                     ? "历史暂停阶段，后续结果见继续运行"
                     : unconfirmed
@@ -61,6 +75,7 @@ export function executionPresentation(
 
     return {
         running,
+        waitingForProgress,
         activity,
         label,
         defaultOpen: waiting || (!answering && (status === "error" || failed || running)),

@@ -8,6 +8,7 @@ import { ReasoningContent, ReasoningRoot, ReasoningTrigger } from "../components
 import { ThinkingIndicator } from "../components/thinking-indicator.js";
 import { Trace } from "../components/ui/trace.js";
 import { ToolExecutionStep } from "./ToolExecutionStep.js";
+import { useExecutionWait } from "./useExecutionWait.js";
 import { executionPresentation } from "./presentation.js";
 
 export function ExecutionTimeline({
@@ -16,14 +17,24 @@ export function ExecutionTimeline({
     answering = false,
     approvals = [],
     answer,
+    progressKey = "",
 }: {
     steps: PublicExecutionStep[];
     status: "loading" | "success" | "error" | "abort";
     answering?: boolean;
     answer?: string;
+    progressKey?: string;
     approvals?: readonly ApprovalRequest[];
 }) {
-    const view = executionPresentation(approvalExecutionSteps(steps, approvals), status, answering);
+    const currentSteps = approvalExecutionSteps(steps, approvals);
+    const observing =
+        status === "loading" &&
+        !approvals.some(
+            (approval) => approval.status === "pending" || approval.status === "submitting",
+        ) &&
+        !currentSteps.some((step) => step.status === "pending");
+    const idleSeconds = useExecutionWait(progressKey, observing);
+    const view = executionPresentation(currentSteps, status, answering, idleSeconds);
 
     // phase 变化时回到默认展开策略；用户手动折叠/展开在同 phase 内保留。
     const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();
@@ -46,7 +57,13 @@ export function ExecutionTimeline({
                     <div className="assistant-execution-content">
                         {view.activity.length === 0 && view.running ? (
                             <ThinkingIndicator
-                                label={answering ? "正在整理回答" : "正在分析请求"}
+                                label={
+                                    view.waitingForProgress
+                                        ? view.label
+                                        : answering
+                                          ? "正在整理回答"
+                                          : "正在分析请求"
+                                }
                                 role="status"
                             />
                         ) : null}

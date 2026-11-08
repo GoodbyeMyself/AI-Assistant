@@ -194,10 +194,14 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     const eventId = getAgUiEventCursor(event);
     if (state.seenEventIds.has(eventId)) return state;
     const seenEventIds = new Set(state.seenEventIds).add(eventId);
-    let messages = state.messages;
+    // 仅已接受且未重复的执行事件推进等待标记，SSE 心跳不经过此入口。
+    let messages = updateLastAssistant(state, (message) => ({
+        ...message,
+        progressEventId: eventId,
+    }));
     let activeRunId = state.activeRunId;
     if (event.type === EventType.TEXT_MESSAGE_CONTENT) {
-        messages = updateLastAssistant(state, (message) => ({
+        messages = updateLastAssistant({ ...state, messages }, (message) => ({
             ...message,
             content: message.content + event.delta,
         }));
