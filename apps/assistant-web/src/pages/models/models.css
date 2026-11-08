@@ -22,3 +22,15 @@
     padding-inline: 24px;
     margin-bottom: 0;
 }
+
+/* 模型列表作为系统配置页签内容时，与外层页签保持同一左边界。 */
+.system-settings-models .ant-pro-page-container-children-container {
+    margin: 0;
+    padding: 0;
+}
+.system-settings-models .ant-page-header {
+    padding: 0 0 16px;
+}
+.system-settings-models .model-scope-tabs > .ant-tabs-nav {
+    padding-inline: 0;
+}

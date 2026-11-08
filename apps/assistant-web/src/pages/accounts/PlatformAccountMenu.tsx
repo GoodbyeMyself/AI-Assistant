@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { Form, Input, Modal, Typography } from "antd";
 import {
     ApiOutlined,
+    SettingOutlined,
     TeamOutlined,
     LockOutlined,
     LogoutOutlined,
@@ -52,13 +53,24 @@ export function PlatformAccountMenu({
                 <nav className="platform-account-menu-links" aria-label="账户选项">
                     <Link
                         className="platform-account-menu-item"
-                        to={user.isAdmin ? "/mcp" : "/my-connections"}
+                        to="/models?tab=preferences"
                         onClick={onAction}
                     >
-                        <ApiOutlined />
-                        <span>{user.isAdmin ? "MCP 管理" : "MCP 连接"}</span>
+                        <SettingOutlined />
+                        <span>表达偏好</span>
                         <RightOutlined className="platform-account-menu-chevron" />
                     </Link>
+                    {!user.isAdmin && (
+                        <Link
+                            className="platform-account-menu-item"
+                            to="/my-connections"
+                            onClick={onAction}
+                        >
+                            <ApiOutlined />
+                            <span>MCP 连接</span>
+                            <RightOutlined className="platform-account-menu-chevron" />
+                        </Link>
+                    )}
                     {user.isAdmin && (
                         <Link
                             className="platform-account-menu-item"

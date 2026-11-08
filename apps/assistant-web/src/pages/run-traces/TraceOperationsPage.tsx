@@ -9,7 +9,19 @@ import { ListPagination } from "../../components/ListPagination.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Button, Checkbox, Input, Modal, Popconfirm, Space, Tabs, Tag, Typography } from "antd";
+import { InfoCircleOutlined } from "@ant-design/icons";
+import {
+    Tooltip,
+    Button,
+    Checkbox,
+    Input,
+    Modal,
+    Popconfirm,
+    Space,
+    Tabs,
+    Tag,
+    Typography,
+} from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
@@ -539,24 +551,23 @@ export function TraceOperationsPage({
                                 disabled: !policy?.canRotateKeys,
                                 children: (
                                     <div className="trace-key-panel">
-                                        <FloatingNotice
-                                            type="info"
-                                            showIcon
-                                            title="密钥由部署侧 keyring 管理，页面只展示版本和引用，不接受密钥。退役标记仅表示整个部署的在线引用已清空，备份密钥仍需按备份制度保留。"
-                                        />
-                                        {inventory?.unknownReferences ? (
-                                            <FloatingNotice
-                                                type="warning"
-                                                showIcon
-                                                title="存在未标记版本或不可用密钥的引用，不会猜测密钥或允许退役。"
-                                            />
-                                        ) : null}
                                         <div className="trace-key-toolbar">
                                             <Space wrap size={8}>
                                                 <Typography.Text type="secondary">
                                                     活动写入密钥
                                                 </Typography.Text>
                                                 <Tag>{inventory?.activeKeyId ?? "未配置"}</Tag>
+                                                <Tooltip title="密钥由部署侧 keyring 管理。页面展示版本及引用状态，退役前要求整个部署的在线引用清空，备份密钥按备份制度保留。">
+                                                    <Button
+                                                        type="text"
+                                                        size="small"
+                                                        style={{
+                                                            color: "var(--assistant-brand, #1677ff)",
+                                                        }}
+                                                        icon={<InfoCircleOutlined />}
+                                                        aria-label="查看密钥管理说明"
+                                                    />
+                                                </Tooltip>
                                             </Space>
                                             <Button
                                                 type="primary"
@@ -581,13 +592,33 @@ export function TraceOperationsPage({
                                                 {
                                                     title: "密钥已加载",
                                                     dataIndex: "available",
-                                                    render: (v: boolean) => (v ? "是" : "否"),
+                                                    render: (available: boolean) =>
+                                                        available ? (
+                                                            <Tag color="success">已加载</Tag>
+                                                        ) : (
+                                                            <Tooltip title="该版本密钥未加载，关联正文或归档无法使用此密钥解密。">
+                                                                <Tag color="error">密钥未加载</Tag>
+                                                            </Tooltip>
+                                                        ),
                                                 },
                                                 {
                                                     title: "本租户在线正文",
                                                     dataIndex: "livePayloads",
                                                 },
                                                 { title: "本租户归档", dataIndex: "archives" },
+                                                {
+                                                    title: "引用状态",
+                                                    render: (_, row) =>
+                                                        !row.available &&
+                                                        (row.livePayloads > 0 ||
+                                                            row.archives > 0) ? (
+                                                            <Tag color="warning">
+                                                                关联记录受影响
+                                                            </Tag>
+                                                        ) : (
+                                                            <span>—</span>
+                                                        ),
+                                                },
                                                 {
                                                     title: "全部署在线引用门禁",
                                                     dataIndex: "canRetire",

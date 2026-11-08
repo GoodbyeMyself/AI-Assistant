@@ -146,7 +146,7 @@ export function AppLayout({
                                 <RailSubmenu key={item.path} item={item} />
                             ) : (
                                 <Fragment key={item.path}>
-                                    {item.path === "/models" && (
+                                    {item.path === "/platform-extensions" && (
                                         <hr className="assistant-desktop-rail-divider" />
                                     )}
                                     <Tooltip title={item.name} placement="right">

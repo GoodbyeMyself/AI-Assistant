@@ -11,12 +11,14 @@ import {
     Drawer,
     Empty,
     Input,
+    Tooltip,
     Select,
     Space,
     Table,
     Tag,
     Typography,
 } from "antd";
+import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import {
     AssistantApiError,
@@ -149,24 +151,20 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
     }, [transport, tool, status, before, version, serverId]);
     return (
         <main id="main-content" className="protection-audit-page">
-            <FloatingNotice
-                className="protection-audit-notice"
-                type="info"
-                showIcon
-                title={
-                    <span className="protection-audit-notice-text">
-                        <strong>记录说明</strong>
-                        <span>
-                            记录反映 MCP
-                            的脱敏处理，不代表业务操作最终成功；数量仅统计配置字段规则。历史文件不在此页面展示。
-                        </span>
-                    </span>
-                }
-            />
             <ProCard className="protection-audit-card">
                 <div className="protection-audit-header">
                     <div>
-                        <Typography.Title level={4}>处理记录</Typography.Title>
+                        <Typography.Title level={4} className="protection-audit-record-title">
+                            <span>处理记录</span>
+                            <Tooltip title="记录反映 MCP 的脱敏处理，业务操作结果需另行核对。数量仅统计配置字段规则，历史文件不在此页面展示。">
+                                <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<InfoCircleOutlined />}
+                                    aria-label="查看记录说明"
+                                />
+                            </Tooltip>
+                        </Typography.Title>
                         <Typography.Text type="secondary">仅展示当前租户的安全摘要</Typography.Text>
                     </div>
                 </div>
@@ -399,7 +397,30 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                 dataSource={selected.policySnapshot.rules}
                                 locale={{ emptyText: "该策略未声明规则" }}
                                 columns={[
-                                    { title: "字段 / 范围", dataIndex: "target", width: 132 },
+                                    {
+                                        title: (
+                                            <span className="protection-audit-scope-heading">
+                                                字段 / 范围
+                                                <Tooltip title="字段名表示针对指定字段的规则；通用标签表示按敏感类型匹配的通用保护规则。">
+                                                    <Button type="text" size="small"
+                                                        icon={<InfoCircleOutlined />}
+                                                        aria-label="查看字段与范围说明" />
+                                                </Tooltip>
+                                            </span>
+                                        ),
+                                        dataIndex: "target",
+                                        width: 150,
+                                        render: (target: string) => {
+                                            const common = /^通用[：:]\s*(.+)$/.exec(target);
+                                            return common ? (
+                                                <Tag color="blue" className="protection-audit-rule-target">
+                                                    {target}
+                                                </Tag>
+                                            ) : (
+                                                <Typography.Text code>{target}</Typography.Text>
+                                            );
+                                        },
+                                    },
                                     { title: "处理方式", dataIndex: "action", width: 100 },
                                     { title: "规则正文", dataIndex: "description" },
                                 ]}

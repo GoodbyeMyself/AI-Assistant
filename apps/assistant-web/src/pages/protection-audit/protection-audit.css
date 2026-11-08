@@ -113,3 +113,32 @@
     vertical-align: top;
     overflow-wrap: anywhere;
 }
+
+/* 标题文字与说明图标沿垂直中心对齐。 */
+.protection-audit-record-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.protection-audit-record-title .ant-btn {
+    flex: none;
+}
+.protection-audit-record-title .ant-btn {
+    color: var(--assistant-brand, #1677ff);
+}
+
+/* 通用范围整体标识，表头说明按需查看。 */
+.protection-audit-rule-target {
+    margin: 0;
+    white-space: normal;
+}
+.protection-audit-scope-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+.protection-audit-scope-heading .ant-btn {
+    color: var(--assistant-brand, #1677ff);
+    flex: none;
+}

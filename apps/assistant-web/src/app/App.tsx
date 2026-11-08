@@ -1,5 +1,6 @@
 /** 应用路由树：平台账号门禁、布局壳与各管理/助手页面的路径映射。 */
 
+import { SystemSettingsPage } from "../pages/models/SystemSettingsPage.js";
 import { MyMcpConnectionsPage } from "../pages/mcp-accounts/MyMcpConnectionsPage.js";
 import { PlatformAccountGate } from "../pages/accounts/PlatformAccountGate.js";
 import { AccountsPage } from "../pages/accounts/AccountsPage.js";
@@ -16,7 +17,6 @@ import { AppLayout } from "../layout/AppLayout.js";
 import { useAppOutletContext } from "../layout/outlet-context.js";
 import { AssistantChatPage } from "../pages/assistant/AssistantChatPage.js";
 import { McpPage } from "../pages/mcp/McpPage.js";
-import { ModelsPage } from "../pages/models/ModelsPage.js";
 import { PlatformExtensionsPage } from "../pages/platform-extensions/PlatformExtensionsPage.js";
 import { TokenUsagePage } from "../pages/token-usage/TokenUsagePage.js";
 import { ProtectionAuditPage } from "../pages/protection-audit/ProtectionAuditPage.js";
@@ -73,9 +73,8 @@ function ProtectionAuditRoute() {
  * 部署类页面：非管理员的 MCP 路径展示个人连接，
  * 其余仍走平台级 MCP 或模型/扩展配置。
  */
-function DeploymentRoute({ page }: { page: "models" | "mcp" | "extensions" }) {
+function DeploymentRoute({ page }: { page: "mcp" | "extensions" }) {
     const { transport, isAdmin, platformAccount } = useAppOutletContext();
-    if (page === "models") return <ModelsPage transport={transport} isAdmin={isAdmin} />;
 
     if (page === "mcp")
         return platformAccount && !isAdmin ? (
@@ -163,6 +162,10 @@ function AppRoutes({
                             )
                         }
                     />
+                    <Route
+                        path="/preferences"
+                        element={<Navigate to="/models?tab=preferences" replace />}
+                    />
                     <Route path="/assistant" element={<AssistantRoute />} />
                     <Route path="/sessions" element={<Navigate to="/run-traces" replace />} />
                     <Route path="/security" element={<Navigate to="/security/rules" replace />} />
@@ -173,7 +176,7 @@ function AppRoutes({
                     <Route path="/run-traces" element={<RunTracesRoute />} />
                     <Route path="/run-feedback" element={<RunFeedbackRoute />} />
                     <Route path="/protection-audit" element={<ProtectionAuditRoute />} />
-                    <Route path="/models" element={<DeploymentRoute page="models" />} />
+                    <Route path="/models" element={<SystemSettingsPage />} />
                     <Route path="/mcp" element={<DeploymentRoute page="mcp" />} />
                     <Route
                         path="/platform-extensions"

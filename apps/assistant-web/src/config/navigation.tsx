@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import {
     AppstoreOutlined,
+    SettingOutlined,
     ApiOutlined,
     BarChartOutlined,
     DashboardOutlined,
@@ -68,29 +69,12 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
                 { path: "/trace-operations", name: "审计运维", icon: <DashboardOutlined /> },
             ],
         },
+        { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
         {
             path: "/models",
-            name: "模型配置",
-            icon: (
-                <span className="anticon" aria-hidden="true">
-                    <svg
-                        viewBox="0 0 24 24"
-                        width="1em"
-                        height="1em"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={1.7}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    >
-                        <rect x="5" y="5" width="14" height="14" rx="3" />
-                        <rect x="9" y="9" width="6" height="6" rx="1" />
-                        <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" />
-                    </svg>
-                </span>
-            ),
+            name: "系统配置",
+            icon: <SettingOutlined />,
         },
-        { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
     ],
 };
 
