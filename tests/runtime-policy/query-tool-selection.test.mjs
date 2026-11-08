@@ -430,3 +430,49 @@ test("write routing survives official checkpoint resume without replacing confir
         assert.equal(writes, approved ? 1 : 0);
     }
 });
+
+test("REL-P5 输出工具检索召回基线", async () => {
+    const f = fixture();
+    const routing = createMcpToolRouting(f.tools);
+    const temperature = f.reads.at(-1).name;
+    const samples = [
+        ["正式用语", "查询温度观测", temperature],
+        ["口语", "看看现在热不热", temperature],
+        ["简称", "温观", temperature],
+        ["准确工具名", temperature, temperature],
+        ["相近描述", "查询资料分组9", "alpha_lookup_9"],
+        ["多轮指代原文", "那它呢", temperature],
+        ["多轮补全检索词", "那个温度观测概览", temperature],
+        ["无匹配", "火星轨道", null],
+        ["只读入口查询写工具", f.write.name, null],
+    ];
+    const report = [];
+    for (const [label, query, expected] of samples) {
+        const started = performance.now();
+        let offset = 0;
+        let calls = 0;
+        let rank = null;
+        let matches = 0;
+        do {
+            const page = JSON.parse(await routing.search.invoke({ query, offset }));
+            calls++;
+            page.candidates.forEach((candidate, index) => {
+                assert.ok(f.reads.some((entry) => entry.name === candidate.name));
+                if (candidate.matched) matches++;
+                if (candidate.name === expected) rank = offset + index + 1;
+            });
+            offset = page.nextOffset;
+        } while (offset !== null);
+        report.push({
+            label,
+            rank,
+            top1: expected === null ? null : rank === 1,
+            top6: expected === null ? null : rank !== null && rank <= 6,
+            matched: matches,
+            calls,
+            elapsedMs: Number((performance.now() - started).toFixed(2)),
+        });
+    }
+    assert.equal(f.calls.length, 0);
+    console.table(report);
+});
