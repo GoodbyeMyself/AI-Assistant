@@ -9,7 +9,7 @@ import {
     DEFAULT_ASSISTANT_COLOR_PRIMARY,
 } from "@assistant/assistant-ui";
 import { XProvider } from "@ant-design/x";
-import { ConfigProvider } from "antd";
+import { App as AntdApp, ConfigProvider } from "antd";
 import type { CSSProperties } from "react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -39,11 +39,13 @@ createRoot(document.getElementById("root")!).render(
                 className="assistant-web-root"
                 style={{ "--assistant-brand": DEFAULT_ASSISTANT_COLOR_PRIMARY } as CSSProperties}
             >
-                <XProvider>
-                    <BrowserRouter>
-                        <App />
-                    </BrowserRouter>
-                </XProvider>
+                <AntdApp component={false} message={{ top: 24, duration: 4, maxCount: 3 }}>
+                    <XProvider>
+                        <BrowserRouter>
+                            <App />
+                        </BrowserRouter>
+                    </XProvider>
+                </AntdApp>
             </div>
         </ConfigProvider>
     </StrictMode>,

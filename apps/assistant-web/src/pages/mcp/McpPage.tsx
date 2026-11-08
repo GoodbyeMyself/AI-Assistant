@@ -1,11 +1,12 @@
 /** 平台/个人 MCP 连接目录、连接测试与工具/Skill 批准管理页。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import {
-    Alert,
     Button,
     Empty,
     Form,
@@ -92,7 +93,7 @@ export function McpPage({
             }}
         >
             {!isAdmin ? (
-                <Alert type="info" showIcon title="需要平台管理员权限" />
+                <FloatingNotice type="info" showIcon title="需要平台管理员权限" />
             ) : (
                 <McpManager key={transportKeys.get(transport)} transport={transport} />
             )}
@@ -271,7 +272,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             )}
 
             {configuration?.persistence === "memory" && (
-                <Alert
+                <FloatingNotice
                     type="warning"
                     showIcon
                     title="当前为临时开发存储，重启后不保留修改。生产部署请配置平台数据库。"
@@ -635,14 +636,14 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                         (profile) =>
                             profile.id === authProfile && profile.authentication === "current-user",
                     ) && (
-                        <Alert
+                        <FloatingNotice
                             type="info"
                             showIcon
                             title="按当前用户的业务身份访问"
                             description="从已配置的业务系统助手进入时自动接续本人业务票证。独立登录后可在“我的业务票证”保存本人 Token，仅本人使用。工具和 Skills 的发现与审批使用独立管理通道。"
                         />
                     )}
-                    <Alert
+                    <FloatingNotice
                         className="mcp-connection-guidance"
                         type="info"
                         showIcon

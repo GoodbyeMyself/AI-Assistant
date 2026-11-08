@@ -4,7 +4,7 @@
  */
 
 import { OperationFeedback } from "../../components/OperationFeedback.js";
-import { Alert, Button, Checkbox, Form, Input, InputNumber, Select, Space, Tag } from "antd";
+import { Empty, Button, Checkbox, Form, Input, InputNumber, Select, Space, Tag } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
     a2uiFormSchema,
@@ -50,7 +50,12 @@ export function A2uiFormCard({
 
     const result = a2uiFormSchema.safeParse(approval.form);
     if (!result.success)
-        return <Alert type="error" title="表单格式不受支持，请在业务页面完成操作。" />;
+        return (
+            <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="表单格式不受支持，请在业务页面完成操作。"
+            />
+        );
 
     const surface = result.data;
     const componentMessage = surface.messages.find((message) => "updateComponents" in message);

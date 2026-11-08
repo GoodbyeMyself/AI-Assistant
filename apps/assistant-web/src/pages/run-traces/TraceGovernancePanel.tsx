@@ -1,8 +1,10 @@
 /** 运行追踪页的导出与过期正文清理（策略来自 traceGovernancePolicy）。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
-import { Alert, Button, Descriptions, Empty, Modal, Space, Tooltip, Typography } from "antd";
+import { Button, Descriptions, Empty, Modal, Space, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { FileSearchOutlined } from "@ant-design/icons";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
@@ -216,7 +218,7 @@ export function TraceGovernancePanel({
                 {plan &&
                     (hasPayloads ? (
                         <Space orientation="vertical" size={12} style={{ display: "flex" }}>
-                            <Alert
+                            <FloatingNotice
                                 type="warning"
                                 showIcon
                                 title={`本批将清理 ${plan.payloadCount} 份正文`}

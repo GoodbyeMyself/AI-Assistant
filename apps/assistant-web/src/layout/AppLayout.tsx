@@ -242,12 +242,10 @@ export function AppLayout({
                 <div
                     className={isChatPage ? "assistant-desktop-main" : "assistant-web-admin-scroll"}
                 >
-                    <div className="assistant-global-notices" aria-label="平台状态提示">
-                        {outletContext.isAdmin ? (
-                            <TraceAlertBanner key={outletContext.profile} transport={transport} />
-                        ) : null}
-                        <SecurityAlertBanner key={outletContext.profile} transport={transport} />
-                    </div>
+                    {outletContext.isAdmin ? (
+                        <TraceAlertBanner key={outletContext.profile} transport={transport} />
+                    ) : null}
+                    <SecurityAlertBanner key={outletContext.profile} transport={transport} />
                     <Outlet context={outletContext} />
                 </div>
             </div>

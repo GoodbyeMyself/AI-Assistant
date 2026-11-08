@@ -4,7 +4,7 @@ import type { ChatAgentPort, RunFeedback } from "@assistant/assistant-transport"
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
 import { UserOutlined } from "@ant-design/icons";
 import { Bubble } from "@ant-design/x";
-import { Alert, Avatar, Button, Input, Modal, Space, Typography } from "antd";
+import { Tag, Avatar, Button, Input, Modal, Space, Typography } from "antd";
 import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
 import { MessageActions, type Reaction } from "../../components/message-actions.js";
 import { OperationFeedback } from "../../components/OperationFeedback.js";
@@ -134,7 +134,11 @@ function AssistantMessageActions({
                 mask={{ closable: !saving }}
                 footer={[
                     feedback && (
-                        <Button key="remove" disabled={saving} onClick={() => void submitFeedback(null)}>
+                        <Button
+                            key="remove"
+                            disabled={saving}
+                            onClick={() => void submitFeedback(null)}
+                        >
                             撤回反馈
                         </Button>
                     ),
@@ -194,8 +198,7 @@ function AssistantMessageBody({
 
     // 分隔线跟随实际显示的输出，避免打字机尚未出字时提前出现。
     const hasVisibleOutput =
-        presentation.text.trim().length > 0 ||
-        (showStructuredResults && message.views.length > 0);
+        presentation.text.trim().length > 0 || (showStructuredResults && message.views.length > 0);
 
     return (
         <Space
@@ -224,11 +227,7 @@ function AssistantMessageBody({
                 {showStructuredResults &&
                 message.views.length > 0 &&
                 (message.status === "error" || message.status === "abort") ? (
-                    <Alert
-                        type="warning"
-                        showIcon
-                        title="本轮执行未完成，下方仅为已生成的部分结果"
-                    />
+                    <Tag color="gold">本轮执行未完成，下方仅为已生成的部分结果</Tag>
                 ) : null}
                 {showStructuredResults
                     ? message.views.map((view) => (
@@ -296,12 +295,18 @@ export function MessageList({
     useEffect(() => {
         if (!sessionId || !transport.sessionFeedback) return;
         let active = true;
-        void transport.sessionFeedback(sessionId).then(({ items }) => {
-            if (active)
-                setSessionFeedback({ sessionId, items: new Map(items.map((item) => [item.runId, item])) });
-        }).catch(() => {
-            // 反馈读取失败不阻断消息和复制功能。
-        });
+        void transport
+            .sessionFeedback(sessionId)
+            .then(({ items }) => {
+                if (active)
+                    setSessionFeedback({
+                        sessionId,
+                        items: new Map(items.map((item) => [item.runId, item])),
+                    });
+            })
+            .catch(() => {
+                // 反馈读取失败不阻断消息和复制功能。
+            });
         return () => {
             active = false;
         };
@@ -493,7 +498,8 @@ export function MessageList({
                                           referenceIds={message.evidenceIds}
                                           runId={message.runId}
                                           initialFeedback={
-                                              sessionFeedback?.sessionId === sessionId && message.runId
+                                              sessionFeedback?.sessionId === sessionId &&
+                                              message.runId
                                                   ? sessionFeedback?.items.get(message.runId)
                                                   : undefined
                                           }

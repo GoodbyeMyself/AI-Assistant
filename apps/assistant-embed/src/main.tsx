@@ -12,7 +12,7 @@ import { AssistantReact, useAssistant, type AssistantSdkOptions } from "@assista
 import { AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RawHostContext } from "@assistant/context";
 import { createIframeAssistantBridge } from "@assistant/iframe-bridge";
-import { Alert, Spin } from "antd";
+import { Result, Spin } from "antd";
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -46,7 +46,7 @@ function EmbedApp() {
     const hostOrigin = params.get("hostOrigin") ?? "";
     const channelId = params.get("channelId") ?? "";
 
-    // credential 就绪后才挂载 SDK；context 由 bridge 推送；error 时展示 Alert。
+    // credential 就绪后才挂载 SDK；context 由 bridge 推送；error 时展示阻断页面。
     const [credential, setCredential] = useState<string>();
     const [context, setContext] = useState<RawHostContext>({});
     const [error, setError] = useState<string>();
@@ -165,7 +165,7 @@ function EmbedApp() {
     };
 
     if (error !== undefined) {
-        return <Alert type="error" showIcon title={error} />;
+        return <Result status="error" title="助手暂不可用" subTitle={error} />;
     }
 
     if (credential === undefined) {

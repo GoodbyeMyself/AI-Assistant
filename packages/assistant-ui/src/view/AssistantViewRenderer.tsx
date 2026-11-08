@@ -2,7 +2,7 @@
 
 import { assistantViewSchema, type HostNavigationAction } from "@assistant/contracts";
 import { ArrowRightOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Statistic, Table, Tag } from "antd";
+import { Empty, Button, Card, Statistic, Table, Tag } from "antd";
 import { useMemo } from "react";
 
 import { EChartsView } from "./charts/EChartsView.js";
@@ -23,7 +23,10 @@ export function AssistantViewRenderer({
     onHostAction?: (action: HostNavigationAction) => void;
 }) {
     const parsed = useMemo(() => assistantViewSchema.safeParse(value), [value]);
-    if (!parsed.success) return <Alert type="warning" showIcon title="此结构化结果无法安全显示" />;
+    if (!parsed.success)
+        return (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="此结构化结果无法安全显示" />
+        );
     const view = parsed.data;
     if (view.viewType === "chart.echarts")
         return <EChartsView title={view.title} data={view.data} />;

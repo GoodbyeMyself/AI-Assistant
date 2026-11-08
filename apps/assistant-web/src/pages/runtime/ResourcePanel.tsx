@@ -1,10 +1,12 @@
 /** 运行时资源只读面板：按 resource 调用不同 list API，身份切换时丢弃旧 rows。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { ProCard } from "@ant-design/pro-components";
-import { Alert, Empty, Space, Spin } from "antd";
+import { Empty, Space, Spin } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
 
 type Resource = "servers" | "tools" | "extensions";
@@ -101,7 +103,7 @@ export function ResourcePanel({
             }
         >
             {!allowed ? (
-                <Alert
+                <FloatingNotice
                     type="info"
                     showIcon
                     title="需要平台管理员权限"

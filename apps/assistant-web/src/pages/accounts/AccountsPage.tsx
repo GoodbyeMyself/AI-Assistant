@@ -1,9 +1,11 @@
 /** 平台管理员维护本地账号：列表、创建、重置密码与启停。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useCallback, useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from "antd";
+import { Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from "antd";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { accountRequest, type AccountRow, type PlatformUser } from "./api.js";
 
@@ -36,7 +38,7 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
     useEffect(() => {
         if (user.isAdmin) void load();
     }, [load, user.isAdmin]);
-    if (!user.isAdmin) return <Alert type="warning" title="需要平台账号管理员权限" />;
+    if (!user.isAdmin) return <FloatingNotice type="warning" title="需要平台账号管理员权限" />;
     return (
         <PageContainer
             header={{
@@ -166,7 +168,7 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                 }}
                 destroyOnHidden
             >
-                <Alert
+                <FloatingNotice
                     type="info"
                     title="重置后该用户的平台会话和业务 MCP 绑定立即失效，请通过安全渠道交付新密码。"
                 />

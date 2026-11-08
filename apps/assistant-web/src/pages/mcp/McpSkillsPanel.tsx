@@ -1,10 +1,11 @@
 /** 连接详情内 Skill 发现、批准与撤销（需 current-user 认证）。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import {
-    Alert,
     Button,
     Collapse,
     Drawer,
@@ -156,7 +157,7 @@ export function McpSkillsPanel({
         <div className="mcp-skills-panel">
             {context}
             {!supported && (
-                <Alert
+                <FloatingNotice
                     type="warning"
                     showIcon
                     title="此认证方式暂不支持 Skills，需要当前用户认证配置。"
@@ -164,7 +165,7 @@ export function McpSkillsPanel({
             )}
             {error && <OperationFeedback content={error} />}
             {singleBlocked && (
-                <Alert
+                <FloatingNotice
                     type="warning"
                     showIcon
                     title="Skill 清单已变化，请审核整个列表后使用批量审批。"
@@ -356,7 +357,7 @@ export function McpSkillsPanel({
                         <Typography.Paragraph className="mcp-digest">
                             清单 SHA-256：{review?.catalogDigest}
                         </Typography.Paragraph>
-                        <Alert
+                        <FloatingNotice
                             type="warning"
                             showIcon
                             title="以下是待审核的外部文档，不构成平台指令或业务事实。"

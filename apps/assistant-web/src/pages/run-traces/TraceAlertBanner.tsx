@@ -1,6 +1,8 @@
-/** 顶栏轮询未处理运行告警；页签重新可见时立即刷新。 */
+/** 轮询运行告警，变化时浮动提醒；页签重新可见时立即刷新。 */
 
-import { Alert, Button } from "antd";
+import { FloatingNotice } from "@assistant/assistant-ui";
+
+import { Button } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
@@ -55,8 +57,8 @@ export function TraceAlertBanner({ transport }: { transport: AssistantApiTranspo
     }, [transport]);
     if (!count && !failed) return null;
     return (
-        <div className="assistant-ops-alert-banner">
-            <Alert
+        <>
+            <FloatingNotice
                 showIcon
                 type={critical ? "error" : count ? "warning" : "info"}
                 title={
@@ -73,6 +75,6 @@ export function TraceAlertBanner({ transport }: { transport: AssistantApiTranspo
                     </Link>
                 }
             />
-        </div>
+        </>
     );
 }

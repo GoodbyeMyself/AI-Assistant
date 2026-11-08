@@ -1,7 +1,9 @@
-/** 壳层顶栏：轮询额度/暂停状态，有告警时展示跳转入口。 */
+/** 轮询安全与额度状态，变化时以浮动消息提醒并提供详情入口。 */
+
+import { FloatingNotice } from "@assistant/assistant-ui";
 
 import { useEffect, useState } from "react";
-import { Alert, Button } from "antd";
+import { Button } from "antd";
 import { Link } from "react-router-dom";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 
@@ -28,7 +30,13 @@ export function SecurityAlertBanner({ transport }: { transport: AssistantApiTran
                     setWarning(
                         status.paused
                             ? "新的模型调用已暂停。"
-                            : status.alerts.join(" ") || undefined,
+                            : status.alerts
+                                  .map((notice) =>
+                                      notice === "存在供应商未报告用量的调用，已保守占额。"
+                                          ? "有调用未收到供应商用量回报（可能发生于中途停止），已按保护规则计入额度。"
+                                          : notice,
+                                  )
+                                  .join(" ") || undefined,
                     );
                 }
             } catch {
@@ -48,7 +56,7 @@ export function SecurityAlertBanner({ transport }: { transport: AssistantApiTran
     }, [transport]);
     if (!warning && !unavailable) return null;
     return (
-        <Alert
+        <FloatingNotice
             type={warning ? "warning" : "info"}
             showIcon
             title={

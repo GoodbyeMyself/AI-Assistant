@@ -10,7 +10,7 @@ import {
     type EvidenceDto,
 } from "@assistant/assistant-transport";
 import type { AgUiEvent } from "@assistant/contracts";
-import { Alert, Collapse, Descriptions, Drawer, Skeleton, Space, Typography } from "antd";
+import { Button, Popover, Collapse, Descriptions, Drawer, Skeleton, Space, Typography } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
@@ -131,11 +131,8 @@ export function EvidencePanel({
                 {evidence && (
                     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
                         {evidence.verification === "matched" && (
-                            <Alert
-                                className="assistant-evidence-verification"
-                                type="success"
-                                showIcon
-                                title={
+                            <Popover
+                                content={
                                     <span className="assistant-evidence-verification-line">
                                         <span className="assistant-evidence-verification-label">
                                             身份核验通过
@@ -148,7 +145,11 @@ export function EvidencePanel({
                                         </span>
                                     </span>
                                 }
-                            />
+                            >
+                                <Button type="text" size="small" aria-label="查看说明">
+                                    ⓘ
+                                </Button>
+                            </Popover>
                         )}
                         <Descriptions
                             className="assistant-evidence-details"

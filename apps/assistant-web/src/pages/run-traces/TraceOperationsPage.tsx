@@ -1,5 +1,7 @@
 /** 管理员审计运维：指标、告警、加密归档与密钥轮换。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
@@ -7,18 +9,7 @@ import { ListPagination } from "../../components/ListPagination.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import {
-    Alert,
-    Button,
-    Checkbox,
-    Input,
-    Modal,
-    Popconfirm,
-    Space,
-    Tabs,
-    Tag,
-    Typography,
-} from "antd";
+import { Button, Checkbox, Input, Modal, Popconfirm, Space, Tabs, Tag, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
@@ -213,7 +204,7 @@ export function TraceOperationsPage({
             link.remove();
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
-    if (!isAdmin) return <Alert type="warning" showIcon title="需要平台管理员权限。" />;
+    if (!isAdmin) return <FloatingNotice type="warning" showIcon title="需要平台管理员权限。" />;
     return (
         <PageContainer
             header={{ title: "审计运维", subTitle: "性能、平台内告警、加密归档与密钥版本管理" }}
@@ -272,7 +263,7 @@ export function TraceOperationsPage({
                                             />
                                         </Space>
                                         {metrics?.truncated ? (
-                                            <Alert
+                                            <FloatingNotice
                                                 type="warning"
                                                 showIcon
                                                 title="分组超过上限，仅展示调用量最高的 100 组，不代表全局总计。"
@@ -548,13 +539,13 @@ export function TraceOperationsPage({
                                 disabled: !policy?.canRotateKeys,
                                 children: (
                                     <div className="trace-key-panel">
-                                        <Alert
+                                        <FloatingNotice
                                             type="info"
                                             showIcon
                                             title="密钥由部署侧 keyring 管理，页面只展示版本和引用，不接受密钥。退役标记仅表示整个部署的在线引用已清空，备份密钥仍需按备份制度保留。"
                                         />
                                         {inventory?.unknownReferences ? (
-                                            <Alert
+                                            <FloatingNotice
                                                 type="warning"
                                                 showIcon
                                                 title="存在未标记版本或不可用密钥的引用，不会猜测密钥或允许退役。"

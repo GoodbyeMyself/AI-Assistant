@@ -1,6 +1,8 @@
 /** 会话及单次执行的只读轨迹容器；独立于弹窗或聊天壳，自动刷新受控元数据。 */
+
+import { FloatingNotice } from "@assistant/assistant-ui";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Spin } from "antd";
+import { Button, Spin } from "antd";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RunTraceDetail } from "@assistant/contracts";
 import { RunTrajectory } from "./RunTrajectory.js";
@@ -64,7 +66,7 @@ export function TrajectoryScopeView({
         <div className="trajectory-scope-view">
             {feed.error ? (
                 <div className="trajectory-initial-state">
-                    <Alert
+                    <FloatingNotice
                         className="trajectory-failure-notice"
                         type="error"
                         showIcon

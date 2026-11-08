@@ -1,11 +1,12 @@
 /** 平台安全防护策略表单：频率、额度、单次运行上限与告警阈值。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
-    Alert,
     Button,
     Collapse,
     Empty,
@@ -180,7 +181,7 @@ let nextOwner = 0;
 export function ProtectionRulesPage(props: { transport: AssistantApiTransport; isAdmin: boolean }) {
     if (!props.isAdmin)
         return (
-            <Alert
+            <FloatingNotice
                 type="info"
                 showIcon
                 title="需要平台管理员权限"

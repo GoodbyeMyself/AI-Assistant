@@ -1,9 +1,10 @@
 /** 连接详情内工具发现、风险展示与批准/替换批准范围。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useRef, useState } from "react";
 import {
-    Alert,
     Button,
     Card,
     Collapse,
@@ -140,7 +141,7 @@ export function McpToolsPanel({
             {context}
             {error && <OperationFeedback content={error} />}
             {singleBlocked && (
-                <Alert
+                <FloatingNotice
                     type="warning"
                     showIcon
                     title="原批准工具有变化或缺失，请核对整个列表后使用批量审批。"

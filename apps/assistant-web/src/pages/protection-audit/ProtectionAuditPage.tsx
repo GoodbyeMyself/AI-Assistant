@@ -1,10 +1,11 @@
 /** 脱敏审计入口与按 MCP 来源分页查询保护处理记录。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import {
-    Alert,
     Button,
     Descriptions,
     Drawer,
@@ -37,7 +38,7 @@ export function ProtectionAuditPage({
             {isAdmin ? (
                 <AuditRecords transport={transport} />
             ) : (
-                <Alert type="info" showIcon title="需要平台管理员权限" />
+                <FloatingNotice type="info" showIcon title="需要平台管理员权限" />
             )}
         </PageContainer>
     );
@@ -148,7 +149,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
     }, [transport, tool, status, before, version, serverId]);
     return (
         <main id="main-content" className="protection-audit-page">
-            <Alert
+            <FloatingNotice
                 className="protection-audit-notice"
                 type="info"
                 showIcon

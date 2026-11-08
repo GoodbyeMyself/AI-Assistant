@@ -1,11 +1,13 @@
 /** 管理员额度概览：平台/租户/用户预算卡片与近期用量趋势。 */
 
+import { FloatingNotice } from "@assistant/assistant-ui";
+
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { TokenUsageStatistics } from "../token-usage/TokenUsagePage.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { useEffect, useState } from "react";
 import { PageContainer } from "@ant-design/pro-components";
-import { Alert, Skeleton, Space } from "antd";
+import { Skeleton, Space } from "antd";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { SecurityStatus } from "@assistant/contracts";
 import { BudgetCard } from "./BudgetCard.js";
@@ -68,7 +70,7 @@ function QuotaOverviewManager({
     if (!isAdmin) {
         return (
             <PageContainer header={{ title: "额度概览" }}>
-                <Alert
+                <FloatingNotice
                     type="info"
                     showIcon
                     title="平台额度概览需要管理员权限"
@@ -84,9 +86,14 @@ function QuotaOverviewManager({
         >
             <main id="main-content" className="security-page quota-overview-page">
                 {error && <OperationFeedback content={error} />}
-                {status?.paused && <Alert type="warning" showIcon title="模型调用已暂停" />}
+                {status?.paused && (
+                    <FloatingNotice type="warning" showIcon title="模型调用已暂停" />
+                )}
                 {status && !platform && (
-                    <OperationFeedback type="warning" content="平台额度数据暂不可用，请刷新重试。" />
+                    <OperationFeedback
+                        type="warning"
+                        content="平台额度数据暂不可用，请刷新重试。"
+                    />
                 )}
                 <TokenUsageStatistics
                     transport={transport}

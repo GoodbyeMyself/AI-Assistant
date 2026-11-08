@@ -4,7 +4,7 @@
  */
 
 import { SafetyCertificateOutlined } from "@ant-design/icons";
-import { Alert, Button, Space, Tag } from "antd";
+import { Popover, Button, Space, Tag } from "antd";
 
 import type { ApprovalRequest } from "../state/types.js";
 
@@ -47,11 +47,11 @@ export function ApprovalCard({
                 <Tag color={actionable ? "warning" : "default"}>{statusLabel}</Tag>
             </div>
             <p>{approval.message ?? "Agent 请求在继续执行前确认此业务操作。"}</p>
-            <Alert
-                type="warning"
-                showIcon
-                title="确认只对本次受控操作有效；服务端仍会重新校验身份、权限和业务对象。"
-            />
+            <Popover content={"确认只对本次受控操作有效；服务端仍会重新校验身份、权限和业务对象。"}>
+                <Button type="text" size="small" aria-label="查看说明">
+                    ⓘ
+                </Button>
+            </Popover>
             {approval.expiresAt !== undefined ? (
                 <small>有效期至：{new Date(approval.expiresAt).toLocaleString()}</small>
             ) : null}

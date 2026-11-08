@@ -1,6 +1,6 @@
 /** 结构化 chart.echarts View 的 Canvas 渲染与无障碍表格回退。 */
 
-import { Alert, Card, theme } from "antd";
+import { Typography, Card, theme } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { EChartsType } from "echarts/core";
 
@@ -49,7 +49,9 @@ export function EChartsView({ title, data }: { title: string; data: ChartData })
 
     return (
         <Card size="small" title={title} className="assistant-view-card assistant-echarts">
-            {failed && <Alert type="warning" showIcon title="图表加载失败，可查看下方数据" />}
+            {failed && (
+                <Typography.Text type="secondary">图表加载失败，可查看下方数据</Typography.Text>
+            )}
             <div
                 ref={element}
                 className="assistant-echarts__plot"
