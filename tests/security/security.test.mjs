@@ -164,6 +164,11 @@ test("unknown and abandoned usage retains its reservation across recovery; next-
     assert.equal(status.user.unknownTokens, 8648);
     assert.equal(status.user.reservedTokens, 0);
     assert.equal(status.user.unknownCalls, 2);
+    // 已计入额度的未知用量在恢复后仍可查询，但不作为全局弹出告警。
+    assert.deepEqual(status.alerts, []);
+    const adminStatus = await restarted.status(admin);
+    assert.equal(adminStatus.platform.unknownCalls, 2);
+    assert.deepEqual(adminStatus.alerts, []);
     now += 120000;
     assert.equal((await restarted.status(user)).day, "2026-11-02");
     assert.equal((await restarted.status(user)).user.chargedTokens, 0);

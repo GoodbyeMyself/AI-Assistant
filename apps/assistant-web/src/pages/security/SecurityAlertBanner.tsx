@@ -30,13 +30,7 @@ export function SecurityAlertBanner({ transport }: { transport: AssistantApiTran
                     setWarning(
                         status.paused
                             ? "新的模型调用已暂停。"
-                            : status.alerts
-                                  .map((notice) =>
-                                      notice === "存在供应商未报告用量的调用，已保守占额。"
-                                          ? "有调用未收到供应商用量回报（可能发生于中途停止），已按保护规则计入额度。"
-                                          : notice,
-                                  )
-                                  .join(" ") || undefined,
+                            : status.alerts.join(" ") || undefined,
                     );
                 }
             } catch {

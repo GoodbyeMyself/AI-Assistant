@@ -332,11 +332,9 @@ export class SecurityService {
             const quotaAlert = (isAdmin ? [user, tenant, platform] : [user]).some(
                 (v) => v.chargedTokens >= (v.limit * p.alertPercent) / 100,
             );
+            // 未知用量属于额度明细，持续存在本身不构成需要反复提醒的全局告警。
             const alerts = [
                 ...(quotaAlert ? ["今日安全额度已达到告警阈值。"] : []),
-                ...((isAdmin ? platform : user).unknownCalls > 0
-                    ? ["存在供应商未报告用量的调用，已保守占额。"]
-                    : []),
                 ...(rejectedRequests >= p.rejectionAlertThreshold
                     ? ["当前用户被拦截的请求较多，请检查重复提交或异常请求。"]
                     : []),
