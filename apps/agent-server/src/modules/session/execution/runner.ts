@@ -28,6 +28,7 @@ import type { UsageCollector } from "../../usage/usage-collector.js";
 import type { TraceCollector } from "../../traces/collection/collector.js";
 import type { RunRecord } from "../persistence/store.js";
 import type { AgentStore } from "../persistence/agent-store.js";
+import { readExecution, waitForExecution } from "./abortable.js";
 import { AnswerValidationError, validateAnswer } from "./answer-validator.js";
 import { MCP_AUTH_REQUIRED_MESSAGE, ServiceError } from "../../../shared/errors.js";
 import { McpToolConfirmationCancelled } from "../../mcp/tool-confirmation.js";
@@ -302,10 +303,20 @@ export class AgentRunner {
                                         interrupt_id: input.response.interruptId,
                                     },
                       });
-            const stream = await agent.stream(agentInput, config);
+            const pendingStream = agent.stream(agentInput, config).then((stream) => {
+                if (executionSignal.aborted) {
+                    // 流创建晚于取消时也尝试关闭，迟到异常由等待器消费。
+                    const iterator = stream[Symbol.asyncIterator]();
+                    void Promise.resolve()
+                        .then(() => iterator.return?.())
+                        .catch(() => undefined);
+                }
+                return stream;
+            });
+            const stream = await waitForExecution(pendingStream, executionSignal);
 
             // 逐 chunk 解析主图与子图消息，累积主 Agent 正文并处理工具/Evidence/视图副作用。
-            for await (const raw of stream) {
+            for await (const raw of readExecution(stream, executionSignal)) {
                 if (executionSignal.aborted) break;
                 const item = tuple(raw);
                 if (item === undefined) continue;
@@ -444,7 +455,10 @@ export class AgentRunner {
             if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
 
             // 图结束后检查 LangGraph interrupt；有中断时可能仍先发布已生成的部分正文。
-            const interrupts = await this.#readInterrupts(config, agent);
+            const interrupts = await waitForExecution(
+                this.#readInterrupts(config, agent),
+                executionSignal,
+            );
             if (interrupts.length > 0) {
                 if (assistantText.length > 0) {
                     const answer = await this.#validateAnswer(

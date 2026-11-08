@@ -12,6 +12,7 @@ import {
     discoverMcpTools,
     PLATFORM_GOVERNANCE_META_KEY,
 } from "../../packages/mcp-client-runtime/dist/index.js";
+import { resolveAgentRuntimePolicy } from "../../packages/agent-runtime/dist/index.js";
 import { TracePayloadCodec } from "../../apps/agent-server/dist/modules/traces/security/payload.js";
 import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/persistence/repository.js";
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
@@ -618,9 +619,10 @@ test("official Deep Agents callbacks and HTTP expose actual Mock model/tool call
             const runtime = await originalAgentForRun(...args);
             return {
                 ...runtime,
-                stream: async function* (...streamArgs) {
+                // 运行器会等待 stream() 返回的 Promise，再自行迭代。
+                stream: async (...streamArgs) => {
                     try {
-                        yield* await runtime.stream(...streamArgs);
+                        return await runtime.stream(...streamArgs);
                     } catch (error) {
                         executionError = error;
                         throw error;
@@ -948,5 +950,108 @@ test("accepted user input remains traceable when agent assembly fails before a m
         run.message,
     );
     assert.equal(repo.metricSamples(user.tenantId, "2000-01-01", "2999-01-01").length, 0);
+    await runner.close();
+});
+
+/** 可控地挂起流创建或读取，测完后解除挂起以便 Runner 完整收尾。 */
+test("REL-P6 忽略取消信号的流也能结束平台等待并释放执行资源", async () => {
+    for (const stage of ["stream", "next", "state"]) {
+        for (const trigger of ["timeout", "cancel"]) {
+            const store = new InMemoryAgentStore();
+            const { run } = await makeRun(store);
+            let release;
+            let entered;
+            const gate = new Promise((resolve) => {
+                release = resolve;
+            });
+            const ready = new Promise((resolve) => {
+                entered = resolve;
+            });
+            const stream = {
+                [Symbol.asyncIterator]() {
+                    return this;
+                },
+                async next() {
+                    if (stage === "next") {
+                        entered();
+                        await gate;
+                    }
+                    return { done: true };
+                },
+            };
+            const agent = {
+                async stream() {
+                    if (stage === "stream") {
+                        entered();
+                        await gate;
+                    }
+                    return stream;
+                },
+                async getState() {
+                    if (stage === "state") {
+                        entered();
+                        await gate;
+                    }
+                    return { tasks: [] };
+                },
+            };
+            const runner = new AgentRunner(
+                {
+                    stream: async () => {
+                        throw new Error("Run agent must be injected.");
+                    },
+                },
+                store,
+                resolveAgentRuntimePolicy({ limits: { runTimeoutMs: 50 } }),
+                async () => agent,
+            );
+            let settled = false;
+            let disposed = 0;
+            let released = 0;
+            try {
+                agent.dispose = async () => {
+                    disposed++;
+                };
+                runner.start(run, user);
+                void runner.wait(run.id).then(() => {
+                    released++;
+                    settled = true;
+                });
+                await ready;
+                if (trigger === "cancel") await runner.cancel(run.id, user);
+                await new Promise((resolve) => setTimeout(resolve, 150));
+                const current = await store.requireRun(run.id, user);
+                assert.equal(current.status, trigger === "cancel" ? "cancelled" : "failed");
+                if (trigger === "timeout") assert.equal(current.errorCode, "RUN_TIMEOUT");
+                assert.equal(settled, true, `${stage}:${trigger}`);
+                assert.equal(released, 1);
+                assert.equal(disposed, 1);
+            } finally {
+                release();
+                await runner.wait(run.id);
+                await runner.close();
+                const final = await store.requireRun(run.id, user);
+                assert.equal(final.status, trigger === "cancel" ? "cancelled" : "failed");
+                assert.equal(released, 1);
+                assert.equal(disposed, 1);
+            }
+        }
+    }
+});
+
+test("REL-P6 正常慢流在总时限内完成", async () => {
+    const store = new InMemoryAgentStore();
+    const { run } = await makeRun(store);
+    const runner = new AgentRunner({
+        async stream() {
+            return (async function* () {
+                await new Promise((resolve) => setTimeout(resolve, 40));
+                yield [[], [new AIMessage({ content: "正常完成。" })]];
+            })();
+        },
+    }, store, resolveAgentRuntimePolicy({ limits: { runTimeoutMs: 1000 } }));
+    runner.start(run, user);
+    await runner.wait(run.id);
+    assert.equal((await store.requireRun(run.id, user)).status, "completed");
     await runner.close();
 });
