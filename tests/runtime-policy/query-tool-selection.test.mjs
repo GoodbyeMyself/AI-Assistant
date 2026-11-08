@@ -431,7 +431,7 @@ test("write routing survives official checkpoint resume without replacing confir
     }
 });
 
-test("REL-P5 输出工具检索召回基线", async () => {
+test("REL-P5 输出工具检索召回评测", async () => {
     const f = fixture();
     const routing = createMcpToolRouting(f.tools);
     const temperature = f.reads.at(-1).name;
@@ -475,4 +475,10 @@ test("REL-P5 输出工具检索召回基线", async () => {
     }
     assert.equal(f.calls.length, 0);
     console.table(report);
+    const byLabel = new Map(report.map((entry) => [entry.label, entry]));
+    assert.equal(byLabel.get("准确工具名").matched, 1);
+    assert.equal(byLabel.get("只读入口查询写工具").matched, 0);
+    for (const label of ["正式用语", "准确工具名", "相近描述", "多轮补全检索词"]) {
+        assert.equal(byLabel.get(label).rank, 1, label);
+    }
 });

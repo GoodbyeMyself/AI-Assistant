@@ -183,6 +183,14 @@ export function createMcpToolRouting(tools: readonly StructuredToolInterface[]):
      */
     const rank = ({ group, query }: Route) => {
         const documents = grouped.filter((entry) => entry.group === group);
+        const exactName = query.trim();
+        if (groupByName.has(exactName)) {
+            // 完整工具名只匹配同名工具，避免共享前缀让其他候选也显示为命中。
+            return documents
+                .map(({ tool }) => ({ tool, score: tool.name === exactName ? 1000 : 0 }))
+                .sort((a, b) => b.score - a.score || a.tool.name.localeCompare(b.tool.name));
+        }
+
         const frequency = new Map<string, number>();
 
         for (const document of documents) {
