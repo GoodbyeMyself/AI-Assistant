@@ -10,6 +10,7 @@ import type { StructuredToolInterface } from "@langchain/core/tools";
 import type { BaseCheckpointSaver } from "@langchain/langgraph-checkpoint";
 import type { FilesystemPermission } from "deepagents";
 import { createChartTool } from "../modules/session/execution/chart-tool.js";
+import { createStatisticsTool } from "../modules/session/execution/statistics-tool.js";
 
 /** Platform composition boundary. Business tools enter only through the MCP client runtime. */
 export function createAgentPlatformRuntime(options: {
@@ -22,7 +23,7 @@ export function createAgentPlatformRuntime(options: {
     runtimePolicy?: AgentRuntimePolicyInput;
 }) {
     const runtimePolicy = resolveAgentRuntimePolicy(options.runtimePolicy);
-    const tools = [...(options.tools ?? []), createChartTool()];
+    const tools = [...(options.tools ?? []), createChartTool(), createStatisticsTool()];
     if (new Set(tools.map((entry) => entry.name)).size !== tools.length)
         throw new Error("Configured Tool names conflict with a reserved platform Tool.");
     const agent = createAgentRuntime({

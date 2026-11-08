@@ -28,6 +28,10 @@ import {
     createAgentPlatformRuntime,
 } from "../../apps/agent-server/dist/index.js";
 import { createChartTool } from "../../apps/agent-server/dist/modules/session/execution/chart-tool.js";
+import {
+    createStatisticsTool,
+    deriveStatistics,
+} from "../../apps/agent-server/dist/modules/session/execution/statistics-tool.js";
 import { buildChartOption } from "../../packages/assistant-ui/dist/view/charts/chart-option.js";
 import {
     chatReducer,
@@ -211,6 +215,86 @@ test("official ToolNode injects state/context and rejects stale, modified, missi
         const rejected = await chartCall(f, source ?? null, runId);
         assert.equal(rejected.message.artifact, undefined);
         assert.equal(JSON.parse(rejected.message.content).status, "error");
+    }
+});
+
+test("统计仅覆盖返回行，按字段和分组确定性计算", () => {
+    const input = { sourceReferenceId: `mcp_${randomUUID()}`, rowsPath: ["items"] };
+    for (const [operation, value] of [
+        ["count", 2],
+        ["sum", 10],
+        ["avg", 5],
+        ["min", 3],
+        ["max", 7],
+        ["distinct", 2],
+    ]) {
+        const derived = deriveStatistics(
+            {
+                ...input,
+                operation,
+                ...(operation === "count" ? {} : { valueField: "count" }),
+            },
+            { ...result, total: 100 },
+        );
+        assert.equal(derived.scope, "returned_rows_only");
+        assert.deepEqual(derived.groups, [{ group: null, rowCount: 2, value }]);
+    }
+    const grouped = deriveStatistics({ ...input, operation: "count", groupBy: "category" }, result);
+    assert.deepEqual(
+        grouped.groups.map(({ value }) => value),
+        [1, 1],
+    );
+    for (const items of [[], [{}], [{ count: "3" }], [{ count: Number.MAX_SAFE_INTEGER + 1 }]]) {
+        assert.throws(() =>
+            deriveStatistics({ ...input, operation: "sum", valueField: "count" }, { items }),
+        );
+    }
+    assert.throws(() =>
+        deriveStatistics({ ...input, operation: "count" }, { items: Array(501).fill({}) }),
+    );
+    assert.throws(() =>
+        deriveStatistics(
+            { ...input, operation: "count", groupBy: "key" },
+            {
+                items: Array.from({ length: 51 }, (_, key) => ({ key })),
+            },
+        ),
+    );
+});
+
+test("统计工具通过官方 ToolNode 校验 Run 与结果摘要", async () => {
+    const f = await sourceFixture();
+    const statisticsTool = createStatisticsTool();
+    const call = new AIMessage({
+        content: "",
+        tool_calls: [
+            {
+                id: "statistics",
+                name: statisticsTool.name,
+                args: { sourceReferenceId: f.reference, rowsPath: ["items"], operation: "count" },
+                type: "tool_call",
+            },
+        ],
+    });
+    const modified = new ToolMessage({
+        ...f.source,
+        content: f.source.content.replace('"count":3', '"count":999'),
+    });
+    for (const [source, runId, status] of [
+        [f.source, f.runId, "success"],
+        [f.source, randomUUID(), "error"],
+        [modified, f.runId, "error"],
+    ]) {
+        const output = await new ToolNode([statisticsTool]).invoke(
+            { messages: [f.call, source, call] },
+            { context: { runId } },
+        );
+        const payload = JSON.parse(output.messages[0].content);
+        assert.equal(payload.status, status);
+        if (status === "success") {
+            assert.equal(payload.statistics.request.sourceReferenceId, f.reference);
+            assert.equal(payload.statistics.groups[0].value, 2);
+        }
     }
 });
 

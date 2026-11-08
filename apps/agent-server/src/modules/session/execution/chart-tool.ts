@@ -8,9 +8,7 @@ import {
     CHART_VIEW_ARTIFACT,
     extractChartData,
 } from "@assistant/contracts";
-import { evidenceSchema } from "@assistant/evidence";
-import { digestMcpResult, MCP_QUERY_EVIDENCE_ARTIFACT } from "@assistant/mcp-client-runtime";
-import { ToolMessage } from "@langchain/core/messages";
+import { readQueryResult } from "./query-result.js";
 import { tool, type ToolRuntime } from "@langchain/core/tools";
 import { randomUUID } from "node:crypto";
 
@@ -26,27 +24,17 @@ export function createChartTool() {
                 const request = chartRequestSchema.parse(input);
                 assertSensitiveInputSafe(request);
 
-                // 在当前 Run 的消息历史中定位与 sourceReferenceId 匹配的 MCP 查询回执。
-                for (const message of state.messages) {
-                    if (!ToolMessage.isInstance(message) || message.status === "error") continue;
-                    const artifact = message.artifact as Record<string, unknown> | undefined;
-                    const receipt = artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT] as
-                        | { runId?: string; evidence?: unknown }
-                        | undefined;
-                    if (receipt?.runId !== context.runId) continue;
-                    const parsed = evidenceSchema.safeParse(receipt.evidence);
-                    if (
-                        !parsed.success ||
-                        parsed.data.referenceId !== request.sourceReferenceId ||
-                        !parsed.data.query
-                    )
-                        continue;
-                    // The factory's final line is exactly JSON.stringify(protected structuredContent).
-                    // Verify its digest against the trusted receipt; never parse model-written JSON as a source.
-                    if (typeof message.content !== "string") continue;
-                    const result: unknown = JSON.parse(message.content.split("\n").at(-1) ?? "");
-                    if (digestMcpResult(result) !== parsed.data.query.resultDigest) continue;
-                    const data = extractChartData(request, result, parsed.data.collectedAt);
+                const source = readQueryResult(
+                    state.messages,
+                    context.runId,
+                    request.sourceReferenceId,
+                );
+                if (source) {
+                    const data = extractChartData(
+                        request,
+                        source.result,
+                        source.evidence.collectedAt,
+                    );
                     const view = assistantViewSchema.parse({
                         viewId: randomUUID(),
                         schemaVersion: "1",
