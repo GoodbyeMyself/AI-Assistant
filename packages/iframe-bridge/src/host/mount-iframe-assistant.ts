@@ -60,6 +60,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     closeButton.type = "button";
     closeButton.className = "assistant-loader-close";
     closeButton.setAttribute("aria-label", "关闭智能助手");
+    closeButton.title = "关闭智能助手";
     const closeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     closeIcon.setAttribute("viewBox", "0 0 24 24");
     closeIcon.setAttribute("fill", "none");

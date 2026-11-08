@@ -123,6 +123,7 @@ export function ChatComposer({
     placeholder,
     topSlot,
     modelSlot,
+    preferencesSlot,
     attachmentPolicy,
     onUploadAttachment,
     onRemoveAttachment,
@@ -135,6 +136,7 @@ export function ChatComposer({
     placeholder?: string;
     topSlot?: ReactNode;
     modelSlot?: ReactNode;
+    preferencesSlot?: ReactNode;
     attachmentPolicy?: AttachmentPolicy;
     onUploadAttachment?: (file: File, signal: AbortSignal) => Promise<AttachmentDto>;
     onRemoveAttachment?: (id: string) => Promise<void>;
@@ -142,7 +144,6 @@ export function ChatComposer({
     onCancel: () => void;
 }) {
     const [value, setValue] = useState("");
-    const [trustedEvidence, setTrustedEvidence] = useState(true);
     const [activeModeKey, setActiveModeKey] = useState<AnalysisModeKey | null>(null);
     const senderRef = useRef<ComponentRef<typeof Sender>>(null);
     const attachmentsRef = useRef<ComponentRef<typeof Attachments>>(null);
@@ -621,17 +622,7 @@ export function ChatComposer({
                                             }
                                         />
                                     </Badge>
-                                    {/* 仅 Composer 内 UI 状态；当前不参与 onSubmit 参数。 */}
-                                    <SenderSwitch
-                                        className="assistant-composer-optional-control"
-                                        value={trustedEvidence}
-                                        title={`可信依据模式：${trustedEvidence ? "已开启" : "已关闭"}`}
-                                        aria-label="可信依据模式"
-                                        icon={<SafetyCertificateOutlined />}
-                                        onChange={setTrustedEvidence}
-                                    >
-                                        可信模式
-                                    </SenderSwitch>
+                                    {preferencesSlot}
                                     {/* 选中模板后 Sender 使用 slotConfig；与 `/` 快捷指令互斥（canSuggest）。 */}
                                     <Dropdown
                                         menu={{

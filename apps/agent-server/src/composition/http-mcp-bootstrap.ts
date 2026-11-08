@@ -1,3 +1,4 @@
+import type { CreateMcpLangChainToolsOptions } from "@assistant/mcp-client-runtime";
 /** 从部署环境解析 Streamable HTTP MCP 列表，并校验演示模式与 delegation 密钥约束。 */
 
 import { createHmac } from "node:crypto";
@@ -275,6 +276,10 @@ export async function connectApprovedHttpMcps(
         ? parseMcpSkillApprovals(process.env["MCP_SKILL_APPROVALS"])
         : [];
     const evidenceReaders = new Map<string, NonNullable<ConfiguredMcpRuntime["resolveEvidence"]>>();
+    const draftPreflights = new Map<
+        string,
+        NonNullable<ConfiguredMcpRuntime["preflightCsvDraft"]>
+    >();
     for (const server of config.servers) {
         if (!server.enabled) continue;
         if (server.authentication === "current-user" && !credentialFor)
@@ -441,88 +446,150 @@ export async function connectApprovedHttpMcps(
                     await connection.close();
                 }
             });
+            // 草稿预检和 Agent 工具共用当前用户凭据、审批校验与派发审计。
+            const invokeTool: NonNullable<CreateMcpLangChainToolsOptions["invokeTool"]> = async (
+                request,
+                options,
+                context,
+            ) => {
+                hooks.assertCurrent?.();
+                const identity = z
+                    .object({
+                        principalId: z.string().min(1),
+                        tenantId: z.string().min(1),
+                        runId: z.string().uuid(),
+                        sessionId: z.string().uuid(),
+                        authorizationRef: z.string().optional(),
+                    })
+                    .parse(context);
+                options.signal?.throwIfAborted();
+                await validateMetadata();
+                const connection = await connectApprovedHttpMcp(server, credential(identity), {
+                    personalCredential: server.authentication === "current-user",
+                });
+                try {
+                    options.signal?.throwIfAborted();
+                    hooks.assertCurrent?.();
+
+                    /** 在 abort 与 assertCurrent 钩子之间执行单次 callTool。 */
+                    const callCurrent = async (callRequest: typeof request) => {
+                        options.signal?.throwIfAborted();
+                        hooks.assertCurrent?.();
+                        // 派发记录提交后才发送调用，保留已有写确认关联。
+                        const dispatch = await hooks.auditDispatch?.(server, {
+                            ...identity,
+                            toolName: callRequest.name,
+                        });
+                        options.signal?.throwIfAborted();
+                        hooks.assertCurrent?.();
+                        const result = await withAuditDispatch(dispatch, () =>
+                            connection.client.callTool(
+                                dispatch
+                                    ? {
+                                          ...callRequest,
+                                          _meta: {
+                                              ...callRequest._meta,
+                                              "com.deep-agents.platform/call-ref": dispatch.callRef,
+                                          },
+                                      }
+                                    : callRequest,
+                                options,
+                            ),
+                        );
+                        hooks.assertCurrent?.();
+                        return result;
+                    };
+                    const writeKey = request._meta?.["com.deep-agents.platform/write-key"];
+                    const approvedTool = snapshot.approved.find(
+                        (tool) => tool.name === request.name,
+                    );
+                    if (approvedTool?.riskLevel !== "read") {
+                        if (typeof writeKey !== "string")
+                            throw new Error("Writes require persisted user confirmation.");
+                        return await callCurrent({
+                            name: request.name,
+                            arguments: request.arguments ?? {},
+                            _meta: { "com.deep-agents.platform/write-key": writeKey },
+                        });
+                    }
+                    return await callCurrent(request);
+                } catch (error) {
+                    if (
+                        error instanceof McpToolInvocationError &&
+                        error.code === "MCP_AUTH_REQUIRED"
+                    )
+                        throw error;
+                    throw new Error(`MCP Tool request failed for '${server.serverId}'.`);
+                } finally {
+                    await connection.close();
+                }
+            };
+            draftPreflights.set(server.serverId, async (attachments, principal, input, signal) => {
+                const writeTool = snapshot.approved.find((tool) => tool.name === input.toolName);
+                const draft = writeTool?.inputSchema["x-csv-draft"];
+                const readTool =
+                    draft && typeof draft === "object" && "preflightTool" in draft
+                        ? snapshot.approved.find((tool) => tool.name === draft.preflightTool)
+                        : undefined;
+                if (!writeTool || !readTool) throw new Error("草稿工具未获当前审批。");
+                if (input.version === undefined) {
+                    return attachments.initializeCsvDraft(
+                        input.sessionId,
+                        input.attachmentId,
+                        principal,
+                        writeTool,
+                    );
+                }
+                const callDraftTool = (name: string, args: Record<string, unknown>, key?: string) =>
+                    invokeTool(
+                        {
+                            name,
+                            arguments: args,
+                            ...(key
+                                ? { _meta: { "com.deep-agents.platform/write-key": key } }
+                                : {}),
+                        },
+                        signal ? { signal } : {},
+                        {
+                            principalId: principal.id,
+                            tenantId: principal.tenantId,
+                            sessionId: input.sessionId,
+                            runId: input.runId,
+                            authorizationRef: input.authorizationRef,
+                        },
+                    );
+                if (input.confirmationId) {
+                    return attachments.submitCsvDraft(
+                        input.sessionId,
+                        input.attachmentId,
+                        principal,
+                        input.version,
+                        input.confirmationId,
+                        writeTool,
+                        readTool,
+                        async (args, key) => {
+                            const result = await callDraftTool(writeTool.name, args, key);
+                            return result.isError !== true && result.structuredContent != null;
+                        },
+                    );
+                }
+                return attachments.preflightCsvDraft(
+                    input.sessionId,
+                    input.attachmentId,
+                    principal,
+                    input.version,
+                    writeTool,
+                    readTool,
+                    (args) => callDraftTool(readTool.name, args),
+                );
+            });
             tools.push(
                 ...createMcpLangChainTools({
                     client: discovery.client,
                     approvedTools: snapshot.approved,
                     approveWrite: requireMcpToolConfirmation,
                     collectForm: collectMcpToolForm,
-                    invokeTool: async (request, options, context) => {
-                        hooks.assertCurrent?.();
-                        const identity = z
-                            .object({
-                                principalId: z.string().min(1),
-                                tenantId: z.string().min(1),
-                                runId: z.string().uuid(),
-                                sessionId: z.string().uuid(),
-                                authorizationRef: z.string().optional(),
-                            })
-                            .parse(context);
-                        options.signal?.throwIfAborted();
-                        await validateMetadata();
-                        const connection = await connectApprovedHttpMcp(
-                            server,
-                            credential(identity),
-                            { personalCredential: server.authentication === "current-user" },
-                        );
-                        try {
-                            options.signal?.throwIfAborted();
-                            hooks.assertCurrent?.();
-
-                            /** 在 abort 与 assertCurrent 钩子之间执行单次 callTool。 */
-                            const callCurrent = async (callRequest: typeof request) => {
-                                options.signal?.throwIfAborted();
-                                hooks.assertCurrent?.();
-                                // 派发记录提交后才发送调用，保留已有写确认关联。
-                                const dispatch = await hooks.auditDispatch?.(server, {
-                                    ...identity,
-                                    toolName: callRequest.name,
-                                });
-                                options.signal?.throwIfAborted();
-                                hooks.assertCurrent?.();
-                                const result = await withAuditDispatch(dispatch, () =>
-                                    connection.client.callTool(
-                                        dispatch
-                                            ? {
-                                                  ...callRequest,
-                                                  _meta: {
-                                                      ...callRequest._meta,
-                                                      "com.deep-agents.platform/call-ref":
-                                                          dispatch.callRef,
-                                                  },
-                                              }
-                                            : callRequest,
-                                        options,
-                                    ),
-                                );
-                                hooks.assertCurrent?.();
-                                return result;
-                            };
-                            const writeKey = request._meta?.["com.deep-agents.platform/write-key"];
-                            const approvedTool = snapshot.approved.find(
-                                (tool) => tool.name === request.name,
-                            );
-                            if (approvedTool?.riskLevel !== "read") {
-                                if (typeof writeKey !== "string")
-                                    throw new Error("Writes require persisted user confirmation.");
-                                return await callCurrent({
-                                    name: request.name,
-                                    arguments: request.arguments ?? {},
-                                    _meta: { "com.deep-agents.platform/write-key": writeKey },
-                                });
-                            }
-                            return await callCurrent(request);
-                        } catch (error) {
-                            if (
-                                error instanceof McpToolInvocationError &&
-                                error.code === "MCP_AUTH_REQUIRED"
-                            )
-                                throw error;
-                            throw new Error(`MCP Tool request failed for '${server.serverId}'.`);
-                        } finally {
-                            await connection.close();
-                        }
-                    },
+                    invokeTool,
                 }),
             );
             serverStatuses.push({
@@ -555,6 +622,11 @@ export async function connectApprovedHttpMcps(
         close: () => Promise.resolve(),
         loadSkills: async (principal, runId) =>
             (await Promise.all(skillReaders.map((read) => read(principal, runId)))).flat(),
+        preflightCsvDraft: (attachments, principal, input, signal) => {
+            const preflight = draftPreflights.get(input.serverId);
+            if (!preflight) throw new Error("草稿工具所在服务不可用。");
+            return preflight(attachments, principal, input, signal);
+        },
         resolveEvidence: async (query, principal, context) => {
             const read = evidenceReaders.get(query.serverId);
             if (!read) throw new Error("Evidence server is no longer approved.");

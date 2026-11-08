@@ -1,5 +1,7 @@
 /** 平台 REST 与 SSE 的统一入口，组合域客户端并实现 ChatAgentPort。 */
 
+import { expressionPreferencesSchema, type ExpressionPreferences } from "@assistant/contracts";
+import type { CsvDraftRequest } from "../chat/port.js";
 import type { RunFeedback, RunFeedbackReview } from "../types/resources.js";
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
@@ -170,6 +172,27 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 获取附件文本分段。 */
+    /** 读取、明确保存或删除本人表达偏好。 */
+    async expressionPreferences(
+        input?: ExpressionPreferences | null,
+    ): Promise<ExpressionPreferences | null> {
+        if (input === null) {
+            await this.#http.request("/me/expression-preferences", { method: "DELETE" });
+            return null;
+        }
+        const result = await this.#http.request(
+            "/me/expression-preferences",
+            input === undefined
+                ? {}
+                : { method: "PUT", body: JSON.stringify({ confirmed: true, preferences: input }) },
+        );
+        return expressionPreferencesSchema.parse(result);
+    }
+
+    csvDraft(sessionId: string, id: string, input: CsvDraftRequest) {
+        return this.#attachments.csvDraft(sessionId, id, input);
+    }
+
     attachmentText(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }> {
         return this.#attachments.attachmentText(sessionId, id);
     }

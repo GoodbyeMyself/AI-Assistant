@@ -33,6 +33,7 @@ import { TraceRepository } from "../modules/traces/persistence/repository.js";
 import { TracePayloadCodec } from "../modules/traces/security/payload.js";
 import { TraceService } from "../modules/traces/service.js";
 import { UsageService } from "../modules/usage/usage-service.js";
+import { ExpressionPreferencesService, expressionPreferencesContext } from "../modules/preferences/service.js";
 import { AttachmentService } from "../modules/attachments/service.js";
 import { AttachmentRepository } from "../modules/attachments/repository.js";
 import type { AttachmentConfiguration } from "../modules/attachments/config.js";
@@ -151,6 +152,8 @@ export async function createAgentApplication(options: {
         : undefined;
     try {
         await attachments?.initialize();
+        const preferences = storage ? new ExpressionPreferencesService(storage.store.pool) : undefined;
+        await preferences?.initialize();
         const traceRepository = new TraceRepository(storage?.store.pool);
         await traceRepository.initialize();
         const traceCodec = new TracePayloadCodec(options.traceEncryptionKey);
@@ -479,6 +482,9 @@ export async function createAgentApplication(options: {
                 throw error;
             }
         };
+        runner.preferencesContextProvider = preferences
+            ? async (principal) => expressionPreferencesContext(await preferences.read(principal))
+            : undefined;
         runner.attachmentContextProvider = attachments
             ? (run, principal) =>
                   attachments.context(run.sessionId, run.attachments ?? [], principal)
@@ -633,7 +639,9 @@ export async function createAgentApplication(options: {
         const feedbackTimer = runFeedback ? setInterval(purgeFeedback, 60 * 60 * 1000) : undefined;
         feedbackTimer?.unref();
         const handler = createApiHandler({
+            ...(managedRuntime ? { csvDraftRuntime: managedRuntime.preflightCsvDraft } : {}),
             ...(runFeedback ? { runFeedback } : {}),
+            ...(preferences ? { preferences } : {}),
             identity,
             ...(accounts ? { accounts } : {}),
             ...(hostHandoff ? { hostHandoff } : {}),

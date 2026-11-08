@@ -1,5 +1,6 @@
 /** Chat Shell 与 SDK 共用的传输端口类型；不含管理台专用 API。 */
 
+import type { ExpressionPreferences } from "@assistant/contracts";
 import type { RunFeedback, SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
     AssistantEvent,
@@ -38,6 +39,12 @@ export interface ChatAgentPort<TEvent> {
 
     /** 可选：获取附件解析后的文本分段。 */
     attachmentText?(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }>;
+
+    expressionPreferences?(
+        input?: ExpressionPreferences | null,
+    ): Promise<ExpressionPreferences | null>;
+
+    csvDraft?(sessionId: string, id: string, input: CsvDraftRequest): Promise<CsvDraftView>;
 
     /** 可选：下载附件原始内容。 */
     downloadAttachment?(sessionId: string, id: string): Promise<Blob>;
@@ -105,3 +112,19 @@ export interface ChatAgentPort<TEvent> {
 
 /** 使用平台 AssistantEvent 的 Chat 端口类型别名。 */
 export type AssistantChatAgentPort = ChatAgentPort<AssistantEvent>;
+
+export type CsvDraftRequest = { runId: string } & (
+    | { serverId: string; toolName: string; version?: number; confirmationId?: string }
+    | { version: number; edits: Record<string, { value: string; reason: string }> }
+);
+
+export interface CsvDraftView {
+    version: number;
+    fields: Array<{
+        key: string;
+        value: string;
+        source: { raw: string; startLine: number; endLine: number } | null;
+    }>;
+    preflight?: { confirmationId: string; arguments: Record<string, unknown> };
+    submission?: "unknown" | "succeeded";
+}

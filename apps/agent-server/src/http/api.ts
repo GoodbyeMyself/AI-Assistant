@@ -1,5 +1,8 @@
 /** HTTP API：身份解析、Session/Run、MCP 管理与 AG-UI SSE 路由。 */
 
+import type { ExpressionPreferencesService } from "../modules/preferences/service.js";
+import { z } from "zod";
+import type { ConfiguredMcpRuntime } from "../composition/mcp-bootstrap.js";
 import type { RunFeedbackService } from "../modules/session/run-feedback.js";
 import type { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import type { PlatformAccountService } from "../modules/identity/accounts/service.js";
@@ -142,6 +145,8 @@ export class FixedWindowRateLimiter {
 
 /** 创建APIHandler。 */
 export function createApiHandler(options: {
+    preferences?: ExpressionPreferencesService;
+    csvDraftRuntime?: ConfiguredMcpRuntime["preflightCsvDraft"];
     traces?: TraceService;
     runFeedback?: RunFeedbackService;
     traceOperations?: TraceOperationsService;
@@ -333,6 +338,19 @@ export function createApiHandler(options: {
             )
                 throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
 
+            if (url.pathname === "/api/v1/me/expression-preferences") {
+                if (!options.preferences)
+                    throw new ServiceError("PREFERENCES_UNAVAILABLE", "偏好服务不可用。", 503);
+                if (request.method === "GET")
+                    return json(await options.preferences.read(principal));
+                if (request.method === "PUT")
+                    return json(await options.preferences.save(principal, await body(request)));
+                if (request.method === "DELETE") {
+                    await options.preferences.remove(principal);
+                    return new Response(null, { status: 204 });
+                }
+            }
+
             if (url.pathname === "/api/v1/security/configuration" && options.security) {
                 if (request.method === "GET")
                     return json(await options.security.configuration(principal), 200, {
@@ -411,7 +429,11 @@ export function createApiHandler(options: {
                 /^\/api\/v1\/sessions\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/feedback$/i,
             )?.[1];
             if (feedback && feedbackSession && request.method === "GET")
-                return json(await feedback.forSession(feedbackSession, principal), 200, privateResponse);
+                return json(
+                    await feedback.forSession(feedbackSession, principal),
+                    200,
+                    privateResponse,
+                );
             if (feedback && feedbackRun) {
                 if (request.method === "GET")
                     return json(await feedback.get(feedbackRun, principal), 200, privateResponse);
@@ -428,7 +450,11 @@ export function createApiHandler(options: {
             }
             if (feedback && request.method === "GET" && url.pathname === "/api/v1/run-feedback")
                 return json(
-                    await feedback.list(principal, url.searchParams.get("rating"), url.searchParams.get("before")),
+                    await feedback.list(
+                        principal,
+                        url.searchParams.get("rating"),
+                        url.searchParams.get("before"),
+                    ),
                     200,
                     privateResponse,
                 );
@@ -443,7 +469,9 @@ export function createApiHandler(options: {
             if (request.method === "GET" && traceMatch?.[1]) {
                 if (!options.traces)
                     throw new ServiceError("TRACE_UNAVAILABLE", "运行追踪服务未启用。", 503);
-                const reader = feedback ? await feedback.traceReader(traceMatch[1], principal) : principal;
+                const reader = feedback
+                    ? await feedback.traceReader(traceMatch[1], principal)
+                    : principal;
                 if (traceMatch[2] && (traceMatch[3] === "input" || traceMatch[3] === "output"))
                     return json(
                         await options.traces.content(
@@ -469,7 +497,7 @@ export function createApiHandler(options: {
                 return json(attachmentService.policy, 200, { "cache-control": "no-store" });
             }
             const attachmentMatch = url.pathname.match(
-                /^\/api\/v1\/sessions\/([0-9a-f-]+)\/attachments(?:\/([0-9a-f-]+))?(?:\/(content|text))?$/i,
+                /^\/api\/v1\/sessions\/([0-9a-f-]+)\/attachments(?:\/([0-9a-f-]+))?(?:\/(content|text|csv-source|csv-draft))?$/i,
             );
             if (attachmentMatch && attachmentService) {
                 const sessionId = attachmentMatch[1]!;
@@ -497,6 +525,98 @@ export function createApiHandler(options: {
                 }
                 if (id && action === "content" && request.method === "GET")
                     return attachmentService.download(sessionId, id, principal);
+                if (id && action === "csv-draft" && request.method === "PATCH") {
+                    const parsed = z
+                        .object({
+                            runId: z.string().uuid(),
+                            version: z.number().int().positive(),
+                            edits: z.record(
+                                z.string().min(1).max(128),
+                                z
+                                    .object({
+                                        value: z.string().max(10000),
+                                        reason: z.string().trim().min(1).max(500),
+                                    })
+                                    .strict(),
+                            ),
+                        })
+                        .strict()
+                        .safeParse(await body(request));
+                    if (!parsed.success || Object.keys(parsed.data.edits).length === 0)
+                        throw new ServiceError("CSV_DRAFT_INPUT", "草稿编辑请求无效。", 400);
+
+                    const { runId, version, edits } = parsed.data;
+                    const run = await options.service.store.requireRun(runId, principal);
+                    if (
+                        run.sessionId !== sessionId ||
+                        !run.attachments?.some((item) => item.id === id)
+                    )
+                        throw new ServiceError("NOT_FOUND", "附件不在此运行中。", 404);
+                    return json(
+                        await attachmentService.updateCsvDraft(
+                            sessionId,
+                            id,
+                            principal,
+                            version,
+                            edits,
+                        ),
+                    );
+                }
+                if (id && action === "csv-draft" && request.method === "POST") {
+                    if (!options.csvDraftRuntime)
+                        throw new ServiceError("CSV_DRAFT_UNAVAILABLE", "草稿服务不可用。", 503);
+                    const parsed = z
+                        .object({
+                            runId: z.string().uuid(),
+                            serverId: z.string().min(1).max(64),
+                            toolName: z.string().min(1).max(128),
+                            version: z.number().int().positive().optional(),
+                            confirmationId: z.string().uuid().optional(),
+                        })
+                        .strict()
+                        .safeParse(await body(request));
+                    if (!parsed.success)
+                        throw new ServiceError("CSV_DRAFT_INPUT", "草稿请求无效。", 400);
+
+                    // 草稿只接受当前会话 Run 实际选中的附件。
+                    const run = await options.service.store.requireRun(
+                        parsed.data.runId,
+                        principal,
+                    );
+                    if (
+                        run.sessionId !== sessionId ||
+                        !run.attachments?.some((item) => item.id === id)
+                    )
+                        throw new ServiceError("NOT_FOUND", "附件不在此运行中。", 404);
+                    const { version, confirmationId, ...input } = parsed.data;
+                    if (confirmationId && version === undefined)
+                        throw new ServiceError(
+                            "CSV_DRAFT_INPUT",
+                            "确认提交必须指定草稿版本。",
+                            400,
+                        );
+                    return json(
+                        await options.csvDraftRuntime(
+                            attachmentService,
+                            principal,
+                            {
+                                ...input,
+                                sessionId,
+                                attachmentId: id,
+                                ...(version === undefined ? {} : { version }),
+                                ...(confirmationId ? { confirmationId } : {}),
+                                ...(principal.authorizationRef
+                                    ? { authorizationRef: principal.authorizationRef }
+                                    : {}),
+                            },
+                            request.signal,
+                        ),
+                    );
+                }
+                if (id && action === "csv-source" && request.method === "GET")
+                    return json(await attachmentService.csvSource(sessionId, id, principal), 200, {
+                        "cache-control": "no-store",
+                    });
                 if (id && action === "text" && request.method === "GET")
                     return json(
                         { sections: await attachmentService.sections(sessionId, id, principal) },

@@ -1,5 +1,7 @@
 /** 从环境变量引导 stdio/静态 MCP Server 与 Tool 批准清单。 */
 
+import type { AttachmentService } from "../modules/attachments/service.js";
+import type { CsvDraft } from "../modules/attachments/csv-draft.js";
 import { requireMcpToolConfirmation } from "../modules/mcp/tool-confirmation.js";
 import { collectMcpToolForm } from "../modules/mcp/tool-form.js";
 import type { McpEvidenceQuery } from "@assistant/evidence";
@@ -32,6 +34,21 @@ export interface DevelopmentMcpDeploymentConfig {
 }
 
 export interface ConfiguredMcpRuntime {
+    preflightCsvDraft?: (
+        attachments: AttachmentService,
+        principal: VerifiedPrincipal,
+        input: {
+            serverId: string;
+            toolName: string;
+            sessionId: string;
+            attachmentId: string;
+            version?: number;
+            confirmationId?: string;
+            runId: string;
+            authorizationRef?: string;
+        },
+        signal?: AbortSignal,
+    ) => Promise<CsvDraft>;
     readonly tools: readonly StructuredToolInterface[];
     readonly serverStatuses: readonly Readonly<Record<string, unknown>>[];
     readonly toolStatuses: readonly Readonly<Record<string, unknown>>[];

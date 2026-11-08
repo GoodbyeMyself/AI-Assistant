@@ -531,6 +531,7 @@ export function MessageList({
                                             Boolean(message.attachments?.length) && (
                                                 <MessageAttachments
                                                     files={message.attachments!}
+                                                    runId={message.runId}
                                                     sessionId={message.sessionId}
                                                     transport={transport}
                                                 />

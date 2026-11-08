@@ -356,6 +356,26 @@ export class DynamicMcpRuntime implements ConfiguredMcpRuntime {
         };
     }
 
+    /** 在当前用户运行时中解析草稿工具审批并执行预检。 */
+    preflightCsvDraft: NonNullable<ConfiguredMcpRuntime["preflightCsvDraft"]> = async (
+        attachments,
+        principal,
+        input,
+        signal,
+    ) => {
+        const lease = this.acquirePrincipal(principal);
+        try {
+            await lease.ready;
+            await lease.runtime.snapshot([input.serverId]);
+            const entry = lease.runtime.#entries.get(input.serverId);
+            if (!entry?.enabled || !entry.runtime?.preflightCsvDraft)
+                throw new Error("草稿工具所在服务不可用。");
+            return await entry.runtime.preflightCsvDraft(attachments, principal, input, signal);
+        } finally {
+            lease.release();
+        }
+    };
+
     resolveEvidence: NonNullable<ConfiguredMcpRuntime["resolveEvidence"]> = async (
         query,
         principal,

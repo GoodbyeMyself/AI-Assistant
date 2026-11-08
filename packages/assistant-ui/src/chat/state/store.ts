@@ -106,7 +106,15 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             seenEventIds: new Set(),
             activeRunId: action.runId,
         };
-    if (action.type === "run-bound") return { ...state, activeRunId: action.runId };
+    if (action.type === "run-bound")
+        return {
+            ...state,
+            activeRunId: action.runId,
+            // 附件草稿在本地消息上也需要真实 Run ID，无需等待历史记录刷新。
+            messages: state.messages.map((message) =>
+                message.id === action.userMessageId ? { ...message, runId: action.runId } : message,
+            ),
+        };
 
     // 审批卡片提交中/已决状态仅更新 UI，不触发新 Run。
     if (action.type === "approval-status")

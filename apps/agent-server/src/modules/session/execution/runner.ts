@@ -112,6 +112,7 @@ async function messageWithContext(
     createdAt: string,
     attachments: string,
     trace: TraceCollector | undefined,
+    preferences = "",
 ): Promise<HumanMessage> {
     const object = snapshot.context.object;
     const hostActions = snapshot.context.hostActions;
@@ -134,10 +135,13 @@ async function messageWithContext(
         if (attachments) await trace.recordInput("context", "attachments", attachments);
     }
     // 模型输入保持原样；来源已经作为独立追踪事件记录，不向消息附加重复的轨迹元数据。
-    return new HumanMessage(`${background}\n\n【用户】\n${message}${attachments}`);
+    return new HumanMessage(
+        `${background}\n\n【用户】\n${message}${attachments}${preferences ? `\n${preferences}` : ""}`,
+    );
 }
 
 export class AgentRunner {
+    preferencesContextProvider: ((principal: VerifiedPrincipal) => Promise<string>) | undefined;
     policyForRun: ((run: RunRecord) => AgentRuntimePolicy) | undefined;
     traceForRun: ((run: RunRecord) => Promise<TraceCollector>) | undefined;
     attachmentContextProvider:
@@ -305,6 +309,7 @@ export class AgentRunner {
                                   run.createdAt,
                                   (await this.attachmentContextProvider?.(run, principal)) ?? "",
                                   trace,
+                                  (await this.preferencesContextProvider?.(principal)) ?? "",
                               ),
                           ],
                       }

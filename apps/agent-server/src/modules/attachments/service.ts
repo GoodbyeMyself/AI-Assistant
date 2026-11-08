@@ -1,7 +1,7 @@
 /** 附件上传、解析调度、用户/会话配额与私有目录存储。 */
 
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { Readable } from "node:stream";
@@ -13,11 +13,20 @@ import {
     type AttachmentSection,
     type AttachmentSummary,
 } from "@assistant/contracts";
+import type { ApprovedMcpTool } from "@assistant/mcp-client-runtime";
 import type { VerifiedPrincipal } from "@assistant/context";
 import type { AgentStore } from "../session/persistence/agent-store.js";
 import { ServiceError, notFound } from "../../shared/errors.js";
 import type { AttachmentConfiguration } from "./config.js";
 import type { AttachmentRepository, AttachmentRecord } from "./repository.js";
+import {
+    csvDraftArguments,
+    csvDraftBinding,
+    createCsvDraft,
+    editCsvDraft,
+    type CsvDraft,
+} from "./csv-draft.js";
+import { parseSingleRecordCsv } from "./single-record-csv.js";
 import { parseWithPython } from "./python-parser.js";
 
 const MB = 1024 * 1024;
@@ -408,6 +417,206 @@ export class AttachmentService {
         const summaries = records.map((record) => attachmentSummarySchema.parse(record));
         await this.context(sessionId, summaries, principal);
         return summaries;
+    }
+
+    /** 从授权附件读取一条 CSV 记录，保留原文件换行和单元格文本。 */
+    async csvSource(sessionId: string, id: string, principal: VerifiedPrincipal) {
+        const record = await this.require(sessionId, id, principal);
+        if (!record.name.toLowerCase().endsWith(".csv")) {
+            throw new ServiceError("ATTACHMENT_NOT_CSV", "请选择 CSV 附件。", 400);
+        }
+
+        // 复用原件读取的摘要校验和审计，避免分段正文改变行号及换行。
+        const original = await this.download(sessionId, id, principal);
+        const text = await original.text();
+        let cells: ReturnType<typeof parseSingleRecordCsv>;
+        try {
+            cells = parseSingleRecordCsv(text);
+        } catch (error) {
+            if (!(error instanceof Error)) throw error;
+            throw new ServiceError("ATTACHMENT_INVALID_CSV", error.message, 400);
+        }
+        this.checkSensitive(cells);
+        return { attachmentId: id, name: record.name, cells };
+    }
+
+    /** 用已批准的字段映射初始化附件草稿，重复请求保留已保存的编辑。 */
+    async initializeCsvDraft(
+        sessionId: string,
+        id: string,
+        principal: VerifiedPrincipal,
+        tool: ApprovedMcpTool,
+    ): Promise<CsvDraft> {
+        return this.withOwnerLock(principal, async () => {
+            await this.require(sessionId, id, principal);
+            const existing = await this.readCsvDraft(id);
+            const binding = csvDraftBinding(tool);
+            if (existing) {
+                if (JSON.stringify(existing.binding) !== JSON.stringify(binding)) {
+                    throw new ServiceError("CSV_DRAFT_CONFLICT", "草稿绑定的工具定义已变化。", 409);
+                }
+                return existing;
+            }
+
+            const { cells } = await this.csvSource(sessionId, id, principal);
+            const draft = { ...createCsvDraft(cells, binding.columns), binding };
+            await this.saveCsvDraft(id, draft);
+            return draft;
+        });
+    }
+
+    /** 在所有者锁内比较版本并保存编辑，避免并发覆盖。 */
+    async updateCsvDraft(
+        sessionId: string,
+        id: string,
+        principal: VerifiedPrincipal,
+        version: number,
+        edits: Parameters<typeof editCsvDraft>[2],
+    ): Promise<CsvDraft> {
+        return this.withOwnerLock(principal, async () => {
+            await this.require(sessionId, id, principal);
+            const draft = await this.readCsvDraft(id);
+            if (!draft) throw notFound();
+            if (draft.submission)
+                throw new ServiceError("CSV_DRAFT_SUBMITTED", "草稿已提交。", 409);
+            if (draft.version !== version) {
+                throw new ServiceError("CSV_DRAFT_CONFLICT", "草稿已修改，请重新加载后编辑。", 409);
+            }
+
+            const keys = new Set(draft.fields.map(({ key }) => key));
+            if (Object.keys(edits).some((key) => !keys.has(key))) {
+                throw new ServiceError("CSV_DRAFT_INPUT", "只能编辑草稿已有字段。", 400);
+            }
+            this.checkSensitive(edits);
+            const updated = editCsvDraft(draft, version, edits);
+            await this.saveCsvDraft(id, updated);
+            return updated;
+        });
+    }
+
+    /** 使用调用方已鉴权的 MCP 通道预检，并保存当前版本的确切参数。 */
+    async preflightCsvDraft(
+        sessionId: string,
+        id: string,
+        principal: VerifiedPrincipal,
+        version: number,
+        writeTool: ApprovedMcpTool,
+        readTool: ApprovedMcpTool,
+        invoke: (args: Record<string, unknown>) => Promise<unknown>,
+    ): Promise<CsvDraft> {
+        return this.withOwnerLock(principal, async () => {
+            await this.require(sessionId, id, principal);
+            const draft = await this.readCsvDraft(id);
+            if (!draft) throw notFound();
+
+            const binding = csvDraftBinding(writeTool);
+            if (
+                draft.submission ||
+                draft.version !== version ||
+                JSON.stringify(draft.binding) !== JSON.stringify(binding) ||
+                readTool.serverId !== binding.serverId ||
+                readTool.name !== binding.preflightTool ||
+                readTool.riskLevel !== "read"
+            ) {
+                throw new ServiceError("CSV_DRAFT_CONFLICT", "草稿版本或预检工具已变化。", 409);
+            }
+
+            // 重新预检失败时，旧结果不能继续用于提交。
+            delete draft.preflight;
+            await this.saveCsvDraft(id, draft);
+            const args = csvDraftArguments(draft, writeTool);
+            const result = await invoke(args);
+            if (
+                !result ||
+                typeof result !== "object" ||
+                !("structuredContent" in result) ||
+                ("isError" in result && result.isError) ||
+                !result.structuredContent ||
+                typeof result.structuredContent !== "object" ||
+                !("valid" in result.structuredContent) ||
+                result.structuredContent.valid !== true
+            ) {
+                throw new ServiceError("CSV_PREFLIGHT_FAILED", "业务预检未通过。", 422);
+            }
+
+            await this.require(sessionId, id, principal);
+            draft.preflight = {
+                confirmationId: randomUUID(),
+                toolSchemaDigest: readTool.schemaDigest,
+                arguments: args,
+            };
+            await this.saveCsvDraft(id, draft);
+            return draft;
+        });
+    }
+
+    /** 在所有者锁内确认预检版本，并在派发前记录结果未知，阻止重复写入。 */
+    async submitCsvDraft(
+        sessionId: string,
+        id: string,
+        principal: VerifiedPrincipal,
+        version: number,
+        confirmationId: string,
+        writeTool: ApprovedMcpTool,
+        readTool: ApprovedMcpTool,
+        invoke: (args: Record<string, unknown>, key: string) => Promise<boolean>,
+    ): Promise<CsvDraft> {
+        return this.withOwnerLock(principal, async () => {
+            await this.require(sessionId, id, principal);
+            const draft = await this.readCsvDraft(id);
+            if (!draft) throw notFound();
+            const binding = csvDraftBinding(writeTool);
+            if (
+                draft.version !== version ||
+                draft.preflight?.confirmationId !== confirmationId ||
+                draft.preflight.toolSchemaDigest !== readTool.schemaDigest ||
+                readTool.riskLevel !== "read" ||
+                JSON.stringify(draft.binding) !== JSON.stringify(binding)
+            ) {
+                throw new ServiceError("CSV_DRAFT_CONFLICT", "草稿或预检已变化，请重新核对。", 409);
+            }
+            if (draft.submission) return draft;
+
+            const key = createHash("sha256")
+                .update(
+                    JSON.stringify([
+                        principal.tenantId,
+                        principal.id,
+                        sessionId,
+                        id,
+                        confirmationId,
+                    ]),
+                )
+                .digest("hex");
+            draft.submission = "unknown";
+            await this.saveCsvDraft(id, draft);
+            if (await invoke(draft.preflight.arguments, key)) {
+                draft.submission = "succeeded";
+                await this.saveCsvDraft(id, draft);
+            }
+            return draft;
+        });
+    }
+
+    /** 从私有目录读取草稿，只有文件尚未建立时返回空。 */
+    private async readCsvDraft(id: string): Promise<CsvDraft | undefined> {
+        try {
+            const serialized = await readFile(join(this.directory(id), "draft.json"), "utf8");
+            return JSON.parse(serialized) as CsvDraft;
+        } catch (error) {
+            if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+                return undefined;
+            }
+            throw error;
+        }
+    }
+
+    /** 在同一目录原子替换草稿，避免读取到部分写入的内容。 */
+    private async saveCsvDraft(id: string, draft: CsvDraft): Promise<void> {
+        const directory = this.directory(id);
+        const temporary = join(directory, "draft.tmp");
+        await writeFile(temporary, JSON.stringify(draft), { mode: 0o600 });
+        await rename(temporary, join(directory, "draft.json"));
     }
 
     /** 读取已解析 text.json 并校验 textDigest，返回分段正文。 */

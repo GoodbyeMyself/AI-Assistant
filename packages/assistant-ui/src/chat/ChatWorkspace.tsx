@@ -3,6 +3,7 @@
  * 消息态由 chatReducer 驱动；Run/SSE、审批恢复与会话 CRUD 均经 ChatAgentPort。
  */
 
+import { ExpressionPreferencesSettings } from "./ExpressionPreferencesSettings.js";
 import { OperationFeedback } from "../components/OperationFeedback.js";
 import type { ChatAgentPort, MessageListDto, SessionDto } from "@assistant/assistant-transport";
 import { AssistantApiError } from "@assistant/assistant-transport";
@@ -437,7 +438,7 @@ export function ChatWorkspace({
             });
             const runId = run.runId ?? run.id;
             if (runId === undefined) throw new Error("Missing run ID");
-            dispatch({ type: "run-bound", runId });
+            dispatch({ type: "run-bound", runId, userMessageId: `user:${localId}` });
 
             // 首条消息可能触发服务端改标题；刷新列表失败不应把已接受的 Run 标为发送失败。
             void refreshSessions().catch(() => undefined);
@@ -724,6 +725,7 @@ export function ChatWorkspace({
             className="assistant-header-icon"
             icon={<UnorderedListOutlined />}
             aria-label="会话列表"
+            title="会话列表"
             aria-expanded={sessionListOpen}
             {...(panelLayout
                 ? { "aria-haspopup": "dialog" as const, onClick: () => setSessionListOpen(true) }
@@ -784,7 +786,7 @@ export function ChatWorkspace({
                 .join(" ")}
         >
             {panelLayout ? null : (
-                <aside className="assistant-conversations" aria-label="会话列表">
+                <aside className="assistant-conversations" aria-label="会话列表" title="会话列表">
                     {sidebarHeader !== undefined && (
                         <>
                             <div className="assistant-sidebar-brand">{sidebarHeader}</div>
@@ -805,6 +807,7 @@ export function ChatWorkspace({
                             type="text"
                             icon={<PlusOutlined />}
                             aria-label="新建会话"
+                            title="新建会话"
                             disabled={sessionBusy || sessionAction !== undefined}
                             onClick={() => void createSession()}
                         />
@@ -899,6 +902,7 @@ export function ChatWorkspace({
                                     type="text"
                                     icon={<PlusOutlined />}
                                     aria-label="新建会话"
+                                    title="新建会话"
                                     disabled={sessionBusy || sessionAction !== undefined}
                                     onClick={() => void createSession()}
                                 />
@@ -920,6 +924,7 @@ export function ChatWorkspace({
                                     className="assistant-header-icon"
                                     icon={<PlusOutlined />}
                                     aria-label="新建会话"
+                                    title="新建会话"
                                     disabled={sessionBusy || sessionAction !== undefined}
                                     onClick={() => void createSession()}
                                 />
@@ -1011,6 +1016,13 @@ export function ChatWorkspace({
                     <div className="assistant-composer-shell">
                         {/* 切换会话时 remount Composer，清空附件队列与输入草稿。 */}
                         <ChatComposer
+                            preferencesSlot={
+                                transport.expressionPreferences ? (
+                                    <ExpressionPreferencesSettings
+                                        request={(input) => transport.expressionPreferences!(input)}
+                                    />
+                                ) : undefined
+                            }
                             key={activeSessionId ?? "new-session"}
                             loading={state.activeRunId !== undefined}
                             disabled={

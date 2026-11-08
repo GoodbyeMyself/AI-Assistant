@@ -1,5 +1,7 @@
 /** AG-UI 事件版 ChatAgentPort，REST 与流式均委托同一 AssistantApiTransport。 */
 
+import type { ExpressionPreferences } from "@assistant/contracts";
+import type { CsvDraftRequest } from "./port.js";
 import type { RunFeedback } from "../types/resources.js";
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type { AgUiEvent, ModelDto, ResumeRunRequest } from "@assistant/contracts";
@@ -46,6 +48,17 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
     }
 
     /** 获取附件解析后的文本分段，供预览或引用。 */
+    /** 读取、明确保存或删除本人表达偏好。 */
+    async expressionPreferences(
+        input?: ExpressionPreferences | null,
+    ): Promise<ExpressionPreferences | null> {
+        return this.transport.expressionPreferences(input);
+    }
+
+    csvDraft(sessionId: string, id: string, input: CsvDraftRequest) {
+        return this.transport.csvDraft(sessionId, id, input);
+    }
+
     attachmentText(sessionId: string, id: string) {
         return this.transport.attachmentText(sessionId, id);
     }

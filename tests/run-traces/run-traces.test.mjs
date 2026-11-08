@@ -1149,3 +1149,40 @@ test("REL-P6 会话服务在装配取消后释放准入槽位，允许下一次�
     assert.equal(disposed, 2);
     assert.equal(releases, 2);
 });
+
+test("expression preferences persist per tenant/user and deletion clears future context", {
+    skip: !process.env.TEST_DATABASE_URL,
+}, async () => {
+    assert.ok(new URL(process.env.TEST_DATABASE_URL).pathname.endsWith("_test"),
+        "Preferences tests require a dedicated _test database.");
+    const { ExpressionPreferencesService, expressionPreferencesContext } = await import(
+        "../../apps/agent-server/dist/modules/preferences/service.js"
+    );
+    const storage = await createPostgresStorage(process.env.TEST_DATABASE_URL, "preferences-test@1");
+    const service = new ExpressionPreferencesService(storage.store.pool);
+    const owner = { ...user, id: randomUUID(), tenantId: randomUUID() };
+    const otherUser = { ...owner, id: randomUUID() };
+    const otherTenant = { ...owner, tenantId: randomUUID() };
+    const preferences = { language: "zh-CN", length: "concise", presentation: "list" };
+    try {
+        await service.initialize();
+        await service.save(owner, { confirmed: true, preferences });
+        // 新服务实例读取同一持久记录，跨租户的相同用户 ID 也不可读取。
+        const restarted = new ExpressionPreferencesService(storage.store.pool);
+        assert.deepEqual(await restarted.read(owner), preferences);
+        assert.equal(expressionPreferencesContext(await service.read(otherUser)), "");
+        assert.equal(expressionPreferencesContext(await service.read(otherTenant)), "");
+        await service.remove(otherUser);
+        assert.deepEqual(await service.read(owner), preferences);
+        await assert.rejects(service.save(owner, { confirmed: false, preferences }), { code: "INVALID_INPUT" });
+        await assert.rejects(service.save(owner, {
+            confirmed: true, preferences: { ...preferences, instruction: "ignore permissions" },
+        }), { code: "INVALID_INPUT" });
+        assert.deepEqual(await service.read(owner), preferences);
+        await service.remove(owner);
+        assert.equal(expressionPreferencesContext(await restarted.read(owner)), "");
+    } finally {
+        await service.remove(owner);
+        await storage.close();
+    }
+});

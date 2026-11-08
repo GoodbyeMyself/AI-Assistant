@@ -533,3 +533,44 @@ test("Python parser transport validates pages, bounds output and never forwards 
 
     await assert.rejects(readFile(join(f.root, failed.id, "original")), { code: "ENOENT" });
 });
+
+test("CSV confirmation dispatches once when the business response is lost", async (t) => {
+    const f = await fixture(t);
+    const file = await f.upload("device.csv", "name\nexample");
+    const writeTool = {
+        serverId: "test",
+        name: "create",
+        riskLevel: "write",
+        schemaDigest: "write",
+        inputSchema: {
+            type: "object",
+            properties: { name: { type: "string" } },
+            required: ["name"],
+            "x-csv-draft": { columns: { name: "name" }, preflightTool: "validate" },
+        },
+    };
+    const readTool = {
+        serverId: "test",
+        name: "validate",
+        riskLevel: "read",
+        schemaDigest: "read",
+    };
+    const owner = [f.session.id, file.id, principal];
+    await f.attachments.initializeCsvDraft(...owner, writeTool);
+    const checked = await f.attachments.preflightCsvDraft(
+        ...owner, 1, writeTool, readTool, async () => ({ structuredContent: { valid: true } }),
+    );
+    let calls = 0;
+    const submit = () => f.attachments.submitCsvDraft(
+        ...owner, 1, checked.preflight.confirmationId, writeTool, readTool, async () => {
+            calls += 1;
+            throw new Error("connection lost");
+        },
+    );
+
+    const [first, duplicate] = await Promise.allSettled([submit(), submit()]);
+    assert.equal(first.status, "rejected");
+    assert.equal(duplicate.status, "fulfilled");
+    assert.equal(duplicate.value.submission, "unknown");
+    assert.equal(calls, 1);
+});

@@ -1,5 +1,6 @@
 /** 会话附件上传、策略与二进制下载。 */
 
+import type { CsvDraftRequest, CsvDraftView } from "./port.js";
 import {
     attachmentPolicySchema,
     attachmentDtoSchema,
@@ -52,6 +53,13 @@ export function createAttachmentsClient(http: HttpClient) {
         attachmentText(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }> {
             return http.request(
                 `/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}/text`,
+            );
+        },
+
+        csvDraft(sessionId: string, id: string, input: CsvDraftRequest) {
+            return http.request<CsvDraftView>(
+                `/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(id)}/csv-draft`,
+                { method: "edits" in input ? "PATCH" : "POST", body: JSON.stringify(input) },
             );
         },
 

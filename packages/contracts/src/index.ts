@@ -101,3 +101,5 @@ export type {
 
 // 平台运行保护策略 schema 与当日预算状态 DTO。
 export * from "./http/security.js";
+
+export * from "./http/expression-preferences.js";

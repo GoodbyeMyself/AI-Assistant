@@ -5,7 +5,7 @@ import "@assistant/assistant-ui/styles.css";
 import "./styles/app.css";
 import { ASSISTANT_OVERLAY_Z_INDEX, DEFAULT_ASSISTANT_COLOR_PRIMARY, } from "@assistant/assistant-ui";
 import { XProvider } from "@ant-design/x";
-import { ConfigProvider } from "antd";
+import { App as AntdApp, ConfigProvider } from "antd";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -21,5 +21,5 @@ createRoot(document.getElementById("root")).render(_jsx(StrictMode, { children: 
                 fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif',
                 zIndexPopupBase: ASSISTANT_OVERLAY_Z_INDEX,
             },
-        }, children: _jsx("div", { className: "assistant-web-root", style: { "--assistant-brand": DEFAULT_ASSISTANT_COLOR_PRIMARY }, children: _jsx(XProvider, { children: _jsx(BrowserRouter, { children: _jsx(App, {}) }) }) }) }) }));
+        }, children: _jsx("div", { className: "assistant-web-root", style: { "--assistant-brand": DEFAULT_ASSISTANT_COLOR_PRIMARY }, children: _jsx(BrowserRouter, { children: _jsx(AntdApp, { component: false, message: { top: 24, duration: 4, maxCount: 3 }, children: _jsx(XProvider, { children: _jsx(App, {}) }) }) }) }) }) }));
 //# sourceMappingURL=main.js.map

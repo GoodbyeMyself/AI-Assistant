@@ -1,4 +1,5 @@
 /** 用户消息附件列表与下载入口。 */
+import { CsvDraftReview } from "./CsvDraftReview.js";
 import { OperationFeedback } from "../../components/OperationFeedback.js";
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, AttachmentSection, AttachmentSummary } from "@assistant/contracts";
@@ -9,10 +10,12 @@ import { useState } from "react";
 export function MessageAttachments({
     files,
     sessionId,
+    runId,
     transport,
 }: {
     files: readonly AttachmentSummary[];
     sessionId: string;
+    runId?: string | undefined;
     transport: ChatAgentPort<AgUiEvent>;
 }) {
     const [selected, setSelected] = useState<AttachmentSummary>();
@@ -116,6 +119,13 @@ export function MessageAttachments({
                         </span>
                     )}
                 </div>
+                {selected?.name.toLowerCase().endsWith(".csv") && runId && transport.csvDraft && (
+                    <CsvDraftReview
+                        key={selected.id}
+                        runId={runId}
+                        request={(input) => transport.csvDraft!(sessionId, selected.id, input)}
+                    />
+                )}
                 {error && <OperationFeedback content={error} />}
                 {busy ? (
                     <div className="assistant-attachment-preview-loading">

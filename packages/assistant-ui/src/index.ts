@@ -46,3 +46,5 @@ export { AssistantXProvider } from "./theme/AssistantXProvider.js";
 export { OperationFeedback } from "./components/OperationFeedback.js";
 
 export { FloatingNotice } from "./components/FloatingNotice.js";
+
+export { ExpressionPreferencesSettings } from "./chat/ExpressionPreferencesSettings.js";
