@@ -39,13 +39,14 @@ createRoot(document.getElementById("root")!).render(
                 className="assistant-web-root"
                 style={{ "--assistant-brand": DEFAULT_ASSISTANT_COLOR_PRIMARY } as CSSProperties}
             >
-                <AntdApp component={false} message={{ top: 24, duration: 4, maxCount: 3 }}>
-                    <XProvider>
-                        <BrowserRouter>
+                <BrowserRouter>
+                    {/* 消息容器继承路由上下文，浮动消息中的详情链接才能正常跳转。 */}
+                    <AntdApp component={false} message={{ top: 24, duration: 4, maxCount: 3 }}>
+                        <XProvider>
                             <App />
-                        </BrowserRouter>
-                    </XProvider>
-                </AntdApp>
+                        </XProvider>
+                    </AntdApp>
+                </BrowserRouter>
             </div>
         </ConfigProvider>
     </StrictMode>,
