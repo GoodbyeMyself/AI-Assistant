@@ -18,6 +18,7 @@ import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/per
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
 import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
 import { RunFeedbackService } from "../../apps/agent-server/dist/modules/session/run-feedback.js";
+import { AgentService } from "../../apps/agent-server/dist/modules/session/service.js";
 import { AgentRunner } from "../../apps/agent-server/dist/modules/session/execution/runner.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
 import { createPostgresStorage } from "../../apps/agent-server/dist/composition/postgres-storage.js";
@@ -955,8 +956,8 @@ test("accepted user input remains traceable when agent assembly fails before a m
 
 /** 可控地挂起流创建或读取，测完后解除挂起以便 Runner 完整收尾。 */
 test("REL-P6 忽略取消信号的流也能结束平台等待并释放执行资源", async () => {
-    for (const stage of ["stream", "next", "state"]) {
-        for (const trigger of ["timeout", "cancel"]) {
+    for (const stage of ["assembly", "stream", "next", "state"]) {
+        for (const trigger of ["timeout", "cancel", "shutdown"]) {
             const store = new InMemoryAgentStore();
             const { run } = await makeRun(store);
             let release;
@@ -1003,7 +1004,13 @@ test("REL-P6 忽略取消信号的流也能结束平台等待并释放执行资�
                 },
                 store,
                 resolveAgentRuntimePolicy({ limits: { runTimeoutMs: 50 } }),
-                async () => agent,
+                async () => {
+                    if (stage === "assembly") {
+                        entered();
+                        await gate;
+                    }
+                    return agent;
+                },
             );
             let settled = false;
             let disposed = 0;
@@ -1019,19 +1026,21 @@ test("REL-P6 忽略取消信号的流也能结束平台等待并释放执行资�
                 });
                 await ready;
                 if (trigger === "cancel") await runner.cancel(run.id, user);
+                if (trigger === "shutdown") await runner.close();
                 await new Promise((resolve) => setTimeout(resolve, 150));
                 const current = await store.requireRun(run.id, user);
-                assert.equal(current.status, trigger === "cancel" ? "cancelled" : "failed");
+                assert.equal(current.status, trigger === "timeout" ? "failed" : "cancelled");
                 if (trigger === "timeout") assert.equal(current.errorCode, "RUN_TIMEOUT");
                 assert.equal(settled, true, `${stage}:${trigger}`);
                 assert.equal(released, 1);
-                assert.equal(disposed, 1);
+                assert.equal(disposed, stage === "assembly" ? 0 : 1);
             } finally {
                 release();
                 await runner.wait(run.id);
+                await new Promise((resolve) => setImmediate(resolve));
                 await runner.close();
                 const final = await store.requireRun(run.id, user);
-                assert.equal(final.status, trigger === "cancel" ? "cancelled" : "failed");
+                assert.equal(final.status, trigger === "timeout" ? "failed" : "cancelled");
                 assert.equal(released, 1);
                 assert.equal(disposed, 1);
             }
@@ -1042,16 +1051,101 @@ test("REL-P6 忽略取消信号的流也能结束平台等待并释放执行资�
 test("REL-P6 正常慢流在总时限内完成", async () => {
     const store = new InMemoryAgentStore();
     const { run } = await makeRun(store);
-    const runner = new AgentRunner({
-        async stream() {
-            return (async function* () {
-                await new Promise((resolve) => setTimeout(resolve, 40));
-                yield [[], [new AIMessage({ content: "正常完成。" })]];
-            })();
+    const runner = new AgentRunner(
+        {
+            async stream() {
+                return (async function* () {
+                    await new Promise((resolve) => setTimeout(resolve, 40));
+                    yield [[], [new AIMessage({ content: "正常完成。" })]];
+                })();
+            },
         },
-    }, store, resolveAgentRuntimePolicy({ limits: { runTimeoutMs: 1000 } }));
+        store,
+        resolveAgentRuntimePolicy({ limits: { runTimeoutMs: 1000 } }),
+    );
     runner.start(run, user);
     await runner.wait(run.id);
     assert.equal((await store.requireRun(run.id, user)).status, "completed");
     await runner.close();
+});
+
+test("REL-P6 会话服务在装配取消后释放准入槽位，允许下一次运行", async () => {
+    const store = new InMemoryAgentStore();
+    const { session, run: seed } = await makeRun(store);
+    await store.finishRun(seed.id, "cancelled", {});
+    let releaseAssembly;
+    let entered;
+    const gate = new Promise((resolve) => {
+        releaseAssembly = resolve;
+    });
+    const ready = new Promise((resolve) => {
+        entered = resolve;
+    });
+    let assemblies = 0;
+    let disposed = 0;
+    let slots = 0;
+    let releases = 0;
+    const agent = {
+        async stream() {
+            return (async function* () {
+                yield [[], [new AIMessage("完成。")]];
+            })();
+        },
+        async dispose() {
+            disposed++;
+        },
+    };
+    const runner = new AgentRunner(
+        agent,
+        store,
+        resolveAgentRuntimePolicy({ limits: { runTimeoutMs: 10000 } }),
+        async () => {
+            if (++assemblies === 1) {
+                entered();
+                await gate;
+            }
+            return { ...agent };
+        },
+    );
+    const service = new AgentService(store, {}, runner);
+    // 显式测试准入桩，只验证会话入口与 Runner 完成之间的槽位释放接线。
+    service.admission = async () => {
+        assert.equal(slots, 0, "旧运行仍占用准入槽位");
+        slots++;
+        return {
+            started() {},
+            release() {
+                slots--;
+                releases++;
+            },
+        };
+    };
+    const request = () => ({
+        message: "普通问题",
+        contextSnapshotId: seed.contextSnapshotId,
+        clientRequestId: randomUUID(),
+    });
+    try {
+        const first = await service.createRun(session.id, request(), user);
+        await ready;
+        await runner.cancel(first.id, user);
+        await runner.wait(first.id);
+        await store.setRunStatus(first.id, "running");
+        assert.equal((await store.requireRun(first.id, user)).status, "cancelled");
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(slots, 0);
+        const second = await service.createRun(session.id, request(), user);
+        await runner.wait(second.id);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal((await store.requireRun(second.id, user)).status, "completed");
+        assert.equal(slots, 0);
+        assert.equal(releases, 2);
+        assert.equal(disposed, 1);
+    } finally {
+        releaseAssembly();
+        await new Promise((resolve) => setImmediate(resolve));
+        await runner.close();
+    }
+    assert.equal(disposed, 2);
+    assert.equal(releases, 2);
 });

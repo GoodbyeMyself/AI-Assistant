@@ -197,8 +197,14 @@ export class AgentRunner {
 
     /** 中止所有进行中的 Run 并等待其收尾。 */
     async close(): Promise<void> {
-        for (const controller of this.#controllers.values()) controller.abort();
-        await Promise.all(this.#completions.values());
+        const active = [...this.#controllers.entries()];
+        for (const [, controller] of active) controller.abort();
+        await Promise.all([
+            ...active.map(([runId]) =>
+                this.store.finishRun(runId, "cancelled", { reason: "server_shutdown" }),
+            ),
+            ...this.#completions.values(),
+        ]);
     }
 
     /** 用户取消：触发 Abort 并将 Run 标记为 cancelled。 */
@@ -238,6 +244,7 @@ export class AgentRunner {
         const toolCallIds = new Set<string>();
         const executionPolicy = this.policyForRun?.(run) ?? this.runtimePolicy;
         const timeoutSignal = AbortSignal.timeout(executionPolicy.limits.runTimeoutMs);
+        const executionSignal = AbortSignal.any([signal, timeoutSignal]);
 
         let usage: UsageCollector | undefined;
         let trace: TraceCollector | undefined;
@@ -252,9 +259,16 @@ export class AgentRunner {
             const agent =
                 this.agentForRun === undefined
                     ? this.agent
-                    : await this.agentForRun(run, principal);
+                    : await waitForExecution(
+                          this.agentForRun(run, principal).then(async (candidate) => {
+                              // 装配迟到时，Run 已无法接管资源，交还其专用租约。
+                              if (executionSignal.aborted && candidate !== this.agent)
+                                  await candidate.dispose?.();
+                              return candidate;
+                          }),
+                          executionSignal,
+                      );
             runAgent = agent;
-            const executionSignal = AbortSignal.any([signal, timeoutSignal]);
             executionSignal.throwIfAborted();
             usage = this.usageForRun?.(run, principal);
             const config = {

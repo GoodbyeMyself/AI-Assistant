@@ -357,6 +357,11 @@ export class InMemoryAgentStore {
     setRunStatus(id: string, status: RunRecord["status"], errorCode?: string): void {
         const run = this.#runs.get(id);
         if (run === undefined) throw notFound();
+        // 与 PostgreSQL 存储一致，迟到的启动或回调不能重开已结束的 Run。
+        if (
+            ["interrupted", "completed", "failed", "cancelled"].includes(run.status) &&
+            run.status !== status
+        ) return;
         run.status = status;
         if (errorCode !== undefined) run.errorCode = errorCode;
         if (["interrupted", "completed", "failed", "cancelled"].includes(status))
