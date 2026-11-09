@@ -15,8 +15,6 @@ import type {
 import type { RawHostContext } from "@assistant/context";
 import {
     FolderOutlined,
-    DeleteOutlined,
-    EditOutlined,
     InboxOutlined,
     MoreOutlined,
     PlusOutlined,
@@ -42,7 +40,9 @@ import { toMessages } from "./state/workspace-history.js";
 import { createChatRunActions } from "./execution/run-actions.js";
 import { refreshSessionPage, loadMoreSessionPages } from "./sessions/session-pages.js";
 import { chatReducer, initialChatState } from "./state/store.js";
-import { mergeSessionItems } from "./sessions/session-items.js";
+import { createSessionActions } from "./sessions/session-actions.js";
+import { createSessionMenu, SessionListFooter } from "./sessions/session-navigation.js";
+import { SessionArchiveDrawer } from "./sessions/SessionArchiveDrawer.js";
 import { SessionActionDialog, type SessionAction } from "./sessions/SessionActionDialog.js";
 import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
@@ -322,66 +322,26 @@ export function ChatWorkspace({
     const activeSessionTitle =
         sessions.find((session) => session.id === activeSessionId)?.title ?? "新会话";
 
-    /** 更新会话标题并同步本地列表项。 */
-    const renameSession = async (sessionId: string, title: string) => {
-        const updated = await transport.updateSession(sessionId, { title });
-        setSessions((current) =>
-            current.map((session) => (session.id === sessionId ? updated : session)),
-        );
-    };
-
-    /** 删除会话；若删的是当前会话则清空消息并切到剩余首条。 */
-    const deleteSession = async (sessionId: string) => {
-        if (sessionBusy) throw new Error("Session execution is active.");
-        await transport.deleteSession(sessionId);
-        removedSessionIds.current.add(sessionId);
-        const remaining = sessions.filter((session) => session.id !== sessionId);
-        setSessions(remaining);
-        if (sessionId === activeSessionId) {
-            dispatch({ type: "reset", messages: [] });
-            setActiveSessionId(remaining[0]?.id);
-        }
-    };
-
-    /** 保存归档状态，再移动本地条目；失败时保留当前列表。 */
-    const changeSessionArchive = async (sessionId: string, archived: boolean) => {
-        if (sessionBusy || archiveBusy || (archiveOpen && archiveLoading)) return;
-        setArchiveBusy(true);
-        setRestoreError(false);
-        setError(undefined);
-        try {
-            const updated = await transport.updateSession(sessionId, { archived });
-            if (sessionTransportRef.current !== transport) return;
-
-            if (archived) {
-                // 阻止归档前发出的分页请求重新带回此会话。
-                removedSessionIds.current.add(sessionId);
-                setSessions((current) => current.filter((session) => session.id !== sessionId));
-                setArchivedSessions((current) => [updated, ...current]);
-                if (activeSessionRef.current === sessionId) {
-                    dispatch({ type: "reset", messages: [] });
-                    const next = sessions.find((session) => session.id !== sessionId);
-                    setActiveSessionId(next?.id);
-                    if (next === undefined) setLoading(false);
-                }
-            } else {
-                removedSessionIds.current.delete(sessionId);
-                setArchivedSessions((current) =>
-                    current.filter((session) => session.id !== sessionId),
-                );
-                setSessions((current) =>
-                    mergeSessionItems(current, [updated], true, removedSessionIds.current),
-                );
-            }
-        } catch {
-            if (sessionTransportRef.current === transport) {
-                if (archived) setError("归档失败，请重试。");
-                else setRestoreError(true);
-            }
-        } finally {
-            setArchiveBusy(false);
-        }
-    };
+    const { renameSession, deleteSession, changeSessionArchive } = createSessionActions({
+        transport,
+        sessions,
+        activeSessionId,
+        activeSessionRef,
+        sessionTransportRef,
+        removedSessionIds,
+        sessionBusy,
+        archiveBusy,
+        archiveOpen,
+        archiveLoading,
+        setSessions,
+        setArchivedSessions,
+        setActiveSessionId,
+        setArchiveBusy,
+        setRestoreError,
+        setLoading,
+        setError,
+        dispatch,
+    });
 
     const sessionItems = sessions.map((session) => ({
         key: session.id,
@@ -389,37 +349,15 @@ export function ChatWorkspace({
         disabled: sessionBusy || archiveBusy || sessionAction !== undefined,
     }));
 
-    /** 最近会话的操作菜单。 */
-    const sessionMenu = (conversation: { key: string }) => ({
-        trigger: (
-            <Button
-                type="text"
-                size="small"
-                icon={<MoreOutlined />}
-                aria-label={`会话操作：${sessions.find((session) => session.id === conversation.key)?.title ?? "会话"}`}
-            />
-        ),
-        items: [
-            { key: "rename", label: "重命名", icon: <EditOutlined /> },
-            {
-                key: "archive",
-                label: "归档",
-                icon: <InboxOutlined />,
-                disabled: sessionBusy || archiveBusy || (archiveOpen && archiveLoading),
-            },
-            { key: "delete", label: "删除", icon: <DeleteOutlined />, danger: true },
-        ],
-        onClick: ({ key }: { key: string }) => {
-            const session = sessions.find((item) => item.id === conversation.key);
-            if (session === undefined || archiveBusy) return;
-            if (key === "archive") {
-                void changeSessionArchive(session.id, true);
-                return;
-            }
-            if (key !== "rename" && key !== "delete") return;
-            setSessionListOpen(false);
-            setSessionAction({ type: key, session });
-        },
+    const sessionMenu = createSessionMenu({
+        sessions,
+        sessionBusy,
+        archiveBusy,
+        archiveOpen,
+        archiveLoading,
+        changeSessionArchive,
+        setSessionListOpen,
+        setSessionAction,
     });
     // 存在待处理/提交中 interrupt 时锁定 Composer，避免与 resume 并发。
     const hasPendingApproval = state.messages.some((message) =>
@@ -428,22 +366,13 @@ export function ChatWorkspace({
         ),
     );
 
-    const sessionListFooter =
-        sessions.length > 0 || sessionPage.hasMore || sessionPage.error ? (
-            <div className="assistant-session-page-footer" aria-live="polite">
-                {sessionPage.loading ? (
-                    <span role="status">
-                        <Spin size="small" /> 正在加载会话…
-                    </span>
-                ) : sessionPage.error || sessionPage.hasMore ? (
-                    <Button size="small" type="text" onClick={() => void loadMoreSessions()}>
-                        {sessionPage.error ?? "加载更多会话"}
-                    </Button>
-                ) : (
-                    <span>已显示全部会话</span>
-                )}
-            </div>
-        ) : null;
+    const sessionListFooter = (
+        <SessionListFooter
+            sessions={sessions}
+            sessionPage={sessionPage}
+            loadMoreSessions={loadMoreSessions}
+        />
+    );
 
     const sessionListContent = (
         <div
@@ -866,47 +795,17 @@ export function ChatWorkspace({
                 </div>
             </section>
             {showArchiveDrawer && (
-                <Drawer
-                    title="我的归档会话"
-                    placement="right"
-                    size="min(420px, 100%)"
-                    open={archiveOpen}
-                    onClose={() => setArchiveOpen(false)}
-                    zIndex={ASSISTANT_OVERLAY_Z_INDEX}
-                    destroyOnHidden
-                >
-                    <div aria-live="polite">
-                        {restoreError && <OperationFeedback content="恢复会话失败，请重试。" />}
-                        {archiveLoading ? (
-                            <p className="assistant-session-menu-empty">正在加载归档…</p>
-                        ) : archiveError ? (
-                            <p className="assistant-session-menu-empty">
-                                归档加载失败，请重新展开。
-                            </p>
-                        ) : archivedSessions.length === 0 ? (
-                            <p className="assistant-session-menu-empty">暂无已归档会话</p>
-                        ) : (
-                            <ul className="assistant-session-archive-list">
-                                {archivedSessions.map((session) => (
-                                    <li key={session.id}>
-                                        <span title={session.title}>{session.title}</span>
-                                        <Button
-                                            size="small"
-                                            type="link"
-                                            aria-label={`恢复会话：${session.title}`}
-                                            disabled={sessionBusy || archiveBusy}
-                                            onClick={() =>
-                                                void changeSessionArchive(session.id, false)
-                                            }
-                                        >
-                                            恢复
-                                        </Button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                </Drawer>
+                <SessionArchiveDrawer
+                    archivedSessions={archivedSessions}
+                    archiveLoading={archiveLoading}
+                    archiveError={archiveError}
+                    restoreError={restoreError}
+                    sessionBusy={sessionBusy}
+                    archiveBusy={archiveBusy}
+                    changeSessionArchive={changeSessionArchive}
+                    archiveOpen={archiveOpen}
+                    setArchiveOpen={setArchiveOpen}
+                />
             )}
             {panelLayout && (
                 // panel 布局：侧栏会话收进 Drawer，浮层 z-index 与主题 ASSISTANT_OVERLAY_Z_INDEX 对齐。
