@@ -22,6 +22,7 @@ import {
     invalidConnectionConfiguration as invalid,
     resolveConnectionServer,
 } from "./connection-configuration.js";
+import { blockedSkills, selectSkillNames, selectTools } from "./connection-approval.js";
 import type { ProtectionAudit } from "./protection-audit.js";
 import { ServiceError } from "../../shared/errors.js";
 import {
@@ -672,20 +673,6 @@ export class McpConnectionService {
         return this.configuration([config], this.state);
     }
 
-    /** Skill 依赖的 Tool 须已全部以 read 风险级别批准，否则列入 blockedNames。 */
-    private blockedSkills(review: McpSkillReview, config: HttpMcpServer) {
-        return review.skills
-            .filter((skill) =>
-                skill.tools.some(
-                    (name) =>
-                        !config.approvals.some(
-                            (tool) => tool.toolName === name && tool.riskLevel === "read",
-                        ),
-                ),
-            )
-            .map((skill) => skill.name);
-    }
-
     /** 验证技能。 */
     async testSkills(
         id: string,
@@ -732,7 +719,7 @@ export class McpConnectionService {
                               )
                               .map((skill) => skill.name)
                         : [],
-                blockedNames: this.blockedSkills(review, entry.config),
+                blockedNames: blockedSkills(review, entry.config),
             };
         } catch (error) {
             if (error instanceof ServiceError) throw error;
@@ -778,17 +765,8 @@ export class McpConnectionService {
             cached.expiresAt <= this.now()
         )
             throw invalid("Skill 发现结果已失效，请重新发现。");
-        const names = new Set(value.skillNames);
-        const blocked = new Set(this.blockedSkills(cached.review, entry.config));
-        if (
-            names.size !== value.skillNames.length ||
-            value.skillNames.some(
-                (name) =>
-                    blocked.has(name) || !cached.review.skills.some((skill) => skill.name === name),
-            )
-        )
-            throw invalid("只能批准本次发现且只读工具依赖已批准的 Skills。");
-        // Re-read before committing: approval must bind exactly the documents the administrator reviewed.
+        const names = selectSkillNames(value.skillNames, cached.review, entry.config);
+        // 提交前重读内容，确保批准绑定管理员实际审阅的文档。
         let fresh: McpSkillReview;
         try {
             fresh = await this.discoverSkills(this.skillConfiguration(id));
@@ -850,10 +828,7 @@ export class McpConnectionService {
             discovery.expiresAt <= this.now()
         )
             throw invalid("发现结果已失效，请重新测试连接。");
-        const names = new Set(value.toolNames);
-        const tools = discovery.tools.filter((t) => names.has(t.name));
-        if (tools.length !== names.size || names.size !== value.toolNames.length)
-            throw invalid("只能批准本次发现的工具。");
+        const tools = selectTools(value.toolNames, discovery.tools);
         const next = structuredClone(this.state);
         const target = next.connections.find((c) => c.config.serverId === id)!;
         target.config.approvals = tools.map((t) => ({
