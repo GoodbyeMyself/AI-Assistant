@@ -18,9 +18,6 @@
 ```text
 assistant-ui/
 ├── src/  # 源码实现
-│   ├── assets/  # 静态设计素材
-│   │   ├── README.md  # 模块使用与职责说明
-│   │   └── welcome-robot.png  # 保留的欢迎页设计素材
 │   ├── chat/  # 共享聊天资源与交互
 │   │   ├── approvals/  # 表单收集与写审批展示
 │   │   │   ├── A2uiFormCard.tsx  # 受控字段收集
