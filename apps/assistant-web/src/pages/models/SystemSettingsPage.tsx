@@ -12,7 +12,16 @@ import { ModelsPage } from "./ModelsPage.js";
 export function SystemSettingsPage() {
     const { transport, profile, isAdmin } = useAppOutletContext();
     const [params, setParams] = useSearchParams();
-    const activeKey = params.get("tab") === "preferences" ? "preferences" : "models";
+    // 模型范围与表达偏好由同一层导航持有；旧 models 链接进入默认区域。
+    const requestedTab = params.get("tab");
+    const activeKey =
+        requestedTab === "preferences"
+            ? "preferences"
+            : !isAdmin && requestedTab === "shared"
+              ? "shared"
+              : isAdmin
+                ? "models"
+                : "personal";
     const request = useCallback(
         (input?: ExpressionPreferences | null) => transport.expressionPreferences(input),
         [transport],
@@ -25,14 +34,35 @@ export function SystemSettingsPage() {
                 destroyOnHidden
                 items={[
                     {
-                        key: "models",
-                        label: "模型配置",
+                        key: isAdmin ? "models" : "personal",
+                        label: isAdmin ? "模型配置" : "我的模型",
                         children: (
                             <div className="system-settings-models">
-                                <ModelsPage key={profile} transport={transport} isAdmin={isAdmin} />
+                                <ModelsPage
+                                    key={profile}
+                                    transport={transport}
+                                    scope={isAdmin ? "platform" : "personal"}
+                                />
                             </div>
                         ),
                     },
+                    ...(!isAdmin
+                        ? [
+                              {
+                                  key: "shared",
+                                  label: "平台共享模型",
+                                  children: (
+                                      <div className="system-settings-models">
+                                          <ModelsPage
+                                              key={profile}
+                                              transport={transport}
+                                              scope="shared"
+                                          />
+                                      </div>
+                                  ),
+                              },
+                          ]
+                        : []),
                     {
                         key: "preferences",
                         label: "表达偏好",

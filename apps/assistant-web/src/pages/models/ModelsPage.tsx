@@ -17,7 +17,6 @@ import {
     Space,
     Switch,
     Tag,
-    Tabs,
     Tooltip,
 } from "antd";
 import { ApiOutlined, EditOutlined, InfoCircleOutlined } from "@ant-design/icons";
@@ -33,46 +32,22 @@ const errorMessage = (error: unknown) =>
 const owners = new WeakMap<AssistantApiTransport, number>();
 let ownerId = 0;
 
-/** 管理员只维护平台模型；普通用户在「我的模型」与「平台共享」两个 Tab 间切换。 */
+/** 按系统配置页选定的范围渲染模型内容，不再创建第二层页签。 */
 export function ModelsPage({
     transport,
-    isAdmin,
+    scope,
 }: {
     transport: AssistantApiTransport;
-    isAdmin: boolean;
+    scope: "personal" | "platform" | "shared";
 }) {
     if (!owners.has(transport)) owners.set(transport, ++ownerId);
-    if (isAdmin)
-        return (
-            <ModelManager
-                key={`${owners.get(transport)}:platform`}
-                transport={transport}
-                personal={false}
-            />
-        );
+    if (scope === "shared") return <SharedModels transport={transport} />;
+
     return (
-        <Tabs
-            className="model-scope-tabs"
-            defaultActiveKey="personal"
-            destroyOnHidden
-            items={[
-                {
-                    key: "personal",
-                    label: "我的模型",
-                    children: (
-                        <ModelManager
-                            key={`${owners.get(transport)}:personal`}
-                            transport={transport}
-                            personal
-                        />
-                    ),
-                },
-                {
-                    key: "platform",
-                    label: "平台共享模型",
-                    children: <SharedModels transport={transport} />,
-                },
-            ]}
+        <ModelManager
+            key={String(owners.get(transport)) + ":" + scope}
+            transport={transport}
+            personal={scope === "personal"}
         />
     );
 }
