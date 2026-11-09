@@ -76,6 +76,17 @@ function references(file, contents) {
     return result;
 }
 
+/** 模块不得反向依赖应用装配层，类型引用也遵循同一边界。 */
+function internalViolation(source, file, destination) {
+    if (source.manifest.name !== "@assistant/agent-server") return undefined;
+    const modules = join(source.directory, "src", "modules") + sep;
+    const composition = join(source.directory, "src", "composition") + sep;
+    if (file.startsWith(modules) && destination.startsWith(composition)) {
+        return "模块不得依赖 composition 装配层";
+    }
+    return undefined;
+}
+
 /** 核对公开入口和文件路径，避免别名绕过包边界。 */
 function violation(source, file, name, options) {
     const packageName = name
@@ -98,13 +109,14 @@ function violation(source, file, name, options) {
     if (name.startsWith(".")) {
         const destination = resolve(dirname(file), name);
         if (!destination.startsWith(source.directory + sep)) return "相对路径越过包边界";
-        return undefined;
+        return internalViolation(source, file, destination);
     }
 
     const resolved = ts.resolveModuleName(name, file, options, ts.sys).resolvedModule;
     if (resolved && !resolved.isExternalLibraryImport) {
         const destination = resolve(resolved.resolvedFileName);
         if (!destination.startsWith(source.directory + sep)) return "别名越过包边界";
+        return internalViolation(source, file, destination);
     }
     return undefined;
 }
@@ -175,4 +187,33 @@ test("架构约束接受公开入口并拦截跨包反例", () => {
         assert.equal(found.length, 1, contents);
         assert.equal(violation(source, file, found[0].name, options), expected, contents);
     }
+});
+
+/** 正反例验证模块引用方向，别名不能绕过包内装配边界。 */
+test("服务端模块禁止直接或通过别名依赖装配层", () => {
+    const source = byName.get("@assistant/agent-server");
+    const file = join(source.directory, "src", "modules", "mcp", "fixture.ts");
+    const options = {
+        baseUrl: root,
+        paths: { "@composition": ["apps/agent-server/src/composition/http-mcp-bootstrap.ts"] },
+    };
+    const blocked = "模块不得依赖 composition 装配层";
+    const fixtures = [
+        ['import type { T } from "../../composition/http-mcp-bootstrap.js";', blocked],
+        ['export * from "../../composition/http-mcp-bootstrap.js";', blocked],
+        ['await import("../../composition/http-mcp-bootstrap.js");', blocked],
+        ['require("../../composition/http-mcp-bootstrap.js");', blocked],
+        ['type T = import("@composition").T;', blocked],
+        ['import type { T } from "./http-management.js";', undefined],
+    ];
+    for (const [contents, expected] of fixtures) {
+        const found = references(file, contents);
+        assert.equal(found.length, 1, contents);
+        assert.equal(violation(source, file, found[0].name, options), expected, contents);
+    }
+    const compositionFile = join(source.directory, "src", "composition", "fixture.ts");
+    assert.equal(
+        violation(source, compositionFile, "../modules/mcp/http-management.js", options),
+        undefined,
+    );
 });

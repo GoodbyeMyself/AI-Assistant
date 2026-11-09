@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import type { VerifiedPrincipal } from "@assistant/context";
-import type { HttpMcpServer } from "../../composition/http-mcp-bootstrap.js";
+import type { HttpMcpServer } from "./http-management.js";
 import { ServiceError } from "../../shared/errors.js";
 import { McpCredentialCipher } from "./accounts/crypto.js";
 

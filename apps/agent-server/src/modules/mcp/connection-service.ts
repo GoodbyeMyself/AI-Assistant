@@ -17,7 +17,7 @@ import {
     readHttpMcpDeploymentConfig,
     type HttpMcpConfiguration,
     type HttpMcpServer,
-} from "../../composition/http-mcp-bootstrap.js";
+} from "./http-management.js";
 import type { ProtectionAudit } from "./protection-audit.js";
 import { ServiceError } from "../../shared/errors.js";
 import {

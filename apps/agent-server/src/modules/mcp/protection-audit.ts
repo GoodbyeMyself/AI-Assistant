@@ -6,7 +6,7 @@ import { createRestrictedMcpFetch } from "@assistant/mcp-client-runtime";
 import type { VerifiedPrincipal } from "@assistant/context";
 import type { Pool } from "pg";
 import { z } from "zod";
-import type { HttpMcpServer } from "../../composition/http-mcp-bootstrap.js";
+import type { HttpMcpServer } from "./http-management.js";
 import { ServiceError } from "../../shared/errors.js";
 
 const sourceConfig = z
