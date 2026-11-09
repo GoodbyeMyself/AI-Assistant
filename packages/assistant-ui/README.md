@@ -60,7 +60,6 @@ assistant-ui/
 │   │   ├── message-actions.tsx
 │   │   ├── model-selection.ts
 │   │   ├── model-selector.tsx
-│   │   ├── README.md  # 模块使用与职责说明
 │   │   ├── reasoning.tsx
 │   │   ├── surfaces.tsx
 │   │   ├── thinking-indicator.tsx

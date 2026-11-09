@@ -18,6 +18,10 @@ import {
     type HttpMcpConfiguration,
     type HttpMcpServer,
 } from "./http-management.js";
+import {
+    invalidConnectionConfiguration as invalid,
+    resolveConnectionServer,
+} from "./connection-configuration.js";
 import type { ProtectionAudit } from "./protection-audit.js";
 import { ServiceError } from "../../shared/errors.js";
 import {
@@ -73,7 +77,6 @@ export function mcpTargetFingerprint(
     });
 }
 
-const invalid = (message: string) => new ServiceError("MCP_CONFIGURATION_INVALID", message, 400);
 /** 管理员控制面：变更先持久化再发布 runtime 快照，避免运行中读到半套配置。 */
 export class McpConnectionService {
     private state!: McpRegistryState;
@@ -253,50 +256,9 @@ export class McpConnectionService {
         return entry;
     }
 
-    /** 将存储的连接与 authProfile 合并为 HttpMcpServer（含 allowedHosts 与认证模式）。 */
+    /** 使用当前注册表的认证配置解析连接。 */
     private effective(config: HttpMcpServer, profileId: string): HttpMcpServer {
-        const url = new URL(config.endpoint);
-        if (profileId === "public" || profileId === "access-token") {
-            if (url.protocol !== "https:") throw invalid("公开连接必须使用 HTTPS。");
-            return {
-                serverId: config.serverId,
-                ...(config.name ? { name: config.name } : {}),
-                endpoint: config.endpoint,
-                allowedHosts: [url.host],
-                enabled: config.enabled,
-                authentication: profileId === "access-token" ? "bearer" : "none",
-                ...(profileId === "access-token"
-                    ? { bearerTokenEnv: "STORED_MCP_CREDENTIAL" }
-                    : {}),
-                localDemoHttp: false,
-                approvals: config.approvals,
-                skillApproval: config.skillApproval ?? null,
-            };
-        }
-        const profile = this.profiles().find((p) => p.id === profileId);
-        if (!profile || url.origin !== profile.origin)
-            throw invalid("服务地址与批准的认证配置不匹配。");
-        const {
-            authentication,
-            localDemoHttp,
-            bearerTokenEnv,
-            discoveryTokenEnv,
-            requireWriteProof,
-        } = profile;
-        return {
-            serverId: config.serverId,
-            ...(config.name ? { name: config.name } : {}),
-            endpoint: config.endpoint,
-            allowedHosts: [url.host],
-            enabled: config.enabled,
-            approvals: config.approvals,
-            skillApproval: config.skillApproval ?? null,
-            authentication,
-            localDemoHttp,
-            ...(bearerTokenEnv === undefined ? {} : { bearerTokenEnv }),
-            ...(discoveryTokenEnv === undefined ? {} : { discoveryTokenEnv }),
-            ...(requireWriteProof === undefined ? {} : { requireWriteProof }),
-        };
+        return resolveConnectionServer(config, profileId, () => this.profiles());
     }
 
     /** 保留管理发现引用；业务调用仍由独立本人票证回调供给。 */
