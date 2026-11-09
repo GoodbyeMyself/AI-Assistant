@@ -3,7 +3,6 @@
  * 消息态由 chatReducer 驱动；Run/SSE、审批恢复与会话 CRUD 均经 ChatAgentPort。
  */
 
-import { ExpressionPreferencesSettings } from "./ExpressionPreferencesSettings.js";
 import { OperationFeedback } from "../components/OperationFeedback.js";
 import type { ChatAgentPort, SessionDto } from "@assistant/assistant-transport";
 import type {
@@ -13,15 +12,9 @@ import type {
     ModelDto,
 } from "@assistant/contracts";
 import type { RawHostContext } from "@assistant/context";
-import {
-    FolderOutlined,
-    InboxOutlined,
-    MoreOutlined,
-    PlusOutlined,
-    UnorderedListOutlined,
-} from "@ant-design/icons";
+import { PlusOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import { Conversations } from "@ant-design/x";
-import { Button, Divider, Drawer, Dropdown, Popover, Spin } from "antd";
+import { Button, Drawer, Popover, Spin } from "antd";
 import {
     useCallback,
     useEffect,
@@ -33,8 +26,8 @@ import {
     type UIEvent,
 } from "react";
 
-import { ChatComposer } from "./composer/ChatComposer.js";
-import { ChatModelSelect } from "./composer/ChatModelSelect.js";
+import { WorkspaceComposer } from "./composer/WorkspaceComposer.js";
+import { WorkspaceHeader } from "./layout/WorkspaceHeader.js";
 import { MessageList } from "./messages/MessageList.js";
 import { toMessages } from "./state/workspace-history.js";
 import { createChatRunActions } from "./execution/run-actions.js";
@@ -44,7 +37,6 @@ import { createSessionActions } from "./sessions/session-actions.js";
 import { createSessionMenu, SessionListFooter } from "./sessions/session-navigation.js";
 import { SessionArchiveDrawer } from "./sessions/SessionArchiveDrawer.js";
 import { SessionActionDialog, type SessionAction } from "./sessions/SessionActionDialog.js";
-import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
 
 /** 嵌入宿主时可选的业务对象锚点，用于 Context 快照与 Composer 展示名。 */
@@ -505,121 +497,24 @@ export function ChatWorkspace({
                 </aside>
             )}
             <section className="assistant-chat" aria-label="智能助手对话">
-                <header
-                    className={
-                        panelLayout
-                            ? "assistant-chat-header assistant-chat-header--panel"
-                            : useSessionHeader
-                              ? "assistant-chat-header assistant-chat-header--session"
-                              : "assistant-chat-header"
-                    }
-                >
-                    {useSessionHeader ? (
-                        <>
-                            <h1 className="assistant-sr-only">{resolvedHeading}</h1>
-                            {renderTrajectory ? (
-                                conversationTabs
-                            ) : (
-                                <div className="assistant-session-title">
-                                    <FolderOutlined aria-hidden />
-                                    <span
-                                        className="assistant-session-title-text"
-                                        title={activeSessionTitle}
-                                    >
-                                        {activeSessionTitle}
-                                    </span>
-                                </div>
-                            )}
-                            <div className="assistant-session-actions">
-                                {showArchiveDrawer && (
-                                    <Button
-                                        type="text"
-                                        icon={<InboxOutlined />}
-                                        disabled={archiveBusy}
-                                        onClick={() => {
-                                            setArchiveLoading(true);
-                                            setArchiveOpen(true);
-                                        }}
-                                    >
-                                        我的归档
-                                    </Button>
-                                )}
-                                {sidebarHeader !== undefined && (
-                                    <span className="assistant-mobile-session-list">
-                                        {sessionListButton}
-                                    </span>
-                                )}
-                                <Dropdown
-                                    trigger={["click"]}
-                                    placement="bottomRight"
-                                    disabled={
-                                        !activeSessionMenu ||
-                                        sessionBusy ||
-                                        sessionAction !== undefined
-                                    }
-                                    menu={{
-                                        items: activeSessionMenu?.items ?? [],
-                                        onClick: ({ key }) => activeSessionMenu?.onClick({ key }),
-                                    }}
-                                >
-                                    <Button
-                                        type="text"
-                                        icon={<MoreOutlined />}
-                                        aria-label="更多操作"
-                                        disabled={
-                                            !activeSessionMenu ||
-                                            sessionBusy ||
-                                            sessionAction !== undefined
-                                        }
-                                    />
-                                </Dropdown>
-                                <Divider orientation="vertical" />
-                                <Button
-                                    type="text"
-                                    icon={<PlusOutlined />}
-                                    aria-label="新建会话"
-                                    title="新建会话"
-                                    disabled={sessionBusy || sessionAction !== undefined}
-                                    onClick={() => void createSession()}
-                                />
-                            </div>
-                        </>
-                    ) : panelLayout ? (
-                        <>
-                            <div className="assistant-panel-brand">
-                                <span className="assistant-heading-mark" aria-hidden="true">
-                                    <AssistantBrandIcon />
-                                </span>
-                                <h1 className="assistant-panel-brand-name" title={resolvedHeading}>
-                                    {resolvedHeading}
-                                </h1>
-                            </div>
-                            <div className="assistant-header-actions">
-                                <Button
-                                    type="text"
-                                    className="assistant-header-icon"
-                                    icon={<PlusOutlined />}
-                                    aria-label="新建会话"
-                                    title="新建会话"
-                                    disabled={sessionBusy || sessionAction !== undefined}
-                                    onClick={() => void createSession()}
-                                />
-                                {sessionListButton}
-                            </div>
-                        </>
-                    ) : (
-                        <div className="assistant-heading">
-                            <span className="assistant-heading-mark" aria-hidden="true">
-                                AI
-                            </span>
-                            <div>
-                                <span className="assistant-eyebrow">TRUSTED BUSINESS AI</span>
-                                <h1>{resolvedHeading}</h1>
-                                <small>基于当前页面上下文提供可信回答</small>
-                            </div>
-                        </div>
-                    )}
-                </header>
+                <WorkspaceHeader
+                    panelLayout={panelLayout}
+                    useSessionHeader={useSessionHeader}
+                    resolvedHeading={resolvedHeading}
+                    hasTrajectory={Boolean(renderTrajectory)}
+                    conversationTabs={conversationTabs}
+                    activeSessionTitle={activeSessionTitle}
+                    showArchiveDrawer={showArchiveDrawer}
+                    archiveBusy={archiveBusy}
+                    sidebarHeader={sidebarHeader}
+                    sessionListButton={sessionListButton}
+                    activeSessionMenu={activeSessionMenu}
+                    sessionBusy={sessionBusy}
+                    sessionAction={sessionAction}
+                    createSession={createSession}
+                    setArchiveLoading={setArchiveLoading}
+                    setArchiveOpen={setArchiveOpen}
+                />
                 {!useSessionHeader && conversationTabs}
                 {error && <OperationFeedback content={error} />}
                 <div className="assistant-live-region" aria-live="polite">
@@ -684,115 +579,30 @@ export function ChatWorkspace({
                         })}
                     </div>
                 )}
-                {/* 轨迹只读浏览时隐藏整个输入区，保留挂载以保存草稿和附件状态。 */}
-                <div
-                    className="assistant-composer-region"
-                    hidden={conversationView === "trajectory"}
-                >
-                    <div className="assistant-composer-shell">
-                        {/* 切换会话时 remount Composer，清空附件队列与输入草稿。 */}
-                        <ChatComposer
-                            preferencesSlot={
-                                transport.expressionPreferences ? (
-                                    <ExpressionPreferencesSettings
-                                        request={(input) => transport.expressionPreferences!(input)}
-                                    />
-                                ) : undefined
-                            }
-                            key={activeSessionId ?? "new-session"}
-                            loading={state.activeRunId !== undefined}
-                            disabled={
-                                hasPendingApproval ||
-                                archiveBusy ||
-                                modelBusy ||
-                                (transport.listModels !== undefined &&
-                                    modelsLoaded &&
-                                    models.length === 0) ||
-                                sessionAction !== undefined
-                            }
-                            placeholder={
-                                hasPendingApproval
-                                    ? "请先完成当前表单或审批"
-                                    : modelBusy
-                                      ? "正在切换模型，请稍候…"
-                                      : transport.listModels !== undefined &&
-                                          modelsLoaded &&
-                                          models.length === 0
-                                        ? "请先配置并启用模型"
-                                        : sessionAction !== undefined
-                                          ? "请先完成当前会话操作"
-                                          : "提问或输入 / 使用技能"
-                            }
-                            modelSlot={
-                                transport.listModels ? (
-                                    <ChatModelSelect
-                                        models={models}
-                                        modelsLoaded={modelsLoaded}
-                                        modelBusy={modelBusy}
-                                        modelId={
-                                            sessions.find((s) => s.id === activeSessionId)
-                                                ?.modelId ??
-                                            models.find((m) => m.isDefault)?.id ??
-                                            null
-                                        }
-                                        disabled={
-                                            loading ||
-                                            sessionBusy ||
-                                            hasPendingApproval ||
-                                            modelBusy ||
-                                            !activeSessionId
-                                        }
-                                        hasPendingApproval={hasPendingApproval}
-                                        onRefreshModels={() => {
-                                            void transport.listModels!()
-                                                .then((r) => setModels(r.items))
-                                                .catch(() => setError("刷新模型列表失败。"));
-                                        }}
-                                        onChange={(modelId) => {
-                                            if (!activeSessionId) return;
-                                            setModelBusy(true);
-                                            setError(undefined);
-                                            void transport
-                                                .updateSession(activeSessionId, { modelId })
-                                                .then((updated) =>
-                                                    setSessions((items) =>
-                                                        items.map((s) =>
-                                                            s.id === updated.id ? updated : s,
-                                                        ),
-                                                    ),
-                                                )
-                                                .catch(() =>
-                                                    setError(
-                                                        "模型切换失败；执行或二次确认期间不能切换，请刷新后重试。",
-                                                    ),
-                                                )
-                                                .finally(() => setModelBusy(false));
-                                        }}
-                                    />
-                                ) : null
-                            }
-                            objectName={composerObjectName}
-                            {...(attachmentPolicy &&
-                            activeSessionId &&
-                            transport.uploadAttachment &&
-                            transport.removeAttachment
-                                ? {
-                                      attachmentPolicy,
-                                      onUploadAttachment: (file: File, signal: AbortSignal) =>
-                                          transport.uploadAttachment!(
-                                              activeSessionId,
-                                              file,
-                                              signal,
-                                          ),
-                                      onRemoveAttachment: (id: string) =>
-                                          transport.removeAttachment!(activeSessionId, id),
-                                  }
-                                : {})}
-                            onSubmit={(value, files) => submit(value, files)}
-                            onCancel={cancel}
-                        />
-                    </div>
-                </div>
+                {/* 轨迹模式保留输入区挂载；会话切换仍由内部 Composer key 重置草稿。 */}
+                <WorkspaceComposer
+                    transport={transport}
+                    activeSessionId={activeSessionId}
+                    activeRunId={state.activeRunId}
+                    conversationView={conversationView}
+                    hasPendingApproval={hasPendingApproval}
+                    archiveBusy={archiveBusy}
+                    modelBusy={modelBusy}
+                    modelsLoaded={modelsLoaded}
+                    models={models}
+                    sessions={sessions}
+                    sessionAction={sessionAction}
+                    loading={loading}
+                    sessionBusy={sessionBusy}
+                    attachmentPolicy={attachmentPolicy}
+                    composerObjectName={composerObjectName}
+                    setModels={setModels}
+                    setSessions={setSessions}
+                    setModelBusy={setModelBusy}
+                    setError={setError}
+                    submit={submit}
+                    cancel={cancel}
+                />
             </section>
             {showArchiveDrawer && (
                 <SessionArchiveDrawer
