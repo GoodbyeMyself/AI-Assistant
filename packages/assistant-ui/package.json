@@ -9,8 +9,8 @@
     },
     "types": "./dist/index.d.ts",
     "scripts": {
-        "build": "tsc -p tsconfig.build.json && tailwindcss -i ./src/ai-elements.css -o ./dist/ai-elements.css --minify",
-        "dev:styles": "tailwindcss -i ./src/ai-elements.css -o ./dist/ai-elements.css --watch",
+        "build": "tsc -p tsconfig.build.json && tailwindcss -i ./src/styles/ai-elements.css -o ./dist/ai-elements.css --minify",
+        "dev:styles": "tailwindcss -i ./src/styles/ai-elements.css -o ./dist/ai-elements.css --watch",
         "typecheck": "tsc -p tsconfig.json --noEmit"
     },
     "dependencies": {

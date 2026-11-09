@@ -5,7 +5,7 @@ import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant
 import { UserOutlined } from "@ant-design/icons";
 import { Bubble } from "@ant-design/x";
 import { Tag, Avatar, Button, Input, Modal, Space, Typography } from "antd";
-import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
+import { AssistantBrandIcon } from "../../components/AssistantBrandIcon.js";
 import { MessageActions, type Reaction } from "../../components/message-actions.js";
 import { OperationFeedback } from "../../components/OperationFeedback.js";
 import { useCopyToClipboard } from "../../hooks/use-copy-to-clipboard.js";

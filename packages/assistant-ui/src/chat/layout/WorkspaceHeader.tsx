@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { FolderOutlined, InboxOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import { Button, Divider, Dropdown } from "antd";
-import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
+import { AssistantBrandIcon } from "../../components/AssistantBrandIcon.js";
 import type { SessionAction } from "../sessions/SessionActionDialog.js";
 import type { createSessionMenu } from "../sessions/session-navigation.js";
 

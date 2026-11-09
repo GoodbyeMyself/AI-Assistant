@@ -5,9 +5,9 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "tw-animate-css";
 @import "tw-shimmer";
-@source "./components";
-@source "./execution";
-@source "./chat/composer/ChatModelSelect.tsx";
+@source "../components";
+@source "../execution";
+@source "../chat/composer/ChatModelSelect.tsx";
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));

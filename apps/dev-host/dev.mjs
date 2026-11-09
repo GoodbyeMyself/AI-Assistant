@@ -16,7 +16,7 @@ const cli = resolve(dirname(require.resolve("@tailwindcss/cli/package.json")), "
 const ui = resolve(here, "../../packages/assistant-ui");
 const watcher = spawn(
     process.execPath,
-    [cli, "-i", "src/ai-elements.css", "-o", "dist/ai-elements.css", "--watch"],
+    [cli, "-i", "src/styles/ai-elements.css", "-o", "dist/ai-elements.css", "--watch"],
     { cwd: ui, stdio: "inherit", windowsHide: true },
 );
 let server;

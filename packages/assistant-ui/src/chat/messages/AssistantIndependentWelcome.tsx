@@ -1,5 +1,5 @@
 /** 空会话欢迎页与示例 Prompt。 */
-import { AssistantBrandIcon } from "../../AssistantBrandIcon.js";
+import { AssistantBrandIcon } from "../../components/AssistantBrandIcon.js";
 import { ChevronRight, PencilLine, Search, ShieldCheck } from "lucide-react";
 
 export function AssistantIndependentWelcome({

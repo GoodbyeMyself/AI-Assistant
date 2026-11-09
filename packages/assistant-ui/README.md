@@ -55,6 +55,7 @@ assistant-ui/
 │   │   │   ├── popover.tsx
 │   │   │   ├── textarea.tsx
 │   │   │   └── trace.tsx
+│   │   ├── AssistantBrandIcon.tsx  # 共享品牌图标
 │   │   ├── collapsible-root.tsx
 │   │   ├── message-actions.tsx
 │   │   ├── model-selection.ts
@@ -87,10 +88,12 @@ assistant-ui/
 │   │   │   ├── chart-option.ts
 │   │   │   └── echarts-engine.ts
 │   │   └── SafeContent.tsx
-│   ├── ai-elements.css  # 组件主题及 Tailwind 扫描入口
-│   ├── AssistantBrandIcon.tsx
+│   ├── styles/  # 样式实现
+│   │   ├── ai-elements.css  # 组件主题及 Tailwind 扫描入口
+│   │   ├── scrollbars.css  # 受控滚动条
+│   │   └── workspace.css  # 工作区及交互组件样式
 │   ├── index.ts  # 公共导出入口
-│   └── styles.css  # 包内展示样式
+│   └── styles.css  # 公开样式聚合入口
 ├── components.json
 ├── package.json  # 包依赖与脚本
 ├── README.md  # 模块使用与职责说明
@@ -102,7 +105,7 @@ assistant-ui/
 
 **功能总结：** 共享聊天核心：ChatWorkspace 组合 state、composer、messages、approvals 与 sessions；execution/evidence/view 展示执行、来源和受控内容，components 提供展示基础。
 
-`components/ui/` 保持基础 UI 原语，`components/` 中的其余文件保持经适配的 registry 展示组件；不因目录整理新建组件包或第二个聊天状态系统。`ai-elements.css` 的显式扫描路径随模型选择器移动同步更新。包根公共导出不变，内部文件路径不作为跨包 API。
+`components/ui/` 保持基础 UI 原语，`components/` 中的其余文件保持经适配的 registry 展示组件；不因目录整理新建组件包或第二个聊天状态系统。`styles/ai-elements.css` 的显式扫描路径随模型选择器移动同步更新。包根公共导出不变，内部文件路径不作为跨包 API。
 
 ## 主要导出
 
@@ -144,7 +147,7 @@ pnpm test:a2ui
 pnpm test:attachments
 ```
 
-命令由用户在主仓根目录执行。build 同时编译 TypeScript 与 Tailwind；styles.css 导入生成的 dist/ai-elements.css，首次开发或 SDK 消费前需先构建。修改组件类名时运行 `pnpm --filter @assistant/assistant-ui dev:styles`；dev-host 已自动监听。来源/执行过程专项主要使用逻辑或 Mock，不代替真实双端浏览器验收。
+命令由用户在主仓根目录执行。build 同时编译 TypeScript 与 Tailwind；src/styles.css 按顺序导入生成的 dist/ai-elements.css、styles/scrollbars.css 与 styles/workspace.css，首次开发或 SDK 消费前需先构建。修改组件类名时运行 `pnpm --filter @assistant/assistant-ui dev:styles`；dev-host 已自动监听。来源/执行过程专项主要使用逻辑或 Mock，不代替真实双端浏览器验收。
 
 左侧会话列表使用服务端游标分页：首次 20 条、滚动后每次 10 条，保留已加载及选中会话。合并逻辑位于 chat/sessions/session-items.ts；详见 [分页说明](../../docs/03、功能设计/04、会话与运行/02、功能设计.md)。
 

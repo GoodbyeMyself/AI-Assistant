@@ -6,7 +6,7 @@
     "iconLibrary": "lucide",
     "tailwind": {
         "config": "",
-        "css": "src/ai-elements.css",
+        "css": "src/styles/ai-elements.css",
         "baseColor": "neutral",
         "cssVariables": true
     },
