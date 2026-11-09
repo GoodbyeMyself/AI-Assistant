@@ -5,16 +5,12 @@
 
 import { ExpressionPreferencesSettings } from "./ExpressionPreferencesSettings.js";
 import { OperationFeedback } from "../components/OperationFeedback.js";
-import type { ChatAgentPort, MessageListDto, SessionDto } from "@assistant/assistant-transport";
-import { AssistantApiError } from "@assistant/assistant-transport";
+import type { ChatAgentPort, SessionDto } from "@assistant/assistant-transport";
 import type {
     AttachmentPolicy,
-    AttachmentSummary,
     AgUiEvent,
     HostNavigationAction,
     ModelDto,
-    A2uiFormAction,
-    ResumeRunRequest,
 } from "@assistant/contracts";
 import type { RawHostContext } from "@assistant/context";
 import {
@@ -42,9 +38,10 @@ import {
 import { ChatComposer } from "./composer/ChatComposer.js";
 import { ChatModelSelect } from "./composer/ChatModelSelect.js";
 import { MessageList } from "./messages/MessageList.js";
-import { restoreHistoryMessages } from "./state/history.js";
+import { toMessages } from "./state/workspace-history.js";
+import { createChatRunActions } from "./execution/run-actions.js";
+import { refreshSessionPage, loadMoreSessionPages } from "./sessions/session-pages.js";
 import { chatReducer, initialChatState } from "./state/store.js";
-import type { ApprovalRequest, ChatMessage } from "./state/types.js";
 import { mergeSessionItems } from "./sessions/session-items.js";
 import { SessionActionDialog, type SessionAction } from "./sessions/SessionActionDialog.js";
 import { AssistantBrandIcon } from "../AssistantBrandIcon.js";
@@ -55,50 +52,6 @@ export interface SelectedBusinessObject {
     id: string;
     type: string;
     name: string;
-}
-
-/**
- * 将服务端消息列表 DTO 转为 Reducer 消息，
- * 并把尚未结束的 interrupt 挂到对应助手消息或补一条占位。
- */
-function toMessages(result: MessageListDto): ChatMessage[] {
-    const messages = restoreHistoryMessages(result.items);
-    const pending = result.pendingInterrupts ?? [];
-    if (pending.length === 0) return messages;
-
-    const approvals: ApprovalRequest[] = pending.map((interrupt) => ({
-        id: interrupt.id,
-        runId: interrupt.runId,
-        reason: interrupt.reason,
-        ...(interrupt.toolCallId === undefined ? {} : { toolCallId: interrupt.toolCallId }),
-        ...(interrupt.message === undefined ? {} : { message: interrupt.message }),
-        ...(interrupt.expiresAt === undefined ? {} : { expiresAt: interrupt.expiresAt }),
-        ...(interrupt.form === undefined ? {} : { form: interrupt.form }),
-        status: "pending",
-    }));
-    const lastAssistantIndex = messages.findLastIndex(
-        (message) =>
-            message.role === "assistant" && pending.some((item) => item.runId === message.runId),
-    );
-    if (lastAssistantIndex >= 0)
-        return messages.map((message, index) =>
-            index === lastAssistantIndex ? { ...message, approvals } : message,
-        );
-
-    // 历史里找不到对应 Run 的助手气泡时，单独插入一条仅含审批的占位消息。
-    return [
-        ...messages,
-        {
-            id: `approval:${approvals[0]!.id}`,
-            role: "assistant",
-            content: "",
-            status: "success",
-            executionSteps: [{ key: "run", title: "等待你的确认", status: "pending" }],
-            evidenceIds: [],
-            views: [],
-            approvals,
-        },
-    ];
 }
 
 /** 嵌入或独立 Web 下的完整聊天布局与 transport 生命周期绑定。 */
@@ -227,68 +180,33 @@ export function ChatWorkspace({
     }, [transport]);
 
     const refreshSessions = useCallback(
-        async (reset = false) => {
-            // transport 实例切换后丢弃进行中的分页请求，避免旧响应写回新连接。
-            if (sessionTransportRef.current !== transport) return [];
-            const request = sessionPageRequest.current;
-            const generation = reset ? ++request.generation : request.generation;
-            if (reset) {
-                request.loading = false;
-                request.cursor = undefined;
-                request.hasMore = false;
-                setSessionPage({ hasMore: false, loading: false });
-                setSessions([]);
-            }
-            const result = await transport.listSessionPage({ limit: 20 });
-            if (generation !== request.generation) return [];
-            const items = result.items.filter(
-                (item) => item.status === "active" && !removedSessionIds.current.has(item.id),
-            );
-            setSessions((current) =>
-                mergeSessionItems(reset ? [] : current, items, true, removedSessionIds.current),
-            );
-            if (reset) {
-                request.cursor = result.nextCursor;
-                request.hasMore = result.hasMore;
-                setSessionPage({ hasMore: result.hasMore, loading: false });
-            }
-
-            return items;
-        },
+        (reset = false) =>
+            refreshSessionPage(
+                {
+                    transport,
+                    sessionTransportRef,
+                    sessionPageRequest,
+                    removedSessionIds,
+                    setSessionPage,
+                    setSessions,
+                },
+                reset,
+            ),
         [transport],
     );
 
-    /** 会话列表触底分页；游标未前进时视为服务端异常。 */
-    const loadMoreSessions = useCallback(async () => {
-        if (sessionTransportRef.current !== transport) return;
-        const request = sessionPageRequest.current;
-        const before = request.cursor;
-        if (request.loading || !request.hasMore || !before) return;
-        const generation = request.generation;
-        request.loading = true;
-        setSessionPage({ hasMore: request.hasMore, loading: true });
-        try {
-            const result = await transport.listSessionPage({ limit: 10, before });
-            if (generation !== request.generation) return;
-            if (result.hasMore && (!result.nextCursor || result.nextCursor === before))
-                throw new Error("Session cursor did not advance.");
-            setSessions((current) =>
-                mergeSessionItems(current, result.items, false, removedSessionIds.current),
-            );
-            request.cursor = result.nextCursor;
-            request.hasMore = result.hasMore;
-            setSessionPage({ hasMore: result.hasMore, loading: false });
-        } catch {
-            if (generation === request.generation)
-                setSessionPage({
-                    hasMore: request.hasMore,
-                    loading: false,
-                    error: "会话加载失败，点击重试",
-                });
-        } finally {
-            if (generation === request.generation) request.loading = false;
-        }
-    }, [transport]);
+    const loadMoreSessions = useCallback(
+        () =>
+            loadMoreSessionPages({
+                transport,
+                sessionTransportRef,
+                sessionPageRequest,
+                removedSessionIds,
+                setSessionPage,
+                setSessions,
+            }),
+        [transport],
+    );
 
     /** 接近列表底部时触发加载更多会话。 */
     const onSessionScroll = (event: UIEvent<HTMLDivElement>) => {
@@ -373,193 +291,22 @@ export function ChatWorkspace({
         };
     }, [activeSessionId, transport]);
 
-    /**
-     * 发送用户消息：本地 optimistic 气泡 → 上下文快照 → 创建 Run → 订阅 SSE。
-     * 仅当 activeSession 仍为当前会话时才 dispatch 事件，避免切换会话后串台。
-     */
-    const submit = async (
-        message: string,
-        attachments: AttachmentSummary[] = [],
-    ): Promise<boolean> => {
-        if (modelBusy || sessionBusy) return false;
-        setError(undefined);
-        try {
-            const sessionId = activeSessionId ?? (await createSession());
-            if (sessionId === undefined) return false;
-            const localId = crypto.randomUUID();
-            dispatch({
-                type: "submit",
-                user: {
-                    id: `user:${localId}`,
-                    role: "user",
-                    content: message,
-                    attachments,
-                    sessionId,
-                    status: "success",
-                    executionSteps: [],
-                    evidenceIds: [],
-                    views: [],
-                    approvals: [],
-                },
-                assistant: {
-                    id: `assistant:${localId}`,
-                    role: "assistant",
-                    sessionId,
-                    content: "",
-                    status: "loading",
-                    executionSteps: [],
-                    evidenceIds: [],
-                    views: [],
-                    approvals: [],
-                },
-            });
-
-            // 优先 getContext；否则用 selectedObject 构造最小 object 快照。
-            const capturedContext: RawHostContext =
-                getContext === undefined
-                    ? selectedObject === undefined
-                        ? {}
-                        : {
-                              object: {
-                                  type: selectedObject.type,
-                                  rawId: selectedObject.id,
-                                  name: selectedObject.name,
-                              },
-                          }
-                    : await getContext();
-            const snapshot = await transport.createContextSnapshot(capturedContext, mode);
-            const run = await transport.createRun(sessionId, {
-                message,
-                contextSnapshotId: snapshot.id,
-                clientRequestId: localId,
-                ...(attachments.length
-                    ? { attachmentIds: attachments.map((file) => file.id) }
-                    : {}),
-            });
-            const runId = run.runId ?? run.id;
-            if (runId === undefined) throw new Error("Missing run ID");
-            dispatch({ type: "run-bound", runId, userMessageId: `user:${localId}` });
-
-            // 首条消息可能触发服务端改标题；刷新列表失败不应把已接受的 Run 标为发送失败。
-            void refreshSessions().catch(() => undefined);
-
-            // SSE 结束后 getRun 兜底终态（断流或未收到 RUN_FINISHED 时）。
-            void (async () => {
-                try {
-                    for await (const event of transport.watchRun(runId)) {
-                        if (activeSessionRef.current === sessionId)
-                            dispatch({ type: "event", event });
-                    }
-                    const final = await transport.getRun(runId);
-                    if (activeSessionRef.current !== sessionId) return;
-                    if (final.status === "failed")
-                        dispatch({ type: "failed", message: "Agent 执行失败，请重试。" });
-                    if (final.status === "cancelled") dispatch({ type: "cancelled" });
-                } catch {
-                    if (activeSessionRef.current === sessionId)
-                        dispatch({ type: "failed", message: "连接中断，请刷新会话查看执行状态。" });
-                }
-            })();
-            return true;
-        } catch (error) {
-            dispatch({
-                type: "failed",
-                message:
-                    error instanceof AssistantApiError
-                        ? error.message
-                        : "连接中断，已保留当前结果；请稍后重试。",
-            });
-            return false;
-        }
-    };
-
-    /** 向服务端请求取消当前 activeRunId。 */
-    const cancel = () => {
-        if (state.activeRunId !== undefined) void transport.cancelRun(state.activeRunId);
-    };
-
-    /**
-     * 处理审批或 A2UI 表单：resumeRun 成功后追加新助手占位并继续 watchRun。
-     * 请求未接受前失败则回滚为 pending；已接受后失败走 failed 并提示刷新。
-     */
-    const resolveApproval = async (
-        approval: ApprovalRequest,
-        decision: "approved" | "rejected",
-        form?: A2uiFormAction,
-    ) => {
-        const responseKey = `${approval.runId}:${approval.id}`;
-        if (resolvingInterrupts.current.has(responseKey)) return;
-        resolvingInterrupts.current.add(responseKey);
-
-        // accepted 为 true 表示 resumeRun 已成功；此后失败走 failed 而非回滚 pending。
-        let accepted = false;
-        setError(undefined);
-        dispatch({
-            type: "approval-status",
-            interruptId: approval.id,
-            interruptRunId: approval.runId,
-            status: "submitting",
-        });
-        try {
-            const localId = crypto.randomUUID();
-            const response: ResumeRunRequest =
-                decision === "approved"
-                    ? {
-                          interruptId: approval.id,
-                          status: "resolved" as const,
-                          payload: form === undefined ? { approved: true as const } : { form },
-                          clientRequestId: localId,
-                      }
-                    : {
-                          interruptId: approval.id,
-                          status: "cancelled" as const,
-                          payload: { approved: false as const },
-                          clientRequestId: localId,
-                      };
-            const run = await transport.resumeRun(approval.runId, response);
-            const runId = run.runId ?? run.id;
-            if (runId === undefined) throw new Error("Missing resumed run ID");
-            accepted = true;
-            dispatch({
-                type: "resume-bound",
-                interruptId: approval.id,
-                interruptRunId: approval.runId,
-                decision,
-                runId,
-                assistant: {
-                    id: `assistant:${localId}`,
-                    role: "assistant",
-                    content: "",
-                    status: "loading",
-                    executionSteps: [],
-                    evidenceIds: [],
-                    views: [],
-                    approvals: [],
-                },
-            });
-            for await (const event of transport.watchRun(runId)) dispatch({ type: "event", event });
-            const final = await transport.getRun(runId);
-            if (final.status === "failed")
-                dispatch({ type: "failed", message: "Agent 恢复执行失败，请重试。" });
-            if (final.status === "cancelled") dispatch({ type: "cancelled" });
-        } catch (error) {
-            if (!accepted)
-                dispatch({
-                    type: "approval-status",
-                    interruptId: approval.id,
-                    interruptRunId: approval.runId,
-                    status: "pending",
-                });
-            else dispatch({ type: "failed", message: "连接中断，请刷新会话查看最新执行状态。" });
-            setError(
-                error instanceof AssistantApiError && error.code === "SENSITIVE_INPUT_BLOCKED"
-                    ? error.message
-                    : "无法确认提交结果，请刷新会话查看最新状态后再重试。",
-            );
-        } finally {
-            resolvingInterrupts.current.delete(responseKey);
-        }
-    };
+    const { submit, cancel, resolveApproval } = createChatRunActions({
+        transport,
+        mode,
+        selectedObject,
+        getContext,
+        activeSessionId,
+        activeSessionRef,
+        resolvingInterrupts,
+        state,
+        modelBusy,
+        sessionBusy,
+        createSession,
+        refreshSessions,
+        dispatch,
+        setError,
+    });
 
     const useSessionHeader = workspaceClassName?.includes("codex-workspace") ?? false;
     const panelLayout = layout === "panel";
