@@ -1,0 +1,32 @@
+.assistant-a2ui-form {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.assistant-a2ui-column,
+.assistant-a2ui-column > .ant-space-item {
+    width: 100%;
+    min-width: 0;
+}
+.assistant-a2ui-form .ant-form-item {
+    margin-bottom: 12px;
+}
+.assistant-a2ui-form .ant-form-item-explain,
+.assistant-a2ui-form .ant-form-item-extra {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.assistant-a2ui-form > small {
+    display: block;
+    margin-top: 12px;
+    color: var(--ant-color-text-secondary, #667085);
+}
+
+.assistant-composer-actions {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+}
+
+.assistant-composer-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+}

@@ -1,0 +1,109 @@
+.assistant-chat-scroll {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    overscroll-behavior: contain;
+    --assistant-chat-inline-padding: clamp(16px, 4vw, 48px);
+    padding: 16px var(--assistant-chat-inline-padding);
+    background: #fff;
+}
+.assistant-message-list {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+}
+.assistant-message-list .ant-bubble {
+    align-items: flex-start;
+}
+.assistant-message-list .ant-bubble-end .ant-bubble-content-filled {
+    background-color: #f3f4f6;
+    color: rgb(0 0 0 / 88%);
+}
+.assistant-message-brand-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+    border-radius: 10px;
+    background: #eef5ff;
+}
+.assistant-message-content {
+    width: min(100%, 680px);
+    color: rgb(0 0 0 / 88%);
+    text-align: left;
+}
+.assistant-message-actions {
+    margin-top: 4px;
+}
+.assistant-safe-content p {
+    margin: 0 0 8px;
+}
+.assistant-safe-content > :first-child {
+    margin-top: 0;
+}
+.assistant-safe-content > :last-child {
+    margin-bottom: 0;
+}
+.assistant-safe-content pre,
+.assistant-view-card {
+    border: 1px solid var(--assistant-line);
+    border-radius: 12px;
+    background: #fff;
+}
+.assistant-safe-content pre {
+    overflow: auto;
+    padding: 14px;
+}
+.assistant-reference-list {
+    margin: 0;
+    padding-left: 20px;
+}
+.assistant-approval {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #ffd591;
+    border-radius: 12px;
+    background: #fffbe6;
+}
+.assistant-approval-heading {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: #613400;
+}
+.assistant-approval-heading .ant-tag {
+    margin-left: auto;
+}
+.assistant-approval p,
+.assistant-approval small {
+    margin: 0;
+}
+.assistant-approval small {
+    color: var(--assistant-muted);
+}
+.assistant-navigation-action .ant-card-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-left: 3px solid var(--assistant-brand);
+}
+.assistant-navigation-copy {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+}
+.assistant-navigation-copy strong {
+    color: var(--assistant-ink);
+    font-size: 13px;
+}
+.assistant-navigation-copy small {
+    color: var(--assistant-muted);
+    font-size: 11px;
+}

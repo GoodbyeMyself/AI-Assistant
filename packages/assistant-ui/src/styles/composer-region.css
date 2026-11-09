@@ -1,0 +1,14 @@
+.assistant-composer-region {
+    flex-shrink: 0;
+    border-top: 1px solid var(--assistant-line);
+    background: #f3f4f6;
+    padding-inline: clamp(18px, 4vw, 54px);
+    box-sizing: border-box;
+}
+
+.assistant-composer-shell {
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+    box-sizing: border-box;
+}

@@ -1,0 +1,41 @@
+.assistant-model-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.assistant-composer-region .assistant-composer {
+    border-top: none;
+    padding-top: 16px;
+}
+
+.assistant-composer {
+    container: assistant-composer / inline-size;
+    flex-shrink: 0;
+    padding: 0 0 20px;
+    border-top: 0;
+    background: transparent;
+}
+
+.assistant-composer-region > .assistant-composer-shell:last-child {
+    padding: 0 0 12px;
+    background: #f3f4f6;
+}
+
+.assistant-composer .ant-sender-main {
+    border: 1px solid var(--assistant-line);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgb(16 42 44 / 6%);
+}
+
+.assistant-attachments-overlay .ant-attachments-placeholder-title.ant-attachments-placeholder-title,
+.assistant-attachments-overlay .ant-attachments-placeholder-description {
+    font-size: 13px;
+}
+
+.assistant-composer-footer {
+    width: 100%;
+    padding-top: 4px;
+}
