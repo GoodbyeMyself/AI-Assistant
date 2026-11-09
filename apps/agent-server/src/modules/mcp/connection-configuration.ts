@@ -1,7 +1,7 @@
 /** 解析连接认证配置并生成运行服务器描述。 */
 
 import { ServiceError } from "../../shared/errors.js";
-import type { McpAuthProfile } from "./connection-repository.js";
+import type { McpAuthProfile, McpRegistryState } from "./connection-repository.js";
 import type { HttpMcpServer } from "./http-management.js";
 
 /** 为连接配置校验提供统一错误码。 */
@@ -51,4 +51,22 @@ export function resolveConnectionServer(
         ...(discoveryTokenEnv === undefined ? {} : { discoveryTokenEnv }),
         ...(requireWriteProof === undefined ? {} : { requireWriteProof }),
     };
+}
+
+/** 校验启用连接发布的工具名长度及全局唯一性。 */
+export function validateApprovedToolNames(connections: McpRegistryState["connections"]) {
+    const toolNames = new Set<string>();
+    for (const entry of connections.filter((c) => c.config.enabled)) {
+        for (const approval of entry.config.approvals) {
+            const name = `mcp_${entry.config.serverId}_${approval.toolName}`.replaceAll(
+                /[^a-zA-Z0-9_-]/g,
+                "_",
+            );
+            if (name.length > 128 || toolNames.has(name))
+                throw invalidConnectionConfiguration(
+                    "工具标识过长或发生冲突，请调整连接标识或批准清单。",
+                );
+            toolNames.add(name);
+        }
+    }
 }

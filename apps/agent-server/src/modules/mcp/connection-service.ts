@@ -21,8 +21,10 @@ import {
 import {
     invalidConnectionConfiguration as invalid,
     resolveConnectionServer,
+    validateApprovedToolNames,
 } from "./connection-configuration.js";
 import { blockedSkills, selectSkillNames, selectTools } from "./connection-approval.js";
+import { ConnectionDiscoveries } from "./connection-discoveries.js";
 import type { ProtectionAudit } from "./protection-audit.js";
 import { ServiceError } from "../../shared/errors.js";
 import {
@@ -81,28 +83,12 @@ export function mcpTargetFingerprint(
 /** 管理员控制面：变更先持久化再发布 runtime 快照，避免运行中读到半套配置。 */
 export class McpConnectionService {
     private state!: McpRegistryState;
-    private readonly discoveries = new Map<
-        string,
-        {
-            owner: string;
-            serverId: string;
-            fingerprint: string;
-            expiresAt: number;
-            tools: readonly McpToolCandidate[];
-        }
-    >();
+    private readonly discoveries = new ConnectionDiscoveries<{
+        tools: readonly McpToolCandidate[];
+    }>();
     private readonly testing = new Set<string>();
     private readonly testedAt = new Map<string, number>();
-    private readonly skillDiscoveries = new Map<
-        string,
-        {
-            owner: string;
-            serverId: string;
-            fingerprint: string;
-            expiresAt: number;
-            review: McpSkillReview;
-        }
-    >();
+    private readonly skillDiscoveries = new ConnectionDiscoveries<{ review: McpSkillReview }>();
     private readonly deploymentProfiles: McpAuthProfile[];
     private readonly testStatuses = new Map<
         string,
@@ -437,19 +423,8 @@ export class McpConnectionService {
     ) {
         const previous = this.state.revision;
         next.revision = previous + 1;
-        // Validate before the durable commit; no secret values are persisted.
-        const toolNames = new Set<string>();
-        for (const entry of next.connections.filter((c) => c.config.enabled)) {
-            for (const approval of entry.config.approvals) {
-                const name = `mcp_${entry.config.serverId}_${approval.toolName}`.replaceAll(
-                    /[^a-zA-Z0-9_-]/g,
-                    "_",
-                );
-                if (name.length > 128 || toolNames.has(name))
-                    throw invalid("工具标识过长或发生冲突，请调整连接标识或批准清单。");
-                toolNames.add(name);
-            }
-        }
+        // 先校验候选配置，再持久化并发布运行快照。
+        validateApprovedToolNames(next.connections);
         readHttpMcpDeploymentConfig({
             ...this.environment,
             MCP_HTTP_SERVERS: JSON.stringify(
@@ -458,12 +433,8 @@ export class McpConnectionService {
         });
         await this.repository.save(next, previous, principal, action, id);
         this.state = next;
-        for (const [key, value] of this.discoveries)
-            if (value.serverId === id || value.expiresAt <= this.now())
-                this.discoveries.delete(key);
-        for (const [key, value] of this.skillDiscoveries)
-            if (value.serverId === id || value.expiresAt <= this.now())
-                this.skillDiscoveries.delete(key);
+        this.discoveries.invalidate(id, this.now);
+        this.skillDiscoveries.invalidate(id, this.now);
         return this.list(principal);
     }
 
@@ -610,9 +581,7 @@ export class McpConnectionService {
             this.version(value.revision);
             if (tools.length > 200 || new Set(tools.map((t) => t.name)).size !== tools.length)
                 throw invalid("发现的工具数量或标识不合法。");
-            for (const [key, cached] of this.discoveries)
-                if (cached.serverId === id || cached.expiresAt <= this.now())
-                    this.discoveries.delete(key);
+            this.discoveries.invalidate(id, this.now);
             const discoveryId = randomUUID();
             this.testStatuses.set(statusKey, {
                 fingerprint: hash(entry),
@@ -692,9 +661,7 @@ export class McpConnectionService {
             const review = await this.discoverSkills(this.skillConfiguration(id));
             this.version(value.revision);
             this.admin(principal);
-            for (const [cachedId, cached] of this.skillDiscoveries)
-                if (cached.serverId === id || cached.expiresAt <= this.now())
-                    this.skillDiscoveries.delete(cachedId);
+            this.skillDiscoveries.invalidate(id, this.now);
             const discoveryId = randomUUID();
             this.skillDiscoveries.set(discoveryId, {
                 owner: `${principal.tenantId}:${principal.id}`,
@@ -756,15 +723,14 @@ export class McpConnectionService {
         );
         this.version(value.revision);
         const entry = this.entry(id);
-        const cached = this.skillDiscoveries.get(value.discoveryId);
-        if (
-            !cached ||
-            cached.owner !== `${principal.tenantId}:${principal.id}` ||
-            cached.serverId !== id ||
-            cached.fingerprint !== hash(entry) ||
-            cached.expiresAt <= this.now()
-        )
-            throw invalid("Skill 发现结果已失效，请重新发现。");
+        const cached = this.skillDiscoveries.requireCurrent(
+            value.discoveryId,
+            id,
+            principal,
+            () => hash(entry),
+            this.now,
+            "Skill 发现结果已失效，请重新发现。",
+        );
         const names = selectSkillNames(value.skillNames, cached.review, entry.config);
         // 提交前重读内容，确保批准绑定管理员实际审阅的文档。
         let fresh: McpSkillReview;
@@ -819,15 +785,14 @@ export class McpConnectionService {
         );
         this.version(value.revision);
         const entry = this.entry(id);
-        const discovery = this.discoveries.get(value.discoveryId);
-        if (
-            !discovery ||
-            discovery.owner !== `${principal.tenantId}:${principal.id}` ||
-            discovery.serverId !== id ||
-            discovery.fingerprint !== hash(entry) ||
-            discovery.expiresAt <= this.now()
-        )
-            throw invalid("发现结果已失效，请重新测试连接。");
+        const discovery = this.discoveries.requireCurrent(
+            value.discoveryId,
+            id,
+            principal,
+            () => hash(entry),
+            this.now,
+            "发现结果已失效，请重新测试连接。",
+        );
         const tools = selectTools(value.toolNames, discovery.tools);
         const next = structuredClone(this.state);
         const target = next.connections.find((c) => c.config.serverId === id)!;
