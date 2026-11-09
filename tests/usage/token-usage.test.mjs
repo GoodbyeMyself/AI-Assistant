@@ -275,6 +275,9 @@ test("invalid dates, unbounded ranges and unsupported query parameters are rejec
 });
 
 class ReportedUsageModel extends FakeStreamingChatModel {
+    delegatedCalls = 0;
+    childCalls = 0;
+
     /** 提供invocationParams。 */
     invocationParams() {
         return { max_tokens: 2048 };
@@ -288,10 +291,19 @@ class ReportedUsageModel extends FakeStreamingChatModel {
     /** 提供流响应片段。 */
     async *_streamResponseChunks(messages, _options, manager) {
         const hasTool = messages.some((m) => m.getType() === "tool");
+        // 服务端会前置可信背景；测试标记位于用户正文末尾，不能整段严格匹配。
         const delegate = messages.some(
-            (m) => m.getType() === "human" && m.content === "delegate-root",
+            (m) =>
+                m.getType() === "human" &&
+                typeof m.content === "string" &&
+                m.content.endsWith("delegate-root"),
         );
-        const plain = messages.some((m) => m.getType() === "human" && m.content === "plain");
+        const plain = messages.some(
+            (m) =>
+                m.getType() === "human" &&
+                typeof m.content === "string" &&
+                m.content.endsWith("plain"),
+        );
         const call =
             !hasTool && !plain
                 ? {
@@ -302,6 +314,9 @@ class ReportedUsageModel extends FakeStreamingChatModel {
                           : {},
                   }
                 : undefined;
+        if (call?.name === "task") this.delegatedCalls++;
+        if (plain) this.childCalls++;
+
         const chunk = new ChatGenerationChunk({
             text: call ? "" : "模拟完成",
             message: new AIMessageChunk({
@@ -334,9 +349,10 @@ class ReportedUsageModel extends FakeStreamingChatModel {
 
 /** 运行Fixture。 */
 async function runFixture(message = "tools") {
+    const model = new ReportedUsageModel({});
     const app = await createAgentApplication({
         identity: new MockIdentityProvider(),
-        model: new ReportedUsageModel({}),
+        model,
         modelConfig: { id: "test-model", provider: "mock", model: "usage-test", version: "1" },
         tools: [
             tool(async () => "ok", {
@@ -366,7 +382,7 @@ async function runFixture(message = "tools") {
         user,
     );
     await app.runner.wait(run.id);
-    return { app, run };
+    return { app, run, model };
 }
 test("official Deep Agents counts both model calls around a tool; event replay changes no usage (Mock provider)", async () => {
     const { app, run } = await runFixture();
@@ -383,10 +399,13 @@ test("official Deep Agents counts both model calls around a tool; event replay c
     }
 });
 test("inherited official callbacks include subagent model calls (Mock provider)", async () => {
-    const { app, run } = await runFixture("delegate-root");
+    const { app, run, model } = await runFixture("delegate-root");
     try {
         assert.equal((await app.store.requireRun(run.id, user)).status, "completed");
         const report = await app.usage.report({}, user);
+        // 先确认真实经过官方委派工具及子模型，再验证回调汇总，防止分支失效被误判为漏计。
+        assert.equal(model.delegatedCalls, 1);
+        assert.equal(model.childCalls, 1);
         assert.equal(report.totals.calls, 3);
         assert.equal(report.totals.totalTokens, 39);
         assert.ok(report.details.some((r) => r.parentCallId));
