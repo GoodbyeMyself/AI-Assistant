@@ -21,6 +21,7 @@ import {
     type ResumeRunRequest,
 } from "@assistant/contracts";
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
+import { readQueryResult } from "./query-result.js";
 import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 
@@ -324,8 +325,11 @@ export class AgentRunner {
                                     },
                       });
             let interrupts: AssistantInterrupt[] = [];
-            let unsupportedBusinessClaim = false;
-            let hasMcpQueryEvidence = false;
+            const isCurrentCountRequest =
+                /^(?:请)?(?:查询|查一下|告诉我)?(?:我|当前账号)?(?:当前|现在|目前)(?:能看到|可访问|可见|有|共有|能查到)*\s*(?:多少|几个|几条)[^。！？?\n]+[？?]?$/u.test(
+                    run.message.trim(),
+                );
+            const countSources = new Map<string, number | undefined>();
             for (let attempt = 0; attempt < 2; attempt++) {
                 const pendingStream = agent.stream(agentInput, config).then((stream) => {
                     if (executionSignal.aborted) {
@@ -464,7 +468,21 @@ export class AgentRunner {
                         if (queryEvidence !== undefined) capabilityStatuses.push("success");
                         for (const evidence of collected) {
                             await this.store.addEvidence(run, evidence);
-                            if (queryEvidence !== undefined) hasMcpQueryEvidence = true;
+                            if (isCurrentCountRequest && queryEvidence !== undefined) {
+                                const source = readQueryResult(
+                                    [item.message],
+                                    run.id,
+                                    evidence.referenceId,
+                                );
+                                const result = source?.result;
+                                const rows = Array.isArray(result)
+                                    ? result
+                                    : (result as { items?: unknown } | null | undefined)?.items;
+                                countSources.set(
+                                    evidence.referenceId,
+                                    Array.isArray(rows) ? rows.length : undefined,
+                                );
+                            }
                             evidenceRefs.add(evidence.referenceId);
                             await this.store.appendEvent(run.id, "evidence.added", {
                                 referenceId: evidence.referenceId,
@@ -491,16 +509,8 @@ export class AgentRunner {
                     this.#readInterrupts(config, agent),
                     executionSignal,
                 );
-                // 仅识别明确询问当前业务数量或状态且正文给出具体断言的场景。
-                unsupportedBusinessClaim =
-                    !hasMcpQueryEvidence &&
-                    /(?:当前|现在|目前|我能看到|我有权限|系统里)/u.test(run.message) &&
-                    /(?:多少|几个|几条|状态|是否启用|是否在线)/u.test(run.message) &&
-                    /(?:[0-9]+|[零一二两三四五六七八九十百]+)\s*(?:条|个|台|项)|(?:状态(?:为|是|：)|已)(?:在线|离线|启用|停用|禁用)/u.test(
-                        assistantText,
-                    );
                 if (
-                    !unsupportedBusinessClaim ||
+                    !isCurrentCountRequest ||
                     interrupts.length > 0 ||
                     input.type !== "message" ||
                     toolCallIds.size > 0 ||
@@ -520,36 +530,21 @@ export class AgentRunner {
                 };
             }
 
-            // 无本轮来源时，移除解释中夹带的当前账号数量及同句补充说明。
-            let filteredText = hasMcpQueryEvidence
-                ? assistantText
-                : assistantText.replace(
-                      /(?:[，,、]\s*)?(?:例如|比如)?\s*(?:你(?:的账号)?|当前账号)(?:现在|当前|目前)?(?:能看到|可访问|可见)\s*(?:[0-9]+|[零一二两三四五六七八九十百]+)\s*(?:条|个|台|项)[^。！？；;\n]*/gu,
-                      "",
-                  );
-            // 概念问答只保留通用解释。明确要求回顾上一轮的请求仍可使用历史语境。
-            if (!hasMcpQueryEvidence && /^什么是[^。！？?\n]+[？?]?$/u.test(run.message.trim())) {
-                filteredText = filteredText
-                    .replace(/^结合你?刚才(?:看到|查到)的[^。！？\n]*[：:]\s*/gmu, "")
-                    .replace(
-                        /（(?:你(?:刚才)?(?:的)?列表|上一轮(?:查询|列表)|刚才(?:的)?(?:查询|列表))里?[^（）\n]*）/gu,
-                        "",
-                    );
-            }
-            const removedEntireAnswer =
-                filteredText !== assistantText && !/[\p{L}\p{N}]/u.test(filteredText);
-
-            // 等待整个 Run 的工具结果，允许成功重试或部分结果走原证据校验。
+            // 数量只来自本轮单一查询的已返回行，避免把分页结果当作总体。
+            const countSource =
+                countSources.size === 1 ? countSources.entries().next().value : undefined;
+            const countAnswer =
+                countSource?.[1] === undefined
+                    ? "本次未取得可用于确认数量的查询结果。"
+                    : `本次查询返回 ${countSource[1]} 条记录。[[evidence:${countSource[0]}]]`;
             const releaseText =
-                unsupportedBusinessClaim || removedEntireAnswer
-                    ? "本次未取得可引用的业务查询结果，无法确认业务结论。"
-                    : mcpToolFailed &&
-                        evidenceRefs.size === 0 &&
-                        !capabilityStatuses.some(
-                            (status) => status === "success" || status === "partial",
-                        )
-                      ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
-                      : filteredText;
+                mcpToolFailed &&
+                evidenceRefs.size === 0 &&
+                !capabilityStatuses.some((status) => status === "success" || status === "partial")
+                    ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
+                    : isCurrentCountRequest && interrupts.length === 0
+                      ? countAnswer
+                      : assistantText;
 
             // 图结束后检查 LangGraph interrupt；有中断时可能仍先发布已生成的部分正文。
             if (interrupts.length > 0) {
