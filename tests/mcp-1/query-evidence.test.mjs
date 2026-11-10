@@ -25,8 +25,12 @@ const principal = {
     authorizationRef: "mock-auth:viewer",
 };
 
-/** 提供fixture。 */
-async function fixture(result = { items: [{ id: 1, name: "Visible record" }], total: 1 }) {
+/** 通过真实 ToolNode 和 Runner 驱动合成 MCP 与模型输出。 */
+async function fixture(
+    result = { items: [{ id: 1, name: "Visible record" }], total: 1 },
+    { toolResponse, skipTool = false, draft = "查询返回 1 条记录。" } = {},
+) {
+    let toolCalls = 0;
     const client = {
         listTools: async () => ({
             tools: [
@@ -45,7 +49,10 @@ async function fixture(result = { items: [{ id: 1, name: "Visible record" }], to
                 },
             ],
         }),
-        callTool: async () => ({ content: [], structuredContent: result }),
+        callTool: async () => {
+            toolCalls++;
+            return toolResponse ?? { content: [], structuredContent: result };
+        },
         close: async () => {},
     };
     const candidates = await discoverMcpTools(client, { serverId: "system-a" });
@@ -67,13 +74,27 @@ async function fixture(result = { items: [{ id: 1, name: "Visible record" }], to
     });
     const agent = {
         stream: async (_input, config) => {
+            if (skipTool) {
+                return (async function* () {
+                    yield [[], [new AIMessage(draft)]];
+                })();
+            }
             const call = new AIMessage({
                 content: "",
                 tool_calls: [{ name: tools[0].name, args: {}, id: "query-1", type: "tool_call" }],
             });
             const output = await new ToolNode(tools).invoke({ messages: [call] }, config);
             const reference =
-                output.messages[0].artifact[MCP_QUERY_EVIDENCE_ARTIFACT].evidence.referenceId;
+                output.messages[0].artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT]?.evidence.referenceId;
+            if (toolResponse) {
+                assert.equal(reference, undefined);
+                return (async function* () {
+                    yield [[], [call]];
+                    yield [[], [output.messages[0]]];
+                    yield [[], [new AIMessage(draft)]];
+                })();
+            }
+            assert.ok(reference);
             assert.ok(output.messages[0].content.includes(`[[evidence:${reference}]]`));
             return (async function* () {
                 yield [[], [call]];
@@ -95,7 +116,7 @@ async function fixture(result = { items: [{ id: 1, name: "Visible record" }], to
                     ],
                 ];
                 yield [[], [output.messages[0]]];
-                yield [[], [new AIMessage(`查询返回 1 条记录。[[evidence:${reference}]]`)]];
+                yield [[], [new AIMessage(`${draft}[[evidence:${reference}]]`)]];
             })();
         },
     };
@@ -124,6 +145,7 @@ async function fixture(result = { items: [{ id: 1, name: "Visible record" }], to
         session,
         result,
         reads: () => reads,
+        toolCalls: () => toolCalls,
         change: () => {
             current = { items: [], total: 0 };
         },
@@ -184,4 +206,59 @@ test("changed source results cannot be presented as matching historical evidence
     f.store.deleteSession(f.session.id, principal);
     await assert.rejects(f.service.resolveEvidence(reference, principal));
     await f.runner.close();
+});
+
+const unsupportedClaim = "当前共有 999 条记录。";
+
+for (const [scenario, toolResponse] of [
+    [
+        "permission denial",
+        {
+            isError: true,
+            content: [],
+            _meta: {
+                "com.deep-agents.platform/public-error": {
+                    code: "FORBIDDEN",
+                    message: "当前用户无权读取记录。",
+                },
+            },
+        },
+    ],
+    ["missing structured result", { content: [] }],
+]) {
+    test(`Mock baseline: ${scenario} supplies no Evidence but does not block an unsupported draft`, async (t) => {
+        const f = await fixture(undefined, { toolResponse, draft: unsupportedClaim });
+        t.after(() => f.runner.close());
+        assert.equal(f.toolCalls(), 1);
+        const events = f.store.listEvents(f.run.id, principal);
+        assert.ok(events.some((event) => event.type === "tool.failed"));
+        assert.equal(f.store.requireRun(f.run.id, principal).status, "completed");
+        const answer = f.store.listMessages(f.session.id, principal).at(-1);
+        assert.equal(answer.role, "assistant");
+        assert.equal(answer.content, unsupportedClaim);
+        assert.deepEqual(answer.evidenceRefs, []);
+    });
+}
+
+test("Mock baseline: a factual draft can be released without a Tool call", async (t) => {
+    const f = await fixture(undefined, { skipTool: true, draft: unsupportedClaim });
+    t.after(() => f.runner.close());
+    assert.equal(f.toolCalls(), 0);
+    assert.equal(f.store.requireRun(f.run.id, principal).status, "completed");
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(answer.role, "assistant");
+    assert.equal(answer.content, unsupportedClaim);
+    assert.deepEqual(answer.evidenceRefs, []);
+});
+
+test("Mock baseline: a valid reference does not verify the claim it accompanies", async (t) => {
+    const f = await fixture(undefined, { draft: unsupportedClaim });
+    t.after(() => f.runner.close());
+    assert.equal(f.store.requireRun(f.run.id, principal).status, "completed");
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(answer.evidenceRefs.length, 1);
+    assert.equal(answer.content, `${unsupportedClaim}[[evidence:${answer.evidenceRefs[0]}]]`);
+    const evidence = await f.service.resolveEvidence(answer.evidenceRefs[0], principal);
+    assert.equal(evidence.verification, "matched");
+    assert.equal(evidence.result.total, 1);
 });
