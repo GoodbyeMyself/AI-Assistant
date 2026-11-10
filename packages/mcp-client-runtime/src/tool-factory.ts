@@ -200,6 +200,26 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
                     (config as unknown as { context?: unknown } | undefined)?.context,
                 );
 
+                const toolCallId = runtime?.toolCall?.id;
+                // 读取失败只交给模型固定提示，避免把远端错误当作事实或指令。
+                if (
+                    approved.riskLevel === "read" &&
+                    toolCallId &&
+                    result.isError === true &&
+                    !result._meta?.["com.deep-agents.platform/public-error"]
+                ) {
+                    config?.signal?.throwIfAborted();
+                    return [
+                        new ToolMessage({
+                            name,
+                            tool_call_id: toolCallId,
+                            status: "error",
+                            content: "查询工具返回错误，本次调用无法提供可引用的业务事实。",
+                        }),
+                        undefined,
+                    ];
+                }
+
                 // isError 时优先解析 Server 返回的 public-error，向用户展示受控业务文案。
                 if (result.isError === true) {
                     const error = result._meta?.["com.deep-agents.platform/public-error"];
@@ -231,7 +251,6 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
 
                 if (result.structuredContent === undefined) {
                     config?.signal?.throwIfAborted();
-                    const toolCallId = runtime?.toolCall?.id;
                     // 只读调用缺少结果时返回失败消息，让执行链能记录失败并校验证据。
                     if (approved.riskLevel === "read" && toolCallId) {
                         return [

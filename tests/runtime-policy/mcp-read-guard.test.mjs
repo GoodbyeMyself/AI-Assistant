@@ -153,6 +153,18 @@ test("official agent emits a failed read without evidence when structured conten
     assert.equal(f.calls.length, 1);
 });
 
+test("official agent turns a generic MCP read error into a failed message without evidence", async () => {
+    const f = await fixture({ isError: true, content: [{ type: "text", text: "remote failure" }] });
+    const [message] = await execute(f, [
+        call(f.read.name, { query: "x" }),
+        new AIMessage("查询没有返回可引用结果。"),
+    ]);
+    assert.equal(message.status, "error");
+    assert.doesNotMatch(message.content, /remote failure/);
+    assert.equal(message.artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT], undefined);
+    assert.equal(f.calls.length, 1);
+});
+
 test("same-run canonical arguments point to one genuine evidence result; empty arrays are not errors", async () => {
     const f = await fixture();
     const messages = await execute(f, [
