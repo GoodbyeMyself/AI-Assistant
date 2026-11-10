@@ -293,6 +293,22 @@ test("Mock: an explicit current-data question cannot publish a repeated unquerie
     assert.deepEqual(answer.evidenceRefs, []);
 });
 
+test("Mock: general explanation keeps the example but drops an unqueried account count", async (t) => {
+    const f = await fixture(undefined, {
+        message: "什么是数据源？",
+        skipTool: true,
+        draft: "数据源描述数据从哪里来，例如一个系统可以配置 2 个数据库。每个账号只能看到有权访问的数据源，例如你现在能看到 2 个，都是数据库类型。",
+    });
+    t.after(() => f.runner.close());
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(
+        answer.content,
+        "数据源描述数据从哪里来，例如一个系统可以配置 2 个数据库。每个账号只能看到有权访问的数据源。",
+    );
+    assert.equal(f.toolCalls(), 0);
+    assert.deepEqual(answer.evidenceRefs, []);
+});
+
 test("Mock baseline: a valid reference does not verify the claim it accompanies", async (t) => {
     const f = await fixture(undefined, { draft: unsupportedClaim });
     t.after(() => f.runner.close());

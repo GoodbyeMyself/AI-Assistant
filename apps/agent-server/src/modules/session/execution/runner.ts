@@ -464,7 +464,7 @@ export class AgentRunner {
                         if (queryEvidence !== undefined) capabilityStatuses.push("success");
                         for (const evidence of collected) {
                             await this.store.addEvidence(run, evidence);
-                        if (queryEvidence !== undefined) hasMcpQueryEvidence = true;
+                            if (queryEvidence !== undefined) hasMcpQueryEvidence = true;
                             evidenceRefs.add(evidence.referenceId);
                             await this.store.appendEvent(run.id, "evidence.added", {
                                 referenceId: evidence.referenceId,
@@ -520,16 +520,27 @@ export class AgentRunner {
                 };
             }
 
+            // 无本轮来源时，移除解释中夹带的当前账号数量及同句补充说明。
+            const filteredText = hasMcpQueryEvidence
+                ? assistantText
+                : assistantText.replace(
+                      /(?:[，,、]\s*)?(?:例如|比如)?\s*(?:你(?:的账号)?|当前账号)(?:现在|当前|目前)?(?:能看到|可访问|可见)\s*(?:[0-9]+|[零一二两三四五六七八九十百]+)\s*(?:条|个|台|项)[^。！？；;\n]*/gu,
+                      "",
+                  );
+            const removedEntireAnswer =
+                filteredText !== assistantText && !/[\p{L}\p{N}]/u.test(filteredText);
+
             // 等待整个 Run 的工具结果，允许成功重试或部分结果走原证据校验。
-            const releaseText = unsupportedBusinessClaim
-                ? "本次未取得可引用的业务查询结果，无法确认业务结论。"
-                : mcpToolFailed &&
-                    evidenceRefs.size === 0 &&
-                    !capabilityStatuses.some(
-                        (status) => status === "success" || status === "partial",
-                    )
-                  ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
-                  : assistantText;
+            const releaseText =
+                unsupportedBusinessClaim || removedEntireAnswer
+                    ? "本次未取得可引用的业务查询结果，无法确认业务结论。"
+                    : mcpToolFailed &&
+                        evidenceRefs.size === 0 &&
+                        !capabilityStatuses.some(
+                            (status) => status === "success" || status === "partial",
+                        )
+                      ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
+                      : filteredText;
 
             // 图结束后检查 LangGraph interrupt；有中断时可能仍先发布已生成的部分正文。
             if (interrupts.length > 0) {
