@@ -83,7 +83,7 @@ function call(name, args, id = randomUUID()) {
 }
 
 /** 使用实际发现与工厂逻辑，测试客户端仅统计调用与返回受控数据。 */
-async function fixture() {
+async function fixture(readResult) {
     const calls = [];
     const client = {
         listTools: async () => ({
@@ -114,6 +114,7 @@ async function fixture() {
         }),
         callTool: async (request) => {
             calls.push(request);
+            if (request.name === "inspect" && readResult) return readResult;
             return { content: [], structuredContent: { items: [], revision: calls.length } };
         },
     };
@@ -138,6 +139,21 @@ async function execute(f, responses, ctx = context()) {
     );
     return result.messages.filter((m) => ToolMessage.isInstance(m));
 }
+
+test("official agent propagates a read tool failure when structured content is missing", async () => {
+    const f = await fixture({ content: [] });
+    await assert.rejects(
+        () => execute(f, [call(f.read.name, { query: "x" })]),
+        (error) => {
+            // 官方中间件可能包装工具异常，沿 cause 确认实际失败类型。
+            for (let cause = error; cause instanceof Error; cause = cause.cause) {
+                if (cause.code === "MCP_STRUCTURED_CONTENT_REQUIRED") return true;
+            }
+            return false;
+        },
+    );
+    assert.equal(f.calls.length, 1);
+});
 
 test("same-run canonical arguments point to one genuine evidence result; empty arrays are not errors", async () => {
     const f = await fixture();
