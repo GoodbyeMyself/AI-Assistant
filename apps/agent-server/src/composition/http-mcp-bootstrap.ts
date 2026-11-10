@@ -262,22 +262,35 @@ export async function connectApprovedHttpMcps(
                 options,
                 context,
             ) => {
-                hooks.assertCurrent?.();
-                const identity = z
-                    .object({
-                        principalId: z.string().min(1),
-                        tenantId: z.string().min(1),
-                        runId: z.string().uuid(),
-                        sessionId: z.string().uuid(),
-                        authorizationRef: z.string().optional(),
-                    })
-                    .parse(context);
-                options.signal?.throwIfAborted();
-                await validateMetadata();
-                const connection = await connectApprovedHttpMcp(server, credential(identity), {
-                    personalCredential: server.authentication === "current-user",
-                });
+                const approvedTool = snapshot.approved.find((tool) => tool.name === request.name);
+                let stage = "context";
+                let runId: string | undefined;
+                let connection: Awaited<ReturnType<typeof connectApprovedHttpMcp>> | undefined;
                 try {
+                    hooks.assertCurrent?.();
+                    const identity = z
+                        .object({
+                            principalId: z.string().min(1),
+                            tenantId: z.string().min(1),
+                            runId: z.string().uuid(),
+                            sessionId: z.string().uuid(),
+                            authorizationRef: z.string().optional(),
+                        })
+                        .parse(context);
+                    runId = identity.runId;
+                    options.signal?.throwIfAborted();
+                    stage = "metadata";
+                    await validateMetadata();
+                    stage = "connect";
+                    const activeConnection = await connectApprovedHttpMcp(
+                        server,
+                        credential(identity),
+                        {
+                            personalCredential: server.authentication === "current-user",
+                        },
+                    );
+                    connection = activeConnection;
+                    stage = "dispatch";
                     options.signal?.throwIfAborted();
                     hooks.assertCurrent?.();
 
@@ -292,8 +305,9 @@ export async function connectApprovedHttpMcps(
                         });
                         options.signal?.throwIfAborted();
                         hooks.assertCurrent?.();
+                        stage = "request";
                         const result = await withAuditDispatch(dispatch, () =>
-                            connection.client.callTool(
+                            activeConnection.client.callTool(
                                 dispatch
                                     ? {
                                           ...callRequest,
@@ -306,13 +320,11 @@ export async function connectApprovedHttpMcps(
                                 options,
                             ),
                         );
+                        stage = "approval_recheck";
                         hooks.assertCurrent?.();
                         return result;
                     };
                     const writeKey = request._meta?.["com.deep-agents.platform/write-key"];
-                    const approvedTool = snapshot.approved.find(
-                        (tool) => tool.name === request.name,
-                    );
                     if (approvedTool?.riskLevel !== "read") {
                         if (typeof writeKey !== "string")
                             throw new Error("Writes require persisted user confirmation.");
@@ -324,6 +336,20 @@ export async function connectApprovedHttpMcps(
                     }
                     return await callCurrent(request);
                 } catch (error) {
+                    if (approvedTool?.riskLevel === "read" && !options.signal?.aborted) {
+                        // 仅记录平台阶段和固定分类，避免把业务参数或远端异常写入日志。
+                        const category =
+                            error instanceof McpToolInvocationError &&
+                            error.code === "MCP_AUTH_REQUIRED"
+                                ? "auth_required"
+                                : error instanceof z.ZodError
+                                  ? "validation"
+                                  : "execution";
+                        console.warn(
+                            JSON.stringify({ event: "mcp.read.failed", runId, stage, category }),
+                        );
+                    }
+                    if (!connection) throw error;
                     if (
                         error instanceof McpToolInvocationError &&
                         error.code === "MCP_AUTH_REQUIRED"
@@ -331,7 +357,7 @@ export async function connectApprovedHttpMcps(
                         throw error;
                     throw new Error(`MCP Tool request failed for '${server.serverId}'.`);
                 } finally {
-                    await connection.close();
+                    await connection?.close();
                 }
             };
             draftPreflights.set(server.serverId, async (attachments, principal, input, signal) => {
