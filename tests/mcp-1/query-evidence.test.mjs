@@ -28,7 +28,13 @@ const principal = {
 /** 通过真实 ToolNode 和 Runner 驱动合成 MCP 与模型输出。 */
 async function fixture(
     result = { items: [{ id: 1, name: "Visible record" }], total: 1 },
-    { toolResponse, retry = false, skipTool = false, draft = "查询返回 1 条记录。" } = {},
+    {
+        toolResponse,
+        retry = false,
+        skipTool = false,
+        draft = "查询返回 1 条记录。",
+        message = "查询记录",
+    } = {},
 ) {
     let toolCalls = 0;
     const client = {
@@ -152,7 +158,7 @@ async function fixture(
     });
     const run = await service.createRun(
         session.id,
-        { message: "查询记录", contextSnapshotId: snapshotId, clientRequestId: "query-once" },
+        { message, contextSnapshotId: snapshotId, clientRequestId: "query-once" },
         principal,
     );
     await runner.wait(run.id);
@@ -271,6 +277,19 @@ test("Mock baseline: a factual draft can be released without a Tool call", async
     const answer = f.store.listMessages(f.session.id, principal).at(-1);
     assert.equal(answer.role, "assistant");
     assert.equal(answer.content, unsupportedClaim);
+    assert.deepEqual(answer.evidenceRefs, []);
+});
+
+test("Mock: an explicit current-data question cannot publish a repeated unqueried count", async (t) => {
+    const f = await fixture(undefined, {
+        message: "当前有多少条记录？",
+        skipTool: true,
+        draft: unsupportedClaim,
+    });
+    t.after(() => f.runner.close());
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(answer.role, "assistant");
+    assert.match(answer.content, /无法确认业务结论/);
     assert.deepEqual(answer.evidenceRefs, []);
 });
 

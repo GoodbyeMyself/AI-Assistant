@@ -299,7 +299,7 @@ export class AgentRunner {
                 recursionLimit: executionPolicy.limits.recursionLimit,
                 signal: executionSignal,
             };
-            const agentInput =
+            let agentInput =
                 input.type === "message"
                     ? {
                           skillsMetadata: null,
@@ -323,171 +323,215 @@ export class AgentRunner {
                                         interrupt_id: input.response.interruptId,
                                     },
                       });
-            const pendingStream = agent.stream(agentInput, config).then((stream) => {
-                if (executionSignal.aborted) {
-                    // 流创建晚于取消时也尝试关闭，迟到异常由等待器消费。
-                    const iterator = stream[Symbol.asyncIterator]();
-                    void Promise.resolve()
-                        .then(() => iterator.return?.())
-                        .catch(() => undefined);
-                }
-                return stream;
-            });
-            const stream = await waitForExecution(pendingStream, executionSignal);
+            let interrupts: AssistantInterrupt[] = [];
+            let unsupportedBusinessClaim = false;
+            let hasMcpQueryEvidence = false;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const pendingStream = agent.stream(agentInput, config).then((stream) => {
+                    if (executionSignal.aborted) {
+                        // 流创建晚于取消时也尝试关闭，迟到异常由等待器消费。
+                        const iterator = stream[Symbol.asyncIterator]();
+                        void Promise.resolve()
+                            .then(() => iterator.return?.())
+                            .catch(() => undefined);
+                    }
+                    return stream;
+                });
+                const stream = await waitForExecution(pendingStream, executionSignal);
 
-            // 逐 chunk 解析主图与子图消息，累积主 Agent 正文并处理工具/Evidence/视图副作用。
-            for await (const raw of readExecution(stream, executionSignal)) {
-                if (executionSignal.aborted) break;
-                const item = tuple(raw);
-                if (item === undefined) continue;
-                if (AIMessage.isInstance(item.message)) {
-                    for (const call of item.message.tool_calls ?? []) {
-                        const callId = call.id ?? `${call.name}:unknown`;
-                        if (!toolCallIds.has(callId)) {
-                            toolCallIds.add(callId);
-                            await this.store.appendEvent(run.id, "tool.started", {
-                                toolCallId: callId,
-                                toolName: call.name,
-                            });
-                            // The locked Deep Agents SDK delegates through its reserved task tool.
-                            // A tools:<task-id> graph namespace alone is an ordinary tool execution.
-                            if (call.name === "task") {
-                                subagentToolCalls.add(callId);
-                                await this.store.appendEvent(run.id, "subagent.started", {
-                                    namespace: `task:${callId}`,
+                // 逐 chunk 解析主图与子图消息，累积主 Agent 正文并处理工具/Evidence/视图副作用。
+                for await (const raw of readExecution(stream, executionSignal)) {
+                    if (executionSignal.aborted) break;
+                    const item = tuple(raw);
+                    if (item === undefined) continue;
+                    if (AIMessage.isInstance(item.message)) {
+                        for (const call of item.message.tool_calls ?? []) {
+                            const callId = call.id ?? `${call.name}:unknown`;
+                            if (!toolCallIds.has(callId)) {
+                                toolCallIds.add(callId);
+                                await this.store.appendEvent(run.id, "tool.started", {
+                                    toolCallId: callId,
+                                    toolName: call.name,
                                 });
+                                // The locked Deep Agents SDK delegates through its reserved task tool.
+                                // A tools:<task-id> graph namespace alone is an ordinary tool execution.
+                                if (call.name === "task") {
+                                    subagentToolCalls.add(callId);
+                                    await this.store.appendEvent(run.id, "subagent.started", {
+                                        namespace: `task:${callId}`,
+                                    });
+                                }
                             }
                         }
-                    }
-                    if (
-                        // Official model nodes can have their own namespace. Only tool/subagent
-                        // descendants are excluded from the public main-agent answer.
-                        !item.namespace.some((part) => part.startsWith("tools:")) &&
-                        (item.message.tool_calls?.length ?? 0) === 0 &&
-                        item.message.text.length > 0
-                    )
-                        assistantText += item.message.text;
-                } else if (ToolMessage.isInstance(item.message)) {
-                    const toolName = item.message.name ?? "unknown";
-                    const rawResult = jsonContent(item.message.content);
-                    const parsed = capabilityResult(rawResult);
-                    const hostAction = platformHostAction(
-                        rawResult,
-                        toolName,
-                        snapshot.context.hostActions,
-                    );
-                    const platformToolResult = toolName.startsWith("platform_");
-                    if (
-                        subagentToolCalls.has(item.message.tool_call_id) &&
-                        item.message.status !== "error" &&
-                        parsed?.status !== "error"
-                    ) {
-                        await this.store.appendEvent(run.id, "subagent.completed", {
-                            namespace: `task:${item.message.tool_call_id}`,
-                        });
-                        subagentToolCalls.delete(item.message.tool_call_id);
-                    }
-                    if (
-                        !platformToolResult &&
-                        (parsed?.status === "success" ||
-                            parsed?.status === "partial" ||
-                            parsed?.status === "error")
-                    )
-                        capabilityStatuses.push(parsed.status);
-                    const artifact = item.message.artifact as Record<string, unknown> | undefined;
-                    const guard = mcpReadGuardDecisionSchema.safeParse(
-                        artifact?.[MCP_READ_GUARD_ARTIFACT],
-                    );
-                    const guardDecision =
-                        guard.success &&
-                        guard.data.runId === run.id &&
-                        guard.data.executionContextId === executionContextId
-                            ? guard.data
-                            : undefined;
-                    const toolFailed =
-                        item.message.status === "error" || parsed?.status === "error";
-                    if (toolFailed && toolName.startsWith("mcp_")) mcpToolFailed = true;
-                    await this.store.appendEvent(
-                        run.id,
-                        toolFailed ? "tool.failed" : "tool.completed",
-                        {
-                            toolCallId: item.message.tool_call_id,
+                        if (
+                            // Official model nodes can have their own namespace. Only tool/subagent
+                            // descendants are excluded from the public main-agent answer.
+                            !item.namespace.some((part) => part.startsWith("tools:")) &&
+                            (item.message.tool_calls?.length ?? 0) === 0 &&
+                            item.message.text.length > 0
+                        )
+                            assistantText += item.message.text;
+                    } else if (ToolMessage.isInstance(item.message)) {
+                        const toolName = item.message.name ?? "unknown";
+                        const rawResult = jsonContent(item.message.content);
+                        const parsed = capabilityResult(rawResult);
+                        const hostAction = platformHostAction(
+                            rawResult,
                             toolName,
-                            ...(guardDecision
-                                ? {
-                                      guardReason: guardDecision.reason,
-                                      guardCount: guardDecision.count,
-                                  }
-                                : {}),
-                        },
-                    );
-                    const chartReceipt = artifact?.[CHART_VIEW_ARTIFACT] as
-                        | { runId?: string; view?: unknown }
-                        | undefined;
-                    if (
-                        toolName === CHART_TOOL_NAME &&
-                        item.message.status !== "error" &&
-                        chartReceipt?.runId === run.id
-                    ) {
-                        const chart = assistantViewSchema.parse(chartReceipt.view);
-                        if (chart.viewType !== "chart.echarts")
-                            throw new Error("Invalid chart receipt.");
-                        for (const referenceId of chart.evidenceIds)
-                            await this.store.requireEvidenceForRun(referenceId, run.id, principal);
-                        assertSensitiveInputSafe(chart);
-                        await this.store.appendEvent(run.id, "view.created", chart);
-                    }
-                    const receipt = artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT] as
-                        | { runId?: string; evidence?: unknown }
-                        | undefined;
-                    const queryEvidence = receipt?.runId === run.id ? receipt.evidence : undefined;
-                    const collected =
-                        queryEvidence === undefined
-                            ? (parsed?.evidence ?? []).map((value) => {
-                                  const legacy = evidenceSchema.parse(value);
-                                  // Only the platform tool artifact may create a replayable query record.
-                                  delete legacy.query;
-                                  return legacy;
-                              })
-                            : [evidenceSchema.parse(queryEvidence)];
-                    if (queryEvidence !== undefined) capabilityStatuses.push("success");
-                    for (const evidence of collected) {
-                        await this.store.addEvidence(run, evidence);
-                        evidenceRefs.add(evidence.referenceId);
-                        await this.store.appendEvent(run.id, "evidence.added", {
-                            referenceId: evidence.referenceId,
-                            sourceType: evidence.source.type,
-                        });
-                    }
-                    if (hostAction !== undefined) {
-                        const view = assistantViewSchema.parse({
-                            viewId: randomUUID(),
-                            viewType: "action.navigate",
-                            schemaVersion: "1",
-                            title: "继续在业务系统中查看",
-                            data: hostAction,
-                            evidenceIds: [...evidenceRefs],
-                        });
-                        await this.store.appendEvent(run.id, "view.created", view);
+                            snapshot.context.hostActions,
+                        );
+                        const platformToolResult = toolName.startsWith("platform_");
+                        if (
+                            subagentToolCalls.has(item.message.tool_call_id) &&
+                            item.message.status !== "error" &&
+                            parsed?.status !== "error"
+                        ) {
+                            await this.store.appendEvent(run.id, "subagent.completed", {
+                                namespace: `task:${item.message.tool_call_id}`,
+                            });
+                            subagentToolCalls.delete(item.message.tool_call_id);
+                        }
+                        if (
+                            !platformToolResult &&
+                            (parsed?.status === "success" ||
+                                parsed?.status === "partial" ||
+                                parsed?.status === "error")
+                        )
+                            capabilityStatuses.push(parsed.status);
+                        const artifact = item.message.artifact as
+                            | Record<string, unknown>
+                            | undefined;
+                        const guard = mcpReadGuardDecisionSchema.safeParse(
+                            artifact?.[MCP_READ_GUARD_ARTIFACT],
+                        );
+                        const guardDecision =
+                            guard.success &&
+                            guard.data.runId === run.id &&
+                            guard.data.executionContextId === executionContextId
+                                ? guard.data
+                                : undefined;
+                        const toolFailed =
+                            item.message.status === "error" || parsed?.status === "error";
+                        if (toolFailed && toolName.startsWith("mcp_")) mcpToolFailed = true;
+                        await this.store.appendEvent(
+                            run.id,
+                            toolFailed ? "tool.failed" : "tool.completed",
+                            {
+                                toolCallId: item.message.tool_call_id,
+                                toolName,
+                                ...(guardDecision
+                                    ? {
+                                          guardReason: guardDecision.reason,
+                                          guardCount: guardDecision.count,
+                                      }
+                                    : {}),
+                            },
+                        );
+                        const chartReceipt = artifact?.[CHART_VIEW_ARTIFACT] as
+                            | { runId?: string; view?: unknown }
+                            | undefined;
+                        if (
+                            toolName === CHART_TOOL_NAME &&
+                            item.message.status !== "error" &&
+                            chartReceipt?.runId === run.id
+                        ) {
+                            const chart = assistantViewSchema.parse(chartReceipt.view);
+                            if (chart.viewType !== "chart.echarts")
+                                throw new Error("Invalid chart receipt.");
+                            for (const referenceId of chart.evidenceIds)
+                                await this.store.requireEvidenceForRun(
+                                    referenceId,
+                                    run.id,
+                                    principal,
+                                );
+                            assertSensitiveInputSafe(chart);
+                            await this.store.appendEvent(run.id, "view.created", chart);
+                        }
+                        const receipt = artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT] as
+                            | { runId?: string; evidence?: unknown }
+                            | undefined;
+                        const queryEvidence =
+                            receipt?.runId === run.id ? receipt.evidence : undefined;
+                        const collected =
+                            queryEvidence === undefined
+                                ? (parsed?.evidence ?? []).map((value) => {
+                                      const legacy = evidenceSchema.parse(value);
+                                      // Only the platform tool artifact may create a replayable query record.
+                                      delete legacy.query;
+                                      return legacy;
+                                  })
+                                : [evidenceSchema.parse(queryEvidence)];
+                        if (queryEvidence !== undefined) capabilityStatuses.push("success");
+                        for (const evidence of collected) {
+                            await this.store.addEvidence(run, evidence);
+                        if (queryEvidence !== undefined) hasMcpQueryEvidence = true;
+                            evidenceRefs.add(evidence.referenceId);
+                            await this.store.appendEvent(run.id, "evidence.added", {
+                                referenceId: evidence.referenceId,
+                                sourceType: evidence.source.type,
+                            });
+                        }
+                        if (hostAction !== undefined) {
+                            const view = assistantViewSchema.parse({
+                                viewId: randomUUID(),
+                                viewType: "action.navigate",
+                                schemaVersion: "1",
+                                title: "继续在业务系统中查看",
+                                data: hostAction,
+                                evidenceIds: [...evidenceRefs],
+                            });
+                            await this.store.appendEvent(run.id, "view.created", view);
+                        }
                     }
                 }
+                if (signal.aborted) return;
+                if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
+
+                interrupts = await waitForExecution(
+                    this.#readInterrupts(config, agent),
+                    executionSignal,
+                );
+                // 仅识别明确询问当前业务数量或状态且正文给出具体断言的场景。
+                unsupportedBusinessClaim =
+                    !hasMcpQueryEvidence &&
+                    /(?:当前|现在|目前|我能看到|我有权限|系统里)/u.test(run.message) &&
+                    /(?:多少|几个|几条|状态|是否启用|是否在线)/u.test(run.message) &&
+                    /(?:[0-9]+|[零一二两三四五六七八九十百]+)\s*(?:条|个|台|项)|(?:状态(?:为|是|：)|已)(?:在线|离线|启用|停用|禁用)/u.test(
+                        assistantText,
+                    );
+                if (
+                    !unsupportedBusinessClaim ||
+                    interrupts.length > 0 ||
+                    input.type !== "message" ||
+                    toolCallIds.size > 0 ||
+                    attempt > 0
+                )
+                    break;
+
+                // 只在完全未调用工具时补查，避免重放已有工具副作用。
+                assistantText = "";
+                agentInput = {
+                    skillsMetadata: null,
+                    messages: [
+                        new HumanMessage(
+                            "请补查用户上一条业务查询。仅使用已授权的只读 MCP 工具。若缺少查询条件或无法获得结果，请说明限制。",
+                        ),
+                    ],
+                };
             }
-            if (signal.aborted) return;
-            if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
 
             // 等待整个 Run 的工具结果，允许成功重试或部分结果走原证据校验。
-            const releaseText =
-                mcpToolFailed &&
-                evidenceRefs.size === 0 &&
-                !capabilityStatuses.some((status) => status === "success" || status === "partial")
-                    ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
-                    : assistantText;
+            const releaseText = unsupportedBusinessClaim
+                ? "本次未取得可引用的业务查询结果，无法确认业务结论。"
+                : mcpToolFailed &&
+                    evidenceRefs.size === 0 &&
+                    !capabilityStatuses.some(
+                        (status) => status === "success" || status === "partial",
+                    )
+                  ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
+                  : assistantText;
 
             // 图结束后检查 LangGraph interrupt；有中断时可能仍先发布已生成的部分正文。
-            const interrupts = await waitForExecution(
-                this.#readInterrupts(config, agent),
-                executionSignal,
-            );
             if (interrupts.length > 0) {
                 if (assistantText.length > 0) {
                     const answer = await this.#validateAnswer(
