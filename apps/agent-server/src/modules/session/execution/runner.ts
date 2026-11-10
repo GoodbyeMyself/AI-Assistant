@@ -244,6 +244,7 @@ export class AgentRunner {
         let assistantText = "";
         const evidenceRefs = new Set<string>();
         const capabilityStatuses: Array<"success" | "partial" | "error"> = [];
+        let mcpToolFailed = false;
         const subagentToolCalls = new Set<string>();
         const toolCallIds = new Set<string>();
         const executionPolicy = this.policyForRun?.(run) ?? this.runtimePolicy;
@@ -403,11 +404,12 @@ export class AgentRunner {
                         guard.data.executionContextId === executionContextId
                             ? guard.data
                             : undefined;
+                    const toolFailed =
+                        item.message.status === "error" || parsed?.status === "error";
+                    if (toolFailed && toolName.startsWith("mcp_")) mcpToolFailed = true;
                     await this.store.appendEvent(
                         run.id,
-                        item.message.status === "error" || parsed?.status === "error"
-                            ? "tool.failed"
-                            : "tool.completed",
+                        toolFailed ? "tool.failed" : "tool.completed",
                         {
                             toolCallId: item.message.tool_call_id,
                             toolName,
@@ -473,6 +475,14 @@ export class AgentRunner {
             if (signal.aborted) return;
             if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
 
+            // 等待整个 Run 的工具结果，允许成功重试或部分结果走原证据校验。
+            const releaseText =
+                mcpToolFailed &&
+                evidenceRefs.size === 0 &&
+                !capabilityStatuses.some((status) => status === "success" || status === "partial")
+                    ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
+                    : assistantText;
+
             // 图结束后检查 LangGraph interrupt；有中断时可能仍先发布已生成的部分正文。
             const interrupts = await waitForExecution(
                 this.#readInterrupts(config, agent),
@@ -483,7 +493,7 @@ export class AgentRunner {
                     const answer = await this.#validateAnswer(
                         run,
                         principal,
-                        assistantText,
+                        releaseText,
                         evidenceRefs,
                         capabilityStatuses,
                     );
@@ -506,7 +516,7 @@ export class AgentRunner {
             const answer = await this.#validateAnswer(
                 run,
                 principal,
-                assistantText,
+                releaseText,
                 evidenceRefs,
                 capabilityStatuses,
             );

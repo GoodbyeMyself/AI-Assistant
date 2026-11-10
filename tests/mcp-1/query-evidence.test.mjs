@@ -28,7 +28,7 @@ const principal = {
 /** 通过真实 ToolNode 和 Runner 驱动合成 MCP 与模型输出。 */
 async function fixture(
     result = { items: [{ id: 1, name: "Visible record" }], total: 1 },
-    { toolResponse, skipTool = false, draft = "查询返回 1 条记录。" } = {},
+    { toolResponse, retry = false, skipTool = false, draft = "查询返回 1 条记录。" } = {},
 ) {
     let toolCalls = 0;
     const client = {
@@ -51,7 +51,9 @@ async function fixture(
         }),
         callTool: async () => {
             toolCalls++;
-            return toolResponse ?? { content: [], structuredContent: result };
+            return toolResponse && (!retry || toolCalls === 1)
+                ? toolResponse
+                : { content: [], structuredContent: result };
         },
         close: async () => {},
     };
@@ -83,10 +85,23 @@ async function fixture(
                 content: "",
                 tool_calls: [{ name: tools[0].name, args: {}, id: "query-1", type: "tool_call" }],
             });
-            const output = await new ToolNode(tools).invoke({ messages: [call] }, config);
+            const node = new ToolNode(tools);
+            let output = await node.invoke({ messages: [call] }, config);
+            const failed = retry ? output.messages[0] : undefined;
+            let retryCall;
+            if (retry) {
+                assert.equal(failed.status, "error");
+                retryCall = new AIMessage({
+                    content: "",
+                    tool_calls: [
+                        { name: tools[0].name, args: {}, id: "query-2", type: "tool_call" },
+                    ],
+                });
+                output = await node.invoke({ messages: [retryCall] }, config);
+            }
             const reference =
                 output.messages[0].artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT]?.evidence.referenceId;
-            if (toolResponse) {
+            if (toolResponse && !retry) {
                 assert.equal(reference, undefined);
                 return (async function* () {
                     yield [[], [call]];
@@ -98,6 +113,10 @@ async function fixture(
             assert.ok(output.messages[0].content.includes(`[[evidence:${reference}]]`));
             return (async function* () {
                 yield [[], [call]];
+                if (failed && retryCall) {
+                    yield [[], [failed]];
+                    yield [[], [retryCall]];
+                }
                 const original = output.messages[0];
                 yield [
                     [],
@@ -226,7 +245,7 @@ for (const [scenario, toolResponse] of [
     ],
     ["missing structured result", { content: [] }],
 ]) {
-    test(`Mock baseline: ${scenario} supplies no Evidence but does not block an unsupported draft`, async (t) => {
+    test(`Mock: ${scenario} replaces the unsupported draft with a server explanation`, async (t) => {
         const f = await fixture(undefined, { toolResponse, draft: unsupportedClaim });
         t.after(() => f.runner.close());
         assert.equal(f.toolCalls(), 1);
@@ -235,7 +254,11 @@ for (const [scenario, toolResponse] of [
         assert.equal(f.store.requireRun(f.run.id, principal).status, "completed");
         const answer = f.store.listMessages(f.session.id, principal).at(-1);
         assert.equal(answer.role, "assistant");
-        assert.equal(answer.content, unsupportedClaim);
+        assert.match(answer.content, /未取得可引用的结果/);
+        assert.ok(!answer.content.includes(unsupportedClaim));
+        const published = events.filter((event) => event.type === "message.delta");
+        assert.equal(published.length, 1);
+        assert.equal(published[0].data.delta, answer.content);
         assert.deepEqual(answer.evidenceRefs, []);
     });
 }
@@ -261,4 +284,32 @@ test("Mock baseline: a valid reference does not verify the claim it accompanies"
     const evidence = await f.service.resolveEvidence(answer.evidenceRefs[0], principal);
     assert.equal(evidence.verification, "matched");
     assert.equal(evidence.result.total, 1);
+});
+
+test("Mock: successful retry keeps the evidenced answer after a failed call", async (t) => {
+    const f = await fixture(undefined, {
+        retry: true,
+        toolResponse: { isError: true, content: [] },
+    });
+    t.after(() => f.runner.close());
+    assert.equal(f.toolCalls(), 2);
+    const events = f.store.listEvents(f.run.id, principal);
+    assert.ok(events.some((event) => event.type === "tool.failed"));
+    assert.ok(events.some((event) => event.type === "tool.completed"));
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(answer.evidenceRefs.length, 1);
+    assert.match(answer.content, /^查询返回 1 条记录。/);
+});
+
+test("Mock: partial MCP payload retains its evidenced answer after a failed call", async (t) => {
+    const f = await fixture(
+        { items: [{ id: 1 }], total: 1, status: "partial" },
+        { retry: true, toolResponse: { isError: true, content: [] } },
+    );
+    t.after(() => f.runner.close());
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(answer.evidenceRefs.length, 1);
+    assert.match(answer.content, /^查询返回 1 条记录。/);
+    const evidence = await f.service.resolveEvidence(answer.evidenceRefs[0], principal);
+    assert.equal(evidence.result.status, "partial");
 });
