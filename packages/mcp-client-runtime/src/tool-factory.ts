@@ -6,6 +6,7 @@
 import { resolveMcpToolExecutionDecision } from "./tool-execution-policy.js";
 import { createMcpQueryEvidence, MCP_QUERY_EVIDENCE_ARTIFACT } from "./query-evidence.js";
 import { DynamicStructuredTool } from "@langchain/core/tools";
+import { ToolMessage } from "@langchain/core/messages";
 import {
     a2uiFormInputSchema,
     assertSensitiveInputSafe,
@@ -229,6 +230,20 @@ export function createMcpLangChainTools(options: CreateMcpLangChainToolsOptions)
                 }
 
                 if (result.structuredContent === undefined) {
+                    config?.signal?.throwIfAborted();
+                    const toolCallId = runtime?.toolCall?.id;
+                    // 只读调用缺少结果时返回失败消息，让执行链能记录失败并校验证据。
+                    if (approved.riskLevel === "read" && toolCallId) {
+                        return [
+                            new ToolMessage({
+                                name,
+                                tool_call_id: toolCallId,
+                                status: "error",
+                                content: "查询未返回结构化结果，本次调用无法提供可引用的业务事实。",
+                            }),
+                            undefined,
+                        ];
+                    }
                     throw new McpToolInvocationError(
                         "MCP_STRUCTURED_CONTENT_REQUIRED",
                         `MCP Tool '${approved.serverId}/${approved.name}' did not return structured content.`,

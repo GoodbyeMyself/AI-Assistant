@@ -140,18 +140,16 @@ async function execute(f, responses, ctx = context()) {
     return result.messages.filter((m) => ToolMessage.isInstance(m));
 }
 
-test("official agent propagates a read tool failure when structured content is missing", async () => {
+test("official agent emits a failed read without evidence when structured content is missing", async () => {
     const f = await fixture({ content: [] });
-    await assert.rejects(
-        () => execute(f, [call(f.read.name, { query: "x" })]),
-        (error) => {
-            // 官方中间件可能包装工具异常，沿 cause 确认实际失败类型。
-            for (let cause = error; cause instanceof Error; cause = cause.cause) {
-                if (cause.code === "MCP_STRUCTURED_CONTENT_REQUIRED") return true;
-            }
-            return false;
-        },
-    );
+    const id = randomUUID();
+    const [message] = await execute(f, [
+        call(f.read.name, { query: "x" }, id),
+        new AIMessage("查询没有返回可引用结果。"),
+    ]);
+    assert.equal(message.status, "error");
+    assert.equal(message.tool_call_id, id);
+    assert.equal(message.artifact?.[MCP_QUERY_EVIDENCE_ARTIFACT], undefined);
     assert.equal(f.calls.length, 1);
 });
 
