@@ -521,12 +521,21 @@ export class AgentRunner {
             }
 
             // 无本轮来源时，移除解释中夹带的当前账号数量及同句补充说明。
-            const filteredText = hasMcpQueryEvidence
+            let filteredText = hasMcpQueryEvidence
                 ? assistantText
                 : assistantText.replace(
                       /(?:[，,、]\s*)?(?:例如|比如)?\s*(?:你(?:的账号)?|当前账号)(?:现在|当前|目前)?(?:能看到|可访问|可见)\s*(?:[0-9]+|[零一二两三四五六七八九十百]+)\s*(?:条|个|台|项)[^。！？；;\n]*/gu,
                       "",
                   );
+            // 概念问答只保留通用解释。明确要求回顾上一轮的请求仍可使用历史语境。
+            if (!hasMcpQueryEvidence && /^什么是[^。！？?\n]+[？?]?$/u.test(run.message.trim())) {
+                filteredText = filteredText
+                    .replace(/^结合你?刚才(?:看到|查到)的[^。！？\n]*[：:]\s*/gmu, "")
+                    .replace(
+                        /（(?:你(?:刚才)?(?:的)?列表|上一轮(?:查询|列表)|刚才(?:的)?(?:查询|列表))里?[^（）\n]*）/gu,
+                        "",
+                    );
+            }
             const removedEntireAnswer =
                 filteredText !== assistantText && !/[\p{L}\p{N}]/u.test(filteredText);
 

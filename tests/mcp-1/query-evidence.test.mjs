@@ -309,6 +309,21 @@ test("Mock: general explanation keeps the example but drops an unqueried account
     assert.deepEqual(answer.evidenceRefs, []);
 });
 
+test("Mock: a definition omits examples drawn from the previous account query", async (t) => {
+    const f = await fixture(undefined, {
+        message: "什么是数据源？",
+        skipTool: true,
+        draft: "数据源是数据的来源入口。\n\n结合你刚才看到的两个数据源，可以这样理解：\n\n- 它记录连接信息，例如数据库类型（你列表里的类型是 DATABASE）、连接地址。",
+    });
+    t.after(() => f.runner.close());
+    const answer = f.store.listMessages(f.session.id, principal).at(-1);
+    assert.equal(
+        answer.content,
+        "数据源是数据的来源入口。\n\n- 它记录连接信息，例如数据库类型、连接地址。",
+    );
+    assert.equal(f.toolCalls(), 0);
+});
+
 test("Mock baseline: a valid reference does not verify the claim it accompanies", async (t) => {
     const f = await fixture(undefined, { draft: unsupportedClaim });
     t.after(() => f.runner.close());
