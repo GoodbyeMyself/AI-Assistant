@@ -1,3 +1,4 @@
+apps/copilotkit-shell-spike/**
 **/node_modules/**
 **/dist/**
 **/dist-types/**

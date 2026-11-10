@@ -19,7 +19,12 @@ const dependencyFields = [
 function readPackages() {
     return layers.flatMap((layer) =>
         readdirSync(join(root, layer), { withFileTypes: true })
-            .filter((entry) => entry.isDirectory())
+            .filter(
+                (entry) =>
+                    entry.isDirectory() &&
+                    // 历史实验目录保留源码，已从 pnpm workspace 排除。
+                    !(layer === "apps" && entry.name === "copilotkit-shell-spike"),
+            )
             .map((entry) => {
                 const directory = join(root, layer, entry.name);
                 const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));

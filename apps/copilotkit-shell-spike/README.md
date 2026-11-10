@@ -1,8 +1,10 @@
-# CopilotKit Shell Spike
+# CopilotKit Shell Spike（已退役）
+
+本目录保留实验源码和历史验证材料。已移出活动 workspace、根开发脚本和常规门禁。下文命令仅记录退役前的运行方式。
 
 隔离的 **AG-UI / CopilotKit 兼容性实验应用**，用 CopilotKit v2 `CopilotChat` 作为可选对话 Shell，验证「Shell 可替换、服务端契约不变」：仍经企业 REST 创建 Session 与 ContextSnapshot，再由 `HttpAgent` 调用同一 `POST /api/v1/ag-ui`。
 
-**不是**默认生产 Shell，**不**进入 `assistant-ui` 依赖，**不**替换 Ant Design X 主 Shell。结论与验收见 [CopilotKit 可选 Shell Spike 验收报告](../../docs/04、验证状态.md)。
+**不是**默认生产 Shell，**不**进入 `assistant-ui` 依赖，**不**替换 Ant Design X 主 Shell。结论与验收见 [当前进度](../../docs/01、当前进度.md)。
 
 ## 协议链路
 

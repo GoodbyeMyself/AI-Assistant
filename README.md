@@ -22,7 +22,7 @@ Deep-Agents-AI-Assistant/
 │   ├── agent-server/  # 服务端装配与应用服务层
 │   ├── assistant-embed/  # 嵌入壳
 │   ├── assistant-web/  # 独立 Web 壳
-│   ├── copilotkit-shell-spike/  # 兼容性实验壳
+│   ├── copilotkit-shell-spike/  # 已退役实验归档
 │   └── dev-host/  # 本地调试壳
 ├── core/  # 平台基础层
 │   ├── context/  # 上下文契约
