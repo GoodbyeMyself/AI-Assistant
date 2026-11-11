@@ -79,14 +79,6 @@ export function TokenUsageStatistics({
                     <ProCard
                         title="用量统计范围"
                         className="token-usage-filter-card"
-                        headerBordered
-                        styles={{
-                            header: {
-                                minHeight: 40,
-                                paddingBlock: 4,
-                                paddingInline: 24,
-                            },
-                        }}
                         extra={
                             <Space size={8}>
                                 <Tag color="blue">北京时间</Tag>
@@ -158,20 +150,18 @@ export function TokenUsageStatistics({
                                         ]}
                                     />
                                 </Form.Item>
-                            </div>
-                            <div className="token-usage-filter-footer">
-                                <Typography.Text
-                                    type="secondary"
-                                    className="token-usage-filter-hint"
+                                <Button
+                                    type="primary"
+                                    htmlType="submit"
+                                    loading={loading}
+                                    className="token-usage-filter-submit"
                                 >
-                                    日期含首尾两天，最多 366 天；每周从周一开始。
-                                </Typography.Text>
-                                <Space className="token-usage-filter-actions">
-                                    <Button type="primary" htmlType="submit" loading={loading}>
-                                        查询
-                                    </Button>
-                                </Space>
+                                    查询
+                                </Button>
                             </div>
+                            <Typography.Text type="secondary" className="token-usage-filter-hint">
+                                日期含首尾两天，最多 366 天。每周从周一开始。
+                            </Typography.Text>
                         </Form>
                     </ProCard>
                 )}

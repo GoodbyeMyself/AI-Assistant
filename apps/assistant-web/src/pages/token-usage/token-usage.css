@@ -51,40 +51,44 @@
 .token-usage-filter-card .ant-tag {
     margin-inline-end: 0;
 }
+/* 查询与筛选控件对齐，窄屏时按可用宽度换行。 */
 .token-usage-filter-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px 24px;
+    grid-template-columns: 1.15fr 1.15fr 0.8fr 1fr 1fr auto;
+    align-items: end;
+    gap: 12px;
 }
 .token-usage-filter-grid .ant-form-item {
     min-width: 0;
     margin: 0;
 }
 .token-usage-filter-grid .ant-form-item-label {
-    padding-bottom: 6px;
+    padding-bottom: 4px;
+}
+.token-usage-filter-grid .ant-form-item-label > label {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #596577);
 }
 .token-usage-filter-grid .ant-input,
 .token-usage-filter-grid .ant-select {
     width: 100%;
     min-width: 0;
 }
-.token-usage-filter-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 20px;
-    padding-top: 14px;
-    border-top: 1px solid #f0f0f0;
+.token-usage-filter-submit {
+    min-width: 76px;
 }
 .token-usage-filter-hint {
+    display: block;
+    margin-top: 10px;
     font-size: 12px;
 }
-.token-usage-filter-actions {
-    align-self: flex-end;
-    flex-shrink: 0;
-}
-.token-usage-filter-actions .ant-btn {
-    min-width: 80px;
+@media (max-width: 1100px) {
+    .token-usage-filter-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+    }
+    .token-usage-filter-submit {
+        justify-self: start;
+    }
 }
 .token-usage-metric {
     height: 100%;
@@ -116,22 +120,6 @@
     margin-top: 8px;
     line-height: 1.6;
 }
-@media (min-width: 1600px) {
-    .token-usage-filter-grid {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-}
-@media (max-width: 900px) {
-    .token-usage-filter-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-@media (max-width: 600px) {
-    .token-usage-filter-grid {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 14px;
-    }
-}
 .token-usage-chart {
     width: 100%;
     min-width: 0;
@@ -155,126 +143,91 @@
 .token-usage-dot-output {
     background: #13a8a8;
 }
-@media (max-width: 600px) {
-    .token-usage-filters .ant-form-item {
-        margin-inline-end: 0;
-        width: 100%;
-    }
-}
-
-/* Personal usage shares the quota page's restrained card hierarchy. */
-.token-usage-page--personal {
-    padding: 0 0 32px;
-}
-.token-usage-page--personal > .ant-space {
-    gap: 20px !important;
-}
+/* 个人概览用同一张卡承载总量与明细，平台额度卡继续使用独立样式。 */
 .token-usage-page--personal .token-usage-filter-card,
+.token-usage-page--personal .token-usage-summary,
 .token-usage-page--personal .token-usage-trend-panel,
 .token-usage-page--personal .token-usage-detail-panel {
     overflow: hidden;
     border: 1px solid var(--ant-color-border-secondary, #e4e9f0);
-    border-radius: 16px;
+    border-radius: 12px;
     background: var(--ant-color-bg-container, #fff);
-    box-shadow: 0 2px 6px rgb(30 50 80 / 3%);
 }
 .token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header,
 .token-usage-page--personal .token-usage-trend-panel > .ant-pro-card-header {
-    padding: 12px 24px;
+    padding: 12px 20px;
+}
+.token-usage-page--personal .token-usage-trend-panel,
+.token-usage-page--personal .token-usage-detail-panel {
+    border-radius: 16px;
+    box-shadow: 0 2px 6px rgb(30 50 80 / 3%);
+}
+.token-usage-page--personal .token-usage-trend-panel > .ant-pro-card-header {
+    padding-inline: 24px;
     background: var(--ant-color-fill-quaternary, #f7f9fc);
     border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
-}
-.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header {
-    min-height: 40px;
-    padding: 6px 24px;
-    align-items: center;
-}
-.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header .ant-pro-card-title {
-    line-height: 24px;
-}
-.token-usage-page--personal .token-usage-filter-card > .ant-pro-card-header .ant-pro-card-extra {
-    display: flex;
-    align-items: center;
-    margin: 0;
 }
 .token-usage-page--personal .ant-pro-card-title {
     font-size: 14px;
     font-weight: 600;
-    color: var(--ant-color-text, #303846);
 }
 .token-usage-page--personal .token-usage-filter-card > .ant-pro-card-body {
-    padding: 18px 24px;
+    padding: 0 20px 16px;
 }
-.token-usage-page--personal .token-usage-filter-grid {
-    grid-template-columns: 1.2fr 1.2fr 0.85fr 1fr 1fr;
-    gap: 16px;
-}
-.token-usage-page--personal .token-usage-filter-grid .ant-form-item:first-child {
-    grid-column: auto;
-}
-.token-usage-page--personal .token-usage-filter-grid .ant-form-item:nth-child(2) {
-    grid-column: auto;
-}
-.token-usage-page--personal .token-usage-filter-grid .ant-form-item-label > label {
-    font-size: 12px;
-    color: var(--ant-color-text-secondary, #697586);
-}
-.token-usage-page--personal .token-usage-filter-footer {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    border-color: var(--ant-color-border-secondary, #e8edf3);
-    margin-top: 18px;
-}
-.token-usage-page--personal .token-usage-summary > .ant-row {
+.token-usage-summary > .ant-row {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 14px;
     margin: 0 !important;
+    row-gap: 0 !important;
 }
-.token-usage-page--personal .token-usage-summary > .ant-row > .ant-col {
+.token-usage-summary > .ant-row > .ant-col {
     width: auto;
     max-width: none;
     padding: 0 !important;
 }
-.token-usage-page--personal .token-usage-summary > .ant-row > .ant-col:first-child {
-    grid-column: span 5;
-    grid-row: auto;
+.token-usage-summary > .ant-row > .ant-col:first-child {
+    grid-column: 1 / -1;
 }
-.token-usage-page--personal .token-usage-metric {
-    border-radius: 14px;
-    border-color: var(--ant-color-border-secondary, #e4e9f0);
-    background: var(--ant-color-bg-container, #fff);
+.token-usage-summary > .ant-row > .ant-col:nth-child(n + 3) {
+    border-inline-start: 1px solid var(--ant-color-border-secondary, #e8edf3);
 }
-.token-usage-page--personal .token-usage-metric .ant-pro-card-body {
-    padding: 22px;
+.token-usage-summary .token-usage-metric {
+    border: 0;
+    border-radius: 0;
 }
-.token-usage-page--personal .token-usage-metric-primary {
-    background: color-mix(
-        in srgb,
-        var(--assistant-brand, #1677ff) 5%,
-        var(--ant-color-bg-container, #fff)
-    );
-    border-color: color-mix(
-        in srgb,
-        var(--assistant-brand, #1677ff) 15%,
-        var(--ant-color-border-secondary, #e4e9f0)
-    );
+.token-usage-summary .token-usage-metric .ant-pro-card-body {
+    padding: 16px 20px;
 }
-.token-usage-page--personal .token-usage-metric-primary .ant-pro-card-body {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-height: 100%;
-    padding: 32px;
+.token-usage-summary .token-usage-metric-primary {
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    background: #f5f9ff;
 }
-.token-usage-page--personal .token-usage-metric-primary .ant-statistic-content {
-    font-size: clamp(36px, 3.5vw, 56px);
-    letter-spacing: -1.5px;
+.token-usage-summary .token-usage-metric-primary .ant-pro-card-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-content: center;
+    column-gap: clamp(24px, 4vw, 64px);
+    padding: 20px;
 }
-.token-usage-page--personal .token-usage-caption {
-    font-size: 11px;
-    color: var(--ant-color-text-tertiary, #8993a3);
+.token-usage-summary .token-usage-metric-primary .ant-statistic-content {
+    font-size: clamp(30px, 3vw, 42px);
+    line-height: 1.1;
+}
+.token-usage-summary .ant-statistic-title {
+    min-height: 24px;
+    margin-bottom: 4px;
+    color: var(--ant-color-text-secondary, #596577);
+}
+.token-usage-summary .ant-statistic-title .ant-space {
+    flex-wrap: wrap;
+}
+.token-usage-summary .token-usage-caption {
+    margin-top: 4px;
+    color: var(--ant-color-text-secondary, #596577);
+}
+.token-usage-metric-icon {
+    color: var(--assistant-brand, #1677ff);
+    font-size: 13px;
 }
 .token-usage-page--personal .token-usage-trend-panel > .ant-pro-card-body {
     padding: 24px;
@@ -288,140 +241,9 @@
 .token-usage-page--personal .token-usage-chart {
     min-height: 260px;
 }
-@media (max-width: 1100px) {
-    .token-usage-page--personal .token-usage-filter-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .token-usage-page--personal .token-usage-filter-grid .ant-form-item:first-child,
-    .token-usage-page--personal .token-usage-filter-grid .ant-form-item:nth-child(2) {
-        grid-column: auto;
-    }
-    .token-usage-page--personal .token-usage-summary > .ant-row {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .token-usage-page--personal .token-usage-summary > .ant-row > .ant-col:first-child {
-        grid-column: span 3;
-        grid-row: auto;
-    }
-}
-@media (max-width: 600px) {
-    .token-usage-page--personal {
-        padding: 0 0 24px;
-    }
-    .token-usage-page--personal .token-usage-filter-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .token-usage-page--personal .token-usage-summary > .ant-row {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-    .token-usage-page--personal .token-usage-summary > .ant-row > .ant-col:first-child {
-        grid-column: span 2;
-    }
-    .token-usage-page--personal .token-usage-filter-footer {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    .token-usage-page--personal .token-usage-metric .ant-pro-card-body {
-        padding: 16px;
-    }
-    .token-usage-page--personal .token-usage-filter-card > .ant-pro-card-body,
-    .token-usage-page--personal .token-usage-trend-panel > .ant-pro-card-body,
-    .token-usage-page--personal .token-usage-detail-panel > .ant-pro-card-body {
-        padding: 16px;
-    }
-}
-
-/* Restrained metric accents and tighter filter rhythm. */
-.token-usage-page--personal .token-usage-metric:not(.token-usage-metric-primary) {
-    --metric-accent: var(--assistant-brand, #1677ff);
-    position: relative;
-    background: color-mix(in srgb, var(--metric-accent) 2%, var(--ant-color-bg-container, #fff));
-    border-top: 2px solid
-        color-mix(in srgb, var(--metric-accent) 26%, var(--ant-color-border-secondary, #e4e9f0));
-}
-.token-usage-page--personal
-    .token-usage-summary
-    > .ant-row
-    > .ant-col:nth-child(3)
-    .token-usage-metric {
-    --metric-accent: #338d9b;
-}
-.token-usage-page--personal
-    .token-usage-summary
-    > .ant-row
-    > .ant-col:nth-child(4)
-    .token-usage-metric {
-    --metric-accent: #658665;
-}
-.token-usage-page--personal
-    .token-usage-summary
-    > .ant-row
-    > .ant-col:nth-child(5)
-    .token-usage-metric {
-    --metric-accent: #657ca3;
-}
-.token-usage-page--personal
-    .token-usage-summary
-    > .ant-row
-    > .ant-col:nth-child(6)
-    .token-usage-metric {
-    --metric-accent: #ae8446;
-}
-.token-usage-metric-icon {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    margin-bottom: 0;
-    border-radius: 9px;
-    color: var(--metric-accent, var(--assistant-brand, #1677ff));
-    background: color-mix(in srgb, var(--metric-accent, #1677ff) 9%, transparent);
-    font-size: 15px;
-}
-.token-usage-page--personal
-    .token-usage-metric:not(.token-usage-metric-primary)
-    .ant-statistic-title {
-    padding-right: 36px;
-    min-height: 30px;
-    display: flex;
-    align-items: center;
-}
-@media (max-width: 600px) {
-    .token-usage-metric-icon {
-        top: 14px;
-        right: 14px;
-    }
-}
-.token-usage-page--personal .token-usage-filter-footer {
-    margin-top: 14px;
-    padding-top: 12px;
-}
-
-/* Compact total card with a factual input/output composition. */
-.token-usage-page--personal .token-usage-metric-primary .ant-pro-card-body {
-    position: relative;
-    padding: 24px 28px;
-    min-height: 156px;
-    justify-content: center;
-}
-.token-usage-page--personal .token-usage-metric-primary .ant-statistic,
-.token-usage-page--personal .token-usage-metric-primary .token-usage-caption {
-    width: 52%;
-}
-.token-usage-page--personal .token-usage-metric-primary .ant-statistic-content {
-    font-size: clamp(32px, 3vw, 44px);
-}
 .token-usage-total-breakdown {
-    position: absolute;
-    right: 32px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 36%;
-    max-width: 440px;
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
 }
 .token-usage-total-legend {
     display: flex;
@@ -454,16 +276,42 @@
     font-size: 11px;
     color: var(--ant-color-text-tertiary, #8993a3);
 }
+@media (max-width: 1000px) {
+    .token-usage-summary > .ant-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .token-usage-summary > .ant-row > .ant-col:nth-child(5) {
+        border-inline-start: 0;
+    }
+    .token-usage-summary > .ant-row > .ant-col:nth-child(n + 5) {
+        border-top: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    }
+    .token-usage-summary > .ant-row > .ant-col:last-child {
+        grid-column: span 2;
+    }
+}
 @media (max-width: 600px) {
-    .token-usage-page--personal .token-usage-metric-primary .ant-statistic,
-    .token-usage-page--personal .token-usage-metric-primary .token-usage-caption {
-        width: auto;
+    .token-usage-summary > .ant-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .token-usage-summary > .ant-row > .ant-col:nth-child(n + 4) {
+        border-top: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    }
+    .token-usage-summary > .ant-row > .ant-col:nth-child(even),
+    .token-usage-summary > .ant-row > .ant-col:last-child {
+        border-inline-start: 0;
+    }
+    .token-usage-summary > .ant-row > .ant-col:nth-child(5) {
+        border-inline-start: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    }
+    .token-usage-summary .token-usage-metric .ant-pro-card-body {
+        padding: 14px 16px;
+    }
+    .token-usage-summary .token-usage-metric-primary .ant-pro-card-body {
+        grid-template-columns: minmax(0, 1fr);
     }
     .token-usage-total-breakdown {
-        position: static;
-        transform: none;
-        width: 100%;
-        max-width: none;
-        margin-top: 20px;
+        grid-area: auto;
+        margin-top: 14px;
     }
 }

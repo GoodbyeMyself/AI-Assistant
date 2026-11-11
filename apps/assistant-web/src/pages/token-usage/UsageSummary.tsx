@@ -80,17 +80,16 @@ export function UsageSummary({
                     <ProCard
                         className={`token-usage-metric${card.label === "已知 Token 总量" ? " token-usage-metric-primary" : ""}`}
                     >
-                        {scope !== "platform" && metricIcons[card.label] && (
-                            <span className="token-usage-metric-icon" aria-hidden="true">
-                                {metricIcons[card.label]}
-                            </span>
-                        )}
                         <Statistic
                             title={
                                 <Space size={6}>
-                                    {scope === "platform" && metricIcons[card.label] && (
+                                    {metricIcons[card.label] && (
                                         <span
-                                            className="quota-history-metric-icon"
+                                            className={
+                                                scope === "platform"
+                                                    ? "quota-history-metric-icon"
+                                                    : "token-usage-metric-icon"
+                                            }
                                             aria-hidden="true"
                                         >
                                             {metricIcons[card.label]}
