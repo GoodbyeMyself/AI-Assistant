@@ -314,6 +314,7 @@ export function MessageList({
             root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
         const content = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-content");
         const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
+        const composer = outer?.querySelector<HTMLElement>(":scope > .assistant-composer-region");
         const scrollPositions = new Map<
             HTMLElement,
             { top: number; height: number; viewport: number }
@@ -380,7 +381,7 @@ export function MessageList({
 
         // 观察内容区高度变化（含 SSE 结束后的打字机），而不只观察固定视口。
         const observer = new ResizeObserver(scheduleScroll);
-        for (const element of [content, root, outer]) {
+        for (const element of [content, root, outer, composer]) {
             if (element) observer.observe(element);
         }
         for (const element of [inner, outer]) {

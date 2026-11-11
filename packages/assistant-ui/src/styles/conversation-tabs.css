@@ -26,6 +26,10 @@
     outline: 2px solid var(--assistant-brand, #1677ff);
     outline-offset: -2px;
 }
+.assistant-chat-body {
+    display: contents;
+}
+.assistant-chat-messages[hidden],
 .assistant-chat-scroll[hidden],
 .assistant-composer-region[hidden] {
     display: none !important;

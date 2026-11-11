@@ -43,6 +43,7 @@ export function useConversationMap(
         const scrollBox = () =>
             root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box") ?? root;
         const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
+        const composer = outer?.querySelector<HTMLElement>(":scope > .assistant-composer-region");
         const content = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-content") ?? root;
         const scrollHost = outer ?? root;
         let frame: number | undefined;
@@ -72,7 +73,12 @@ export function useConversationMap(
                 })),
                 {
                     top: Math.max(viewport.top, clip.top),
-                    bottom: Math.min(viewport.bottom, clip.bottom),
+                    // Web 输入区覆盖视口底部，刻度只统计输入框上方的消息。
+                    bottom: Math.min(
+                        viewport.bottom,
+                        clip.bottom,
+                        composer?.getBoundingClientRect().top ?? clip.bottom,
+                    ),
                 },
             );
 
@@ -92,6 +98,7 @@ export function useConversationMap(
         resize.observe(content);
         resize.observe(root);
         if (outer) resize.observe(outer);
+        if (composer) resize.observe(composer);
 
         const mutations = new MutationObserver(schedule);
         mutations.observe(root, { subtree: true, childList: true, characterData: true });

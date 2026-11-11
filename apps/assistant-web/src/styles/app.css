@@ -230,14 +230,47 @@ select {
     display: flex;
     flex-direction: column;
     --assistant-chat-inline-padding: clamp(20px, 5vw, 48px);
-    padding: 12px 0;
+    padding: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
     background: #fff;
 }
 
+/* 消息与输入区共用滚动视口，输入框始终贴在视口底部。 */
+.codex-workspace .assistant-chat-messages {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    padding-block: 12px;
+}
+.codex-workspace .assistant-chat-messages .assistant-conversation-thread {
+    display: block;
+}
+.codex-workspace .assistant-chat-messages .ant-bubble-list-scroll-box {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+}
+.codex-workspace .assistant-chat-messages .assistant-message-list {
+    height: auto;
+    max-height: none;
+}
 .codex-workspace .assistant-conversation-map {
+    position: sticky;
+    top: 50%;
     left: 12px;
+    height: 0;
+    inset-block-end: auto;
+}
+.codex-workspace .assistant-conversation-map__rail {
+    max-height: 40vh;
+    flex: none;
+    width: 20px;
+}
+.codex-workspace .assistant-chat-scroll > .assistant-composer-region {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
 }
 
 /* Keep the scroll viewport full-width so the conversation map stays at the edge. */

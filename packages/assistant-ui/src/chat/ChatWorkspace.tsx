@@ -520,89 +520,95 @@ export function ChatWorkspace({
                 <div className="assistant-live-region" aria-live="polite">
                     {state.activeRunId ? "助手正在执行" : "助手已就绪"}
                 </div>
-                <div
-                    className="assistant-chat-scroll"
-                    hidden={conversationView === "trajectory"}
-                    {...(renderTrajectory
-                        ? {
-                              role: "tabpanel",
-                              id: viewId + "-panel-conversation",
-                              "aria-labelledby": viewId + "-conversation",
-                          }
-                        : {})}
-                >
-                    {loading ? (
-                        <Spin />
-                    ) : (
-                        <MessageList
-                            messages={state.messages}
-                            transport={transport}
-                            compactEvidenceOverlay={mode === "assistant"}
-                            {...(selectedObject?.name ? { objectName: selectedObject.name } : {})}
-                            {...(panelLayout || useSessionHeader
-                                ? {
-                                      prompts,
-                                      onPrompt: (value) => void submit(value),
-                                      welcomeVariant: panelLayout ? "panel" : "independent",
-                                      welcomeTitle: "携手 Copilot AI，从深度洞察走向高效行动。",
-                                      ...(panelLayout
-                                          ? {
-                                                welcomeDescription:
-                                                    "结合当前页面上下文，快速开始可信分析。",
-                                            }
-                                          : useSessionHeader
-                                            ? {
-                                                  welcomeDescription:
-                                                      "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。",
-                                              }
-                                            : {}),
-                                  }
-                                : {})}
-                            onApproval={(approval, decision, form) =>
-                                void resolveApproval(approval, decision, form)
-                            }
-                            {...(onHostAction === undefined ? {} : { onHostAction })}
-                        />
-                    )}
-                </div>
-                {renderTrajectory && conversationView === "trajectory" && (
+                <div className={useSessionHeader ? "assistant-chat-scroll" : "assistant-chat-body"}>
                     <div
-                        className="assistant-trajectory-region"
-                        role="tabpanel"
-                        id={viewId + "-panel-trajectory"}
-                        aria-labelledby={viewId + "-trajectory"}
+                        className={
+                            useSessionHeader ? "assistant-chat-messages" : "assistant-chat-scroll"
+                        }
+                        hidden={conversationView === "trajectory"}
+                        {...(renderTrajectory
+                            ? {
+                                  role: "tabpanel",
+                                  id: viewId + "-panel-conversation",
+                                  "aria-labelledby": viewId + "-conversation",
+                              }
+                            : {})}
                     >
-                        {renderTrajectory({
-                            sessionId: activeSessionId,
-                            activeRunId: state.activeRunId,
-                            latestRunId,
-                        })}
+                        {loading ? (
+                            <Spin />
+                        ) : (
+                            <MessageList
+                                messages={state.messages}
+                                transport={transport}
+                                compactEvidenceOverlay={mode === "assistant"}
+                                {...(selectedObject?.name
+                                    ? { objectName: selectedObject.name }
+                                    : {})}
+                                {...(panelLayout || useSessionHeader
+                                    ? {
+                                          prompts,
+                                          onPrompt: (value) => void submit(value),
+                                          welcomeVariant: panelLayout ? "panel" : "independent",
+                                          welcomeTitle: "携手 Copilot AI，从深度洞察走向高效行动。",
+                                          ...(panelLayout
+                                              ? {
+                                                    welcomeDescription:
+                                                        "结合当前页面上下文，快速开始可信分析。",
+                                                }
+                                              : useSessionHeader
+                                                ? {
+                                                      welcomeDescription:
+                                                          "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。",
+                                                  }
+                                                : {}),
+                                      }
+                                    : {})}
+                                onApproval={(approval, decision, form) =>
+                                    void resolveApproval(approval, decision, form)
+                                }
+                                {...(onHostAction === undefined ? {} : { onHostAction })}
+                            />
+                        )}
                     </div>
-                )}
-                {/* 轨迹模式保留输入区挂载；会话切换仍由内部 Composer key 重置草稿。 */}
-                <WorkspaceComposer
-                    transport={transport}
-                    activeSessionId={activeSessionId}
-                    activeRunId={state.activeRunId}
-                    conversationView={conversationView}
-                    hasPendingApproval={hasPendingApproval}
-                    archiveBusy={archiveBusy}
-                    modelBusy={modelBusy}
-                    modelsLoaded={modelsLoaded}
-                    models={models}
-                    sessions={sessions}
-                    sessionAction={sessionAction}
-                    loading={loading}
-                    sessionBusy={sessionBusy}
-                    attachmentPolicy={attachmentPolicy}
-                    composerObjectName={composerObjectName}
-                    setModels={setModels}
-                    setSessions={setSessions}
-                    setModelBusy={setModelBusy}
-                    setError={setError}
-                    submit={submit}
-                    cancel={cancel}
-                />
+                    {renderTrajectory && conversationView === "trajectory" && (
+                        <div
+                            className="assistant-trajectory-region"
+                            role="tabpanel"
+                            id={viewId + "-panel-trajectory"}
+                            aria-labelledby={viewId + "-trajectory"}
+                        >
+                            {renderTrajectory({
+                                sessionId: activeSessionId,
+                                activeRunId: state.activeRunId,
+                                latestRunId,
+                            })}
+                        </div>
+                    )}
+                    {/* 轨迹模式保留输入区挂载；会话切换仍由内部 Composer key 重置草稿。 */}
+                    <WorkspaceComposer
+                        transport={transport}
+                        activeSessionId={activeSessionId}
+                        activeRunId={state.activeRunId}
+                        conversationView={conversationView}
+                        hasPendingApproval={hasPendingApproval}
+                        archiveBusy={archiveBusy}
+                        modelBusy={modelBusy}
+                        modelsLoaded={modelsLoaded}
+                        models={models}
+                        sessions={sessions}
+                        sessionAction={sessionAction}
+                        loading={loading}
+                        sessionBusy={sessionBusy}
+                        attachmentPolicy={attachmentPolicy}
+                        composerObjectName={composerObjectName}
+                        setModels={setModels}
+                        setSessions={setSessions}
+                        setModelBusy={setModelBusy}
+                        setError={setError}
+                        submit={submit}
+                        cancel={cancel}
+                    />
+                </div>
             </section>
             {showArchiveDrawer && (
                 <SessionArchiveDrawer
