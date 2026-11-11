@@ -13,6 +13,7 @@ import { ChatComposer } from "./ChatComposer.js";
 import { ChatModelSelect } from "./ChatModelSelect.js";
 
 interface WorkspaceComposerProps {
+    compact: boolean;
     transport: ChatAgentPort<AgUiEvent>;
     activeSessionId: string | undefined;
     activeRunId: string | undefined;
@@ -38,6 +39,7 @@ interface WorkspaceComposerProps {
 
 /** 无状态装配模型、偏好与附件插槽；轨迹模式只隐藏输入区，保留草稿挂载。 */
 export function WorkspaceComposer({
+    compact,
     transport,
     activeSessionId,
     activeRunId,
@@ -65,6 +67,7 @@ export function WorkspaceComposer({
             <div className="assistant-composer-shell">
                 {/* 切换会话时 remount Composer，清空附件队列与输入草稿。 */}
                 <ChatComposer
+                    compact={compact}
                     preferencesSlot={
                         transport.expressionPreferences ? (
                             <ExpressionPreferencesSettings

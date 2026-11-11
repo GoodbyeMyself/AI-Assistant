@@ -118,6 +118,7 @@ const iconButtonStyle = { fontSize: 16 };
 
 /** 底部 Composer：校验附件与策略后调用 `onSubmit`，Run 进行中由 `loading` 展示取消。 */
 export function ChatComposer({
+    compact = false,
     loading,
     disabled,
     placeholder,
@@ -130,6 +131,7 @@ export function ChatComposer({
     onSubmit,
     onCancel,
 }: {
+    compact?: boolean;
     loading: boolean;
     disabled?: boolean;
     objectName: string;
@@ -518,7 +520,7 @@ export function ChatComposer({
                             );
                         }}
                         suffix={false}
-                        autoSize={{ minRows: 2, maxRows: 6 }}
+                        autoSize={{ minRows: compact ? 1 : 2, maxRows: 6 }}
                         {...(skill ? { skill } : {})}
                         {...(activeMode ? { slotConfig: activeMode.slotConfig } : {})}
                         placeholder={

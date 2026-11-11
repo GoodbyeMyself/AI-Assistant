@@ -622,6 +622,7 @@ export function ChatWorkspace({
                     </div>
                     {/* 轨迹模式保留输入区挂载；会话切换仍由内部 Composer key 重置草稿。 */}
                     <WorkspaceComposer
+                        compact={panelLayout}
                         transport={transport}
                         activeSessionId={activeSessionId}
                         activeRunId={state.activeRunId}

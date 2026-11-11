@@ -113,10 +113,10 @@ body,
 
 .assistant-embed-page .assistant-composer-region {
     flex-shrink: 0;
-    border-top: 1px solid #ececec;
-    background: #f3f4f6;
-    padding-inline: 12px;
-    padding-top: 12px;
+    /* 会话与发送区共享白底，边界由输入卡自身呈现。 */
+    border-top: 0;
+    background: #fff;
+    padding: 4px 22px 0 20px;
 }
 
 .assistant-embed-page .assistant-composer-shell {
@@ -134,7 +134,8 @@ body,
 }
 
 .assistant-embed-page .assistant-composer-region > .assistant-composer-shell:last-child {
-    padding: 0 0 12px;
+    padding: 0 0 8px;
+    background: transparent;
 }
 
 .assistant-embed-page .assistant-composer {
@@ -151,13 +152,14 @@ body,
 
 .assistant-embed-page .ant-sender-main {
     border-color: #ececec;
-    border-radius: 22px;
+    border-radius: 18px;
     background: #fff;
-    box-shadow: 0 8px 28px rgb(0 0 0 / 6%);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 4%);
 }
 
 .assistant-embed-page .assistant-composer > p {
-    color: #b0b0b0;
+    margin-top: 5px;
+    color: #767676;
 }
 
 .assistant-embed-page .assistant-chat-header--panel .assistant-header-actions .ant-btn {
