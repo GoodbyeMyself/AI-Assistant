@@ -17,7 +17,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       touch-action: none; user-select: none;
       isolation: isolate;
       font: 600 14px/1.2 "Microsoft YaHei", "PingFang SC", sans-serif;
-      transition: transform 180ms ease, box-shadow 180ms ease, opacity 160ms ease;
+      transition: transform 180ms ease, box-shadow 180ms ease, opacity 160ms ease, visibility 0s;
     }
     .assistant-loader-launcher::before,
     .assistant-loader-launcher::after {
@@ -53,7 +53,10 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
     .assistant-loader-launcher.is-dragging::before,
     .assistant-loader-launcher.is-dragging::after { animation: none; opacity: 0; }
     .assistant-loader-launcher.is-dragging .assistant-loader-name { opacity: 0; visibility: hidden; }
-    .assistant-loader-launcher[hidden] { display: none; }
+    .assistant-loader-launcher.is-panel-open {
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition-delay: 0s, 0s, 0s, 160ms;
+    }
     .assistant-loader-launcher:focus-visible { outline: 3px solid #1261ed; outline-offset: 4px; }
     .assistant-loader-mark {
       display: grid; place-items: center; width: 36px; height: 36px;
@@ -75,11 +78,12 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       background: #f8fbfa;
       box-shadow: 0 8px 24px rgb(15 23 42 / 8%), 0 2px 6px rgb(15 23 42 / 4%);
       opacity: 0; visibility: hidden; pointer-events: none;
-      transform: translateY(18px) scale(.975); transform-origin: right bottom;
-      transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1), visibility 180ms ease;
+      transform: translateY(14px) scale(.97); transform-origin: right bottom;
+      transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1), visibility 0s 220ms;
     }
     .floating-assistant-panel.is-open {
       opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);
+      transition-delay: 0s;
     }
     .floating-assistant-panel.is-resizing {
       transition: none;

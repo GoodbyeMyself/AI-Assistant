@@ -55,6 +55,7 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", assistantTitle);
     panel.setAttribute("aria-hidden", "true");
+    panel.inert = true;
 
     const closeButton = document.createElement("button");
     closeButton.type = "button";
@@ -160,16 +161,28 @@ export function mountIframeAssistant(options: IframeAssistantHostOptions): Ifram
     shadow.append(style, launcher, panel);
     document.body.append(host);
 
+    // 先提交关闭态样式，宿主同一轮立即调用 open() 时也能触发过渡。
+    void getComputedStyle(panel).opacity;
+
     const detachPanelResize = attachPanelWidthResize(panel, resizeHandle);
     const detachLauncherDrag = attachLauncherDrag(launcher);
 
     /** 同步面板开合、启动钮可见性与 ARIA 状态。 */
     const setOpen = (next: boolean) => {
+        if (open === next) return;
+        const activeElement = shadow.activeElement;
         open = next;
         panel.classList.toggle("is-open", next);
-        panel.setAttribute("aria-hidden", String(!next));
-        launcher.hidden = next;
+        panel.inert = !next;
+        if (next) panel.setAttribute("aria-hidden", "false");
+        launcher.classList.toggle("is-panel-open", next);
+        launcher.inert = next;
         launcher.setAttribute("aria-expanded", String(next));
+
+        if (next && activeElement === launcher) closeButton.focus({ preventScroll: true });
+        else if (!next && activeElement && panel.contains(activeElement))
+            launcher.focus({ preventScroll: true });
+        if (!next) panel.setAttribute("aria-hidden", "true");
     };
 
     const bridge = createIframeHostBridge({
