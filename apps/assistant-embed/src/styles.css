@@ -108,6 +108,20 @@ body,
     background: #fafafa;
 }
 
+/* 回复延伸至消息列右边界，覆盖 Bubble.List 默认的起始气泡留白。 */
+.assistant-embed-page
+    .assistant-message-list
+    .ant-bubble-start:not(.ant-bubble-divider):not(.ant-bubble-system) {
+    padding-inline-end: 0;
+}
+.assistant-embed-page .assistant-message-list .ant-bubble-start > .ant-bubble-body {
+    flex: 1;
+    min-width: 0;
+}
+.assistant-embed-page .assistant-message-list .ant-bubble-start .ant-bubble-content {
+    width: 100%;
+}
+
 .assistant-embed-page .assistant-message-content,
 .assistant-embed-page .assistant-execution {
     width: 100%;
