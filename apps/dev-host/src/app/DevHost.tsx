@@ -223,7 +223,7 @@ export function DevHost() {
             ticketEndpoint: "/api/v1/embed/tickets",
             accessToken: connection.token,
             initialContext: contextRef.current,
-            title: "Copilot AI · 本地调试",
+            title: "Copilot AI",
             accent: "#1677ff",
             onHostAction: () => log("收到宿主导航请求（仅记录，不自动跳转）"),
         });
