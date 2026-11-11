@@ -1,7 +1,7 @@
 /* 自有 Web/助手页面的轻量滚动条；不改写嵌入 SDK 所在业务页面。 */
 :where(.assistant-scrollbars, .assistant-scrollbars *) {
     scrollbar-width: thin;
-    scrollbar-color: #bec6d0 transparent;
+    scrollbar-color: var(--assistant-scrollbar-thumb, #bec6d0) transparent;
 }
 
 /* Chromium/Safari 用窄轨道和透明留白，Firefox 使用上方原生 thin。 */
@@ -22,14 +22,14 @@
         min-height: 32px;
         border: 2px solid transparent;
         border-radius: 999px;
-        background: #bec6d0;
+        background: var(--assistant-scrollbar-thumb, #bec6d0);
         background-clip: padding-box;
     }
     :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb:hover {
-        background-color: #9faab8;
+        background-color: var(--assistant-scrollbar-thumb-hover, #9faab8);
     }
     :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb:active {
-        background-color: #8795a6;
+        background-color: var(--assistant-scrollbar-thumb-active, #8795a6);
     }
     :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-button {
         display: none;

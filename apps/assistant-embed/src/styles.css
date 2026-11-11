@@ -11,6 +11,12 @@
 html,
 body,
 #root,
+.assistant-embed-page {
+    --assistant-scrollbar-thumb: #dedede;
+    --assistant-scrollbar-thumb-hover: #cccccc;
+    --assistant-scrollbar-thumb-active: #bdbdbd;
+}
+
 .assistant-embed-page,
 .assistant-embed-page > .assistant-sdk-inline {
     width: 100%;
@@ -70,8 +76,6 @@ body,
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-color: #e4e4e4 transparent;
-    scrollbar-width: thin;
 }
 
 /* Resizing lives outside the host border; navigation owns the inner left gutter. */
