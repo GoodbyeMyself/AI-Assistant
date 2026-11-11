@@ -4,6 +4,13 @@
     min-width: 0;
     margin-bottom: 0;
 }
+
+/* 只在已有可见输出时分隔执行过程与回答。 */
+.assistant-message-content[data-has-visible-output="true"] .assistant-execution {
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eceef0;
+}
+
 .assistant-execution [data-slot="reasoning-root"] {
     margin-bottom: 0;
 }

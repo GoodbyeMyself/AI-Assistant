@@ -268,12 +268,6 @@ select {
     width: 100%;
 }
 
-/* 只在已有可见输出时分隔执行过程与回答。 */
-.codex-workspace .assistant-message-content[data-has-visible-output="true"] .assistant-execution {
-    padding-bottom: 8px;
-    border-bottom: 1px solid #eceef0;
-}
-
 .codex-workspace .assistant-independent-welcome--independent {
     flex: 1;
     justify-content: center;
