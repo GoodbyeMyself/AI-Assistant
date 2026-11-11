@@ -67,7 +67,7 @@ export function SystemSettingsPage() {
                         key: "preferences",
                         label: "表达偏好",
                         children: (
-                            <Card style={{ maxWidth: 720 }}>
+                            <Card className="system-settings-preferences">
                                 <ExpressionPreferencesSettings
                                     key={profile}
                                     inline

@@ -34,3 +34,36 @@
 .system-settings-models .model-scope-tabs > .ant-tabs-nav {
     padding-inline: 0;
 }
+
+/* 系统配置页签使用紧凑设置行，选择框宽度与页面宽度分开控制。 */
+.system-settings-preferences .expression-preferences-note {
+    padding-block-end: 14px;
+    color: #596577;
+    line-height: 1.6;
+}
+.system-settings-preferences .expression-preferences-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 14px;
+    border-top: 1px solid #edf0f4;
+}
+.system-settings-preferences .expression-preferences-row label {
+    font-weight: 500;
+}
+.system-settings-preferences .expression-preferences-row .ant-select {
+    width: min(100%, 260px);
+}
+.system-settings-preferences .expression-preferences-actions {
+    padding-top: 16px;
+    border-top: 1px solid #edf0f4;
+}
+@media (max-width: 600px) {
+    .system-settings-preferences .expression-preferences-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .system-settings-preferences .expression-preferences-row .ant-select {
+        width: 100%;
+    }
+}
