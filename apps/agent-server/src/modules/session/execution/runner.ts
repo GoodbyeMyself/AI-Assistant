@@ -22,6 +22,7 @@ import {
 } from "@assistant/contracts";
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { readQueryResult } from "./query-result.js";
+import { COUNT_PUBLICATION_ARTIFACT, STATISTICS_TOOL_NAME } from "./statistics-tool.js";
 import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
 
@@ -330,6 +331,7 @@ export class AgentRunner {
                     run.message.trim(),
                 );
             const countSources = new Map<string, number | undefined>();
+            const countPublications = new Map<string, { referenceId: string; count?: number }>();
             for (let attempt = 0; attempt < 2; attempt++) {
                 const pendingStream = agent.stream(agentInput, config).then((stream) => {
                     if (executionSignal.aborted) {
@@ -405,6 +407,17 @@ export class AgentRunner {
                         const artifact = item.message.artifact as
                             | Record<string, unknown>
                             | undefined;
+                        if (toolName === STATISTICS_TOOL_NAME) {
+                            const publication = artifact?.[COUNT_PUBLICATION_ARTIFACT] as
+                                | { runId: string; referenceId: string; count?: number }
+                                | undefined;
+                            if (publication?.runId === run.id) {
+                                countPublications.set(
+                                    JSON.stringify([publication.referenceId, publication.count]),
+                                    publication,
+                                );
+                            }
+                        }
                         const guard = mcpReadGuardDecisionSchema.safeParse(
                             artifact?.[MCP_READ_GUARD_ARTIFACT],
                         );
@@ -533,16 +546,26 @@ export class AgentRunner {
             // 数量只来自本轮单一查询的已返回行，避免把分页结果当作总体。
             const countSource =
                 countSources.size === 1 ? countSources.entries().next().value : undefined;
+            // 最终数量由统计工具回执决定，不采纳模型草稿中的数字。
+            const publication =
+                countPublications.size === 1 ? countPublications.values().next().value : undefined;
+            const verifiedCount =
+                countPublications.size === 0
+                    ? countSource
+                    : publication && evidenceRefs.has(publication.referenceId)
+                      ? ([publication.referenceId, publication.count] as const)
+                      : undefined;
             const countAnswer =
-                countSource?.[1] === undefined
+                verifiedCount?.[1] === undefined
                     ? "本次未取得可用于确认数量的查询结果。"
-                    : `本次查询返回 ${countSource[1]} 条记录。[[evidence:${countSource[0]}]]`;
+                    : `本次查询返回 ${verifiedCount[1]} 条记录。[[evidence:${verifiedCount[0]}]]`;
             const releaseText =
                 mcpToolFailed &&
                 evidenceRefs.size === 0 &&
                 !capabilityStatuses.some((status) => status === "success" || status === "partial")
                     ? "本次业务工具调用未取得可引用的结果，无法确认业务结论。请查看工具执行状态。"
-                    : isCurrentCountRequest && interrupts.length === 0
+                    : (isCurrentCountRequest || countPublications.size > 0) &&
+                        interrupts.length === 0
                       ? countAnswer
                       : assistantText;
 

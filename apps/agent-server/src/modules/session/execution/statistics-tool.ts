@@ -5,6 +5,9 @@ import { tool, type ToolRuntime } from "@langchain/core/tools";
 import { z } from "zod";
 import { readQueryResult } from "./query-result.js";
 
+export const STATISTICS_TOOL_NAME = "platform_compute_statistics";
+export const COUNT_PUBLICATION_ARTIFACT = "com.deep-agents.platform/count-publication";
+
 const field = z.string().min(1).max(160);
 const requestSchema = z.strictObject({
     sourceReferenceId: z.string().regex(/^mcp_[a-f0-9-]{36}$/),
@@ -104,37 +107,65 @@ export function createStatisticsTool() {
         (input, runtime: ToolRuntime) => {
             const context = runtime.context as { runId?: string } | undefined;
             const state = runtime.state as { messages?: unknown[] } | undefined;
+            // 请求发布时，即使计算失败也交由服务端生成最终说明。
+            const publication =
+                input.publishCount && context?.runId
+                    ? { runId: context.runId, referenceId: input.sourceReferenceId }
+                    : undefined;
+            const artifact = publication
+                ? { [COUNT_PUBLICATION_ARTIFACT]: publication }
+                : undefined;
             try {
                 assertSensitiveInputSafe(input);
+                if (publication && (input.operation !== "count" || input.groupBy !== undefined))
+                    throw new Error("Publication requires an ungrouped count.");
                 const source =
                     context?.runId && Array.isArray(state?.messages)
                         ? readQueryResult(state.messages, context.runId, input.sourceReferenceId)
                         : undefined;
                 if (!source) {
-                    return {
-                        status: "error",
-                        message: "请先完成本轮已批准的 MCP 查询并使用其引用。",
-                    };
+                    return [
+                        {
+                            status: "error",
+                            message: "请先完成本轮已批准的 MCP 查询并使用其引用。",
+                        },
+                        artifact,
+                    ];
                 }
-                const statistics = deriveStatistics(input, source.result);
+                const { publishCount: _publishCount, ...request } = input;
+                const statistics = deriveStatistics(request, source.result);
                 assertSensitiveInputSafe(statistics);
-                return {
-                    status: "success",
-                    statistics,
-                    message: "这是已返回行的派生统计。回答时说明范围并引用原始查询来源。",
-                };
+                return [
+                    {
+                        status: "success",
+                        statistics,
+                        message: "这是已返回行的派生统计。回答时说明范围并引用原始查询来源。",
+                    },
+                    publication
+                        ? {
+                              [COUNT_PUBLICATION_ARTIFACT]: {
+                                  ...publication,
+                                  count: statistics.rowCount,
+                              },
+                          }
+                        : undefined,
+                ];
             } catch {
-                return {
-                    status: "error",
-                    message: "统计失败。请检查数组路径、字段类型及范围。最多 500 行、50 组。",
-                };
+                return [
+                    {
+                        status: "error",
+                        message: "统计失败。请检查数组路径、字段类型及范围。最多 500 行、50 组。",
+                    },
+                    artifact,
+                ];
             }
         },
         {
-            name: "platform_compute_statistics",
+            name: STATISTICS_TOOL_NAME,
             description:
-                "基于当前 Run 的 MCP 查询引用统计已返回的对象数组。rowsPath 为真实数组路径，根数组用 []。count 统计行数且省略 valueField，其余操作须指定字段。distinct 返回不同值的数量。groupBy 可选。回答应引用原查询并说明仅覆盖已返回行。",
-            schema: requestSchema,
+                "基于当前 Run 的 MCP 查询引用统计已返回的对象数组。rowsPath 为真实数组路径，根数组用 []。count 统计行数且省略 valueField，其余操作须指定字段。distinct 返回不同值的数量。groupBy 可选。当用户仅要求一个查询范围内的返回记录数量时，使用无分组 count 并设置 publishCount=true，由服务端发布数量与引用。其余统计结果应引用原查询并说明仅覆盖已返回行。",
+            schema: requestSchema.extend({ publishCount: z.boolean().optional() }),
+            responseFormat: "content_and_artifact",
         },
     );
 }

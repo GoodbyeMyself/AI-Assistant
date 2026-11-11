@@ -14,6 +14,7 @@ import {
     AgentService,
     InMemoryAgentStore,
 } from "../../apps/agent-server/dist/index.js";
+import { createStatisticsTool } from "../../apps/agent-server/dist/modules/session/execution/statistics-tool.js";
 const require = createRequire(new URL("../../apps/agent-server/package.json", import.meta.url));
 const { ToolNode } = require("@langchain/langgraph/prebuilt");
 const principal = {
@@ -34,6 +35,7 @@ async function fixture(
         skipTool = false,
         draft = "查询返回 1 条记录。",
         message = "查询记录",
+        publishCount,
     } = {},
 ) {
     let toolCalls = 0;
@@ -141,6 +143,30 @@ async function fixture(
                     ],
                 ];
                 yield [[], [output.messages[0]]];
+                if (publishCount) {
+                    const statisticsTool = createStatisticsTool();
+                    const countCall = new AIMessage({
+                        content: "",
+                        tool_calls: [
+                            {
+                                id: "count-publication",
+                                name: statisticsTool.name,
+                                args: {
+                                    sourceReferenceId: reference,
+                                    rowsPath: [publishCount],
+                                    operation: "count",
+                                    publishCount: true,
+                                },
+                            },
+                        ],
+                    });
+                    const count = await new ToolNode([statisticsTool]).invoke(
+                        { messages: [output.messages[0], countCall] },
+                        config,
+                    );
+                    yield [[], [countCall]];
+                    yield [[], [count.messages[0]]];
+                }
                 yield [[], [new AIMessage(`${draft}[[evidence:${reference}]]`)]];
             })();
         },
@@ -305,6 +331,21 @@ test("Mock: the server counts returned rows instead of publishing the model coun
     const answer = f.store.listMessages(f.session.id, principal).at(-1);
     assert.equal(answer.evidenceRefs.length, 1);
     assert.equal(answer.content, `本次查询返回 1 条记录。[[evidence:${answer.evidenceRefs[0]}]]`);
+});
+
+test("Structured publication ignores a contradictory draft and rejects an invalid rows path", async (t) => {
+    for (const rowsPath of ["items", "missing"]) {
+        const f = await fixture(undefined, { publishCount: rowsPath, draft: unsupportedClaim });
+        t.after(() => f.runner.close());
+        const answer = f.store.listMessages(f.session.id, principal).at(-1);
+        assert.equal(answer.role, "assistant");
+        assert.equal(
+            answer.content,
+            rowsPath === "items"
+                ? `本次查询返回 1 条记录。[[evidence:${answer.evidenceRefs[0]}]]`
+                : "本次未取得可用于确认数量的查询结果。",
+        );
+    }
 });
 
 test("Mock baseline: a valid reference does not verify the claim it accompanies", async (t) => {
