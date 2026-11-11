@@ -108,11 +108,11 @@ body,
     background: #fafafa;
 }
 
-/* 回复延伸至消息列右边界，覆盖 Bubble.List 默认的起始气泡留白。 */
+/* 回复右侧保留固定留白，覆盖 Bubble.List 的比例内距。 */
 .assistant-embed-page
     .assistant-message-list
     .ant-bubble-start:not(.ant-bubble-divider):not(.ant-bubble-system) {
-    padding-inline-end: 0;
+    padding-inline-end: 12px;
 }
 .assistant-embed-page .assistant-message-list .ant-bubble-start > .ant-bubble-body {
     flex: 1;
