@@ -19,6 +19,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useReducer,
     useRef,
     useState,
@@ -303,6 +304,25 @@ export function ChatWorkspace({
     const useSessionHeader = workspaceClassName?.includes("codex-workspace") ?? false;
     const panelLayout = layout === "panel";
 
+    const chatBodyRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const body = chatBodyRef.current;
+        const composer = body?.querySelector<HTMLElement>(":scope > .assistant-composer-region");
+        if (!body || !composer || !useSessionHeader) return;
+
+        // 输入区在滚动容器外，消息底部按实际高度为附件和多行输入留白。
+        const reserveComposerSpace = () => {
+            body.style.setProperty("--assistant-composer-height", `${composer.offsetHeight}px`);
+        };
+        reserveComposerSpace();
+        const observer = new ResizeObserver(reserveComposerSpace);
+        observer.observe(composer, { box: "border-box" });
+        return () => {
+            observer.disconnect();
+            body.style.removeProperty("--assistant-composer-height");
+        };
+    }, [useSessionHeader]);
+
     // 空会话欢迎区示例 prompt；有 selectedObject 时带入对象名。
     const prompts = [
         selectedObject === undefined
@@ -520,70 +540,86 @@ export function ChatWorkspace({
                 <div className="assistant-live-region" aria-live="polite">
                     {state.activeRunId ? "助手正在执行" : "助手已就绪"}
                 </div>
-                <div className={useSessionHeader ? "assistant-chat-scroll" : "assistant-chat-body"}>
+                <div
+                    ref={chatBodyRef}
+                    className={
+                        useSessionHeader
+                            ? "assistant-chat-body--full-scroll"
+                            : "assistant-chat-body"
+                    }
+                >
                     <div
                         className={
-                            useSessionHeader ? "assistant-chat-messages" : "assistant-chat-scroll"
+                            useSessionHeader ? "assistant-chat-scroll" : "assistant-chat-body"
                         }
-                        hidden={conversationView === "trajectory"}
-                        {...(renderTrajectory
-                            ? {
-                                  role: "tabpanel",
-                                  id: viewId + "-panel-conversation",
-                                  "aria-labelledby": viewId + "-conversation",
-                              }
-                            : {})}
                     >
-                        {loading ? (
-                            <Spin />
-                        ) : (
-                            <MessageList
-                                messages={state.messages}
-                                transport={transport}
-                                compactEvidenceOverlay={mode === "assistant"}
-                                {...(selectedObject?.name
-                                    ? { objectName: selectedObject.name }
-                                    : {})}
-                                {...(panelLayout || useSessionHeader
-                                    ? {
-                                          prompts,
-                                          onPrompt: (value) => void submit(value),
-                                          welcomeVariant: panelLayout ? "panel" : "independent",
-                                          welcomeTitle: "携手 Copilot AI，从深度洞察走向高效行动。",
-                                          ...(panelLayout
-                                              ? {
-                                                    welcomeDescription:
-                                                        "结合当前页面上下文，快速开始可信分析。",
-                                                }
-                                              : useSessionHeader
-                                                ? {
-                                                      welcomeDescription:
-                                                          "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。",
-                                                  }
-                                                : {}),
-                                      }
-                                    : {})}
-                                onApproval={(approval, decision, form) =>
-                                    void resolveApproval(approval, decision, form)
-                                }
-                                {...(onHostAction === undefined ? {} : { onHostAction })}
-                            />
+                        <div
+                            className={
+                                useSessionHeader
+                                    ? "assistant-chat-messages"
+                                    : "assistant-chat-scroll"
+                            }
+                            hidden={conversationView === "trajectory"}
+                            {...(renderTrajectory
+                                ? {
+                                      role: "tabpanel",
+                                      id: viewId + "-panel-conversation",
+                                      "aria-labelledby": viewId + "-conversation",
+                                  }
+                                : {})}
+                        >
+                            {loading ? (
+                                <Spin />
+                            ) : (
+                                <MessageList
+                                    messages={state.messages}
+                                    transport={transport}
+                                    compactEvidenceOverlay={mode === "assistant"}
+                                    {...(selectedObject?.name
+                                        ? { objectName: selectedObject.name }
+                                        : {})}
+                                    {...(panelLayout || useSessionHeader
+                                        ? {
+                                              prompts,
+                                              onPrompt: (value) => void submit(value),
+                                              welcomeVariant: panelLayout ? "panel" : "independent",
+                                              welcomeTitle:
+                                                  "携手 Copilot AI，从深度洞察走向高效行动。",
+                                              ...(panelLayout
+                                                  ? {
+                                                        welcomeDescription:
+                                                            "结合当前页面上下文，快速开始可信分析。",
+                                                    }
+                                                  : useSessionHeader
+                                                    ? {
+                                                          welcomeDescription:
+                                                              "基于当前页面与授权数据，协助你完成质量、趋势与异常分析。",
+                                                      }
+                                                    : {}),
+                                          }
+                                        : {})}
+                                    onApproval={(approval, decision, form) =>
+                                        void resolveApproval(approval, decision, form)
+                                    }
+                                    {...(onHostAction === undefined ? {} : { onHostAction })}
+                                />
+                            )}
+                        </div>
+                        {renderTrajectory && conversationView === "trajectory" && (
+                            <div
+                                className="assistant-trajectory-region"
+                                role="tabpanel"
+                                id={viewId + "-panel-trajectory"}
+                                aria-labelledby={viewId + "-trajectory"}
+                            >
+                                {renderTrajectory({
+                                    sessionId: activeSessionId,
+                                    activeRunId: state.activeRunId,
+                                    latestRunId,
+                                })}
+                            </div>
                         )}
                     </div>
-                    {renderTrajectory && conversationView === "trajectory" && (
-                        <div
-                            className="assistant-trajectory-region"
-                            role="tabpanel"
-                            id={viewId + "-panel-trajectory"}
-                            aria-labelledby={viewId + "-trajectory"}
-                        >
-                            {renderTrajectory({
-                                sessionId: activeSessionId,
-                                activeRunId: state.activeRunId,
-                                latestRunId,
-                            })}
-                        </div>
-                    )}
                     {/* 轨迹模式保留输入区挂载；会话切换仍由内部 Composer key 重置草稿。 */}
                     <WorkspaceComposer
                         transport={transport}

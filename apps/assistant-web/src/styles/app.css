@@ -224,6 +224,16 @@ select {
     background: #f8fafc;
 }
 
+/* 滚动视口与输入区叠放，滚动条覆盖整个面板高度。 */
+.codex-workspace .assistant-chat-body--full-scroll {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.codex-workspace .assistant-chat-body--full-scroll > * {
+    grid-area: 1 / 1;
+}
 .codex-workspace .assistant-chat-scroll {
     flex: 1;
     min-height: 0;
@@ -232,17 +242,16 @@ select {
     --assistant-chat-inline-padding: clamp(20px, 5vw, 48px);
     padding: 0;
     overflow: hidden auto;
-    /* 禁用视口边界回弹，避免贴底的输入区随滚动弹动。 */
-    overscroll-behavior: none;
+    overscroll-behavior: contain;
     background: #fff;
 }
 
-/* 消息与输入区共用滚动视口，输入框始终贴在视口底部。 */
+/* 滚到底时为覆盖视口底部的输入区保留空间。 */
 .codex-workspace .assistant-chat-messages {
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
-    padding-block: 12px;
+    padding-block: 12px calc(12px + var(--assistant-composer-height, 0px));
 }
 .codex-workspace .assistant-chat-messages .assistant-conversation-thread {
     display: block;
@@ -268,9 +277,9 @@ select {
     flex: none;
     width: 20px;
 }
-.codex-workspace .assistant-chat-scroll > .assistant-composer-region {
-    position: sticky;
-    bottom: 0;
+.codex-workspace .assistant-chat-body--full-scroll > .assistant-composer-region {
+    align-self: end;
+    margin-inline-end: 8px;
     z-index: 3;
 }
 

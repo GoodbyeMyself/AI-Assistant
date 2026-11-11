@@ -314,7 +314,9 @@ export function MessageList({
             root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box");
         const content = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-content");
         const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
-        const composer = outer?.querySelector<HTMLElement>(":scope > .assistant-composer-region");
+        const composer = outer
+            ?.closest(".assistant-chat-body--full-scroll")
+            ?.querySelector<HTMLElement>(":scope > .assistant-composer-region");
         const scrollPositions = new Map<
             HTMLElement,
             { top: number; height: number; viewport: number }

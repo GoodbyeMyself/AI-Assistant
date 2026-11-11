@@ -43,7 +43,9 @@ export function useConversationMap(
         const scrollBox = () =>
             root.querySelector<HTMLElement>(".ant-bubble-list-scroll-box") ?? root;
         const outer = root.closest<HTMLElement>(".assistant-chat-scroll");
-        const composer = outer?.querySelector<HTMLElement>(":scope > .assistant-composer-region");
+        const composer = outer
+            ?.closest(".assistant-chat-body--full-scroll")
+            ?.querySelector<HTMLElement>(":scope > .assistant-composer-region");
         const content = root.querySelector<HTMLElement>(".ant-bubble-list-scroll-content") ?? root;
         const scrollHost = outer ?? root;
         let frame: number | undefined;
