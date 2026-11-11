@@ -1,6 +1,7 @@
 /** 本人业务票证管理：仅操作当前平台账号的凭据，不提供连接发现或审批。 */
 
 import { ApiOutlined } from "@ant-design/icons";
+import { PageContainer } from "@ant-design/pro-components";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useState } from "react";
 import { Button, Empty, Skeleton, Tag } from "antd";
@@ -68,11 +69,12 @@ export function MyMcpConnectionsPage() {
             .finally(() => setWorking(undefined));
     };
     return (
-        <section className="mcp-personal-page" aria-labelledby="mcp-personal-heading">
-            <header className="mcp-personal-heading">
-                <h1 id="mcp-personal-heading">我的业务票证</h1>
-                <p>票证仅供本人调用业务工具。连接与审批由平台管理员管理。</p>
-            </header>
+        <PageContainer
+            header={{
+                title: "我的业务票证",
+                subTitle: "票证仅供本人调用业务工具。连接与审批由平台管理员管理。",
+            }}
+        >
             {error && <OperationFeedback content={error} />}
             {items === undefined && !error && (
                 <div className="mcp-personal-empty" role="status" aria-label="正在加载业务票证">
@@ -156,6 +158,6 @@ export function MyMcpConnectionsPage() {
                     }}
                 />
             )}
-        </section>
+        </PageContainer>
     );
 }

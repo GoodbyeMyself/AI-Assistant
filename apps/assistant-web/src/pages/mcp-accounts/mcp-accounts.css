@@ -277,27 +277,6 @@
 }
 
 /* 本人票证页的连接卡片，详情和操作在窄屏按阅读顺序换行。 */
-.mcp-personal-page {
-    width: min(100%, 1040px);
-    box-sizing: border-box;
-    margin-inline: auto;
-    padding: clamp(24px, 4vw, 48px) clamp(16px, 4vw, 40px);
-    color: #182230;
-}
-.mcp-personal-heading {
-    margin-block-end: 24px;
-}
-.mcp-personal-heading h1 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 650;
-    line-height: 1.35;
-}
-.mcp-personal-heading p {
-    margin: 8px 0 0;
-    color: #596577;
-    line-height: 1.6;
-}
 .mcp-personal-list {
     display: grid;
     gap: 12px;
