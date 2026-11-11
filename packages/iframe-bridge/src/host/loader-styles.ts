@@ -72,11 +72,14 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
     .assistant-loader-standalone:focus-visible { outline: 2px solid #1677ff; outline-offset: -2px; }
     .floating-assistant-panel {
       position: fixed; right: 24px; bottom: 22px; z-index: ${zIndex};
+      --assistant-panel-radius: 18px; --assistant-panel-border: 1px;
+      --assistant-panel-inner-radius: calc(var(--assistant-panel-radius) - var(--assistant-panel-border));
       --assistant-panel-width: ${ASSISTANT_PANEL_DEFAULT_WIDTH}px;
       width: min(var(--assistant-panel-width), calc(100vw - 32px)); height: min(740px, calc(100vh - 44px));
-      overflow: visible; border: 1px solid rgb(20 87 70 / 18%); border-radius: 14px;
-      background: #f8fbfa;
-      box-shadow: 0 8px 24px rgb(15 23 42 / 8%), 0 2px 6px rgb(15 23 42 / 4%);
+      /* 内层独立裁圆角，外侧拖拽柄仍可交互。 */
+      overflow: visible; border: var(--assistant-panel-border) solid rgb(15 23 42 / 12%);
+      border-radius: var(--assistant-panel-radius); background: #fff;
+      box-shadow: 0 12px 32px rgb(15 23 42 / 7%), 0 2px 8px rgb(15 23 42 / 4%);
       opacity: 0; visibility: hidden; pointer-events: none;
       transform: translateY(14px) scale(.97); transform-origin: right bottom;
       transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1), visibility 0s 220ms;
@@ -109,7 +112,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       outline: 2px solid #bfbfbf;
       outline-offset: -2px;
     }
-    .assistant-loader-frame { display: block; width: 100%; height: 100%; border: 0; border-radius: inherit; background: #f8fbfa; }
+    .assistant-loader-frame { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--assistant-panel-inner-radius); background: #fff; }
     .assistant-loader-close {
       position: absolute; top: 8px; right: 8px; z-index: 5; display: grid; place-items: center;
       width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px;
@@ -127,7 +130,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
     }
     .assistant-loader-status {
       position: absolute; inset: 0; z-index: 2; display: grid; place-items: center;
-      border-radius: inherit; color: #3b5c53; background: #f8fbfa; font: 600 14px/1.5 "Microsoft YaHei", sans-serif;
+      border-radius: var(--assistant-panel-inner-radius); color: #475569; background: #fff; font: 600 14px/1.5 "Microsoft YaHei", sans-serif;
     }
     .assistant-loader-status[hidden] { display: none; }
     .assistant-loader-status.is-error { color: #a33b32; }
@@ -135,7 +138,7 @@ export function loaderStylesheet(accent: string, zIndex: number): string {
       .assistant-loader-launcher { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
       .floating-assistant-panel {
         right: 8px; bottom: 8px; width: calc(100vw - 16px); height: calc(100vh - 16px);
-        border-radius: 10px;
+        --assistant-panel-radius: 14px;
       }
       .assistant-panel-resize-handle { display: none; }
     }
