@@ -21,17 +21,6 @@
     background-color: #f3f4f6;
     color: rgb(0 0 0 / 88%);
 }
-.assistant-message-brand-avatar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 32px;
-    width: 32px;
-    height: 32px;
-    padding: 4px;
-    border-radius: 10px;
-    background: #eef5ff;
-}
 .assistant-message-content {
     width: min(100%, 680px);
     color: rgb(0 0 0 / 88%);

@@ -2,10 +2,8 @@
 
 import type { ChatAgentPort, RunFeedback } from "@assistant/assistant-transport";
 import type { AgUiEvent, HostNavigationAction, A2uiFormAction } from "@assistant/contracts";
-import { UserOutlined } from "@ant-design/icons";
 import { Bubble } from "@ant-design/x";
-import { Tag, Avatar, Button, Input, Modal, Space, Typography } from "antd";
-import { AssistantBrandIcon } from "../../components/AssistantBrandIcon.js";
+import { Tag, Button, Input, Modal, Space, Typography } from "antd";
 import { MessageActions, type Reaction } from "../../components/message-actions.js";
 import { OperationFeedback } from "../../components/OperationFeedback.js";
 import { useCopyToClipboard } from "../../hooks/use-copy-to-clipboard.js";
@@ -30,12 +28,6 @@ const bubbleRoles = {
         placement: "end" as const,
         variant: "filled" as const,
         shape: "corner" as const,
-        avatar: (
-            <Avatar
-                style={{ backgroundColor: "#f1f2f4", color: "#8a8f98" }}
-                icon={<UserOutlined />}
-            />
-        ),
         styles: {
             content: {
                 backgroundColor: "#f3f4f6",
@@ -48,11 +40,6 @@ const bubbleRoles = {
         variant: "borderless" as const,
         shape: "corner" as const,
         footerPlacement: "outer-start" as const,
-        avatar: (
-            <span className="assistant-message-brand-avatar" role="img" aria-label="助手">
-                <AssistantBrandIcon />
-            </span>
-        ),
         styles: {
             content: {
                 backgroundColor: "transparent",

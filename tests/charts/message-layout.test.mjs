@@ -61,10 +61,10 @@ const message = {
 };
 
 /** 渲染当前状态。 */
-function render(value) {
+function render(...messages) {
     return renderToStaticMarkup(
         React.createElement(MessageList, {
-            messages: [value],
+            messages,
             transport: {},
             onApproval: () => {},
         }),
@@ -85,4 +85,16 @@ test("a failed run preserves the chart after the partial-result disclosure", () 
     assert.ok(html.indexOf("本轮执行达到图步骤上限") < html.indexOf("图表内容"));
     assert.ok(html.indexOf("本轮执行未完成，下方仅为已生成的部分结果") < html.indexOf("图表内容"));
     assert.equal(html.includes("数据来源 ·"), false);
+});
+
+test("user and assistant messages render without avatar containers", () => {
+    const html = render(
+        { ...message, id: "request", role: "user", content: "用户消息", views: [] },
+        message,
+    );
+    assert.match(html, /ant-bubble-end/);
+    assert.match(html, /ant-bubble-start/);
+    assert.match(html, /用户消息/);
+    assert.match(html, /正文内容/);
+    assert.doesNotMatch(html, /ant-bubble-avatar/);
 });
