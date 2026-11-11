@@ -80,15 +80,14 @@ body,
 }
 
 .assistant-embed-page .assistant-message-list .ant-bubble-list-scroll-content {
-    padding-inline-start: 0;
-    /* Inset messages, keeping the scroll box flush with the panel edge. */
-    padding-inline-end: 16px;
+    /* 收紧消息区，滚动条仍贴近面板边缘。 */
+    padding-inline: 6px 22px;
     box-sizing: border-box;
 }
 
 /* 为导航轨预留空间，避免覆盖消息正文。 */
 .assistant-embed-page .assistant-conversation-thread--with-map .ant-bubble-list-scroll-content {
-    padding-inline-start: 24px;
+    padding-inline-start: 30px;
 }
 
 .assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-title {
