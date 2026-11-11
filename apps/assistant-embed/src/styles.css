@@ -60,6 +60,14 @@ body,
     box-shadow: none;
     font-size: 10px;
 }
+/* 品牌标题优先使用系统字体，兼顾拉丁字形与中文名称。 */
+.assistant-embed-page .assistant-chat-header--panel .assistant-panel-brand-name {
+    font-family: system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: #253447;
+}
+
 .assistant-embed-page .assistant-header-actions {
     padding-left: 40px;
 }
