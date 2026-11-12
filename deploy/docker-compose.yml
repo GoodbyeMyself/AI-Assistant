@@ -45,6 +45,8 @@ services:
       HQD_ALLOW_HTTP: "true"
       HQD_CLIENT_ID: ${HQD_CLIENT_ID:-}
       HQD_CSRF_TOKEN: ${HQD_CSRF_TOKEN:-}
+      # 可选：独立发现凭证，只能列举工具与读取静态 Skills，不能执行业务工具。
+      HQD_MCP_DISCOVERY_TOKEN: ${HQD_MCP_DISCOVERY_TOKEN:-}
     # 只读服务不写本地状态，因此不挂载数据卷。
     ports:
       # 仅绑定本机回环便于本地校验；跨主机访问走集成网络别名。

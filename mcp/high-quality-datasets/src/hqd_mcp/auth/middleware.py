@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hmac
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -30,6 +31,23 @@ def parse_bearer(authorization: str | None) -> str | None:
 
     token = value.strip()
     return token or None
+
+
+def match_discovery(settings: Settings, token: str) -> AuthContext | None:
+    """与部署的独立发现凭证做常量时间比较，命中则建立只用于发现的身份。"""
+    expected = settings.discovery_token
+    if expected is None or not token:
+        return None
+    if not hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8")):
+        return None
+    return AuthContext(
+        token=token,
+        subject_id="discovery",
+        user_name="discovery",
+        tenant_id="-",
+        roles=(),
+        purpose="discovery",
+    )
 
 
 async def _reject(send: Send) -> None:
@@ -80,7 +98,10 @@ class AuthMiddleware:
             await _reject(send)
             return
 
-        context: AuthContext | None = await introspect_token(self.settings, token)
+        # 先匹配独立发现凭证；未命中再走业务票证内省。
+        context: AuthContext | None = match_discovery(self.settings, token)
+        if context is None:
+            context = await introspect_token(self.settings, token)
         if context is None:
             await _reject(send)
             return

@@ -126,6 +126,10 @@ def build_server(
         if auth is None:
             return _error_result("未认证的业务身份。")
 
+        # 发现凭证只能列举工具与读取静态 Skills，不能执行业务工具。
+        if auth.purpose == "discovery":
+            return _error_result("发现凭证不能执行业务工具。")
+
         try:
             result = await execute_tool(tool, dict(params.arguments or {}), auth, settings)
         except ToolExecutionError as error:

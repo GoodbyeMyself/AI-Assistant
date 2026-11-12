@@ -36,6 +36,7 @@ class Settings:
     page_size_default: int
     page_size_max: int
     skills_dir: str | None = None
+    discovery_token: str | None = None
 
     @property
     def origin(self) -> str:
@@ -92,6 +93,14 @@ def read_settings(environ: Mapping[str, str] | None = None) -> Settings:
     tools_dir = env.get("HQD_MCP_TOOLS_DIR", "").strip() or None
     skills_dir = env.get("HQD_MCP_SKILLS_DIR", "").strip() or None
 
+    # 独立发现凭证：只允许列举工具/读取静态 Skills，不能执行业务工具。
+    discovery_token = env.get("HQD_MCP_DISCOVERY_TOKEN", "").strip() or None
+    if discovery_token is not None:
+        if len(discovery_token) < 32 or len(discovery_token) > 8192:
+            raise RuntimeError("HQD_MCP_DISCOVERY_TOKEN 长度必须在 32-8192 之间")
+        if any(character.isspace() for character in discovery_token):
+            raise RuntimeError("HQD_MCP_DISCOVERY_TOKEN 不允许包含空白字符")
+
     host = env.get("HQD_MCP_HOST", "127.0.0.1").strip()
     port = _read_positive_int(env, "HQD_MCP_PORT", 3102)
     if port > 65535:
@@ -143,4 +152,5 @@ def read_settings(environ: Mapping[str, str] | None = None) -> Settings:
         page_size_default=page_size_default,
         page_size_max=page_size_max,
         skills_dir=skills_dir,
+        discovery_token=discovery_token,
     )

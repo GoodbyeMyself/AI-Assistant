@@ -12,13 +12,14 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class AuthContext:
-    """内省得到的业务身份。"""
+    """内省或发现凭证得到的身份；purpose 用于区分调用能力。"""
 
     token: str
     subject_id: str
     user_name: str
     tenant_id: str
     roles: tuple[str, ...]
+    purpose: str = "tool"
 
 
 _CURRENT: ContextVar[AuthContext | None] = ContextVar("hqd_auth_context", default=None)

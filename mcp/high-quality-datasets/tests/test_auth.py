@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hqd_mcp.auth import introspect as introspect_module
 from hqd_mcp.auth.context import AuthContext, get_current, reset_current, set_current
 from hqd_mcp.auth.introspect import introspect_token
-from hqd_mcp.auth.middleware import parse_bearer
+from hqd_mcp.auth.middleware import match_discovery, parse_bearer
 from hqd_mcp.config import Settings
 
 SETTINGS = Settings(
@@ -88,3 +90,16 @@ def test_context_is_reset_after_request():
 
     reset_current(handle)
     assert get_current() is None
+
+
+def test_match_discovery_only_accepts_configured_token():
+    settings = replace(SETTINGS, discovery_token="d" * 40)
+
+    context = match_discovery(settings, "d" * 40)
+
+    assert context is not None
+    assert context.purpose == "discovery"
+    assert context.subject_id == "discovery"
+    assert match_discovery(settings, "d" * 39 + "x") is None
+    assert match_discovery(SETTINGS, "d" * 40) is None
+    assert match_discovery(settings, "") is None
