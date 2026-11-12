@@ -1,0 +1,18 @@
+version: 1
+tools:
+  - name: list_qc_rule_dataset_types
+    domain: quality-rule
+    description: 查询质检规则支持的数据集类型。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /quality/rule/dataset-types
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

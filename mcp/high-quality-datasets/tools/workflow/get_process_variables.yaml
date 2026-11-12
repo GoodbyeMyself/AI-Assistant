@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_process_variables
+    domain: workflow
+    description: 查询流程实例变量。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - instanceId
+      properties:
+        instanceId:
+          type: string
+          maxLength: 128
+    request:
+      method: GET
+      path: /workflow/instance/instanceVariable/{instanceId}
+      pathParams:
+        instanceId: instanceId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

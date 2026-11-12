@@ -1,0 +1,26 @@
+version: 1
+tools:
+  - name: get_process_history_tasks
+    domain: workflow
+    description: 按业务标识查询流程的流转历史任务。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - businessId
+      properties:
+        businessId:
+          type: string
+          minLength: 1
+          maxLength: 128
+    request:
+      method: GET
+      path: /workflow/instance/flowHisTaskList/{businessId}
+      pathParams:
+        businessId: businessId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

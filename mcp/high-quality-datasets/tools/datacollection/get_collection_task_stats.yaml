@@ -1,0 +1,31 @@
+version: 1
+tools:
+  - name: get_collection_task_stats
+    domain: datacollection
+    description: 查询数据接入任务统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /datacollection/task/stats
+      query:
+        globalProjectId: globalProjectId
+        name: name
+        status: status
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

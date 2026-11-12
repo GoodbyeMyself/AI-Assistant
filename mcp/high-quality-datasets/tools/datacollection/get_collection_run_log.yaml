@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_collection_run_log
+    domain: datacollection
+    description: 查询单次采集运行日志。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /datacollection/run/{id}/log
+      pathParams:
+        id: id
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

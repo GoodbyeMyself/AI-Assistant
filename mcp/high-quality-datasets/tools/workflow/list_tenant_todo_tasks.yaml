@@ -1,0 +1,42 @@
+version: 1
+tools:
+  - name: list_tenant_todo_tasks
+    domain: workflow
+    description: 查询当前租户全部待办任务分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        nodeName:
+          type: string
+          maxLength: 100
+        flowCode:
+          type: string
+          maxLength: 100
+        flowName:
+          type: string
+          maxLength: 100
+    request:
+      method: GET
+      path: /workflow/task/pageByAllTaskWait
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        nodeName: nodeName
+        flowCode: flowCode
+        flowName: flowName
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

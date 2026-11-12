@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: list_metadata_template_fields
+    domain: metadata
+    description: 查询元数据模板的字段定义列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - templateId
+      properties:
+        templateId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /metadata/templates/{templateId}/fields
+      pathParams:
+        templateId: templateId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_dataset
+    domain: dataset
+    description: 查询单个高质量数据集详情，包含状态、划分配置与准备进度。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - datasetId
+      properties:
+        datasetId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dataset/manage/{datasetId}
+      pathParams:
+        datasetId: datasetId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

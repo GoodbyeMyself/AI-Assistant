@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_project_intake_stats
+    domain: project
+    description: 查询项目的数据接入阶段统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - globalProjectId
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/globalProject/{globalProjectId}/intakeStats
+      pathParams:
+        globalProjectId: globalProjectId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

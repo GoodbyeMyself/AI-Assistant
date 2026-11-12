@@ -1,0 +1,42 @@
+version: 1
+tools:
+  - name: list_qc_issues
+    domain: quality-issue
+    description: 查询质检问题分页列表，按任务聚合。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        taskName:
+          type: string
+          maxLength: 100
+        globalProjectId:
+          type: integer
+          minimum: 1
+        datasetId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /quality/issue/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        taskName: taskName
+        globalProjectId: globalProjectId
+        datasetId: datasetId
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

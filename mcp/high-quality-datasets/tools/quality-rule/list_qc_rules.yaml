@@ -1,0 +1,54 @@
+version: 1
+tools:
+  - name: list_qc_rules
+    domain: quality-rule
+    description: 查询质检基础规则分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        dataType:
+          type: string
+          maxLength: 32
+        categoryId:
+          type: integer
+          minimum: 1
+        qualityDimension:
+          type: string
+          maxLength: 64
+        businessScene:
+          type: string
+          maxLength: 64
+        ruleName:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /quality/rule/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        dataType: dataType
+        categoryId: categoryId
+        qualityDimension: qualityDimension
+        businessScene: businessScene
+        ruleName: ruleName
+        status: status
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

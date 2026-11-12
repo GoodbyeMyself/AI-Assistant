@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_task_package
+    domain: label
+    description: 查询单个标注任务包详情。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - taskPackageId
+      properties:
+        taskPackageId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/task-package/{taskPackageId}
+      pathParams:
+        taskPackageId: taskPackageId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

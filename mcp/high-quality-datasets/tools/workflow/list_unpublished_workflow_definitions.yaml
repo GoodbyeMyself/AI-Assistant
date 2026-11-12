@@ -1,0 +1,44 @@
+version: 1
+tools:
+  - name: list_unpublished_workflow_definitions
+    domain: workflow
+    description: 按分类查询未发布流程定义。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - category
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        category:
+          type: string
+          maxLength: 64
+        flowCode:
+          type: string
+          maxLength: 100
+        flowName:
+          type: string
+          maxLength: 100
+    request:
+      method: GET
+      path: /workflow/definition/unPublishList
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        category: category
+        flowCode: flowCode
+        flowName: flowName
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

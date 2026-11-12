@@ -1,0 +1,34 @@
+version: 1
+tools:
+  - name: list_label_templates
+    domain: label
+    description: 查询标注模板分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        templateName:
+          type: string
+          maxLength: 100
+    request:
+      method: GET
+      path: /label/template/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        templateName: templateName
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

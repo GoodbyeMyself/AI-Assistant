@@ -1,0 +1,18 @@
+version: 1
+tools:
+  - name: list_qc_dimensions
+    domain: quality-score
+    description: 查询质量评分的维度与权重配置。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /quality/dimension/list
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

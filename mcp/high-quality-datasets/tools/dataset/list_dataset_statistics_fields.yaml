@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: list_dataset_statistics_fields
+    domain: dataset
+    description: 查询指定数据集可用于分组统计的业务维度字段。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - datasetId
+      properties:
+        datasetId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dataset/manage/{datasetId}/statistics/fields
+      pathParams:
+        datasetId: datasetId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

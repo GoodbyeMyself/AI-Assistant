@@ -1,0 +1,70 @@
+version: 1
+tools:
+  - name: list_qc_tasks
+    domain: quality-task
+    description: 查询质检任务分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        taskCode:
+          type: string
+          maxLength: 64
+        taskName:
+          type: string
+          maxLength: 100
+        datasetName:
+          type: string
+          maxLength: 100
+        globalProjectId:
+          type: integer
+          minimum: 1
+        datasetId:
+          type: integer
+          minimum: 1
+        versionId:
+          type: integer
+          minimum: 1
+        scenario:
+          type: string
+          maxLength: 64
+        taskStatus:
+          type: string
+          maxLength: 32
+        beginTime:
+          type: string
+          maxLength: 32
+        endTime:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /quality/task/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        taskCode: taskCode
+        taskName: taskName
+        datasetName: datasetName
+        globalProjectId: globalProjectId
+        datasetId: datasetId
+        versionId: versionId
+        scenario: scenario
+        taskStatus: taskStatus
+        beginTime: beginTime
+        endTime: endTime
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

@@ -1,0 +1,67 @@
+version: 1
+tools:
+  - name: list_collection_tasks
+    domain: datacollection
+    description: 查询数据接入任务分页列表，包含调度与最近执行状态。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        name:
+          type: string
+          maxLength: 100
+        sourceDatasourceId:
+          type: integer
+          minimum: 1
+        sinkDatasourceId:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          maxLength: 32
+        incremental:
+          type: string
+          maxLength: 8
+        keepDirStructure:
+          type: string
+          maxLength: 8
+        readSubdirectory:
+          type: string
+          maxLength: 8
+        conflictPolicy:
+          type: string
+          maxLength: 32
+        globalProjectId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /datacollection/task/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        name: name
+        sourceDatasourceId: sourceDatasourceId
+        sinkDatasourceId: sinkDatasourceId
+        status: status
+        incremental: incremental
+        keepDirStructure: keepDirStructure
+        readSubdirectory: readSubdirectory
+        conflictPolicy: conflictPolicy
+        globalProjectId: globalProjectId
+    response:
+      success:
+        path: code
+        equals: 0
+      successWithoutEnvelope: true
+      pagination:
+        rows: rows
+        total: total

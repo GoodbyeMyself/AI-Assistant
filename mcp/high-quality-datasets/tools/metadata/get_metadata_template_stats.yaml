@@ -1,0 +1,27 @@
+version: 1
+tools:
+  - name: get_metadata_template_stats
+    domain: metadata
+    description: 查询元数据模板统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        scope:
+          type: string
+          enum: ["GLOBAL", "PROJECT"]
+        status:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /metadata/templates/stats
+      query:
+        scope: scope
+        status: status
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

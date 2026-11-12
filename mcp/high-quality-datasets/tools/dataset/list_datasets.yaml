@@ -1,0 +1,75 @@
+version: 1
+tools:
+  - name: list_datasets
+    domain: dataset
+    description: 查询高质量数据集分页列表，支持项目、名称、编码、类型、用途与状态筛选。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        projectName:
+          type: string
+          maxLength: 200
+        globalProjectId:
+          type: integer
+          minimum: 1
+        datasetName:
+          type: string
+          maxLength: 200
+        datasetCode:
+          type: string
+          maxLength: 64
+        datasetId:
+          type: integer
+          minimum: 1
+        datasetType:
+          type: string
+          enum:
+            - single
+            - multi
+        purpose:
+          type: string
+          enum:
+            - model_training
+            - model_finetuning
+            - model_evaluation
+            - knowledge_base_rag
+            - data_analysis
+            - data_service
+            - asset_archive
+        status:
+          type: string
+          enum:
+            - draft
+            - changing
+            - pending_review
+            - published
+    request:
+      method: GET
+      path: /dataset/manage/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        projectName: projectName
+        globalProjectId: globalProjectId
+        datasetName: datasetName
+        datasetCode: datasetCode
+        datasetId: datasetId
+        datasetType: datasetType
+        purpose: purpose
+        status: status
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

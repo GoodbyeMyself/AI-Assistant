@@ -1,0 +1,55 @@
+version: 1
+tools:
+  - name: list_dataset_samples
+    domain: dataset-sample
+    description: 查询数据集工作集样本分页列表，返回样本原文。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        datasetId:
+          type: integer
+          minimum: 1
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        sampleDestination:
+          type: string
+          maxLength: 32
+        source:
+          type: string
+          maxLength: 32
+        keyword:
+          type: string
+          maxLength: 100
+        annotateBatchId:
+          type: integer
+          minimum: 1
+        sampleBatchId:
+          type: string
+          maxLength: 64
+    request:
+      method: GET
+      path: /dataset/manage/{datasetId}/samples
+      pathParams:
+        datasetId: datasetId
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        sampleDestination: sampleDestination
+        source: source
+        keyword: keyword
+        annotateBatchId: annotateBatchId
+        sampleBatchId: sampleBatchId
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

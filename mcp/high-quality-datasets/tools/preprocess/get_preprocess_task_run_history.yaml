@@ -1,0 +1,34 @@
+version: 1
+tools:
+  - name: get_preprocess_task_run_history
+    domain: preprocess
+    description: 查询预处理任务的运行历史，任务分类固定为预处理。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+    request:
+      method: GET
+      path: /dify/task-reform/{id}/run-history
+      pathParams:
+        id: id
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+      queryConst:
+        packageCategory: "preprocess"
+    response:
+      success:
+        path: code
+        equals: 200

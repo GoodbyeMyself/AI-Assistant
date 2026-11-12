@@ -1,0 +1,23 @@
+version: 1
+tools:
+  - name: list_qc_rule_scenes
+    domain: quality-rule
+    description: 按数据类型查询规则场景。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        dataType:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /quality/rule/scenes
+      query:
+        dataType: dataType
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

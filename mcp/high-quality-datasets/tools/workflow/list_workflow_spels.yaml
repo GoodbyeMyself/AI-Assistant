@@ -1,0 +1,38 @@
+version: 1
+tools:
+  - name: list_workflow_spels
+    domain: workflow
+    description: 查询流程表达式分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        componentName:
+          type: string
+          maxLength: 100
+        methodName:
+          type: string
+          maxLength: 100
+    request:
+      method: GET
+      path: /workflow/spel/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        componentName: componentName
+        methodName: methodName
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

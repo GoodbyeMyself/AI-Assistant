@@ -1,0 +1,27 @@
+version: 1
+tools:
+  - name: get_annotation_review_stats
+    domain: label
+    description: 查询标注审核统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+        taskPackageId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/review/stats
+      query:
+        globalProjectId: globalProjectId
+        taskPackageId: taskPackageId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

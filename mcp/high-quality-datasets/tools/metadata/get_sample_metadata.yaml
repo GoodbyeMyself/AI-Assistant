@@ -1,0 +1,28 @@
+version: 1
+tools:
+  - name: get_sample_metadata
+    domain: metadata
+    description: 查询单条样本的业务元数据详情。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        sampleId:
+          type: string
+          maxLength: 128
+        projectId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /metadata/samples/{sampleId}
+      pathParams:
+        sampleId: sampleId
+      query:
+        projectId: projectId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

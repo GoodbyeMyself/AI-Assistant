@@ -1,5 +1,7 @@
 packages:
   - "mcp/*"
+  # Python 服务由 uv 管理，不参与 pnpm workspace 的依赖与脚本。
+  - "!mcp/high-quality-datasets"
 
 catalog:
   "@modelcontextprotocol/client": 2.3.1

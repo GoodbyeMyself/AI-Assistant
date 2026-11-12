@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_dataset_prepare_progress
+    domain: dataset
+    description: 查询数据集一段式保存的准备进度。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - datasetId
+      properties:
+        datasetId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dataset/manage/{datasetId}/prepare-progress
+      pathParams:
+        datasetId: datasetId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_data_source
+    domain: datasource
+    description: 查询单个数据源详情，不返回连接密码等凭据。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /datasource/{id}
+      pathParams:
+        id: id
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

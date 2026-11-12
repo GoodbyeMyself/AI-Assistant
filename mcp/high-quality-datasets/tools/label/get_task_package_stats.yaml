@@ -1,0 +1,43 @@
+version: 1
+tools:
+  - name: get_task_package_stats
+    domain: label
+    description: 查询标注管理中心的任务包统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+        batchId:
+          type: integer
+          minimum: 1
+        labelProjectId:
+          type: integer
+          minimum: 1
+        taskPackageName:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          maxLength: 32
+        annotationUserId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/task-package/stats
+      query:
+        globalProjectId: globalProjectId
+        batchId: batchId
+        labelProjectId: labelProjectId
+        taskPackageName: taskPackageName
+        status: status
+        annotationUserId: annotationUserId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

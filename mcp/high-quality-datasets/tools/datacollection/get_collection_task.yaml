@@ -1,0 +1,23 @@
+version: 1
+tools:
+  - name: get_collection_task
+    domain: datacollection
+    description: 查询单个数据接入任务详情。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /datacollection/task/{id}
+      pathParams:
+        id: id
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

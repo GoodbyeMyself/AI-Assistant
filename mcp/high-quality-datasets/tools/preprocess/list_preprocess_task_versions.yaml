@@ -1,0 +1,39 @@
+version: 1
+tools:
+  - name: list_preprocess_task_versions
+    domain: preprocess
+    description: 查询预处理任务版本分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dify/task-reform/{id}/versions
+      pathParams:
+        id: id
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+      queryConst:
+        packageCategory: "preprocess"
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

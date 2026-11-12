@@ -1,0 +1,34 @@
+version: 1
+tools:
+  - name: list_collection_runs
+    domain: datacollection
+    description: 查询采集运行记录分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        taskId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /datacollection/run/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        taskId: taskId
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

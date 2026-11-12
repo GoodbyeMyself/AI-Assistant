@@ -1,0 +1,32 @@
+version: 1
+tools:
+  - name: get_sample_content_preview
+    domain: metadata
+    description: 查询单条样本的内容预览，包含文本块与媒体引用。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - sampleId
+        - projectId
+      properties:
+        sampleId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        projectId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /metadata/samples/{sampleId}/content-preview
+      pathParams:
+        sampleId: sampleId
+      query:
+        projectId: projectId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

@@ -1,0 +1,42 @@
+version: 1
+tools:
+  - name: list_dataset_export_tasks
+    domain: dataset
+    description: 查询数据集导出任务分页列表，只返回任务信息不下载文件。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        datasetId:
+          type: integer
+          minimum: 1
+        versionId:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /dataset/manage/exports
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        datasetId: datasetId
+        versionId: versionId
+        status: status
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

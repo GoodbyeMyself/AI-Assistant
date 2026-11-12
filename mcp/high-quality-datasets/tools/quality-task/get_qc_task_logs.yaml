@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_qc_task_logs
+    domain: quality-task
+    description: 查询质检任务的执行日志。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - taskId
+      properties:
+        taskId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /quality/task/{taskId}/logs
+      pathParams:
+        taskId: taskId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

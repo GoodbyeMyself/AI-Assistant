@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: list_preprocess_completed_versions
+    domain: preprocess
+    description: 查询预处理已完成版本。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dify/task-reform/preprocess/completed-versions
+      query:
+        globalProjectId: globalProjectId
+      queryConst:
+        packageCategory: "preprocess"
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

@@ -1,0 +1,30 @@
+version: 1
+tools:
+  - name: get_qc_task_recommend_rules
+    domain: quality-task
+    description: 查询数据集版本推荐的质检规则。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - datasetId
+        - versionId
+      properties:
+        datasetId:
+          type: integer
+          minimum: 1
+        versionId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /quality/task/recommend-rules
+      query:
+        datasetId: datasetId
+        versionId: versionId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data
