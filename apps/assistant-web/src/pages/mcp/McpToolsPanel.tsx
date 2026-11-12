@@ -30,11 +30,13 @@ export function McpToolsPanel({
     revision,
     transport,
     onChange,
+    onCount,
 }: {
     connection: McpConnectionDto;
     revision: number;
     transport: AssistantApiTransport;
     onChange: (configuration: McpConfigurationDto) => void;
+    onCount: (count?: string) => void;
 }) {
     const [review, setReview] = useState<McpDiscoveryDto>();
     const [selected, setSelected] = useState<string[]>([]);
@@ -58,6 +60,7 @@ export function McpToolsPanel({
         setWorking(true);
         setError(undefined);
         setReview(undefined);
+        onCount();
         setSelected([]);
         setDetail(undefined);
         try {
@@ -72,6 +75,9 @@ export function McpToolsPanel({
                 });
             if (!active.current) return;
             setReview(result);
+            onCount(
+                `${result.tools.filter((tool) => tool.approved).length} / ${result.tools.length}`,
+            );
         } catch (failure) {
             if (active.current)
                 setError(
@@ -83,6 +89,10 @@ export function McpToolsPanel({
             if (active.current) setWorking(false);
         }
     };
+    const savedNames = new Set(connection.approvals.map((tool) => tool.toolName));
+    // 已变化与未批准的工具先进入分页，同组保持发现顺序。
+    const priority = (tool: ToolRow) => (tool.approved ? 2 : savedNames.has(tool.toolName) ? 0 : 1);
+    const orderedTools = [...(review?.tools ?? [])].sort((a, b) => priority(a) - priority(b));
     const singleBlocked =
         !!review &&
         connection.approvals.some(
@@ -175,7 +185,7 @@ export function McpToolsPanel({
                 className="mcp-approval-table"
                 size="middle"
                 loading={working}
-                dataSource={review?.tools ?? []}
+                dataSource={orderedTools}
                 locale={{ emptyText: <Empty description="暂无发现结果，请刷新工具" /> }}
                 scroll={{ x: 800 }}
                 rowSelection={{
@@ -207,9 +217,7 @@ export function McpToolsPanel({
                         render: (approved: boolean, row) =>
                             approved ? (
                                 <Tag color="green">已批准</Tag>
-                            ) : connection.approvals.some(
-                                  (tool) => tool.toolName === row.toolName,
-                              ) ? (
+                            ) : savedNames.has(row.toolName) ? (
                                 <Tag color="orange">已变化</Tag>
                             ) : (
                                 <Tag>未批准</Tag>

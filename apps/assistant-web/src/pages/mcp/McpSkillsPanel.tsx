@@ -31,11 +31,13 @@ export function McpSkillsPanel({
     revision,
     transport,
     onChange,
+    onCount,
 }: {
     connection: McpConnectionDto;
     revision: number;
     transport: AssistantApiTransport;
     onChange: (configuration: McpConfigurationDto) => void;
+    onCount: (count?: string) => void;
 }) {
     const [review, setReview] = useState<McpSkillDiscoveryDto>();
     const [selected, setSelected] = useState<string[]>([]);
@@ -71,6 +73,7 @@ export function McpSkillsPanel({
         setWorking(true);
         setError(undefined);
         setReview(undefined);
+        onCount();
         setDetail(undefined);
         setSelected([]);
         try {
@@ -85,6 +88,9 @@ export function McpSkillsPanel({
                 });
             if (!active.current) return;
             setReview(result);
+            const blocked = new Set(result.blockedNames);
+            const approved = result.approvedNames.filter((name) => !blocked.has(name)).length;
+            onCount(`${approved} / ${result.skills.length}`);
             // 发现结果里的批准状态仅供参考，批量勾选仍需用户每次显式选择。
         } catch (failure) {
             fail(failure);
@@ -150,6 +156,19 @@ export function McpSkillsPanel({
     };
     const approval = connection.skillApproval;
     const supported = connection.authentication === "current-user";
+    const approvedNames = new Set(review?.approvedNames);
+    const blockedNames = new Set(review?.blockedNames);
+    const previouslyApproved = new Set(approval?.skillNames);
+    // 整份清单变化时，能识别的既有批准优先复核；依赖未就绪也排在有效批准前。
+    const priority = (name: string) =>
+        approvedNames.has(name) && !blockedNames.has(name)
+            ? 2
+            : previouslyApproved.has(name)
+              ? 0
+              : 1;
+    const orderedSkills = [...(review?.skills ?? [])].sort(
+        (a, b) => priority(a.name) - priority(b.name),
+    );
     const approvalSummary = approval
         ? (approval.skillNames?.join("、") ?? "已批准固定清单中的全部 Skills")
         : "发现不会自动授予加载权限";
@@ -264,7 +283,7 @@ export function McpSkillsPanel({
                         className="mcp-approval-table"
                         size="middle"
                         scroll={{ x: 880 }}
-                        dataSource={review.skills}
+                        dataSource={orderedSkills}
                         locale={{ emptyText: <Empty description="此 MCP 发布的 Skill 清单为空" /> }}
                         rowSelection={{
                             selectedRowKeys: selected,

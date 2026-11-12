@@ -113,6 +113,8 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     const [credential, setCredential] = useState<McpConnectionDto>();
     const [replacingToken, setReplacingToken] = useState(false);
     const [activeServer, setActiveServer] = useState<string>();
+    const [toolCount, setToolCount] = useState<{ scope: string; count?: string }>();
+    const [skillCount, setSkillCount] = useState<{ scope: string; count?: string }>();
     const [form] = Form.useForm<Omit<McpConnectionInput, "revision">>();
     const authProfile = Form.useWatch("authProfileId", form);
     const endpoint = Form.useWatch("endpoint", form);
@@ -247,7 +249,11 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     const connection =
         configuration?.connections.find((row) => row.serverId === activeServer) ??
         configuration?.connections[0];
-    const tools = connection?.approvals ?? [];
+    const discoveryScope = JSON.stringify([
+        connection?.serverId,
+        configuration?.revision,
+        revision,
+    ]);
     const refreshConfigurationAction = useMemo(
         () => (
             <Button
@@ -423,13 +429,19 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                 items={[
                                     {
                                         key: "tools",
-                                        label: `工具 · ${tools.length}`,
+                                        label: `工具 · ${(toolCount?.scope === discoveryScope && toolCount.count) || "— / —"}`,
                                         children: (
                                             <McpToolsPanel
-                                                key={`${connection.serverId}:${configuration.revision}:${revision}`}
+                                                key={discoveryScope}
                                                 connection={connection}
                                                 revision={configuration.revision}
                                                 transport={transport}
+                                                onCount={(count) =>
+                                                    setToolCount({
+                                                        scope: discoveryScope,
+                                                        ...(count === undefined ? {} : { count }),
+                                                    })
+                                                }
                                                 onChange={(value) => {
                                                     setConfiguration((previous) =>
                                                         !previous ||
@@ -446,13 +458,20 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                     },
                                     {
                                         key: "skills",
-                                        label: "Skills",
+                                        label: `Skills · ${(skillCount?.scope === discoveryScope && skillCount.count) || "— / —"}`,
+                                        forceRender: connection.authentication === "current-user",
                                         children: (
                                             <McpSkillsPanel
-                                                key={`${connection.serverId}:${configuration.revision}:${revision}`}
+                                                key={discoveryScope}
                                                 connection={connection}
                                                 revision={configuration.revision}
                                                 transport={transport}
+                                                onCount={(count) =>
+                                                    setSkillCount({
+                                                        scope: discoveryScope,
+                                                        ...(count === undefined ? {} : { count }),
+                                                    })
+                                                }
                                                 onChange={(value) => {
                                                     setConfiguration((previous) =>
                                                         !previous ||
