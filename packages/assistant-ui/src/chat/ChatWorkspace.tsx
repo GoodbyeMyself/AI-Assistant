@@ -569,7 +569,9 @@ export function ChatWorkspace({
                                 : {})}
                         >
                             {loading ? (
-                                <Spin />
+                                <div className="assistant-chat-history-loading">
+                                    <Spin />
+                                </div>
                             ) : (
                                 <MessageList
                                     messages={state.messages}

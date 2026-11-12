@@ -9,6 +9,12 @@
     padding: 16px var(--assistant-chat-inline-padding);
     background: #fff;
 }
+/* 在消息区可用空间内居中，避开 Web 底部预留的输入区。 */
+.assistant-chat-history-loading {
+    flex: 1;
+    display: grid;
+    place-items: center;
+}
 .assistant-message-list {
     flex: 1;
     min-height: 0;
