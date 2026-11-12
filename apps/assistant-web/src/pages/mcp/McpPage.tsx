@@ -5,7 +5,13 @@ import { FloatingNotice } from "@assistant/assistant-ui";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+    ApiOutlined,
+    EditOutlined,
+    KeyOutlined,
+    MoreOutlined,
+    PlusOutlined,
+} from "@ant-design/icons";
 import {
     Button,
     Empty,
@@ -404,23 +410,31 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                 <Space wrap>
                                     {connection.authentication === "current-user" && (
                                         <Button
+                                            icon={<KeyOutlined />}
                                             disabled={!!working}
                                             onClick={() => setCredential(connection)}
                                         >
-                                            我的业务票证
+                                            设置业务票证
                                         </Button>
                                     )}
-                                    <Button disabled={!!working} onClick={() => edit(connection)}>
+                                    <Button
+                                        color="green"
+                                        variant="solid"
+                                        icon={<EditOutlined />}
+                                        disabled={!!working}
+                                        onClick={() => edit(connection)}
+                                    >
                                         编辑连接
                                     </Button>
                                     <Button
                                         color="orange"
                                         variant="solid"
+                                        icon={<ApiOutlined />}
                                         loading={working === `test:${connection.serverId}`}
                                         disabled={!!working}
                                         onClick={() => void test(connection)}
                                     >
-                                        测试连接与发现
+                                        链接测试
                                     </Button>
                                 </Space>
                             </div>
