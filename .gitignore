@@ -8,3 +8,14 @@ dist/
 
 # Private discovery credentials; load after the tracked local deployment defaults.
 /deploy/.env.secrets.local
+
+# Python (mcp/high-quality-datasets)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+pytest-of-*/
+.pytest-tmp/
+/deploy/backups/**/protection-audit/

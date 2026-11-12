@@ -1,7 +1,7 @@
 FROM node:22-bookworm-slim
 WORKDIR /opt/mcp
 COPY out/product-a/ ./
-COPY normalize-links.cjs /opt/normalize-links.cjs
+COPY services/product-a/normalize-links.cjs /opt/normalize-links.cjs
 RUN node /opt/normalize-links.cjs /opt/mcp
 ENV NODE_ENV=production PRODUCT_A_MCP_HTTP_HOST=0.0.0.0 PRODUCT_A_MCP_HTTP_PORT=3101
 RUN mkdir -p /var/lib/product-a && chown node:node /var/lib/product-a

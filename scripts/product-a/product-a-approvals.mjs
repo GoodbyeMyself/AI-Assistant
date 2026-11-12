@@ -54,17 +54,17 @@ export async function productAApprovals() {
         "iot-device/validate_create_device.yaml":
             "c58f83139d93308c23501de11691bc0b10723dafa3fda1da5cf89eccbccbb62f",
     };
-    const directory = new URL("../mcp/product-a/tools/", import.meta.url);
+    const directory = new URL("../../mcp/product-a/tools/", import.meta.url);
     const { parseToolYaml, listToolYamlFiles } =
-        await import("../mcp/product-a/dist/configured-tools/load.js");
+        await import("../../mcp/product-a/dist/configured-tools/load.js");
     const { fileURLToPath } = await import("node:url");
     const names = listToolYamlFiles(fileURLToPath(directory));
     if (JSON.stringify(names) !== JSON.stringify(Object.keys(approvedFiles).sort()))
         throw new Error("Unapproved microservice YAML file list.");
     const { registerConfiguredTools } =
-        await import("../mcp/product-a/dist/configured-tools/register.js");
+        await import("../../mcp/product-a/dist/configured-tools/register.js");
     const { McpServer } =
-        await import("../mcp/product-a/node_modules/@modelcontextprotocol/server/dist/index.mjs");
+        await import("../../mcp/product-a/node_modules/@modelcontextprotocol/server/dist/index.mjs");
     const tools = names.flatMap((name) => {
         const source = readFileSync(new URL(name, directory), "utf8");
         const digest = createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex");
