@@ -5,7 +5,8 @@
     margin-bottom: 0;
 }
 
-/* 只在已有可见输出时分隔执行过程与回答。 */
+/* 已停止的执行即使没有回答也显示底部分隔线。 */
+.assistant-execution[data-status="abort"],
 .assistant-message-content[data-has-visible-output="true"] .assistant-execution {
     padding-bottom: 8px;
     border-bottom: 1px solid #eceef0;
@@ -15,7 +16,9 @@
     margin-bottom: 0;
 }
 .assistant-execution-content {
-    padding: 4px 0 6px 20px;
+    /* 对齐标题文字，跳过 16px 图标和 8px 间距。 */
+    padding: 4px 0 6px;
+    padding-inline-start: 24px;
 }
 .assistant-execution-detail {
     margin: 8px 0 0;

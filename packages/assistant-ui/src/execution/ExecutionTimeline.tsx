@@ -45,7 +45,11 @@ export function ExecutionTimeline({
     if (steps.length === 0 && !view.running) return null;
 
     return (
-        <section className="assistant-ai-elements assistant-execution" aria-label="公开执行过程">
+        <section
+            className="assistant-ai-elements assistant-execution"
+            data-status={status}
+            aria-label="公开执行过程"
+        >
             <ReasoningRoot
                 variant="ghost"
                 open={open}
