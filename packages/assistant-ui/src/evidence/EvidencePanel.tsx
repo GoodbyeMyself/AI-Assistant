@@ -3,14 +3,23 @@
  * 打开引用时经 transport.resolveEvidence 按当前身份二次鉴权，不能仅凭模型输出的 opaque id 授权。
  */
 
-import { OperationFeedback } from "../components/OperationFeedback.js";
 import {
     AssistantApiError,
     type ChatAgentPort,
     type EvidenceDto,
 } from "@assistant/assistant-transport";
 import type { AgUiEvent } from "@assistant/contracts";
-import { Button, Popover, Collapse, Descriptions, Drawer, Skeleton, Space, Typography } from "antd";
+import {
+    Alert,
+    Button,
+    Popover,
+    Collapse,
+    Descriptions,
+    Drawer,
+    Skeleton,
+    Space,
+    Typography,
+} from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ASSISTANT_OVERLAY_Z_INDEX } from "../theme/theme.js";
@@ -126,7 +135,7 @@ export function EvidencePanel({
                     setSelected(undefined);
                 }}
             >
-                {error && <OperationFeedback content={error} />}
+                {error && <Alert type="error" showIcon title="来源核验失败" description={error} />}
                 {!error && !evidence && <Skeleton active />}
                 {evidence && (
                     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
