@@ -6,7 +6,6 @@ import type { ApprovalRequest, PublicExecutionStep } from "../chat/state/types.j
 import { approvalExecutionSteps } from "./approval-presentation.js";
 import { ReasoningContent, ReasoningRoot, ReasoningTrigger } from "../components/reasoning.js";
 import { ThinkingIndicator } from "../components/thinking-indicator.js";
-import { Trace } from "../components/ui/trace.js";
 import { ToolExecutionStep } from "./ToolExecutionStep.js";
 import { useExecutionWait } from "./useExecutionWait.js";
 import { executionPresentation } from "./presentation.js";
@@ -67,15 +66,17 @@ export function ExecutionTimeline({
                                 role="status"
                             />
                         ) : null}
-                        <Trace>
-                            {view.activity.map((step) => (
-                                <ToolExecutionStep
-                                    key={step.key}
-                                    step={step}
-                                    running={view.running}
-                                />
-                            ))}
-                        </Trace>
+                        {view.activity.length > 0 ? (
+                            <ul className="assistant-execution-steps" aria-label="执行步骤">
+                                {view.activity.map((step) => (
+                                    <ToolExecutionStep
+                                        key={step.key}
+                                        step={step}
+                                        running={view.running}
+                                    />
+                                ))}
+                            </ul>
+                        ) : null}
                         {view.activity.length === 0 && !view.running ? (
                             <p className="assistant-execution-detail">
                                 本次运行未收到公开的工具或协作调用记录。
@@ -83,17 +84,6 @@ export function ExecutionTimeline({
                         ) : null}
                         {view.runDetail && !historyNote && !duplicatesAnswer ? (
                             <p className="assistant-execution-detail">{view.runDetail}</p>
-                        ) : null}
-                        {!view.running &&
-                        view.activity.some((step) => step.status === "success") ? (
-                            <div className="assistant-execution-note-card" role="note">
-                                <span className="assistant-execution-note-label">
-                                    {historyNote ? "历史记录" : "执行记录"}
-                                </span>
-                                <span className="assistant-execution-note-text">
-                                    调用返回，业务结果以实际确认为准
-                                </span>
-                            </div>
                         ) : null}
                     </div>
                 </ReasoningContent>

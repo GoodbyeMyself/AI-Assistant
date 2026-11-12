@@ -13,7 +13,12 @@ export function executionPresentation(
 ) {
     // 以下标志从消息 status 与公开步骤推导，供 label / defaultOpen 优先级使用。
     const running = status === "loading";
-    const failed = steps.some((step) => step.status === "error");
+    const activity = steps.filter((step) => step.key !== "run");
+    const failedCount = activity.filter(
+        (step) => step.status === "error" || step.continuation?.outcome === "error",
+    ).length;
+    const failed =
+        failedCount > 0 || steps.some((step) => step.key === "run" && step.status === "error");
 
     // 历史还原时 run 步骤标题为「执行已暂停」，与 live interrupt 的 waiting 区分。
     const historicalPause = steps.find((step) => step.key === "run")?.title === "执行已暂停";
@@ -21,8 +26,12 @@ export function executionPresentation(
     // 非运行中且存在 pending 步骤（含审批/表单），需要用户操作。
     const waiting = !running && !historicalPause && steps.some((step) => step.status === "pending");
 
-    const activity = steps.filter((step) => step.key !== "run");
-    const complete = activity.filter((step) => step.status === "success").length;
+    const complete = activity.filter(
+        (step) => step.status === "success" || step.continuation?.outcome === "success",
+    ).length;
+    const summary = failedCount
+        ? `已结束 ${complete + failedCount} 个步骤 · ${failedCount} 步失败`
+        : `已完成 ${complete} 个步骤`;
 
     // Run 已结束但工具步仍为 loading，且非审批/跨 Run 延续占位。
     const unconfirmed = activity.some(
@@ -51,7 +60,7 @@ export function executionPresentation(
     const label =
         status === "abort"
             ? "执行已停止"
-            : status === "error" || failed
+            : status === "error" || (running && failed)
               ? "执行遇到问题"
               : waiting
                 ? submitting
@@ -70,7 +79,7 @@ export function executionPresentation(
                       : continued
                         ? "决定已提交，后续执行见继续运行"
                         : activity.length > 0
-                          ? `已完成 ${complete} 个步骤`
+                          ? summary
                           : "分析完成 · 无工具调用记录";
 
     return {

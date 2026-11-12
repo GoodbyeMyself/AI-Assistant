@@ -13,28 +13,37 @@ const tool = {
     status: "success",
 };
 
-test("tool call title names the actual tool without a duplicate completed label", () => {
+test("tool label separates the display name, identifier and return status", () => {
     const view = toolPresentation(tool, false);
-    assert.equal(view.title, "已调用 example_tool");
-    assert.equal(view.metadata, "工具标识：example_tool");
-    assert.equal(view.status, undefined);
-    assert.equal(view.tool, true);
+    assert.equal(view.label, "example tool");
+    assert.equal(view.identifier, "example_tool");
+    assert.equal(view.status, "success");
+    assert.equal(view.detail, "已返回");
+});
+
+test("platform query discovery uses a readable step label", () => {
+    const view = toolPresentation(
+        { ...tool, detail: "业务能力 · platform_search_query_tools" },
+        false,
+    );
+    assert.equal(view.label, "查找可用查询工具");
+    assert.equal(view.identifier, "platform_search_query_tools");
 });
 
 test("missing result is not presented as successful after the run ends", () => {
     const view = toolPresentation({ ...tool, status: "loading" }, false);
     assert.equal(view.status, "pending");
-    assert.match(view.title, /状态未确认/);
+    assert.match(view.detail, /状态未确认/);
 });
 
-test("running and failed tools use their native Trace status", () => {
+test("running and failed tools use distinct step statuses", () => {
     assert.equal(toolPresentation({ ...tool, status: "loading" }, true).status, "running");
     const failed = toolPresentation({ ...tool, status: "error" }, false);
     assert.equal(failed.status, "error");
-    assert.match(failed.title, /执行失败/);
+    assert.match(failed.detail, /执行失败/);
 });
 
-test("subagent identifiers stay in explicitly labelled metadata, not output", () => {
+test("subagent identifiers stay out of public step text", () => {
     const view = toolPresentation(
         {
             key: "subagent:example",
@@ -44,9 +53,9 @@ test("subagent identifiers stay in explicitly labelled metadata, not output", ()
         },
         false,
     );
-    assert.equal(view.tool, false);
-    assert.equal(view.metadata, "任务标识：opaque-run-id");
-    assert.doesNotMatch(view.title, /opaque-run-id/);
+    assert.equal(view.label, "协作任务");
+    assert.equal(view.identifier, undefined);
+    assert.doesNotMatch(view.detail, /opaque-run-id/);
 });
 
 test("pending confirmation, submitting and accepted continuation are distinct from unknown tool outcome", () => {
@@ -68,9 +77,9 @@ test("pending confirmation, submitting and accepted continuation are distinct fr
     ]) {
         const projected = approvalExecutionSteps(steps, [{ ...approval, status }]);
         const view = toolPresentation(projected[1], false);
-        assert.ok(view.title.includes(expected));
-        assert.doesNotMatch(view.title, /状态未确认|已调用/);
-        assert.equal(view.active, false);
+        assert.ok(view.detail.includes(expected));
+        assert.doesNotMatch(view.detail, /状态未确认|已调用/);
+        assert.equal(view.status, "pending");
         assert.equal(executionPresentation(projected, "success", false).label, heading);
         assert.equal(projected[1].status, "loading"); // never invent a tool result
     }
@@ -90,11 +99,11 @@ test("forms, unmatched IDs, historical pauses and actual tool results retain the
         status: "pending",
     };
     assert.match(
-        toolPresentation(approvalExecutionSteps(steps, [form])[1], false).title,
+        toolPresentation(approvalExecutionSteps(steps, [form])[1], false).detail,
         /待填写表单/,
     );
     const unmatched = approvalExecutionSteps(steps, [{ ...form, toolCallId: "other" }]);
-    assert.match(toolPresentation(unmatched[1], false).title, /状态未确认/);
+    assert.match(toolPresentation(unmatched[1], false).detail, /状态未确认/);
     assert.equal(
         executionPresentation(steps, "success", false).label,
         "历史暂停阶段，后续结果见继续运行",

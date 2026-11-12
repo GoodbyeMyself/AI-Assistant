@@ -16,8 +16,12 @@ test("summary counts actual operations without counting the run marker", () => {
 });
 
 test("successful run does not hide a failed tool", () => {
-    const view = executionPresentation([run, { ...tool, status: "error" }], "success", true);
-    assert.equal(view.label, "执行遇到问题");
+    const view = executionPresentation(
+        [run, tool, { ...tool, key: "tool:failed", status: "error" }],
+        "success",
+        true,
+    );
+    assert.equal(view.label, "已结束 2 个步骤 · 1 步失败");
     assert.equal(view.defaultOpen, false);
     assert.equal(view.active, false);
 });

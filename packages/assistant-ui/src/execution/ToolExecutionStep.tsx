@@ -1,18 +1,16 @@
-/** 时间线中单步工具/子 Agent 的 Trace 行与可选元数据折叠区。 */
+/** 展示一条公开执行步骤的名称、图标和状态。 */
 
-import { LoaderCircleIcon, WorkflowIcon, WrenchIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, Clock3Icon, LoaderCircleIcon } from "lucide-react";
 
 import type { PublicExecutionStep } from "../chat/state/types.js";
-import { CodeBlock, CodeBlockContent } from "../components/ui/code-block.js";
-import {
-    TraceCollapsible,
-    TraceCollapsibleContent,
-    TraceCollapsibleTrigger,
-    TraceIcon,
-    TraceLine,
-    TraceTitle,
-} from "../components/ui/trace.js";
 import { toolPresentation } from "./tool-presentation.js";
+
+const stepIcons = {
+    success: CheckIcon,
+    error: CircleAlertIcon,
+    pending: Clock3Icon,
+    running: LoaderCircleIcon,
+};
 
 export function ToolExecutionStep({
     step,
@@ -22,32 +20,22 @@ export function ToolExecutionStep({
     running: boolean;
 }) {
     const view = toolPresentation(step, running);
-    const line = (
-        <TraceLine {...(view.status === undefined ? {} : { status: view.status })}>
-            <TraceIcon>
-                {view.active ? (
-                    <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" />
-                ) : view.tool ? (
-                    <WrenchIcon />
-                ) : (
-                    <WorkflowIcon />
-                )}
-            </TraceIcon>
-            <TraceTitle title={view.title}>{view.title}</TraceTitle>
-        </TraceLine>
-    );
-    // 元数据在结果返回前即可展示，但不是工具输出面板；运行中或无元数据时不展开 CodeBlock。
-    if (view.active || !view.metadata) return <div>{line}</div>;
+    const Icon = stepIcons[view.status];
+
     return (
-        <TraceCollapsible defaultOpen={step.status === "error"}>
-            <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-            <TraceCollapsibleContent keepMounted>
-                <CodeBlock size="sm" className="border-0 bg-muted">
-                    <CodeBlockContent wrap className="max-h-64">
-                        {view.metadata}
-                    </CodeBlockContent>
-                </CodeBlock>
-            </TraceCollapsibleContent>
-        </TraceCollapsible>
+        <li className="assistant-execution-step" data-status={view.status}>
+            <div className="assistant-execution-step-heading">
+                <Icon
+                    aria-hidden="true"
+                    className={
+                        view.status === "running"
+                            ? "animate-spin motion-reduce:animate-none"
+                            : undefined
+                    }
+                />
+                <span title={view.identifier}>{view.label}</span>
+            </div>
+            <div className="assistant-execution-step-status">{view.detail}</div>
+        </li>
     );
 }

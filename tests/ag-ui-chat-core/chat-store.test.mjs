@@ -344,9 +344,9 @@ test("resumed completion keeps tool name without a start event and links the pau
         const after = messages[1].executionSteps.find((step) => step.key === "tool:same-call");
         assert.equal(before.status, "loading"); // Original paused event was not rewritten.
         assert.equal(before.continuation.outcome, outcome === "tool.failed" ? "error" : "success");
-        assert.match(toolPresentation(before, false).title, /后续运行/);
-        assert.doesNotMatch(toolPresentation(before, false).title, /状态未确认/);
-        assert.match(toolPresentation(after, false).title, /mcp_generic_remove/);
+        assert.match(toolPresentation(before, false).detail, /后续运行/);
+        assert.doesNotMatch(toolPresentation(before, false).detail, /状态未确认/);
+        assert.equal(toolPresentation(after, false).identifier, "mcp_generic_remove");
         assert.equal(messages[0].approvals.length, 0); // No historical approval replay.
     }
 });
