@@ -23,11 +23,35 @@
     flex: none;
 }
 
+/* 只在 MCP 管理路由把桌面壳的滚动交给连接列表和当前页签。 */
+.assistant-web-admin-scroll:has(> .mcp-management-page),
+.mcp-management-page,
+.mcp-management-page > .ant-pro-grid-content,
+.mcp-management-page .ant-pro-grid-content-children,
+.mcp-management-page .ant-pro-page-container-children-container,
+.mcp-management-page .mcp-management-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.assistant-web-admin-scroll:has(> .mcp-management-page) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+}
+.mcp-management-page,
+.mcp-management-page > .ant-pro-grid-content,
+.mcp-management-page .ant-pro-grid-content-children,
+.mcp-management-page .ant-pro-page-container-children-container,
+.mcp-management-main,
+.mcp-management-layout {
+    flex: 1;
+}
 .mcp-management-layout {
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 20px;
-    align-items: start;
+    min-height: 0;
 }
 .mcp-connection-guidance.ant-alert {
     font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -47,11 +71,29 @@
 }
 .mcp-management-layout > * {
     min-width: 0;
-    min-height: clamp(360px, 55vh, 640px);
+    min-height: 0;
 }
-.mcp-directory > .ant-pro-card-body {
+.mcp-directory > .ant-pro-card-body,
+.mcp-content-card > .ant-pro-card-body,
+.mcp-management-tabs,
+.mcp-management-tabs > .ant-tabs-body-holder,
+.mcp-management-tabs > .ant-tabs-body-holder > .ant-tabs-body {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+.mcp-directory > .ant-pro-card-body > .ant-btn,
+.mcp-connection-heading,
+.mcp-management-tabs > .ant-tabs-nav {
+    flex: none;
+}
+.mcp-directory-scroll,
+.mcp-management-tabs > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content-active {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
 }
 .mcp-directory > .ant-pro-card-body > .ant-empty {
     flex: 1;
@@ -60,7 +102,6 @@
     justify-content: center;
 }
 .mcp-content-card > .ant-pro-card-body:has(> .ant-empty) {
-    display: flex;
     align-items: center;
     justify-content: center;
 }
@@ -175,10 +216,11 @@
 @media (max-width: 900px) {
     .mcp-management-layout {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 12px;
     }
-    .mcp-connection-list {
-        max-height: 220px;
-        overflow: auto;
+    .mcp-directory {
+        max-height: min(26dvh, 220px);
     }
 }
 
@@ -186,9 +228,9 @@
 .mcp-content-card,
 .mcp-content-card > .ant-pro-card-body,
 .mcp-content-card .ant-tabs,
-.mcp-content-card .ant-tabs-content-holder,
+.mcp-content-card .ant-tabs-body-holder,
+.mcp-content-card .ant-tabs-body,
 .mcp-content-card .ant-tabs-content,
-.mcp-content-card .ant-tabs-tabpane,
 .mcp-content-card .ant-table-wrapper {
     min-width: 0;
     max-width: 100%;

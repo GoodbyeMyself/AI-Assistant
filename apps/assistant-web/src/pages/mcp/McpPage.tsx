@@ -87,6 +87,7 @@ export function McpPage({
     if (!transportKeys.has(transport)) transportKeys.set(transport, ++nextTransportKey);
     return (
         <PageContainer
+            {...(isAdmin ? { className: "mcp-management-page" } : {})}
             header={{
                 title: "MCP 管理",
                 subTitle: "按 MCP 管理连接，分别审核工具与 Skills。批准后新请求自动使用。",
@@ -261,7 +262,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         [],
     );
     return (
-        <main id="main-content" className="assistant-web-runtime-sections">
+        <main id="main-content" className="assistant-web-runtime-sections mcp-management-main">
             {modalContext}
             {noticeContext}
             {error && (
@@ -291,62 +292,74 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                         新增连接
                     </Button>
                     {configuration?.connections.length ? (
-                        <List
-                            className="mcp-connection-list"
+                        <div
+                            className="mcp-directory-scroll"
+                            role="region"
                             aria-label="MCP 服务列表"
-                            split={false}
-                            dataSource={configuration.connections}
-                            renderItem={(row) => (
-                                <List.Item
-                                    key={row.serverId}
-                                    className={
-                                        row.serverId === connection?.serverId
-                                            ? "mcp-list-row is-selected"
-                                            : "mcp-list-row"
-                                    }
-                                >
-                                    <Button
-                                        type="text"
-                                        className="mcp-connection-item"
-                                        aria-pressed={row.serverId === connection?.serverId}
-                                        disabled={!!working}
-                                        onClick={() => {
-                                            setActiveServer(row.serverId);
-                                            setError(undefined);
-                                            setNotice(undefined);
-                                        }}
-                                    >
-                                        {row.name}
-                                    </Button>
-                                    <Dropdown
-                                        trigger={["click"]}
-                                        disabled={!!working}
-                                        menu={{
-                                            items: [
-                                                {
-                                                    key: "state",
-                                                    label: row.enabled ? "停用连接" : "启用连接",
-                                                    disabled:
-                                                        !row.enabled &&
-                                                        !row.approvals.length &&
-                                                        !row.skillApproval,
-                                                },
-                                                { type: "divider" },
-                                                { key: "remove", label: "删除连接", danger: true },
-                                            ],
-                                            onClick: ({ key }) => connectionAction(row, key),
-                                        }}
+                            tabIndex={0}
+                        >
+                            <List
+                                className="mcp-connection-list"
+                                split={false}
+                                dataSource={configuration.connections}
+                                renderItem={(row) => (
+                                    <List.Item
+                                        key={row.serverId}
+                                        className={
+                                            row.serverId === connection?.serverId
+                                                ? "mcp-list-row is-selected"
+                                                : "mcp-list-row"
+                                        }
                                     >
                                         <Button
                                             type="text"
-                                            icon={<MoreOutlined />}
-                                            aria-label={`更多操作 ${row.name}`}
+                                            className="mcp-connection-item"
+                                            aria-pressed={row.serverId === connection?.serverId}
                                             disabled={!!working}
-                                        />
-                                    </Dropdown>
-                                </List.Item>
-                            )}
-                        />
+                                            onClick={() => {
+                                                setActiveServer(row.serverId);
+                                                setError(undefined);
+                                                setNotice(undefined);
+                                            }}
+                                        >
+                                            {row.name}
+                                        </Button>
+                                        <Dropdown
+                                            trigger={["click"]}
+                                            disabled={!!working}
+                                            menu={{
+                                                items: [
+                                                    {
+                                                        key: "state",
+                                                        label: row.enabled
+                                                            ? "停用连接"
+                                                            : "启用连接",
+                                                        disabled:
+                                                            !row.enabled &&
+                                                            !row.approvals.length &&
+                                                            !row.skillApproval,
+                                                    },
+                                                    { type: "divider" },
+                                                    {
+                                                        key: "remove",
+                                                        label: "删除连接",
+                                                        danger: true,
+                                                    },
+                                                ],
+                                                onClick: ({ key }) => connectionAction(row, key),
+                                            }}
+                                        >
+                                            <Button
+                                                type="text"
+                                                icon={<MoreOutlined />}
+                                                aria-label={`更多操作 ${row.name}`}
+                                                disabled={!!working}
+                                            />
+                                        </Dropdown>
+                                    </List.Item>
+                                )}
+                            />
+                        </div>
                     ) : (
                         <Empty description={configuration ? "暂无 MCP 连接" : "正在读取配置"} />
                     )}
@@ -405,6 +418,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                 </Space>
                             </div>
                             <Tabs
+                                className="mcp-management-tabs"
                                 key={connection.serverId}
                                 items={[
                                     {
