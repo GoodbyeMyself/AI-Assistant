@@ -35,7 +35,7 @@ async function fixture(
         skipTool = false,
         draft = "查询返回 1 条记录。",
         message = "查询记录",
-        publishCount,
+        statisticsPath,
     } = {},
 ) {
     let toolCalls = 0;
@@ -143,7 +143,7 @@ async function fixture(
                     ],
                 ];
                 yield [[], [output.messages[0]]];
-                if (publishCount) {
+                if (statisticsPath) {
                     const statisticsTool = createStatisticsTool();
                     const countCall = new AIMessage({
                         content: "",
@@ -153,9 +153,8 @@ async function fixture(
                                 name: statisticsTool.name,
                                 args: {
                                     sourceReferenceId: reference,
-                                    rowsPath: [publishCount],
+                                    rowsPath: [statisticsPath],
                                     operation: "count",
-                                    publishCount: true,
                                 },
                             },
                         ],
@@ -306,65 +305,32 @@ test("Mock baseline: a factual draft can be released without a Tool call", async
     assert.deepEqual(answer.evidenceRefs, []);
 });
 
-test("Mock: an explicit current-data question cannot publish a repeated unqueried count", async (t) => {
+test("Mock: a count question without query results keeps the assistant explanation", async (t) => {
+    const draft = "目前没有查询结果，无法确认项目数量。";
     const f = await fixture(undefined, {
-        message: "当前有多少条记录？",
+        message: "我现在有几个项目",
         skipTool: true,
-        draft: unsupportedClaim,
+        draft,
     });
     t.after(() => f.runner.close());
     const answer = f.store.listMessages(f.session.id, principal).at(-1);
-    assert.equal(answer.role, "assistant");
-    assert.match(answer.content, /未取得可用于确认数量/);
+    assert.equal(answer.content, draft);
     assert.deepEqual(answer.evidenceRefs, []);
 });
 
-test("Mock: the server counts returned rows instead of publishing the model count", async (t) => {
-    const f = await fixture(
-        { items: [{ id: 1 }], total: 50 },
-        {
-            message: "我现在能看到多少个数据源？",
-            draft: unsupportedClaim,
-        },
-    );
-    t.after(() => f.runner.close());
-    const answer = f.store.listMessages(f.session.id, principal).at(-1);
-    assert.equal(answer.evidenceRefs.length, 1);
-    assert.equal(answer.content, `本次查询返回 1 条记录。[[evidence:${answer.evidenceRefs[0]}]]`);
-});
-
-test("Structured publication ignores a contradictory draft and rejects an invalid rows path", async (t) => {
-    for (const rowsPath of ["items", "missing"]) {
-        const f = await fixture(undefined, { publishCount: rowsPath, draft: unsupportedClaim });
-        t.after(() => f.runner.close());
-        const answer = f.store.listMessages(f.session.id, principal).at(-1);
-        assert.equal(answer.role, "assistant");
-        assert.equal(
-            answer.content,
-            rowsPath === "items"
-                ? `本次查询返回 1 条记录。[[evidence:${answer.evidenceRefs[0]}]]`
-                : "本次未取得可用于确认数量的查询结果。",
-        );
-    }
-});
-
-test("Mock: a rows envelope publishes the returned count with its query reference", async (t) => {
-    for (const rows of [[{ id: 1 }, { id: 2 }], []]) {
+test("Mock: dataset rows do not replace the explanation about unknown project count", async (t) => {
+    const draft = "本次查到两条数据集记录，但没有项目列表，无法确认项目数量。";
+    for (const statisticsPath of [undefined, "rows", "missing"]) {
         const f = await fixture(
-            { rows, total: 50 },
-            { message: "我现在有几个项目", draft: unsupportedClaim },
+            { rows: [{ id: 1 }, { id: 2 }], total: 50 },
+            { message: "我现在有几个项目", draft, statisticsPath },
         );
         t.after(() => f.runner.close());
         const answer = f.store.listMessages(f.session.id, principal).at(-1);
         assert.equal(answer.evidenceRefs.length, 1);
-        assert.equal(
-            answer.content,
-            `本次查询返回 ${rows.length} 条记录。[[evidence:${answer.evidenceRefs[0]}]]`,
-        );
-        assert.equal(
-            (await f.service.resolveEvidence(answer.evidenceRefs[0], principal)).verification,
-            "matched",
-        );
+        assert.equal(answer.content, `${draft}[[evidence:${answer.evidenceRefs[0]}]]`);
+        const evidence = await f.service.resolveEvidence(answer.evidenceRefs[0], principal);
+        assert.equal(evidence.verification, "matched");
     }
 });
 
