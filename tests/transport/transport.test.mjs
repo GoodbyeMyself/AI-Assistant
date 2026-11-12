@@ -67,6 +67,41 @@ test("attachment upload preserves raw body and never retries authentication", as
     assert.equal(refreshes, 0);
 });
 
+test("run trace totals fall back only when an older server rejects the total query", async () => {
+    const calls = [];
+    let status = 400;
+    const transport = new AssistantApiTransport({
+        getAccessCredential: () => undefined,
+        fetchImpl: async (url) => {
+            calls.push(url);
+            if (!url.includes("includeTotal=")) return Response.json({ items: [] });
+            if (status === 200) return Response.json({ items: [], total: 0 });
+            return Response.json(
+                { code: status === 400 ? "INVALID_INPUT" : "FORBIDDEN" },
+                { status },
+            );
+        },
+    });
+    const query = {
+        cursor: "opaque",
+        sessionId: "session",
+        groupBy: "session",
+        includeTotal: true,
+    };
+    const legacy = "/api/v1/run-traces?cursor=opaque&sessionId=session&groupBy=session";
+    const withTotal = legacy + "&includeTotal=true";
+    assert.deepEqual(await transport.listRunTraces(query), { items: [] });
+    assert.deepEqual(calls.splice(0), [withTotal, legacy]);
+
+    status = 200;
+    assert.deepEqual(await transport.listRunTraces(query), { items: [], total: 0 });
+    assert.deepEqual(calls.splice(0), [withTotal]);
+
+    status = 403;
+    await assert.rejects(transport.listRunTraces(query), { status: 403 });
+    assert.deepEqual(calls, [withTotal]);
+});
+
 test("write and governance calls preserve encoded paths, methods and payloads", async () => {
     const calls = [];
     const transport = new AssistantApiTransport({

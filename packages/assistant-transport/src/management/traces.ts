@@ -15,6 +15,7 @@ import type {
     TraceRotationPlan,
 } from "@assistant/contracts";
 
+import { AssistantApiError } from "../client/errors.js";
 import type { HttpClient } from "../client/http-client.js";
 
 /**
@@ -152,7 +153,7 @@ export function createTracesClient(http: HttpClient) {
         },
 
         /** 分页索引 Run 追踪；可按 sessionId 过滤。 */
-        listRunTraces(
+        async listRunTraces(
             query: {
                 cursor?: string;
                 sessionId?: string;
@@ -165,8 +166,22 @@ export function createTracesClient(http: HttpClient) {
             if (query.cursor) params.set("cursor", query.cursor);
             if (query.sessionId) params.set("sessionId", query.sessionId);
             if (query.groupBy) params.set("groupBy", query.groupBy);
-            if (query.includeTotal) params.set("includeTotal", "true");
-            return http.request(`/run-traces?${params}`);
+            const pageUrl = `/run-traces?${params}`;
+            if (!query.includeTotal) return http.request(pageUrl);
+
+            params.set("includeTotal", "true");
+            try {
+                return await http.request(`/run-traces?${params}`);
+            } catch (error) {
+                // 独立更新前端时，旧后端可能尚未接受总数参数。
+                if (
+                    !(error instanceof AssistantApiError) ||
+                    error.status !== 400 ||
+                    error.code !== "INVALID_INPUT"
+                )
+                    throw error;
+                return http.request(pageUrl);
+            }
         },
 
         /** 获取 Run 追踪详情；cursor 用于 span 分页。 */
