@@ -5,6 +5,7 @@ import { Table, type TableProps } from "antd";
 import { PAGE_SIZE } from "../config/pagination.js";
 import { ListPagination } from "./ListPagination.js";
 
+/** 统一使用表格实际页大小计算页码和导航状态。 */
 export function PaginatedTable<T extends object>({
     pagination,
     dataSource = [],
@@ -13,10 +14,8 @@ export function PaginatedTable<T extends object>({
     const [localPage, setLocalPage] = useState(1);
     const config = pagination === false ? undefined : pagination;
     const total = config?.total ?? dataSource.length;
-    const page = Math.max(
-        1,
-        Math.min(config?.current ?? localPage, Math.max(1, Math.ceil(total / PAGE_SIZE))),
-    );
+    const totalPages = Math.ceil(total / PAGE_SIZE);
+    const page = Math.max(1, Math.min(config?.current ?? localPage, totalPages));
 
     /** 受控分页走外部 onChange；否则只更新组件内 localPage。 */
     const changePage = (next: number) => {
@@ -49,7 +48,8 @@ export function PaginatedTable<T extends object>({
             {pagination !== false ? (
                 <ListPagination
                     page={page}
-                    hasNext={page * PAGE_SIZE < total}
+                    hasNext={page < totalPages}
+                    total={total}
                     loading={
                         typeof props.loading === "object"
                             ? props.loading.spinning === true

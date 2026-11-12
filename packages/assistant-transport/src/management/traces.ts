@@ -60,7 +60,9 @@ export function createTracesClient(http: HttpClient) {
         // --- trace-operations：归档 ---
 
         /** 游标分页列出历史归档。 */
-        traceArchives(cursor?: string): Promise<{ items: TraceArchive[]; nextCursor?: string }> {
+        traceArchives(
+            cursor?: string,
+        ): Promise<{ items: TraceArchive[]; nextCursor?: string; total?: number }> {
             return http.request(
                 `/trace-operations/archives${cursor ? "?cursor=" + encodeURIComponent(cursor) : ""}`,
             );
@@ -151,13 +153,19 @@ export function createTracesClient(http: HttpClient) {
 
         /** 分页索引 Run 追踪；可按 sessionId 过滤。 */
         listRunTraces(
-            query: { cursor?: string; sessionId?: string; groupBy?: "session" } = {},
+            query: {
+                cursor?: string;
+                sessionId?: string;
+                groupBy?: "session";
+                includeTotal?: boolean;
+            } = {},
         ): Promise<RunTracePage> {
             const params = new URLSearchParams();
 
             if (query.cursor) params.set("cursor", query.cursor);
             if (query.sessionId) params.set("sessionId", query.sessionId);
             if (query.groupBy) params.set("groupBy", query.groupBy);
+            if (query.includeTotal) params.set("includeTotal", "true");
             return http.request(`/run-traces?${params}`);
         },
 

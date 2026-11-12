@@ -5,7 +5,8 @@ import { FloatingNotice } from "@assistant/assistant-ui";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useCallback, useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from "antd";
+import { Button, Form, Input, Modal, Popconfirm, Select, Space, Tag } from "antd";
+import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { accountRequest, type AccountRow, type PlatformUser } from "./api.js";
 

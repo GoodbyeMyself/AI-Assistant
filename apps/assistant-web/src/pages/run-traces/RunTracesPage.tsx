@@ -86,6 +86,7 @@ export function RunTracesPage({
         setError(undefined);
         void transport
             .listRunTraces({
+                includeTotal: true,
                 ...(cursor ? { cursor } : {}),
                 ...((runSession ?? filter) ? { sessionId: runSession ?? filter } : {}),
                 ...(runSession ? {} : { groupBy: "session" as const }),
@@ -290,6 +291,7 @@ export function RunTracesPage({
                     />
                     <ListPagination
                         page={cursors.length}
+                        total={loading ? undefined : page.total}
                         hasNext={!!page.nextCursor}
                         loading={loading}
                         onChange={(next) =>

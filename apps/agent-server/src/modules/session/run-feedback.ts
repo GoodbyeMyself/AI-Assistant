@@ -119,22 +119,26 @@ export class RunFeedbackService {
         if ((rating !== null && rating !== "up" && rating !== "down") ||
             (before !== null && !z.string().uuid().safeParse(before).success))
             throw new ServiceError("INVALID_INPUT", "无效的反馈筛选。", 400);
-        const result = await this.pool.query<FeedbackListRow>(
-            `SELECT ${columns}, r.session_id AS "sessionId", r.status,
-                    r.record->>'errorCode' AS "errorCode", r.tenant_id AS "tenantId"
-             FROM assistant.run_feedback f
+        const visible = `FROM assistant.run_feedback f
              JOIN assistant.runs r ON r.id = f.run_id
              JOIN assistant.sessions s ON s.id = r.session_id
              WHERE s.tenant_id = r.tenant_id AND s.owner_id = r.owner_id
                AND s.record->>'status' <> 'deleted' AND ${active}
-               AND ($1::text IS NULL OR f.rating = $1)
-               AND ($2::uuid IS NULL OR f.run_id < $2)
-             ORDER BY f.run_id DESC LIMIT 21`,
-            [rating, before],
-        );
+               AND ($1::text IS NULL OR f.rating = $1)`;
+        const [result, count] = await Promise.all([
+            this.pool.query<FeedbackListRow>(
+                `SELECT ${columns}, r.session_id AS "sessionId", r.status,
+                        r.record->>'errorCode' AS "errorCode", r.tenant_id AS "tenantId"
+                 ${visible} AND ($2::uuid IS NULL OR f.run_id < $2)
+                 ORDER BY f.run_id DESC LIMIT 21`,
+                [rating, before],
+            ),
+            this.pool.query<{ count: string }>(`SELECT count(*) ${visible}`, [rating]),
+        ]);
         const cursorSource = result.rows[19];
         return {
             items: result.rows.slice(0, 20),
+            total: Number(count.rows[0]?.count ?? 0),
             nextCursor: result.rows[20] && cursorSource ? cursorSource.runId : null,
         };
     }

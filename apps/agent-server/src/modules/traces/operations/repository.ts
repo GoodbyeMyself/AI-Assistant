@@ -110,25 +110,36 @@ export class TraceOperationsRepository {
     }
 
     /** 列出Archives。 */
-    async listArchives(tenant: string, before?: [string, string]): Promise<ArchiveRecord[]> {
-        if (!this.pool)
-            return [...this.archives.values()]
+    async listArchives(
+        tenant: string,
+        before?: [string, string],
+    ): Promise<{ rows: ArchiveRecord[]; total: number }> {
+        if (!this.pool) {
+            const visible = [...this.archives.values()].filter((row) => row.tenantId === tenant);
+            const rows = visible
                 .filter(
                     (r) =>
-                        r.tenantId === tenant &&
-                        (!before ||
-                            r.createdAt < before[0] ||
-                            (r.createdAt === before[0] && r.id < before[1])),
+                        !before ||
+                        r.createdAt < before[0] ||
+                        (r.createdAt === before[0] && r.id < before[1]),
                 )
                 .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
                 .slice(0, 11)
                 .map((r) => structuredClone(r));
-        const result = await this.pool.query<{ record: ArchiveRecord }>(
-            `SELECT record FROM assistant.trace_archives WHERE tenant_id=$1
+            return { rows, total: visible.length };
+        }
+        const [result, count] = await Promise.all([
+            this.pool.query<{ record: ArchiveRecord }>(
+                `SELECT record FROM assistant.trace_archives WHERE tenant_id=$1
       AND ($2::text IS NULL OR (created_at,id)<($2,$3::uuid)) ORDER BY created_at DESC,id DESC LIMIT 11`,
-            [tenant, before?.[0] ?? null, before?.[1] ?? null],
-        );
-        return result.rows.map((r) => r.record);
+                [tenant, before?.[0] ?? null, before?.[1] ?? null],
+            ),
+            this.pool.query<{ count: string }>(
+                "SELECT count(*) FROM assistant.trace_archives WHERE tenant_id=$1",
+                [tenant],
+            ),
+        ]);
+        return { rows: result.rows.map((r) => r.record), total: Number(count.rows[0]?.count ?? 0) };
     }
 
     /** 统计各 trace 密钥在未 purge 归档中的引用次数。 */

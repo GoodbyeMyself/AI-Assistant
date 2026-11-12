@@ -118,7 +118,9 @@ test("postgres: Run feedback is owner-bound, globally reviewable and expires fro
         const updated = await feedback.save(run.id, owner, { rating: "up", note: "已说明限制" });
         assert.deepEqual(updated.createdAt, first.createdAt);
         assert.equal((await feedback.forSession(session.id, owner)).items.length, 1);
-        assert.equal((await feedback.list(reviewer, "up", null)).items[0].note, "已说明限制");
+        const reviewed = await feedback.list(reviewer, "up", null);
+        assert.equal(reviewed.items[0].note, "已说明限制");
+        assert.equal((await feedback.list(reviewer, "up", run.id)).total, reviewed.total);
         assert.equal((await feedback.list(reviewer, "up", null)).items[0].errorCode, "TEST_FAILURE");
         const crossTenant = (await feedback.list(admin, "up", null)).items.find((row) => row.runId === run.id);
         assert.equal(crossTenant?.tenantId, tenantId);
@@ -270,6 +272,14 @@ for (const backend of ["memory", "postgres"]) {
                     admin,
                 );
                 assert.equal(list.items[0].id, run.id);
+                assert.equal(list.total, undefined);
+                const counted = new URLSearchParams({
+                    sessionId: session.id,
+                    groupBy: "session",
+                    includeTotal: "true",
+                });
+                assert.equal((await service.list(counted, user)).total, 1);
+                assert.equal((await service.list(counted, { ...user, id: "other-owner" })).total, 0);
                 assert.equal(
                     list.items[0].sessionTitle,
                     (await store.requireSession(session.id, user)).title,

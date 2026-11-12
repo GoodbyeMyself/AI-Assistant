@@ -85,7 +85,10 @@ export class TraceService {
     async list(params: URLSearchParams, principal: VerifiedPrincipal): Promise<RunTracePage> {
         await this.authorize(principal, "trace.list", "runs");
         for (const key of params.keys()) {
-            if (!["cursor", "sessionId", "groupBy"].includes(key) || params.getAll(key).length !== 1)
+            if (
+                !["cursor", "sessionId", "groupBy", "includeTotal"].includes(key) ||
+                params.getAll(key).length !== 1
+            )
                 throw new ServiceError("INVALID_INPUT", "无效的查询条件。", 400);
         }
         let cursor: [string, string] | undefined;
@@ -99,15 +102,27 @@ export class TraceService {
             }
             if (params.has("groupBy")) z.literal("session").parse(params.get("groupBy"));
             if (params.has("sessionId")) z.string().uuid().parse(params.get("sessionId"));
+            if (params.has("includeTotal")) z.literal("true").parse(params.get("includeTotal"));
         } catch {
             throw new ServiceError("INVALID_INPUT", "无效的查询条件。", 400);
         }
-        const rows = await this.repository.list(
+        const { rows, total } = await this.repository.list(
             principal.tenantId,
             cursor,
             params.get("sessionId") ?? undefined,
             principal.permissionScopes.includes("platform:admin") ? undefined : principal.id,
             params.get("groupBy") === "session",
+            params.get("includeTotal") === "true"
+                ? async (runId) => {
+                      try {
+                          await this.store.getRunTraceSummary(runId, principal);
+                          return true;
+                      } catch (error) {
+                          if (error instanceof ServiceError && error.status === 404) return false;
+                          throw error;
+                      }
+                  }
+                : undefined,
         );
         const items: RunTraceSummary[] = [];
         for (const row of rows.slice(0, 10)) {
@@ -120,6 +135,7 @@ export class TraceService {
         const last = rows[9]?.run;
         return {
             items,
+            ...(total === undefined ? {} : { total }),
             ...(rows.length > 10 && last
                 ? {
                       nextCursor: Buffer.from(JSON.stringify([last.createdAt, last.id])).toString(

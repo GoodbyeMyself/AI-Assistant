@@ -208,6 +208,7 @@ test(
             await new Promise((resolve) => remote.close(resolve));
             const first = await audit.query({ limit: 1 }, tenant);
             assert.equal(first.items.length, 1);
+            assert.equal(first.total, 4);
             assert.deepEqual(first.items[0].policySnapshot, sample.policySnapshot);
             assert.equal(
                 first.items[0].id,
@@ -220,11 +221,10 @@ test(
             assert.equal((await audit.listSources(tenant))[0].status, "delayed");
             targets = [];
             assert.equal((await audit.listSources(tenant))[0].status, "removed");
-            assert.equal(
-                (await audit.query({ before: first.nextCursor, limit: 1 }, tenant)).items.length,
-                1,
-            );
-            assert.deepEqual((await audit.query({}, randomUUID())).items, []);
+            const second = await audit.query({ before: first.nextCursor, limit: 1 }, tenant);
+            assert.equal(second.items.length, 1);
+            assert.equal(second.total, first.total);
+            assert.deepEqual(await audit.query({}, randomUUID()), { items: [], total: 0 });
             await assert.rejects(audit.query({ before: first.nextCursor }, randomUUID()), {
                 code: "INVALID_AUDIT_QUERY",
             });

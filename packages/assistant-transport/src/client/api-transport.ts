@@ -90,9 +90,11 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
         const query = new URLSearchParams();
         if (rating) query.set("rating", rating);
         if (before) query.set("before", before);
-        return this.#http.request<{ items: RunFeedbackReview[]; nextCursor: string | null }>(
-            `/run-feedback?${query}`,
-        );
+        return this.#http.request<{
+            items: RunFeedbackReview[];
+            nextCursor: string | null;
+            total?: number;
+        }>(`/run-feedback?${query}`);
     }
 
     readonly #http: HttpClient;
@@ -420,7 +422,9 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 分页列出追踪归档。 */
-    traceArchives(cursor?: string): Promise<{ items: TraceArchive[]; nextCursor?: string }> {
+    traceArchives(
+        cursor?: string,
+    ): Promise<{ items: TraceArchive[]; nextCursor?: string; total?: number }> {
         return this.#traces.traceArchives(cursor);
     }
 
@@ -488,7 +492,12 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
 
     /** 分页列出 Run 追踪索引。 */
     listRunTraces(
-        query: { cursor?: string; sessionId?: string; groupBy?: "session" } = {},
+        query: {
+            cursor?: string;
+            sessionId?: string;
+            groupBy?: "session";
+            includeTotal?: boolean;
+        } = {},
     ): Promise<RunTracePage> {
         return this.#traces.listRunTraces(query);
     }
@@ -517,7 +526,7 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     /** 分页查询 MCP 脱敏/拦截审计记录。 */
     getProtectionAudit(
         query: ProtectionAuditQuery = {},
-    ): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string }> {
+    ): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string; total?: number }> {
         return this.#usage.getProtectionAudit(query);
     }
 

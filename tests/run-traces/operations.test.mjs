@@ -428,12 +428,14 @@ test("archive cursor pages contain ten records without duplicates or omissions",
         }
         const first = await f.operations.archives(new URLSearchParams(), f.actor);
         assert.equal(first.items.length, 10);
+        assert.equal(first.total, 12);
         assert.ok(first.nextCursor);
         const next = await f.operations.archives(
             new URLSearchParams({ cursor: first.nextCursor }),
             f.actor,
         );
         assert.equal(next.items.length, 2);
+        assert.equal(next.total, 12);
         assert.equal(next.nextCursor, undefined);
         assert.equal(new Set([...first.items, ...next.items].map((row) => row.id)).size, 12);
     } finally {

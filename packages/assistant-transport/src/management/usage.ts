@@ -48,7 +48,7 @@ export function createUsageClient(http: HttpClient) {
          */
         getProtectionAudit(
             query: ProtectionAuditQuery = {},
-        ): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string }> {
+        ): Promise<{ items: ProtectionAuditRecord[]; nextCursor?: string; total?: number }> {
             const params = new URLSearchParams();
 
             for (const [key, value] of Object.entries(query)) {

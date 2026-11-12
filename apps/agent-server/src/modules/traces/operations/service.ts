@@ -282,10 +282,11 @@ export class TraceOperationsService {
         } catch {
             throw new ServiceError("INVALID_INPUT", "无效的归档游标。", 400);
         }
-        const rows = await this.repository.listArchives(p.tenantId, before),
-            last = rows[9];
+        const { rows, total } = await this.repository.listArchives(p.tenantId, before);
+        const last = rows[9];
         return {
             items: rows.slice(0, 10).map(publicArchive),
+            total,
             ...(rows.length > 10 && last
                 ? {
                       nextCursor: Buffer.from(JSON.stringify([last.createdAt, last.id])).toString(

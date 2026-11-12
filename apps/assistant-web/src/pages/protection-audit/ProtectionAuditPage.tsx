@@ -111,6 +111,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
     const [version, setVersion] = useState(0);
     const [rows, setRows] = useState<ProtectionAuditRecord[]>([]);
     const [next, setNext] = useState<string>();
+    const [total, setTotal] = useState<number>();
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [selected, setSelected] = useState<ProtectionAuditRecord>();
@@ -131,12 +132,14 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                 if (active) {
                     setRows(result.items);
                     setNext(result.nextCursor);
+                    setTotal(result.total);
                 }
             })
             .catch((reason: unknown) => {
                 if (active) {
                     setRows([]);
                     setNext(undefined);
+                    setTotal(undefined);
                     setError(
                         reason instanceof AssistantApiError ? reason.message : "审计记录加载失败。",
                     );
@@ -321,6 +324,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                 />
                 <ListPagination
                     page={cursors.length}
+                    total={loading ? undefined : total}
                     hasNext={!!next}
                     loading={loading}
                     onChange={(page) =>

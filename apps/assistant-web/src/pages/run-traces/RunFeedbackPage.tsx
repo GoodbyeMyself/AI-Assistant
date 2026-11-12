@@ -16,6 +16,7 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
     const [items, setItems] = useState<RunFeedbackReview[]>([]);
     const [nextCursor, setNextCursor] = useState<string | null>(null);
+    const [total, setTotal] = useState<number>();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string>();
     const [revision, setRevision] = useState(0);
@@ -27,10 +28,12 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
         setError(undefined);
         setItems([]);
         setNextCursor(null);
+        setTotal(undefined);
         void transport.listRunFeedback(rating, cursor).then((result) => {
             if (!active) return;
             setItems(result.items);
             setNextCursor(result.nextCursor);
+            setTotal(result.total);
         }).catch((reason: unknown) => {
             if (active) setError(reason instanceof Error ? reason.message : "无法读取 Run 反馈。");
         }).finally(() => {
@@ -94,6 +97,7 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
                 <ListPagination
                     page={cursors.length}
                     pageSize={20}
+                    total={total}
                     hasNext={nextCursor !== null}
                     loading={loading}
                     onChange={(page) =>

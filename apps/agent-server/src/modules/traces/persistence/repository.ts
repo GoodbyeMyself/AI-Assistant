@@ -126,7 +126,8 @@ export class TraceRepository {
         sessionId?: string,
         ownerId?: string,
         groupBySession = false,
-    ): Promise<TraceRoot[]> {
+        canIncludeInTotal?: (runId: string) => Promise<boolean>,
+    ): Promise<{ rows: TraceRoot[]; total?: number }> {
         if (!this.pool) {
             const ordered = [...this.roots.values()]
                 .filter(
@@ -140,15 +141,20 @@ export class TraceRepository {
                         b.run.createdAt.localeCompare(a.run.createdAt) ||
                         b.run.id.localeCompare(a.run.id),
                 );
+            // 内存仓缺少 SQL 的会话关联，计数时复用服务的可见性检查。
+            const allowed = canIncludeInTotal
+                ? await Promise.all(ordered.map(({ run }) => canIncludeInTotal(run.id)))
+                : undefined;
             const seen = new Set<string>();
             // 先取每个会话最新的运行，再应用分页游标。
-            return ordered
-                .filter(({ run }) => {
-                    if (!groupBySession) return true;
-                    if (seen.has(run.sessionId)) return false;
-                    seen.add(run.sessionId);
-                    return true;
-                })
+            const visible = ordered.filter(({ run }, index) => {
+                if (allowed?.[index] === false) return false;
+                if (!groupBySession) return true;
+                if (seen.has(run.sessionId)) return false;
+                seen.add(run.sessionId);
+                return true;
+            });
+            const rows = visible
                 .filter(
                     ({ run }) =>
                         !cursor ||
@@ -156,30 +162,43 @@ export class TraceRepository {
                         (run.createdAt === cursor[0] && run.id < cursor[1]),
                 )
                 .slice(0, 11);
+            return { rows, ...(canIncludeInTotal ? { total: visible.length } : {}) };
         }
 
-        const result = await this.pool.query<{ record: TraceRoot }>(
+        const visible = `FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
+       JOIN assistant.sessions s ON s.id=r.session_id AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
+       WHERE t.tenant_id=$1 AND ($2::uuid IS NULL OR r.session_id=$2)
+       AND ($3::text IS NULL OR (r.owner_id=$3 AND s.record->>'status'<>'deleted'))`;
+        const scope = [tenant, sessionId ?? null, ownerId ?? null];
+        const page = this.pool.query<{ record: TraceRoot }>(
             groupBySession
                 ? `SELECT record FROM (
          SELECT t.record,t.created_at,t.run_id,
                 row_number() OVER (PARTITION BY r.session_id ORDER BY t.created_at DESC,t.run_id DESC) AS position
-         FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
-         JOIN assistant.sessions s ON s.id=r.session_id AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
-         WHERE t.tenant_id=$1 AND ($5::text IS NULL OR s.record->>'status'<>'deleted')
-         AND ($4::uuid IS NULL OR r.session_id=$4) AND ($5::text IS NULL OR r.owner_id=$5)
+         ${visible}
        ) visible
        WHERE position=1
-       AND ($2::text IS NULL OR (created_at,run_id)<($2,$3::uuid))
+       AND ($4::text IS NULL OR (created_at,run_id)<($4,$5::uuid))
        ORDER BY created_at DESC,run_id DESC LIMIT 11`
-                : `SELECT t.record FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
-       JOIN assistant.sessions s ON s.id=r.session_id AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
-       WHERE t.tenant_id=$1 AND ($5::text IS NULL OR s.record->>'status'<>'deleted')
-       AND ($2::text IS NULL OR (t.created_at,t.run_id)<($2,$3::uuid))
-       AND ($4::uuid IS NULL OR r.session_id=$4) AND ($5::text IS NULL OR r.owner_id=$5)
+                : `SELECT t.record ${visible}
+       AND ($4::text IS NULL OR (t.created_at,t.run_id)<($4,$5::uuid))
        ORDER BY t.created_at DESC,t.run_id DESC LIMIT 11`,
-            [tenant, cursor?.[0] ?? null, cursor?.[1] ?? null, sessionId ?? null, ownerId ?? null],
+            [...scope, cursor?.[0] ?? null, cursor?.[1] ?? null],
         );
-        return result.rows.map((row) => row.record);
+        // 仅管理分页请求计数，轨迹连续加载沿用原查询成本。
+        const [result, count] = await Promise.all([
+            page,
+            canIncludeInTotal
+                ? this.pool.query<{ count: string }>(
+                      `SELECT count(${groupBySession ? "DISTINCT r.session_id" : "*"}) ${visible}`,
+                      scope,
+                  )
+                : undefined,
+        ]);
+        return {
+            rows: result.rows.map((row) => row.record),
+            ...(count ? { total: Number(count.rows[0]?.count ?? 0) } : {}),
+        };
     }
 
     /** upsert span record（含加密 payload 元数据）。 */

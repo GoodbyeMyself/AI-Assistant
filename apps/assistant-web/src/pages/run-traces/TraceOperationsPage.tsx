@@ -76,6 +76,7 @@ export function TraceOperationsPage({
         [inventory, setInventory] = useState<TraceKeyInventory>();
     const [archiveCursors, setArchiveCursors] = useState<(string | undefined)[]>([undefined]),
         [nextCursor, setNextCursor] = useState<string>();
+    const [archiveTotal, setArchiveTotal] = useState<number>();
     const archiveCursor = archiveCursors.at(-1);
     const [setNotice, noticeContext] = useOperationMessage("info");
     const [error, setError] = useState<string>(),
@@ -129,6 +130,7 @@ export function TraceOperationsPage({
                 if (active) {
                     setArchives(result.items);
                     setNextCursor(result.nextCursor);
+                    setArchiveTotal(result.total);
                 }
             } else if (tab === "keys" && policy?.canRotateKeys) {
                 const result = await transport.traceKeyInventory();
@@ -532,6 +534,7 @@ export function TraceOperationsPage({
                                         />
                                         <ListPagination
                                             page={archiveCursors.length}
+                                            total={loading || error ? undefined : archiveTotal}
                                             hasNext={!!nextCursor}
                                             loading={loading || busy}
                                             onChange={(next) =>

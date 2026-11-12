@@ -642,17 +642,21 @@ export class ProtectionAudit {
                 throw invalid();
             }
         }
-        const { rows } = await this.pool.query<ProtectionAuditListRow>(
-            `SELECT source_id, event_id, server_id, source_name, occurred_at, event
-                FROM assistant.mcp_protection_audit_events WHERE tenant_id=$1
+        const visible = `FROM assistant.mcp_protection_audit_events WHERE tenant_id=$1
                 AND ($2::text IS NULL OR server_id=$2)
                 AND ($3::text IS NULL OR event->>'toolName'=$3)
-                AND ($4::text IS NULL OR event->>'status'=$4)
-                AND ($5::timestamptz IS NULL OR
+                AND ($4::text IS NULL OR event->>'status'=$4)`;
+        const scopeParams = [tenantId, serverId, tool, status];
+        const [{ rows }, count] = await Promise.all([
+            this.pool.query<ProtectionAuditListRow>(
+                `SELECT source_id, event_id, server_id, source_name, occurred_at, event
+                ${visible} AND ($5::timestamptz IS NULL OR
                     (occurred_at, source_id, event_id) < ($5::timestamptz, $6::uuid, $7::uuid))
                 ORDER BY occurred_at DESC, source_id DESC, event_id DESC LIMIT $8`,
-            [tenantId, serverId, tool, status, cursor?.[2], cursor?.[3], cursor?.[4], limit + 1],
-        );
+                [...scopeParams, cursor?.[2], cursor?.[3], cursor?.[4], limit + 1],
+            ),
+            this.pool.query<{ count: string }>(`SELECT count(*) ${visible}`, scopeParams),
+        ]);
         const items = rows.slice(0, limit).map((row) => {
             const event = eventSchema.parse(row.event);
             return {
@@ -672,6 +676,7 @@ export class ProtectionAudit {
         const lastRow = rows[limit - 1];
         return {
             items,
+            total: Number(count.rows[0]?.count ?? 0),
             ...(rows.length > limit && lastRow
                 ? {
                       nextCursor: Buffer.from(

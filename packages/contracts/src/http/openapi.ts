@@ -60,7 +60,20 @@ export const openApiDocument = {
         "/api/v1/run-traces/{id}/export": {
             post: { summary: "Audited bounded JSON trace export" },
         },
-        "/api/v1/run-traces": { get: { summary: "Tenant administrator run trace summaries" } },
+        "/api/v1/run-traces": {
+            get: {
+                summary: "Authorized run trace summaries",
+                parameters: [
+                    {
+                        in: "query",
+                        name: "includeTotal",
+                        schema: { type: "string", enum: ["true"] },
+                        description:
+                            "Include the total matching the same access and session filters",
+                    },
+                ],
+            },
+        },
         "/api/v1/run-traces/{id}": { get: { summary: "Paginated execution steps without bodies" } },
         "/api/v1/run-traces/{id}/spans/{spanId}/input": {
             get: { summary: "Audited privileged access to encrypted input snapshot" },

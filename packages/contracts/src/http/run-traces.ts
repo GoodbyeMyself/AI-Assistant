@@ -55,6 +55,7 @@ export interface RunTraceSummary {
 }
 
 export interface RunTracePage {
+    total?: number;
     items: RunTraceSummary[];
     nextCursor?: string;
 }
