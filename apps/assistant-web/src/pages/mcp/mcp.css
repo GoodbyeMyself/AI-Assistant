@@ -267,22 +267,8 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
 }
-.mcp-skills-actions-row {
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    padding-block: 2px;
-}
-.mcp-skills-actions.ant-space {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: nowrap;
-    min-width: 100%;
-    width: max-content;
-    max-width: none;
-}
-.mcp-skills-actions > .ant-space-item {
-    flex-shrink: 0;
+.mcp-list-search {
+    width: min(320px, 100%);
 }
 .mcp-skills-help.ant-btn {
     flex-shrink: 0;
@@ -340,8 +326,4 @@
     .mcp-skills-metadata {
         gap: 8px 16px;
     }
-}
-
-.mcp-tools-toolbar {
-    justify-content: flex-end;
 }

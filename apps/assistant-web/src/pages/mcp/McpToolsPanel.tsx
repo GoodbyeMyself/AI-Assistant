@@ -3,6 +3,7 @@
 import { FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
+import { SearchOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import {
     Button,
@@ -11,6 +12,7 @@ import {
     Descriptions,
     Drawer,
     Empty,
+    Input,
     Modal,
     Space,
     Tag,
@@ -39,6 +41,8 @@ export function McpToolsPanel({
     onCount: (count?: string) => void;
 }) {
     const [review, setReview] = useState<McpDiscoveryDto>();
+    const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
     const [selected, setSelected] = useState<string[]>([]);
     const [detail, setDetail] = useState<ToolRow>();
     const [working, setWorking] = useState(false);
@@ -93,6 +97,10 @@ export function McpToolsPanel({
     // 已变化与未批准的工具先进入分页，同组保持发现顺序。
     const priority = (tool: ToolRow) => (tool.approved ? 2 : savedNames.has(tool.toolName) ? 0 : 1);
     const orderedTools = [...(review?.tools ?? [])].sort((a, b) => priority(a) - priority(b));
+    const keyword = search.trim().toLowerCase();
+    const visibleTools = orderedTools.filter((tool) =>
+        tool.toolName.toLowerCase().includes(keyword),
+    );
     const singleBlocked =
         !!review &&
         connection.approvals.some(
@@ -157,7 +165,19 @@ export function McpToolsPanel({
                     title="原批准工具有变化或缺失，请核对整个列表后使用批量审批。"
                 />
             )}
-            <div className="mcp-section-toolbar mcp-tools-toolbar">
+            <div className="mcp-section-toolbar">
+                <Input
+                    className="mcp-list-search"
+                    aria-label="搜索工具名称"
+                    placeholder="搜索工具名称"
+                    prefix={<SearchOutlined />}
+                    allowClear
+                    value={search}
+                    onChange={(event) => {
+                        setSearch(event.target.value);
+                        setPage(1);
+                    }}
+                />
                 <Space wrap>
                     <Button loading={working} disabled={working} onClick={() => void discover()}>
                         刷新工具
@@ -185,8 +205,17 @@ export function McpToolsPanel({
                 className="mcp-approval-table"
                 size="middle"
                 loading={working}
-                dataSource={orderedTools}
-                locale={{ emptyText: <Empty description="暂无发现结果，请刷新工具" /> }}
+                dataSource={visibleTools}
+                pagination={{ current: page, onChange: setPage }}
+                locale={{
+                    emptyText: (
+                        <Empty
+                            description={
+                                review && keyword ? "未找到匹配的工具" : "暂无发现结果，请刷新工具"
+                            }
+                        />
+                    ),
+                }}
                 scroll={{ x: 800 }}
                 rowSelection={{
                     selectedRowKeys: selected,

@@ -3,13 +3,14 @@
 import { FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
-import { InfoCircleOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import {
     Button,
     Collapse,
     Drawer,
     Empty,
+    Input,
     Modal,
     Popconfirm,
     Space,
@@ -40,6 +41,8 @@ export function McpSkillsPanel({
     onCount: (count?: string) => void;
 }) {
     const [review, setReview] = useState<McpSkillDiscoveryDto>();
+    const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
     const [selected, setSelected] = useState<string[]>([]);
     const [detail, setDetail] = useState<McpSkillDiscoveryDto["skills"][number]>();
     const [working, setWorking] = useState(false);
@@ -169,6 +172,10 @@ export function McpSkillsPanel({
     const orderedSkills = [...(review?.skills ?? [])].sort(
         (a, b) => priority(a.name) - priority(b.name),
     );
+    const keyword = search.trim().toLowerCase();
+    const visibleSkills = orderedSkills.filter((skill) =>
+        skill.name.toLowerCase().includes(keyword),
+    );
     const approvalSummary = approval
         ? (approval.skillNames?.join("、") ?? "已批准固定清单中的全部 Skills")
         : "发现不会自动授予加载权限";
@@ -243,8 +250,20 @@ export function McpSkillsPanel({
                     </div>
                 </div>
             </section>
-            <div className="mcp-skills-actions-row">
-                <Space size={8} className="mcp-skills-actions">
+            <div className="mcp-section-toolbar">
+                <Input
+                    className="mcp-list-search"
+                    aria-label="搜索 Skill 名称"
+                    placeholder="搜索 Skill 名称"
+                    prefix={<SearchOutlined />}
+                    allowClear
+                    value={search}
+                    onChange={(event) => {
+                        setSearch(event.target.value);
+                        setPage(1);
+                    }}
+                />
+                <Space size={8} wrap>
                     {approval && (
                         <Popconfirm
                             title="撤销此 MCP 的全部 Skill 批准？"
@@ -283,8 +302,19 @@ export function McpSkillsPanel({
                         className="mcp-approval-table"
                         size="middle"
                         scroll={{ x: 880 }}
-                        dataSource={orderedSkills}
-                        locale={{ emptyText: <Empty description="此 MCP 发布的 Skill 清单为空" /> }}
+                        dataSource={visibleSkills}
+                        pagination={{ current: page, onChange: setPage }}
+                        locale={{
+                            emptyText: (
+                                <Empty
+                                    description={
+                                        keyword
+                                            ? "未找到匹配的 Skills"
+                                            : "此 MCP 发布的 Skill 清单为空"
+                                    }
+                                />
+                            ),
+                        }}
                         rowSelection={{
                             selectedRowKeys: selected,
                             preserveSelectedRowKeys: true,
