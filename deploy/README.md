@@ -175,6 +175,8 @@ MCP 离线不影响平台启动，也不会使平台跳过身份验证。不要�
 JSON 仅保存环境变量名称；实际 REPORTING_MCP_TOKEN 必须显式注入 agent-server 容器，不提交或发送。
 本地 Compose 已映射 MCP_AUTH_PROFILES；新的凭证变量还需在自己的 environment 覆盖中注入。
 
+本机 HQD 使用 `http://hqd-mcp:3102/mcp`，在 `MCP_AUTH_PROFILES` 保留现有配置并追加 Origin 为 `http://hqd-mcp:3102`、`authentication` 为 `current-user`、`localDemoHttp` 为 `true`、`discoveryTokenEnv` 为 `HQD_MCP_DISCOVERY_TOKEN` 的配置。发现凭证通过私有环境变量注入，本地 Compose 已透传。容器加载后，在平台管理页面登记 `hqd-mcp`，审阅工具及静态 Skills 后启用，实际调用使用本人 HQD 业务票证。
+
 脱敏审计页面需额外提供 `MCP_AUDIT_SERVER_ID`（已启用 MCP 的 Server ID）和 `MCP_AUDIT_SHARED_SECRET`（至少 64 字符，且与 `MCP_DELEGATION_SECRET` 不同）；对应 MCP 的独立部署需提供同一个审计 Server ID 和审计密钥。通过各自环境文件或密钥管理配置，不在脚本中读取另一个仓库，不提交或输出密钥。未配置时审计页面提示不可用，业务工具仍按原配置运行；页面仅能查询新 SQLite 审计记录，旧 JSON 需由 MCP 容器管理员单独查询。
 认证方式支持 current-user、bearer、none 和兼容本地演示的 local-delegation。
 current-user 沿用当前用户业务凭证；bearer 是服务账号，不代表逐用户授权。

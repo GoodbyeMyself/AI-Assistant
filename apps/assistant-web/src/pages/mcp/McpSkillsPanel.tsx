@@ -101,26 +101,30 @@ export function McpSkillsPanel({
             if (active.current) setWorking(false);
         }
     };
-    const singleBlocked =
+    const requiresReplacement =
         !!review &&
         !!connection.skillApproval &&
         (connection.skillApproval.catalogDigest !== review.catalogDigest ||
             review.approvedNames.some((name) => review.blockedNames.includes(name)));
 
-    /** 确认后将选中 Skill 写入连接配置并回调父级刷新 revision。 */
-    const approve = (skillName?: string) => {
+    /** 普通批准合并当前有效审批，显式替换才用勾选项重设范围。 */
+    const approve = (skillName?: string, mode: "add" | "replace" = "add") => {
         if (!review) return;
         const current = review;
-        const names = skillName
-            ? [...new Set([...current.approvedNames, skillName])]
-            : [...selected];
-        if (!names.length || (skillName && singleBlocked)) return;
+        const requested = skillName ? [skillName] : selected;
+        if (!requested.length || (mode === "add" && requiresReplacement)) return;
+        const names =
+            mode === "replace" ? requested : [...new Set([...current.approvedNames, ...requested])];
         modal.confirm({
-            title: skillName
-                ? `批准 Skill ${skillName}？`
-                : `批量批准 ${names.length} 项 Skills 并启用连接？`,
-            content: `${skillName ? "保留其他已批准的 Skills。" : "本次勾选将替换此 MCP 的 Skill 批准范围。"}仅批准已审核的文档内容，不增加工具或业务权限；新 Run 自动按当前用户校验并加载。`,
-            okText: "批准并启用",
+            title:
+                mode === "replace"
+                    ? `将 Skill 批准范围替换为选中的 ${names.length} 项？`
+                    : skillName
+                      ? `批准 Skill ${skillName}？`
+                      : `批量批准选中的 ${requested.length} 项 Skills？`,
+            content: `${mode === "replace" ? "未勾选的 Skills 将移出批准范围。" : "保留其他已批准的 Skills。"}仅批准已审核的文档内容，不增加工具或业务权限；新 Run 自动按当前用户校验并加载。`,
+            okText: mode === "replace" ? "替换并启用" : "批准并启用",
+            ...(mode === "replace" ? { okButtonProps: { danger: true } } : {}),
             cancelText: "返回检查",
             onOk: async () => {
                 if (!active.current) return;
@@ -190,11 +194,11 @@ export function McpSkillsPanel({
                 />
             )}
             {error && <OperationFeedback content={error} />}
-            {singleBlocked && (
+            {requiresReplacement && (
                 <FloatingNotice
                     type="warning"
                     showIcon
-                    title="Skill 清单已变化，请审核整个列表后使用批量审批。"
+                    title="Skill 清单或依赖已变化，请复核并勾选要保留的项目，再替换批准范围。"
                 />
             )}
             <section className="mcp-skills-summary" aria-label="Skills 审批与发现信息">
@@ -288,11 +292,21 @@ export function McpSkillsPanel({
                     <Button
                         size="small"
                         type="primary"
-                        disabled={working || !selected.length || !review}
+                        disabled={working || !selected.length || !review || requiresReplacement}
                         onClick={() => approve()}
                     >
                         批量审批 · {selected.length}
                     </Button>
+                    {approval && (
+                        <Button
+                            size="small"
+                            danger
+                            disabled={working || !selected.length || !review}
+                            onClick={() => approve(undefined, "replace")}
+                        >
+                            替换批准范围
+                        </Button>
+                    )}
                 </Space>
             </div>
             {review ? (
@@ -369,15 +383,15 @@ export function McpSkillsPanel({
                                             working ||
                                             review.approvedNames.includes(row.name) ||
                                             review.blockedNames.includes(row.name) ||
-                                            singleBlocked
+                                            requiresReplacement
                                         }
                                         approvalHint={
                                             review.approvedNames.includes(row.name)
                                                 ? "已批准"
                                                 : review.blockedNames.includes(row.name)
                                                   ? "请先批准依赖工具"
-                                                  : singleBlocked
-                                                    ? "请先批量复核变更"
+                                                  : requiresReplacement
+                                                    ? "请先复核并替换批准范围"
                                                     : "审批此 Skill"
                                         }
                                         onApprove={() => approve(row.name)}
