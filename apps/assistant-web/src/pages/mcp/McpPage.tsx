@@ -320,6 +320,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         <Button
                                             type="text"
                                             className="mcp-connection-item"
+                                            title={row.name}
                                             aria-pressed={row.serverId === connection?.serverId}
                                             disabled={!!working}
                                             onClick={() => {
@@ -328,7 +329,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                                 setNotice(undefined);
                                             }}
                                         >
-                                            {row.name}
+                                            <span className="mcp-connection-name">{row.name}</span>
                                         </Button>
                                         <Dropdown
                                             trigger={["click"]}

@@ -121,8 +121,12 @@
     padding: 10px 8px;
     justify-content: flex-start;
     text-align: left;
-    white-space: normal;
-    overflow-wrap: anywhere;
+}
+.mcp-connection-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .mcp-list-row.is-selected .mcp-connection-item {
     color: var(--ant-color-primary, #1677ff);
