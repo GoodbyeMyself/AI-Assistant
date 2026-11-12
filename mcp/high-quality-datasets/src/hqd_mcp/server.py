@@ -26,9 +26,9 @@ from .api.gateway import GatewayError
 from .auth.context import get_current
 from .config import Settings
 from .security.protection import ProtectionError
-from .skills import CATALOG_URI, SkillCatalog
+from .skills import CATALOG_URI, SkillCatalog, load_skills
 from .tools.executor import ToolExecutionError, execute_tool
-from .tools.model import ToolConfigError, ToolDefinition
+from .tools.model import ResponseSpec, ToolConfigError, ToolDefinition
 
 SERVER_NAME = "high-quality-datasets"
 SERVER_VERSION = "0.1.0"
@@ -40,12 +40,50 @@ GOVERNANCE_META_KEY = "com.deep-agents.platform/governance"
 INVALID_PARAMS_CODE = -32602
 
 
+def _response_schema(response: ResponseSpec) -> dict[str, Any]:
+    # 与执行器的响应投影一致，业务字段仍由原接口和现有投影决定。
+    properties = (
+        {"rows": {"type": "array", "items": {}}, "total": {}}
+        if response.rows_key is not None and response.total_key is not None
+        else {"data": {}}
+    )
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+def _output_schema(tool: ToolDefinition) -> dict[str, Any]:
+    # 聚合结果允许缺少失败的上游段，缺失项由 degraded 报告。
+    if tool.aggregate is not None:
+        sections = {step.name: _response_schema(step.response) for step in tool.aggregate}
+        return {
+            "type": "object",
+            "properties": {
+                "sections": {
+                    "type": "object",
+                    "properties": sections,
+                    "additionalProperties": False,
+                },
+                "degraded": {"type": "array", "items": {"enum": list(sections)}},
+            },
+            "required": ["sections", "degraded"],
+            "additionalProperties": False,
+        }
+
+    assert tool.response is not None
+    return _response_schema(tool.response)
+
+
 def _to_mcp_tool(tool: ToolDefinition) -> Tool:
     """把配置定义转换为 MCP Tool；只读与外部世界边界用注解显式声明。"""
     return Tool(
         name=tool.name,
         description=tool.description,
         input_schema=dict(tool.input_schema),
+        output_schema=_output_schema(tool),
         annotations=ToolAnnotations(
             read_only_hint=True,
             destructive_hint=False,
@@ -76,11 +114,7 @@ def build_server(
     by_name = {tool.name: tool for tool in tools}
 
     # Skill 以普通 Resource 发布：catalog 供平台发现，静态文件按 URI 读取。
-    catalog = skills or SkillCatalog(
-        text='{"protocol":"assistant-skill-v1","skills":[]}',
-        digest="",
-        files=(),
-    )
+    catalog = skills or load_skills(None)
     resource_texts: dict[str, tuple[str, str]] = {
         CATALOG_URI: (catalog.text, "application/json"),
         **{item.uri: (item.text, item.mime_type) for item in catalog.files},

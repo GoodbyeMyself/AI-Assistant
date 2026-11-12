@@ -5,11 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from hqd_mcp.api.gateway import GatewayError
 from hqd_mcp.auth.context import AuthContext
 from hqd_mcp.config import Settings
 from hqd_mcp.security.protection import ProtectionError, sanitize
+from hqd_mcp.server import _to_mcp_tool
 from hqd_mcp.tools import executor
 from hqd_mcp.tools.executor import ToolExecutionError, execute_tool
 from hqd_mcp.tools.loader import load_tools
@@ -76,6 +78,24 @@ def test_tools_load_and_are_read_only():
         "query_dataset_statistics",
     ]
     assert all(tool.request.side_effect is False for tool in posts if tool.request is not None)
+
+
+@pytest.mark.parametrize(
+    ("name", "result"),
+    [
+        ("list_datasets", {"rows": [], "total": 0}),
+        ("get_dataset", {"data": {"name": "样本"}}),
+        ("get_workbench_overview", {"sections": {}, "degraded": []}),
+    ],
+)
+def test_publishes_object_output_schema(name, result):
+    published = _to_mcp_tool(find_tool(name)).model_dump(by_alias=True)
+    schema = published["outputSchema"]
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    assert validator.is_valid(result)
+    assert not validator.is_valid([])
+    assert not validator.is_valid({"unexpected": True})
 
 
 def test_dataset_entity_tools_map_to_manage_api():

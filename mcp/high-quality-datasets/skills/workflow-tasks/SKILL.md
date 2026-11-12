@@ -18,11 +18,11 @@ metadata:
 
 ## 推荐顺序
 
-1. **个人视角**：`list_my_todo_tasks`（待办）、`list_my_done_tasks`（已办）、`list_my_initiated_processes`（我发起的）、`list_my_copied_tasks`（抄送）。主体由票证决定，不接受传入用户 ID。
-2. **租户视角**：需要看全租户时用 `list_tenant_todo_tasks` / `list_tenant_done_tasks`，能否看到取决于业务权限。
-3. **流程状态**：`list_running_processes` 与 `list_finished_processes` 按 `flowCode`、`flowName`、`nodeName`、`businessId` 过滤。
-4. **流转细节**：`get_process_history_tasks` 传 `businessId` 取历史节点；`get_process_variables` 传 `instanceId` 取变量。
-5. **分类与定义**：`get_workflow_category_tree` 取分类树，`list_workflow_definitions` 需要 `category` 必填。
+1. **个人视角**：`{{tool:list_my_todo_tasks}}`（待办）、`{{tool:list_my_done_tasks}}`（已办）、`{{tool:list_my_initiated_processes}}`（我发起的）、`{{tool:list_my_copied_tasks}}`（抄送）。主体由票证决定，不接受传入用户 ID。
+2. **租户视角**：需要看全租户时用 `{{tool:list_tenant_todo_tasks}}` / `{{tool:list_tenant_done_tasks}}`，能否看到取决于业务权限。
+3. **流程状态**：`{{tool:list_running_processes}}` 与 `{{tool:list_finished_processes}}` 按 `flowCode`、`flowName`、`nodeName`、`businessId` 过滤。
+4. **流转细节**：`{{tool:get_process_history_tasks}}` 传 `businessId` 取历史节点；`{{tool:get_process_variables}}` 传 `instanceId` 取变量。
+5. **分类与定义**：`{{tool:get_workflow_category_tree}}` 取分类树，`{{tool:list_workflow_definitions}}` 需要 `category` 必填。
 
 ## 回答口径
 

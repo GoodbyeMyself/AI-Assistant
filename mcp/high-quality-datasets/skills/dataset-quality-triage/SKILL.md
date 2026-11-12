@@ -18,12 +18,12 @@ metadata:
 
 ## 推荐顺序
 
-1. **定位任务**：`list_qc_tasks` 按 `datasetName`、`globalProjectId`、`datasetId`、`taskStatus` 过滤；不确定任务时先取列表再看 `taskId`。
-2. **看结论**：`get_qc_task` 返回 `conclusion`（pass / conditional / fail）、四个严重度计数与维度得分。
-3. **看问题分布**：`list_qc_issues` 按任务聚合；再对单任务用 `get_qc_issue_detail` 取问题与样本行。
-4. **看原始命中**：`get_qc_issue_es_detail` 返回 ES 明细，适合确认具体样本命中了哪条规则。
-5. **看规则口径**：`list_qc_rules` 按 `ruleName`、`qualityDimension`、`businessScene` 查规则定义；`get_qc_task_rules` 查该任务实际启用的规则。
-6. **看整体趋势**：`get_quality_report_summary` 按项目/数据集/版本与日期窗口取通过率、维度分与环比。
+1. **定位任务**：`{{tool:list_qc_tasks}}` 按 `datasetName`、`globalProjectId`、`datasetId`、`taskStatus` 过滤；不确定任务时先取列表再看 `taskId`。
+2. **看结论**：`{{tool:get_qc_task}}` 返回 `conclusion`（pass / conditional / fail）、四个严重度计数与维度得分。
+3. **看问题分布**：`{{tool:list_qc_issues}}` 按任务聚合；再对单任务用 `{{tool:get_qc_issue_detail}}` 取问题与样本行。
+4. **看原始命中**：`{{tool:get_qc_issue_es_detail}}` 返回 ES 明细，适合确认具体样本命中了哪条规则。
+5. **看规则口径**：`{{tool:list_qc_rules}}` 按 `ruleName`、`qualityDimension`、`businessScene` 查规则定义；`{{tool:get_qc_task_rules}}` 查该任务实际启用的规则。
+6. **看整体趋势**：`{{tool:get_quality_report_summary}}` 按项目/数据集/版本与日期窗口取通过率、维度分与环比。
 
 ## 回答口径
 
@@ -34,5 +34,5 @@ metadata:
 
 ## 不要做
 
-- 不要用 `get_qc_issue_stats` 的全局统计替代单任务结论。
+- 不要用 `{{tool:get_qc_issue_stats}}` 的全局统计替代单任务结论。
 - 不要在没有 taskId 的情况下推测某个数据集「一定有问题」。
