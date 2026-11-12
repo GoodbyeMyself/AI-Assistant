@@ -348,6 +348,26 @@ test("Structured publication ignores a contradictory draft and rejects an invali
     }
 });
 
+test("Mock: a rows envelope publishes the returned count with its query reference", async (t) => {
+    for (const rows of [[{ id: 1 }, { id: 2 }], []]) {
+        const f = await fixture(
+            { rows, total: 50 },
+            { message: "我现在有几个项目", draft: unsupportedClaim },
+        );
+        t.after(() => f.runner.close());
+        const answer = f.store.listMessages(f.session.id, principal).at(-1);
+        assert.equal(answer.evidenceRefs.length, 1);
+        assert.equal(
+            answer.content,
+            `本次查询返回 ${rows.length} 条记录。[[evidence:${answer.evidenceRefs[0]}]]`,
+        );
+        assert.equal(
+            (await f.service.resolveEvidence(answer.evidenceRefs[0], principal)).verification,
+            "matched",
+        );
+    }
+});
+
 test("Mock baseline: a valid reference does not verify the claim it accompanies", async (t) => {
     const f = await fixture(undefined, { draft: unsupportedClaim });
     t.after(() => f.runner.close());

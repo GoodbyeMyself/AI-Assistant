@@ -487,10 +487,17 @@ export class AgentRunner {
                                     run.id,
                                     evidence.referenceId,
                                 );
-                                const result = source?.result;
+                                const result = source?.result as
+                                    | { items?: unknown; rows?: unknown }
+                                    | unknown[]
+                                    | null
+                                    | undefined;
+                                // 列表可能用 items 或 rows 包装，分页 total 不代表已返回行。
                                 const rows = Array.isArray(result)
                                     ? result
-                                    : (result as { items?: unknown } | null | undefined)?.items;
+                                    : Array.isArray(result?.items)
+                                      ? result.items
+                                      : result?.rows;
                                 countSources.set(
                                     evidence.referenceId,
                                     Array.isArray(rows) ? rows.length : undefined,
