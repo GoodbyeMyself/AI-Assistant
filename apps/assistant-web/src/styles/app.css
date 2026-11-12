@@ -291,13 +291,6 @@ select {
     margin-inline: auto;
     box-sizing: border-box;
 }
-/* 回答操作条与正文的两层间距减半，保留按钮本身的点击区域。 */
-.codex-workspace .assistant-message-list .ant-bubble-start .ant-bubble-footer {
-    margin-block-start: 8px;
-}
-.codex-workspace .assistant-message-actions {
-    margin-top: 2px;
-}
 /* 助手消息占满会话列的可用空间。 */
 .codex-workspace .assistant-message-list .ant-bubble-start > .ant-bubble-body {
     flex: 1;

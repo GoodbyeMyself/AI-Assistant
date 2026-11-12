@@ -26,8 +26,9 @@
     color: rgb(0 0 0 / 88%);
     text-align: left;
 }
-.assistant-message-actions {
-    margin-top: 4px;
+/* 正文与操作条之间的留白由助手消息 footer 统一控制。 */
+.assistant-message-list .ant-bubble-start .ant-bubble-footer {
+    margin-block-start: 6px;
 }
 .assistant-safe-content p {
     margin: 0 0 8px;
