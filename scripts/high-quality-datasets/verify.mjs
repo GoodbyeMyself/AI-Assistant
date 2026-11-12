@@ -31,7 +31,7 @@ if (!token) {
     process.exit(2);
 }
 
-// 只选无必填入参的只读工具，覆盖全部业务域；有 ID 依赖的工具需真实数据后再补。
+// 只选无必填入参的只读工具，覆盖全部业务域；依赖真实 ID 的工具由业务页面手工验证，不纳入自动冒烟。
 const SAMPLES = [
     ["list_projects", { pageSize: 1 }],
     ["list_datasets", { pageSize: 1 }],
