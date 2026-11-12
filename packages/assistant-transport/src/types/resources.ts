@@ -76,6 +76,7 @@ export interface MessageDto {
     /** 可选的执行事件摘要；同样不包含敏感 Tool 载荷。 */
     executionEvents?: readonly AssistantEvent[];
     executionRecorded?: boolean;
+    runDurationMs?: number;
     runStatus?: RunDto["status"];
     resumedFromRunId?: string;
     attachments?: readonly AttachmentSummary[];

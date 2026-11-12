@@ -73,6 +73,7 @@ export interface MessageRecord {
     readonly views?: readonly AssistantView[];
     readonly executionEvents?: readonly AssistantEvent[];
     readonly executionRecorded?: boolean;
+    readonly runDurationMs?: number;
     readonly runStatus?: RunRecord["status"];
     readonly resumedFromRunId?: string;
 }

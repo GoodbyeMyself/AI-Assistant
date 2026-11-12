@@ -51,10 +51,19 @@
     margin-top: 2px;
 }
 .assistant-execution-step-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
     margin: 3px 0 0 6px;
     border-inline-start: 1px solid var(--assistant-line, #e4e7ec);
     padding-inline-start: 15px;
     font-size: 11px;
+}
+.assistant-execution-step-duration {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 .assistant-execution-step[data-status="error"] .assistant-execution-step-status {
     color: #b42318;

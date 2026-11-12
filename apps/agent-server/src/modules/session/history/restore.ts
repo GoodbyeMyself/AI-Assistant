@@ -4,6 +4,25 @@ import { assistantViewSchema, type AssistantEvent } from "@assistant/contracts";
 import { MCP_AUTH_REQUIRED_MESSAGE } from "../../../shared/errors.js";
 import type { MessageRecord, RunRecord } from "../persistence/store.js";
 
+/** 从已排序的公开生命周期时间戳计算耗时，响应只返回数值。 */
+function runDurationMs(events: readonly AssistantEvent[]): number | undefined {
+    const start = events.find((event) => event.type === "run.started");
+    if (!start) return undefined;
+
+    const end = events.find(
+        (event) =>
+            event.sequence > start.sequence &&
+            (event.type === "run.completed" ||
+                event.type === "run.failed" ||
+                event.type === "run.cancelled" ||
+                event.type === "run.interrupted"),
+    );
+    if (!end) return undefined;
+
+    const duration = Date.parse(end.timestamp) - Date.parse(start.timestamp);
+    return Number.isSafeInteger(duration) && duration >= 0 ? duration : undefined;
+}
+
 /** Only public execution metadata; never return arbitrary persisted event payloads. */
 export function publicExecutionEvents(events: readonly AssistantEvent[]): AssistantEvent[] {
     return events.flatMap((event) => {
@@ -61,6 +80,7 @@ export function restoreMessageHistory(
             (a, b) => a.sequence - b.sequence,
         );
         const run = runsById.get(message.runId);
+        const duration = runDurationMs(runEvents);
         // Resume lineage is authoritative Run metadata, never a cached message claim.
         const { resumedFromRunId: storedParent, ...messageFields } = message;
         void storedParent;
@@ -71,6 +91,7 @@ export function restoreMessageHistory(
                 ? { content: MCP_AUTH_REQUIRED_MESSAGE }
                 : {}),
             ...(run ? { runStatus: run.status } : {}),
+            ...(duration === undefined ? {} : { runDurationMs: duration }),
             ...(run?.resumedFromRunId &&
             runsById.get(run.resumedFromRunId)?.sessionId === run.sessionId &&
             runsById.get(run.resumedFromRunId)?.tenantId === run.tenantId

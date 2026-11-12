@@ -150,6 +150,9 @@ for (const backend of ["memory", "postgres"]) {
                 );
                 await store.finishRun(later.run.id, "completed", {});
                 await store.deleteSession(automatic.id, principal);
+                await store.appendEvent(run.id, "run.started", {
+                    modelConfigVersion: "private-payload",
+                });
                 await store.appendEvent(run.id, "tool.started", {
                     toolCallId: "call",
                     toolName: "approved_tool",
@@ -164,6 +167,8 @@ for (const backend of ["memory", "postgres"]) {
                 const history = await store.listMessages(first.id, principal);
                 assert.equal(history[0].role, "user");
                 assert.equal(history[1].runStatus, "failed");
+                assert.ok(Number.isSafeInteger(history[1].runDurationMs));
+                assert.ok(history[1].runDurationMs >= 0);
                 assert.deepEqual(history[1].executionEvents[0].data, {
                     toolCallId: "call",
                     toolName: "approved_tool",

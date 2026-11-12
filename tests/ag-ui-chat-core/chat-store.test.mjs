@@ -30,6 +30,7 @@ test("history restores tool statuses without changing text or replaying actions"
         evidenceRefs: [],
         createdAt: "2026-10-21T00:00:00Z",
         runStatus: "failed",
+        runDurationMs: 4000,
         executionRecorded: true,
         executionEvents: [
             assistantEvent(1, "tool.started", { toolCallId: "one", toolName: "approved_tool" }),
@@ -42,6 +43,10 @@ test("history restores tool statuses without changing text or replaying actions"
     assert.equal(message.status, "error");
     assert.equal(message.executionSteps.find((s) => s.key === "tool:one").status, "success");
     assert.equal(message.executionSteps.find((s) => s.key === "tool:two").status, "loading");
+    assert.deepEqual(
+        message.executionSteps.map((step) => step.durationMs),
+        [4000, 1000, undefined],
+    );
     assert.deepEqual(message.approvals, []);
 });
 
@@ -170,6 +175,30 @@ test("reduces AG-UI text, tools, subagents, evidence, views, and completion", ()
     );
     assert.equal(JSON.stringify(state).includes("must-not-render"), false);
     assert.equal(state.activeRunId, undefined);
+    assert.deepEqual(
+        assistant.executionSteps.map((step) => step.durationMs),
+        [8000, 1000, 1000],
+    );
+});
+
+test("failed tool duration requires a matching start and a non-negative time difference", () => {
+    const tool = (toolCallId) => ({ toolCallId, toolName: "query_tool" });
+    const state = reduceSourceEvents([
+        assistantEvent(1, "run.started"),
+        assistantEvent(2, "tool.started", tool("paired")),
+        assistantEvent(3, "tool.failed", tool("paired")),
+        assistantEvent(4, "tool.failed", tool("missing")),
+        assistantEvent(5, "tool.started", tool("skew")),
+        {
+            ...assistantEvent(6, "tool.failed", tool("skew")),
+            timestamp: "2026-10-21T00:00:04.000Z",
+        },
+    ]);
+
+    assert.deepEqual(
+        state.messages.at(-1).executionSteps.map((step) => step.durationMs),
+        [undefined, 1000, undefined, undefined],
+    );
 });
 
 test("deduplicates projected AG-UI events by the enterprise projection cursor", () => {

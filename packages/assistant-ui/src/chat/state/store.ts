@@ -87,6 +87,19 @@ function upsertStep(
         : steps.map((item, current) => (current === index ? { ...item, ...step } : item));
 }
 
+/** 仅在同一步骤有可靠的起止时间时记录耗时。 */
+function stepDuration(
+    steps: readonly PublicExecutionStep[],
+    key: string,
+    endedAtMs: number | undefined,
+): { durationMs?: number } {
+    const startedAtMs = steps.find((step) => step.key === key)?.startedAtMs;
+    if (startedAtMs === undefined || endedAtMs === undefined) return {};
+
+    const durationMs = endedAtMs - startedAtMs;
+    return Number.isSafeInteger(durationMs) && durationMs >= 0 ? { durationMs } : {};
+}
+
 /**
  * 聊天 UI 状态归约器：本地 optimistic 消息与 AG-UI SSE 事件共用同一结构。
  */
@@ -208,6 +221,20 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         progressEventId: eventId,
     }));
     let activeRunId = state.activeRunId;
+    const timingStart = event.timestamp === undefined ? {} : { startedAtMs: event.timestamp };
+    if (event.type === EventType.RUN_STARTED) {
+        messages = updateLastAssistant({ ...state, messages }, (message) => ({
+            ...message,
+            executionSteps: upsertStep(message.executionSteps, {
+                key: "run",
+                title:
+                    message.executionSteps.find((step) => step.key === "run")?.title ??
+                    "正在分析请求",
+                status: "loading",
+                ...timingStart,
+            }),
+        }));
+    }
     if (event.type === EventType.TEXT_MESSAGE_CONTENT) {
         messages = updateLastAssistant({ ...state, messages }, (message) => ({
             ...message,
@@ -221,6 +248,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 key: `tool:${event.toolCallId}`,
                 ...publicToolStep(event.toolCallName),
                 status: "loading",
+                ...timingStart,
             }),
         }));
     }
@@ -235,6 +263,11 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     message.executionSteps.find((step) => step.key === `tool:${event.toolCallId}`)
                         ?.title ?? publicToolStep(toolName).title,
                 status: toolResultStatus(event.content),
+                ...stepDuration(
+                    message.executionSteps,
+                    `tool:${event.toolCallId}`,
+                    event.timestamp,
+                ),
             }),
         }));
     }
@@ -246,6 +279,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 title: "协作智能体处理",
                 detail: event.name,
                 status: "loading",
+                ...timingStart,
             }),
         }));
     }
@@ -257,6 +291,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 title: "协作智能体处理",
                 detail: event.subagentRunId,
                 status: event.outcome?.type === "suspended" ? "loading" : "success",
+                ...(event.outcome?.type === "suspended"
+                    ? {}
+                    : stepDuration(
+                          message.executionSteps,
+                          `subagent:${event.subagentRunId}`,
+                          event.timestamp,
+                      )),
             }),
         }));
     }
@@ -328,6 +369,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                         ? "等待你的确认"
                         : "分析完成",
                 status: cancelled ? "error" : interrupted ? "pending" : "success",
+                ...stepDuration(message.executionSteps, "run", event.timestamp),
             }),
         }));
         activeRunId = undefined;
@@ -356,6 +398,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     ? {}
                     : { detail: safePublicMessage ? event.message : event.code }),
                 status: "error",
+                ...stepDuration(message.executionSteps, "run", event.timestamp),
             }),
         }));
         activeRunId = undefined;

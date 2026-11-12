@@ -3,6 +3,7 @@
 import { CheckIcon, CircleAlertIcon, Clock3Icon, LoaderCircleIcon } from "lucide-react";
 
 import type { PublicExecutionStep } from "../chat/state/types.js";
+import { formatExecutionDuration } from "./duration.js";
 import { toolPresentation } from "./tool-presentation.js";
 
 const stepIcons = {
@@ -21,6 +22,7 @@ export function ToolExecutionStep({
 }) {
     const view = toolPresentation(step, running);
     const Icon = stepIcons[view.status];
+    const duration = formatExecutionDuration(step.durationMs);
 
     return (
         <li className="assistant-execution-step" data-status={view.status}>
@@ -35,7 +37,10 @@ export function ToolExecutionStep({
                 />
                 <span title={view.identifier}>{view.label}</span>
             </div>
-            <div className="assistant-execution-step-status">{view.detail}</div>
+            <div className="assistant-execution-step-status">
+                <span>{view.detail}</span>
+                {duration && <span className="assistant-execution-step-duration">{duration}</span>}
+            </div>
         </li>
     );
 }

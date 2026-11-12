@@ -34,6 +34,8 @@ export interface PublicExecutionStep {
     key: string;
     title: string;
     detail?: string;
+    startedAtMs?: number;
+    durationMs?: number;
     status: "pending" | "loading" | "success" | "error";
     interaction?: { kind: "confirmation" | "form"; status: ApprovalRequest["status"] };
     continuation?: { runId: string; outcome: "success" | "error" };

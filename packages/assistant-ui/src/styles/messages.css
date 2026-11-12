@@ -30,6 +30,20 @@
 .assistant-message-list .ant-bubble-start .ant-bubble-footer {
     margin-block-start: 6px;
 }
+.assistant-message-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+.assistant-message-duration {
+    border-inline-start: 1px solid var(--assistant-line, #e4e7ec);
+    padding-inline-start: 8px;
+    color: #606a7a;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
 .assistant-safe-content p {
     margin: 0 0 8px;
 }

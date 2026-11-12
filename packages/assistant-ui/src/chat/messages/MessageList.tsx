@@ -18,6 +18,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRe
 
 import { EvidencePanel } from "../../evidence/EvidencePanel.js";
 import { ExecutionTimeline } from "../../execution/ExecutionTimeline.js";
+import { formatExecutionDuration } from "../../execution/duration.js";
 import { AssistantViewRenderer } from "../../view/AssistantViewRenderer.js";
 import { ApprovalCard } from "../approvals/ApprovalCard.js";
 import { A2uiFormCard } from "../approvals/A2uiFormCard.js";
@@ -58,12 +59,14 @@ function AssistantMessageActions({
     referenceIds,
     runId,
     initialFeedback,
+    durationMs,
     transport,
 }: {
     content: string;
     referenceIds: readonly string[];
     runId: string | undefined;
     initialFeedback: RunFeedback | undefined;
+    durationMs: number | undefined;
     transport: ChatAgentPort<AgUiEvent>;
 }) {
     const [savedFeedback, setFeedback] = useState<RunFeedback | null>();
@@ -95,23 +98,27 @@ function AssistantMessageActions({
             return index >= 0 ? `[${index + 1}]` : "";
         });
     if (text.length === 0) return null;
+    const duration = formatExecutionDuration(durationMs);
     return (
         <>
-            <MessageActions
-                className="assistant-ai-elements assistant-message-actions"
-                copied={isCopied}
-                reaction={feedback?.rating ?? null}
-                regenerating={false}
-                onCopy={() => copyToClipboard(text)}
-                {...(runId && transport.runFeedback
-                    ? {
-                          onReactionChange: (next: Reaction) => {
-                              setNote(feedback?.note ?? "");
-                              setRating(next ?? feedback?.rating ?? null);
-                          },
-                      }
-                    : {})}
-            />
+            <div className="assistant-message-footer">
+                <MessageActions
+                    className="assistant-ai-elements assistant-message-actions"
+                    copied={isCopied}
+                    reaction={feedback?.rating ?? null}
+                    regenerating={false}
+                    onCopy={() => copyToClipboard(text)}
+                    {...(runId && transport.runFeedback
+                        ? {
+                              onReactionChange: (next: Reaction) => {
+                                  setNote(feedback?.note ?? "");
+                                  setRating(next ?? feedback?.rating ?? null);
+                              },
+                          }
+                        : {})}
+                />
+                {duration && <span className="assistant-message-duration">用时 {duration}</span>}
+            </div>
             <OperationFeedback content={error} />
             <Modal
                 title={rating === "up" ? "回答有帮助" : "回答无帮助"}
@@ -488,6 +495,11 @@ export function MessageList({
                                           content={message.content}
                                           referenceIds={message.evidenceIds}
                                           runId={message.runId}
+                                          durationMs={
+                                              message.executionSteps.find(
+                                                  (step) => step.key === "run",
+                                              )?.durationMs
+                                          }
                                           initialFeedback={
                                               sessionFeedback?.sessionId === sessionId &&
                                               message.runId

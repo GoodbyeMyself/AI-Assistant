@@ -70,6 +70,9 @@ export function restoreHistoryMessage(message: MessageDto): ChatMessage {
             {
                 key: "run",
                 title,
+                ...(message.runDurationMs === undefined
+                    ? {}
+                    : { durationMs: message.runDurationMs }),
                 status:
                     status === "failed" || status === "cancelled"
                         ? "error"
