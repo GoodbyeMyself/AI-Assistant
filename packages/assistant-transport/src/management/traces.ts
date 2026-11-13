@@ -8,6 +8,7 @@ import type {
     EvaluationDetail,
     EvaluationPage,
     EvaluationRecord,
+    EvaluationExperiment,
     EvaluationSet,
     EvaluationSetCommand,
     EvaluationSetDetail,
@@ -33,6 +34,18 @@ import type { HttpClient } from "../client/http-client.js";
  */
 export function createTracesClient(http: HttpClient) {
     return {
+        startEvaluationExperiment(input: { setId: string; version: number; requestId: string }) {
+            return http.request<{ id: string }>("/run-evaluation/experiments", {
+                method: "POST",
+                body: JSON.stringify(input),
+            });
+        },
+
+        getEvaluationExperiment(id: string) {
+            return http.request<EvaluationExperiment>(
+                `/run-evaluation/experiments?${new URLSearchParams({ id })}`,
+            );
+        },
         listEvaluationSets(cursor?: string) {
             const query = new URLSearchParams();
             if (cursor) query.set("cursor", cursor);

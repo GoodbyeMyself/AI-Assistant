@@ -193,7 +193,11 @@ export class AgentService {
         sessionId: string,
         body: unknown,
         principal: VerifiedPrincipal,
-        execution?: { readOnlyEvaluation: true },
+        execution?: {
+            readOnlyEvaluation: true;
+            evaluationExperimentId: string;
+            modelConfigVersion: string;
+        },
     ) {
         const input = parseOrThrow(createRunRequestSchema, body);
         if (execution && !principal.permissionScopes.includes("platform:admin"))
@@ -214,6 +218,8 @@ export class AgentService {
                       expectedModelId: session.modelId ?? "",
                   }
                 : {};
+            if (execution && binding.modelConfigVersion !== execution.modelConfigVersion)
+                throw new ServiceError("MODEL_CONFIGURATION_CHANGED", "实验模型配置已变化。", 409);
             const attachments = await this.attachments?.selected(
                 sessionId,
                 input.attachmentIds ?? [],
@@ -239,6 +245,7 @@ export class AgentService {
             if (
                 result.run.message !== input.message ||
                 result.run.readOnlyEvaluation !== execution?.readOnlyEvaluation ||
+                result.run.evaluationExperimentId !== execution?.evaluationExperimentId ||
                 JSON.stringify(result.run.attachments?.map((a) => a.id) ?? []) !==
                     JSON.stringify(input.attachmentIds ?? [])
             )

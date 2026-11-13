@@ -133,6 +133,24 @@ export class EvaluationExperiments {
         return update.rowCount === 1;
     }
 
+    async read(id: string, principal: VerifiedPrincipal) {
+        this.authorize(principal);
+        if (!uuid.safeParse(id).success) throw notFound();
+        const result = await this.pool.query<Experiment>(
+            `SELECT ${columns} FROM assistant.evaluation_experiments
+             WHERE id=$1 AND tenant_id=$2 AND created_at > ${expiry}`,
+            [id, principal.tenantId],
+        );
+        const experiment = result.rows[0];
+        if (!experiment) throw notFound();
+        const entries = await this.pool.query(
+            `SELECT position, case_id AS "caseId", case_version AS version, run_id AS "runId", status
+             FROM assistant.evaluation_experiment_entries WHERE experiment_id=$1 ORDER BY position`,
+            [id],
+        );
+        return { ...experiment, entries: entries.rows };
+    }
+
     /** 领取下一条时同时校验身份、时限、预算与前序条目状态。 */
     async claimNext(experimentId: string, principal: VerifiedPrincipal) {
         this.authorize(principal);
@@ -188,6 +206,7 @@ export class EvaluationExperiments {
              AND r.tenant_id=e.tenant_id AND r.owner_id=e.actor
              AND r.request_key='message:' || item.request_id::text
              AND r.record->'readOnlyEvaluation'='true'::jsonb
+             AND r.record->>'evaluationExperimentId'=e.id::text
              AND (item.session_id IS NULL OR item.session_id=r.session_id)`,
             [experimentId, principal.tenantId, principal.id],
         );
@@ -197,7 +216,7 @@ export class EvaluationExperiments {
                  SELECT 1 FROM assistant.evaluation_experiment_entries item
                  WHERE item.experiment_id=e.id AND item.status='queued'
              ) THEN 'failed' ELSE 'completed' END
-             WHERE e.id=$1 AND e.tenant_id=$2 AND e.actor=$3 AND e.status='running'
+             WHERE e.id=$1 AND e.tenant_id=$2 AND e.actor=$3 AND e.status IN ('queued','running')
              AND NOT EXISTS (
                  SELECT 1 FROM assistant.evaluation_experiment_entries item
                  WHERE item.experiment_id=e.id AND item.status IN ('dispatching','running')
@@ -213,6 +232,52 @@ export class EvaluationExperiments {
     async purgeExpired() {
         await this.pool.query(
             `DELETE FROM assistant.evaluation_experiments WHERE created_at <= ${expiry}`,
+        );
+    }
+
+    async failDispatch(id: string, position: number, principal: VerifiedPrincipal) {
+        this.authorize(principal);
+        await this.pool.query(
+            `UPDATE assistant.evaluation_experiment_entries item SET status='unknown'
+             FROM assistant.evaluation_experiments e WHERE e.id=item.experiment_id
+             AND e.id=$1 AND item.position=$2 AND e.tenant_id=$3 AND e.actor=$4
+             AND item.status='dispatching'`,
+            [id, position, principal.tenantId, principal.id],
+        );
+    }
+
+    async requireAuthorization(id: string, principal: VerifiedPrincipal) {
+        this.authorize(principal);
+        await this.pool.query(
+            `UPDATE assistant.evaluation_experiments SET status='authorization_required'
+             WHERE id=$1 AND tenant_id=$2 AND actor=$3 AND status IN ('queued','running')`,
+            [id, principal.tenantId, principal.id],
+        );
+    }
+
+    async stop(id: string, principal: VerifiedPrincipal) {
+        this.authorize(principal);
+        await this.pool.query(
+            `UPDATE assistant.evaluation_experiments SET status='failed'
+             WHERE id=$1 AND tenant_id=$2 AND actor=$3 AND status IN ('queued','running')`,
+            [id, principal.tenantId, principal.id],
+        );
+    }
+
+    async recover() {
+        await this.pool.query(
+            `UPDATE assistant.evaluation_experiment_entries item SET run_id=r.id, session_id=r.session_id,
+             status=CASE WHEN r.status IN ('completed','failed','cancelled') THEN r.status ELSE 'unknown' END
+             FROM assistant.evaluation_experiments e, assistant.runs r WHERE e.id=item.experiment_id
+             AND item.status IN ('dispatching','running') AND r.tenant_id=e.tenant_id AND r.owner_id=e.actor
+             AND r.request_key='message:' || item.request_id::text
+             AND r.record->'readOnlyEvaluation'='true'::jsonb AND r.record->>'evaluationExperimentId'=e.id::text`,
+        );
+        await this.pool.query(
+            `UPDATE assistant.evaluation_experiment_entries SET status='unknown' WHERE status IN ('dispatching','running')`,
+        );
+        await this.pool.query(
+            `UPDATE assistant.evaluation_experiments SET status='failed' WHERE status IN ('queued','running')`,
         );
     }
 

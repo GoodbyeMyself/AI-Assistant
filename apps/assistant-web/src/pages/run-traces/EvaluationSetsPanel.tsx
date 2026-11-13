@@ -11,6 +11,8 @@ import type {
 } from "@assistant/contracts";
 import { Alert, Button, Descriptions, Input, InputNumber, Select, Space, Table } from "antd";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import type { EvaluationExperiment } from "@assistant/contracts";
 import { ListPagination } from "../../components/ListPagination.js";
 
 function useRead<T>(read: () => Promise<T>, dependencies: readonly unknown[]) {
@@ -272,6 +274,13 @@ function SetDetail({
                     }}
                 />
             )}
+            {detail.selected && (
+                <ExperimentProgress
+                    transport={transport}
+                    setId={detail.id}
+                    version={detail.selected.version}
+                />
+            )}
             <Table
                 rowKey="caseId"
                 dataSource={members}
@@ -325,6 +334,119 @@ function SetDetail({
 }
 
 const ref = ({ caseId, version }: EvaluationSetMember) => ({ caseId, version });
+
+function ExperimentProgress({
+    transport,
+    setId,
+    version,
+}: {
+    transport: AssistantApiTransport;
+    setId: string;
+    version: number;
+}) {
+    const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+    const [id, setExperimentId] = useState<string>();
+    const [experiment, setExperiment] = useState<EvaluationExperiment>();
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string>();
+    useEffect(() => {
+        if (!id) return;
+        let active = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const poll = async () => {
+            try {
+                const value = await transport.getEvaluationExperiment(id);
+                if (!active) return;
+                setError(undefined);
+                setExperiment(value);
+                if (value.status === "queued" || value.status === "running")
+                    timer = setTimeout(() => void poll(), 2000);
+            } catch (reason) {
+                if (!active) return;
+                setError(message(reason));
+                timer = setTimeout(() => void poll(), 5000);
+            }
+        };
+        void poll();
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [id, transport]);
+    const labels = {
+        queued: "等待执行",
+        dispatching: "正在启动",
+        running: "执行中",
+        completed: "执行完成",
+        failed: "执行失败",
+        cancelled: "已取消",
+        unknown: "无法确认",
+        authorization_required: "需要重新登录",
+    };
+    return (
+        <Space direction="vertical" style={{ display: "flex" }}>
+            {!id && (
+                <Button
+                    type="primary"
+                    loading={loading}
+                    onClick={() => {
+                        setLoading(true);
+                        setError(undefined);
+                        void transport
+                            .startEvaluationExperiment({ setId, version, requestId })
+                            .then(
+                                (result) => setExperimentId(result.id),
+                                (reason: unknown) => setError(message(reason)),
+                            )
+                            .finally(() => setLoading(false));
+                    }}
+                >
+                    启动只读实验
+                </Button>
+            )}
+            {error && <Alert type="error" message={error} />}
+            {id && !experiment && !error && <span>正在读取实验进度…</span>}
+            {experiment && (
+                <>
+                    <span>
+                        {labels[experiment.status]} · 模型调用 {experiment.modelCalls} / 100
+                    </span>
+                    <Table
+                        rowKey="position"
+                        pagination={false}
+                        dataSource={experiment.entries}
+                        columns={[
+                            { title: "用例", dataIndex: "caseId" },
+                            { title: "执行状态", render: (_, entry) => labels[entry.status] },
+                            {
+                                title: "运行",
+                                render: (_, entry) =>
+                                    entry.runId ? (
+                                        <Link to={`/run-traces?runId=${entry.runId}`}>
+                                            查看运行轨迹
+                                        </Link>
+                                    ) : (
+                                        "—"
+                                    ),
+                            },
+                        ]}
+                    />
+                    {!["queued", "running"].includes(experiment.status) && (
+                        <Button
+                            onClick={() => {
+                                setExperimentId(undefined);
+                                setExperiment(undefined);
+                                setRequestId(crypto.randomUUID());
+                            }}
+                        >
+                            新建实验
+                        </Button>
+                    )}
+                </>
+            )}
+        </Space>
+    );
+}
 
 function MemberPicker({
     transport,

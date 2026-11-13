@@ -1,4 +1,5 @@
 /** HTTP 入口及功能路由使用的服务依赖；不负责实例装配。 */
+import type { VerifiedPrincipal } from "@assistant/context";
 import type { ExpressionPreferencesService } from "../modules/preferences/service.js";
 import type { ConfiguredMcpRuntime } from "../composition/mcp-bootstrap.js";
 import type { RunFeedbackService } from "../modules/session/run-feedback.js";
@@ -24,6 +25,10 @@ export interface ApiHandlerOptions {
     traces?: TraceService;
     runFeedback?: RunFeedbackService;
     runEvaluation?: RunEvaluationService;
+    startEvaluationExperiment?: (
+        input: unknown,
+        principal: VerifiedPrincipal,
+    ) => Promise<{ id: string }>;
     traceOperations?: TraceOperationsService;
     usage?: UsageService;
     mcpManagement?: McpConnectionService;

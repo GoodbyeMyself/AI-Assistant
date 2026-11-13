@@ -35,6 +35,7 @@ export interface SessionRecord {
 }
 export interface RunRecord {
     readonly readOnlyEvaluation?: true;
+    readonly evaluationExperimentId?: string;
     readonly attachments?: readonly AttachmentSummary[];
     readonly id: string;
     readonly sessionId: string;
@@ -223,6 +224,7 @@ export class InMemoryAgentStore {
     /** 创建运行。 */
     createRun(input: {
         readOnlyEvaluation?: true;
+        evaluationExperimentId?: string;
         attachments?: readonly AttachmentSummary[];
         principal: VerifiedPrincipal;
         sessionId: string;
@@ -270,6 +272,9 @@ export class InMemoryAgentStore {
             clientRequestId: input.clientRequestId,
             message: input.message,
             ...(input.readOnlyEvaluation ? { readOnlyEvaluation: true } : {}),
+            ...(input.evaluationExperimentId
+                ? { evaluationExperimentId: input.evaluationExperimentId }
+                : {}),
             ...(input.attachments?.length ? { attachments: input.attachments } : {}),
             modelConfigVersion: input.modelConfigVersion ?? this.modelConfigVersion,
             status: "queued",
@@ -365,7 +370,8 @@ export class InMemoryAgentStore {
         if (
             ["interrupted", "completed", "failed", "cancelled"].includes(run.status) &&
             run.status !== status
-        ) return;
+        )
+            return;
         run.status = status;
         if (errorCode !== undefined) run.errorCode = errorCode;
         if (["interrupted", "completed", "failed", "cancelled"].includes(status))

@@ -91,7 +91,7 @@ test("published membership is immutable and remains identifiable after source ex
                     principal.id,
                     tenantId,
                     "message:" + claims.find(Boolean).requestId,
-                    { readOnlyEvaluation: true },
+                    { readOnlyEvaluation: true, evaluationExperimentId: first.id },
                 ],
             );
             await experiments.reconcile(first.id, principal);

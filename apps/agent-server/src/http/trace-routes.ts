@@ -12,6 +12,21 @@ export async function handleTraceRoutes(
     principal: VerifiedPrincipal,
     options: ApiHandlerOptions,
 ): Promise<Response | undefined> {
+    if (
+        url.pathname === "/api/v1/run-evaluation/experiments" &&
+        ["GET", "POST"].includes(request.method)
+    ) {
+        if (!options.runEvaluation || !options.startEvaluationExperiment)
+            throw new ServiceError("EVALUATION_UNAVAILABLE", "离线实验服务未启用。", 503);
+        const result =
+            request.method === "POST"
+                ? await options.startEvaluationExperiment(await body(request), principal)
+                : await options.runEvaluation.experiments.read(
+                      url.searchParams.get("id") ?? "",
+                      principal,
+                  );
+        return json(result, request.method === "POST" ? 202 : 200, { "cache-control": "no-store" });
+    }
     const evaluationSets = url.pathname === "/api/v1/run-evaluation/sets";
     if (
         (url.pathname === "/api/v1/run-evaluation" || evaluationSets) &&

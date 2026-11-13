@@ -236,7 +236,11 @@ export class ModelService {
     }
 
     /** 按 version 字符串实例化 ChatOpenAI；配置变化或未启用时拒绝服务 Run。 */
-    modelForVersion(version: string, principal?: VerifiedPrincipal): ChatOpenAI {
+    modelForVersion(
+        version: string,
+        principal?: VerifiedPrincipal,
+        beforeRequest?: () => Promise<void>,
+    ): ChatOpenAI {
         this.authorize(principal);
         const record = this.state.items.find((m) => `${m.id}@${m.version}` === version);
         if (!record?.enabled)
@@ -245,11 +249,11 @@ export class ModelService {
                 "模型配置已变化或停用，请重新发起请求；待确认操作不能使用新配置恢复。",
                 409,
             );
-        return this.client(record);
+        return this.client(record, beforeRequest);
     }
 
     /** 按 provider/region 选择官方兼容 baseURL，并应用输出 Token 上限与 thinking 关闭策略。 */
-    private client(record: ModelRecord): ChatOpenAI {
+    private client(record: ModelRecord, beforeRequest?: () => Promise<void>): ChatOpenAI {
         const baseURL =
             record.provider === "deepseek"
                 ? "https://api.deepseek.com"
@@ -266,7 +270,20 @@ export class ModelService {
             maxRetries: 0,
             timeout: 30000,
             streamUsage: true,
-            configuration: { baseURL, fetchOptions: { redirect: "error" } },
+            configuration: {
+                baseURL,
+                fetchOptions: { redirect: "error" },
+                ...(beforeRequest
+                    ? {
+                          fetch: async (...[input, init]: Parameters<typeof fetch>) => {
+                              init?.signal?.throwIfAborted();
+                              await beforeRequest();
+                              init?.signal?.throwIfAborted();
+                              return globalThis.fetch(input, init);
+                          },
+                      }
+                    : {}),
+            },
             modelKwargs:
                 record.provider === "deepseek"
                     ? { thinking: { type: "disabled" } }

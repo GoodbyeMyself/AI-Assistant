@@ -129,7 +129,7 @@ export class McpAccountBindings {
     }
 
     /** 要求 principal 为有效平台账号会话（非 embed 匿名主体）。 */
-    private async owner(principal: VerifiedPrincipal) {
+    async owner(principal: VerifiedPrincipal) {
         if (!isPlatformAccount(principal) || principal.tenantId !== this.config.tenantId)
             throw required();
         const session = principal.authorizationRef.slice("platform-account:".length);

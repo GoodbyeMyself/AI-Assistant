@@ -34,7 +34,10 @@ import { TraceRepository } from "../modules/traces/persistence/repository.js";
 import { TracePayloadCodec } from "../modules/traces/security/payload.js";
 import { TraceService } from "../modules/traces/service.js";
 import { UsageService } from "../modules/usage/usage-service.js";
-import { ExpressionPreferencesService, expressionPreferencesContext } from "../modules/preferences/service.js";
+import {
+    ExpressionPreferencesService,
+    expressionPreferencesContext,
+} from "../modules/preferences/service.js";
 import { AttachmentService } from "../modules/attachments/service.js";
 import { AttachmentRepository } from "../modules/attachments/repository.js";
 import type { AttachmentConfiguration } from "../modules/attachments/config.js";
@@ -66,6 +69,7 @@ import { AgentRunner, type StreamingAgent } from "../modules/session/execution/r
 import { AgentService } from "../modules/session/service.js";
 import { InMemoryAgentStore } from "../modules/session/persistence/store.js";
 import { createAgentPlatformRuntime } from "./runtime-bootstrap.js";
+import { EvaluationWorker } from "../modules/session/evaluation-worker.js";
 import { createPostgresStorage } from "./postgres-storage.js";
 import type { AgentStore } from "../modules/session/persistence/agent-store.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
@@ -153,7 +157,9 @@ export async function createAgentApplication(options: {
         : undefined;
     try {
         await attachments?.initialize();
-        const preferences = storage ? new ExpressionPreferencesService(storage.store.pool) : undefined;
+        const preferences = storage
+            ? new ExpressionPreferencesService(storage.store.pool)
+            : undefined;
         await preferences?.initialize();
         const traceRepository = new TraceRepository(storage?.store.pool);
         await traceRepository.initialize();
@@ -379,8 +385,27 @@ export async function createAgentApplication(options: {
             store,
             boot.runtimePolicy,
             async (run, principal) => {
+                const experimentId = run.evaluationExperimentId;
+                const reserve = experimentId
+                    ? async () => {
+                          if (
+                              !(await runEvaluation?.experiments.reserveModelCall(
+                                  experimentId,
+                                  principal,
+                              ))
+                          )
+                              throw new ServiceError(
+                                  "EVALUATION_BUDGET_EXHAUSTED",
+                                  "实验已超时或调用额度已用完。",
+                                  409,
+                              );
+                      }
+                    : undefined;
+                if (run.readOnlyEvaluation && (!reserve || !models))
+                    throw new ServiceError("EVALUATION_UNAVAILABLE", "实验模型预算不可用。", 503);
                 const model =
-                    models?.modelForVersion(run.modelConfigVersion, principal) ?? bootstrapModel;
+                    models?.modelForVersion(run.modelConfigVersion, principal, reserve) ??
+                    bootstrapModel;
                 const grants =
                     isPlatformAccount(principal) && mcpAccounts
                         ? await mcpAccounts.forRun(principal, run.id)
@@ -542,8 +567,7 @@ export async function createAgentApplication(options: {
                 modelVersion !== undefined &&
                 models?.describeVersion(modelVersion, principal).scope === "personal";
             const lease = await security.acquire(principal, isPersonal ? "personal" : "platform");
-            if (isPersonal)
-                return { started: () => undefined, release: lease.release };
+            if (isPersonal) return { started: () => undefined, release: lease.release };
 
             let runId: string | undefined;
             return {
@@ -649,6 +673,16 @@ export async function createAgentApplication(options: {
         const runEvaluation = storage
             ? new RunEvaluationService(storage.store.pool, traces.detail.bind(traces))
             : undefined;
+        await runEvaluation?.experiments.recover();
+        const evaluationAuthorization = mcpAccounts?.owner.bind(mcpAccounts);
+        const evaluationWorker =
+            runEvaluation && models && mcpAccounts
+                ? new EvaluationWorker(
+                      runEvaluation.experiments,
+                      service,
+                      mcpAccounts.owner.bind(mcpAccounts),
+                  )
+                : undefined;
         const purgeFeedback = () => {
             void runFeedback?.purgeExpired().catch(() => {
                 console.error("Failed to purge expired run feedback.");
@@ -671,6 +705,28 @@ export async function createAgentApplication(options: {
             ...(managedRuntime ? { csvDraftRuntime: managedRuntime.preflightCsvDraft } : {}),
             ...(runFeedback ? { runFeedback } : {}),
             ...(runEvaluation ? { runEvaluation } : {}),
+            ...(evaluationWorker && runEvaluation && models && evaluationAuthorization
+                ? {
+                      startEvaluationExperiment: async (input, principal) => {
+                          if (!principal.permissionScopes.includes("platform:admin"))
+                              throw new ServiceError(
+                                  "FORBIDDEN",
+                                  "仅平台管理员可以执行离线评测。",
+                                  403,
+                              );
+                          await evaluationAuthorization(principal);
+                          await models.prepare(principal);
+                          const version = models.version(undefined, principal);
+                          const experiment = await runEvaluation.experiments.create(
+                              input,
+                              version,
+                              principal,
+                          );
+                          evaluationWorker.start(experiment, principal);
+                          return { id: experiment.id };
+                      },
+                  }
+                : {}),
             ...(preferences ? { preferences } : {}),
             identity,
             ...(accounts ? { accounts } : {}),
@@ -691,6 +747,7 @@ export async function createAgentApplication(options: {
             dispose: async () => {
                 clearInterval(feedbackTimer);
                 clearInterval(evaluationTimer);
+                await evaluationWorker?.close();
                 await runner.close();
                 await operations.close();
                 await attachments?.close();

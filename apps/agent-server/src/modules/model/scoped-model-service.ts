@@ -288,10 +288,18 @@ export class ScopedModelService {
     }
 
     /** 按 version 字符串从对应 registry 构建 ChatOpenAI。 */
-    modelForVersion(version: string, principal?: VerifiedPrincipal) {
+    modelForVersion(
+        version: string,
+        principal?: VerifiedPrincipal,
+        beforeRequest?: () => Promise<void>,
+    ) {
         const index = version.lastIndexOf("@");
         const target = this.target(version.slice(0, index), principal);
-        return target.service.modelForVersion(`${target.id}${version.slice(index)}`, principal);
+        return target.service.modelForVersion(
+            `${target.id}${version.slice(index)}`,
+            principal,
+            beforeRequest,
+        );
     }
 
     /** 保存当前状态。 */

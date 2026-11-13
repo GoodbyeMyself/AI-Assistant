@@ -353,6 +353,9 @@ export class PostgresAgentStore implements AgentStore {
                 clientRequestId: input.clientRequestId,
                 message: input.message,
                 ...(input.readOnlyEvaluation ? { readOnlyEvaluation: true } : {}),
+                ...(input.evaluationExperimentId
+                    ? { evaluationExperimentId: input.evaluationExperimentId }
+                    : {}),
                 ...(input.attachments?.length ? { attachments: input.attachments } : {}),
                 modelConfigVersion: input.modelConfigVersion ?? this.modelConfigVersion,
                 status: "queued",

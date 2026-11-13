@@ -53,6 +53,25 @@ export interface EvaluationSetMember {
     version: number;
 }
 
+export interface EvaluationExperiment {
+    id: string;
+    status: "queued" | "running" | "authorization_required" | "completed" | "failed" | "cancelled";
+    modelCalls: number;
+    modelVersion: string;
+    entries: (EvaluationSetMember & {
+        position: number;
+        runId: string | null;
+        status:
+            | "queued"
+            | "dispatching"
+            | "running"
+            | "completed"
+            | "failed"
+            | "cancelled"
+            | "unknown";
+    })[];
+}
+
 export interface EvaluationSet {
     id: string;
     name: string;

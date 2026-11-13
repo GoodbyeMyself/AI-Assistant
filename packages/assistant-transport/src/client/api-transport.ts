@@ -130,6 +130,14 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
         return this.#traces.getEvaluationSet(id, version);
     }
 
+    startEvaluationExperiment(input: { setId: string; version: number; requestId: string }) {
+        return this.#traces.startEvaluationExperiment(input);
+    }
+
+    getEvaluationExperiment(id: string) {
+        return this.#traces.getEvaluationExperiment(id);
+    }
+
     writeEvaluationSet(command: EvaluationSetCommand) {
         return this.#traces.writeEvaluationSet(command);
     }
