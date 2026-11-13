@@ -35,12 +35,14 @@ export function ResourcePanel({
     const [revision, setRevision] = useState(0);
     const [state, setState] = useState<{
         owner: AssistantApiTransport;
+        resource: Resource;
         revision: number;
         rows: Row[];
         error?: string;
         updatedAt?: string;
     }>();
-    const current = state?.owner === transport && state.revision === revision ? state : undefined;
+    const visible = state?.owner === transport && state.resource === resource ? state : undefined;
+    const current = visible?.revision === revision ? visible : undefined;
     const loading = allowed && current === undefined;
 
     useEffect(() => {
@@ -60,6 +62,7 @@ export function ResourcePanel({
                 if (!disposed)
                     setState({
                         owner: transport,
+                        resource,
                         revision,
                         rows: result.items,
                         updatedAt: new Date().toLocaleString(),
@@ -68,6 +71,7 @@ export function ResourcePanel({
                 if (!disposed)
                     setState({
                         owner: transport,
+                        resource,
                         revision,
                         rows: [],
                         error:
@@ -109,7 +113,7 @@ export function ResourcePanel({
                     title="需要平台管理员权限"
                     description="当前身份不能查看此区域，请使用有权限的管理员身份。"
                 />
-            ) : loading ? (
+            ) : loading && !visible ? (
                 <div role="status" aria-label={`正在加载${title}`}>
                     <Spin />
                     <span> 正在加载…</span>
@@ -119,7 +123,7 @@ export function ResourcePanel({
             ) : current?.rows.length === 0 ? (
                 <Empty description="当前部署未返回相关配置" />
             ) : (
-                children(current?.rows ?? [])
+                <Spin spinning={loading}>{children(visible?.rows ?? [])}</Spin>
             )}
         </ProCard>
     );

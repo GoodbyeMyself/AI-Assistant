@@ -21,12 +21,15 @@ const outcome = {
 export function UsageDetails({
     report,
     onPageChange,
+    loading,
 }: {
     report: TokenUsageReport;
     onPageChange: (page: number) => void;
+    loading: boolean;
 }) {
     return (
         <Table<TokenUsageCall>
+            loading={loading}
             rowKey="id"
             size="small"
             dataSource={report.details}
@@ -37,6 +40,7 @@ export function UsageDetails({
                 pageSize: PAGE_SIZE,
                 total: report.detailCount,
                 showSizeChanger: false,
+                disabled: loading,
 
                 showTotal: (total) => `共 ${total} 次模型调用`,
                 onChange: onPageChange,

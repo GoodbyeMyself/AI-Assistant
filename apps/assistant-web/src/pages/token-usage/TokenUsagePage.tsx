@@ -166,7 +166,7 @@ export function TokenUsageStatistics({
                     </ProCard>
                 )}
                 {current?.error && <OperationFeedback content={current.error} />}
-                {loading ? (
+                {loading && !report ? (
                     <Skeleton active paragraph={{ rows: 6 }} />
                 ) : (
                     report && (
@@ -283,6 +283,7 @@ export function TokenUsageStatistics({
                             </div>
                             <UsageTrend report={report} scope={scope} />
                             <UsageBreakdown
+                                loading={loading}
                                 report={report}
                                 scope={scope}
                                 onPageChange={(page) =>

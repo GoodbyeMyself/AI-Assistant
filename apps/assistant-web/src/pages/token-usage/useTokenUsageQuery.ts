@@ -36,10 +36,27 @@ export function useTokenUsageQuery(transport: AssistantApiTransport, scope: "sel
         query: TokenUsageQuery;
         report?: TokenUsageReport;
         error?: string;
+        transport: AssistantApiTransport;
+        scope: "self" | "platform";
     }>();
-    const current = state?.query === query ? state : undefined;
-    const loading = current === undefined,
-        report = current?.report;
+    const current =
+        state?.query === query && state.transport === transport && state.scope === scope
+            ? state
+            : undefined;
+    const loading = current === undefined;
+    // 只保留同一主体与筛选范围的分页数据，避免卸载页签并跳回默认项。
+    const samePageRange =
+        state?.transport === transport &&
+        state.scope === scope &&
+        state.query.page !== query.page &&
+        state.query.from === query.from &&
+        state.query.to === query.to &&
+        state.query.interval === query.interval &&
+        state.query.modelId === query.modelId &&
+        state.query.userId === query.userId &&
+        state.query.source === query.source &&
+        state.query.pageSize === query.pageSize;
+    const report = current?.report ?? (loading && samePageRange ? state?.report : undefined);
     const [options, setOptions] = useState<Pick<TokenUsageReport, "modelOptions" | "userOptions">>({
         modelOptions: [],
         userOptions: [],
@@ -50,7 +67,7 @@ export function useTokenUsageQuery(transport: AssistantApiTransport, scope: "sel
             .getTokenUsage({ ...query, scope })
             .then((report) => {
                 if (!disposed) {
-                    setState({ query, report });
+                    setState({ query, report, transport, scope });
                     setOptions({
                         modelOptions: report.modelOptions,
                         userOptions: report.userOptions,
@@ -58,7 +75,7 @@ export function useTokenUsageQuery(transport: AssistantApiTransport, scope: "sel
                 }
             })
             .catch((error: unknown) => {
-                if (!disposed) setState({ query, error: errorText(error) });
+                if (!disposed) setState({ query, error: errorText(error), transport, scope });
             });
         return () => {
             disposed = true;

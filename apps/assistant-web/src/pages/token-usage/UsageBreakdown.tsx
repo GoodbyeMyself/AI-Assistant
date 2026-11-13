@@ -52,10 +52,12 @@ export function UsageBreakdown({
     report,
     scope,
     onPageChange,
+    loading,
 }: {
     report: TokenUsageReport;
     scope: "self" | "platform";
     onPageChange: (page: number) => void;
+    loading: boolean;
 }) {
     return (
         <ProCard
@@ -111,7 +113,13 @@ export function UsageBreakdown({
                     {
                         key: "details",
                         label: "调用明细",
-                        children: <UsageDetails report={report} onPageChange={onPageChange} />,
+                        children: (
+                            <UsageDetails
+                                report={report}
+                                onPageChange={onPageChange}
+                                loading={loading}
+                            />
+                        ),
                     },
                 ]}
             />
