@@ -10,6 +10,7 @@ import { ListPagination } from "../../components/ListPagination.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import "./run-traces.css";
 import { RunEvaluationPanel } from "./RunEvaluationPanel.js";
+import { EvaluationSetsPanel } from "./EvaluationSetsPanel.js";
 
 /** 从反馈或轨迹打开当前租户的评测用例。 */
 export function RunFeedbackPage({ transport }: { transport: AssistantApiTransport }) {
@@ -19,6 +20,8 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
     const tab = params.get("tab") ?? "feedback";
     const caseId = params.get("caseId") ?? undefined;
     const runId = params.get("runId");
+    const setId = params.get("setId") ?? undefined;
+    const setVersion = params.get("version");
     const select = (id?: string) => setParams(id ? { tab: "cases", caseId: id } : { tab: "cases" });
     const create = async (source: string) => {
         setError(undefined);
@@ -41,6 +44,7 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
                     items={[
                         { key: "feedback", label: "用户反馈" },
                         { key: "cases", label: "评测用例" },
+                        { key: "sets", label: "用例集" },
                         { key: "records", label: "评测记录" },
                     ]}
                 />
@@ -57,6 +61,18 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
                         transport={transport}
                         onCreate={(id) => void create(id)}
                         busy={busy}
+                    />
+                ) : tab === "sets" ? (
+                    <EvaluationSetsPanel
+                        transport={transport}
+                        id={setId}
+                        version={setVersion === null ? undefined : Number(setVersion)}
+                        onSelect={(id, version) => {
+                            const next = new URLSearchParams({ tab: "sets" });
+                            if (id) next.set("setId", id);
+                            if (version !== undefined) next.set("version", String(version));
+                            setParams(next);
+                        }}
                     />
                 ) : (
                     <>

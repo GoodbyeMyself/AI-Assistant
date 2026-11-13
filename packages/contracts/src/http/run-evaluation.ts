@@ -48,6 +48,36 @@ export interface EvaluationPage<T> {
     nextCursor: string | null;
 }
 
+export interface EvaluationSetMember {
+    caseId: string;
+    version: number;
+}
+
+export interface EvaluationSet {
+    id: string;
+    name: string;
+    revision: number;
+    members: EvaluationSetMember[];
+    publishedVersion: number;
+    createdAt: string;
+}
+
+export interface EvaluationSetVersion {
+    version: number;
+    createdAt: string;
+    members: EvaluationSetMember[];
+}
+
+export interface EvaluationSetDetail extends EvaluationSet {
+    selected: EvaluationSetVersion | null;
+    resolved: (EvaluationSetMember & { material: EvaluationMaterial | null })[];
+}
+
+export type EvaluationSetCommand =
+    | { action: "create"; name: string }
+    | { action: "save"; id: string; revision: number; members: EvaluationSetMember[] }
+    | { action: "publish"; id: string; revision: number };
+
 export type EvaluationCommand =
     | { action: "create"; runId: string; spanId?: string }
     | { action: "publish"; caseId: string; revision: number; material: EvaluationMaterial }

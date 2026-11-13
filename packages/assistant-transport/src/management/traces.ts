@@ -8,6 +8,9 @@ import type {
     EvaluationDetail,
     EvaluationPage,
     EvaluationRecord,
+    EvaluationSet,
+    EvaluationSetCommand,
+    EvaluationSetDetail,
     EvaluationStatus,
     TraceGovernancePolicy,
     TraceCleanupPlan,
@@ -30,6 +33,24 @@ import type { HttpClient } from "../client/http-client.js";
  */
 export function createTracesClient(http: HttpClient) {
     return {
+        listEvaluationSets(cursor?: string) {
+            const query = new URLSearchParams();
+            if (cursor) query.set("cursor", cursor);
+            return http.request<EvaluationPage<EvaluationSet>>(`/run-evaluation/sets?${query}`);
+        },
+
+        getEvaluationSet(id: string, version?: number) {
+            const query = new URLSearchParams({ id });
+            if (version !== undefined) query.set("version", String(version));
+            return http.request<EvaluationSetDetail>(`/run-evaluation/sets?${query}`);
+        },
+
+        writeEvaluationSet(command: EvaluationSetCommand) {
+            return http.request<{ id: string }>("/run-evaluation/sets", {
+                method: "POST",
+                body: JSON.stringify(command),
+            });
+        },
         /** 分页查询用例。 */
         listEvaluationCases(status?: EvaluationStatus, cursor?: string) {
             const query = new URLSearchParams();

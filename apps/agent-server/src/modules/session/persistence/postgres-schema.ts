@@ -92,5 +92,20 @@ ALTER TABLE assistant.evaluation_results ADD COLUMN IF NOT EXISTS position bigin
 CREATE UNIQUE INDEX IF NOT EXISTS evaluation_results_position_idx ON assistant.evaluation_results(position);
 CREATE INDEX IF NOT EXISTS evaluation_results_version_idx ON assistant.evaluation_results(case_id, version);
 CREATE INDEX IF NOT EXISTS evaluation_results_case_page_idx ON assistant.evaluation_results(case_id, position DESC);
+CREATE TABLE IF NOT EXISTS assistant.evaluation_sets (
+    id uuid PRIMARY KEY, tenant_id text NOT NULL, creator text NOT NULL,
+    name text NOT NULL, revision integer NOT NULL DEFAULT 0,
+    published_version integer NOT NULL DEFAULT 0,
+    members jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS evaluation_sets_tenant_idx ON assistant.evaluation_sets(tenant_id, id);
+CREATE INDEX IF NOT EXISTS evaluation_sets_expiry_idx ON assistant.evaluation_sets(created_at);
+CREATE TABLE IF NOT EXISTS assistant.evaluation_set_versions (
+    set_id uuid NOT NULL REFERENCES assistant.evaluation_sets(id) ON DELETE CASCADE,
+    version integer NOT NULL, members jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(set_id, version)
+);
 INSERT INTO assistant.schema_migrations(version) VALUES (1) ON CONFLICT DO NOTHING;
 `;

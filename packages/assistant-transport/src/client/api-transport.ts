@@ -25,6 +25,7 @@ import type {
     RunTracePage,
     RunTraceDetail,
     EvaluationCommand,
+    EvaluationSetCommand,
     EvaluationStatus,
     TraceGovernancePolicy,
     TraceCleanupPlan,
@@ -119,6 +120,18 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     /** 提交人工评测变更。 */
     writeEvaluation(command: EvaluationCommand) {
         return this.#traces.writeEvaluation(command);
+    }
+
+    listEvaluationSets(cursor?: string) {
+        return this.#traces.listEvaluationSets(cursor);
+    }
+
+    getEvaluationSet(id: string, version?: number) {
+        return this.#traces.getEvaluationSet(id, version);
+    }
+
+    writeEvaluationSet(command: EvaluationSetCommand) {
+        return this.#traces.writeEvaluationSet(command);
     }
     readonly #options: AssistantTransportOptions;
     /** 克隆 Transport 并将 MCP 连接治理固定为 personal 作用域。 */

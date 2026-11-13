@@ -11,6 +11,7 @@ import type {
 } from "@assistant/contracts";
 import { z } from "zod";
 import { forbidden, notFound, ServiceError } from "../../shared/errors.js";
+import { EvaluationSets } from "./evaluation-sets.js";
 
 const uuid = z.string().uuid();
 const line = z.string().trim().min(1).max(1000);
@@ -74,6 +75,8 @@ interface CaseRow {
 
 /** 评测管理服务复用轨迹可读性判断，并在 SQL 中限定租户。 */
 export class RunEvaluationService {
+    readonly sets: EvaluationSets;
+
     constructor(
         private readonly pool: Pool,
         private readonly readTrace: (
@@ -81,7 +84,9 @@ export class RunEvaluationService {
             cursor: string | null,
             principal: VerifiedPrincipal,
         ) => Promise<{ spans: { id: string }[]; nextCursor?: string }>,
-    ) {}
+    ) {
+        this.sets = new EvaluationSets(pool);
+    }
 
     /** 读取分页用例、单个用例版本或分页评测结果。 */
     async read(query: URLSearchParams, principal: VerifiedPrincipal) {
@@ -190,6 +195,7 @@ export class RunEvaluationService {
 
     /** 清理到期用例，外键级联清理其版本和结果。 */
     async purgeExpired() {
+        await this.sets.purgeExpired();
         await this.pool.query(
             `DELETE FROM assistant.evaluation_cases WHERE created_at <= ${cutoff}`,
         );
