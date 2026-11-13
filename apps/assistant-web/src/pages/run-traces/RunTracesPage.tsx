@@ -5,7 +5,7 @@ import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Badge, Button, Input, Modal, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { ApartmentOutlined, ArrowLeftOutlined, UnorderedListOutlined } from "@ant-design/icons";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RunTraceSummary, RunTracePage } from "@assistant/contracts";
 import { TraceGovernancePanel } from "./TraceGovernancePanel.js";
@@ -303,7 +303,18 @@ export function RunTracesPage({
                     />
                 </ProCard>
                 <Modal
-                    title={selectedScope ? scopeTitle : "运行轨迹"}
+                    title={
+                        <Space wrap>
+                            {selectedScope ? scopeTitle : "运行轨迹"}
+                            {isAdmin && scope?.kind === "run" && (
+                                <Link
+                                    to={`/run-feedback?tab=cases&runId=${encodeURIComponent(scope.id)}`}
+                                >
+                                    创建评测用例
+                                </Link>
+                            )}
+                        </Space>
+                    }
                     open={!!scope}
                     onCancel={() => {
                         setScope(undefined);

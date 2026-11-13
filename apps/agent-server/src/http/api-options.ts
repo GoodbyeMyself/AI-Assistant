@@ -2,6 +2,7 @@
 import type { ExpressionPreferencesService } from "../modules/preferences/service.js";
 import type { ConfiguredMcpRuntime } from "../composition/mcp-bootstrap.js";
 import type { RunFeedbackService } from "../modules/session/run-feedback.js";
+import type { RunEvaluationService } from "../modules/session/run-evaluation.js";
 import type { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import type { PlatformAccountService } from "../modules/identity/accounts/service.js";
 import type { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
@@ -22,6 +23,7 @@ export interface ApiHandlerOptions {
     csvDraftRuntime?: ConfiguredMcpRuntime["preflightCsvDraft"];
     traces?: TraceService;
     runFeedback?: RunFeedbackService;
+    runEvaluation?: RunEvaluationService;
     traceOperations?: TraceOperationsService;
     usage?: UsageService;
     mcpManagement?: McpConnectionService;

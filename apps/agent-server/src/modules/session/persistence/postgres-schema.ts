@@ -67,5 +67,30 @@ CREATE TABLE IF NOT EXISTS assistant.audit_events (
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS audit_resource_idx ON assistant.audit_events(tenant_id, resource_id, created_at);
+CREATE TABLE IF NOT EXISTS assistant.evaluation_cases (
+    id uuid PRIMARY KEY, tenant_id text NOT NULL, source_run_id uuid NOT NULL,
+    span_id uuid, creator text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+    revision integer NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','ready','closed')),
+    close_reason text, UNIQUE(tenant_id, source_run_id)
+);
+CREATE INDEX IF NOT EXISTS evaluation_cases_tenant_idx ON assistant.evaluation_cases(tenant_id, id);
+CREATE INDEX IF NOT EXISTS evaluation_cases_expiry_idx ON assistant.evaluation_cases(created_at);
+CREATE TABLE IF NOT EXISTS assistant.evaluation_versions (
+    case_id uuid NOT NULL REFERENCES assistant.evaluation_cases(id) ON DELETE CASCADE,
+    version integer NOT NULL, material jsonb NOT NULL, PRIMARY KEY(case_id, version)
+);
+CREATE TABLE IF NOT EXISTS assistant.evaluation_results (
+    case_id uuid NOT NULL, version integer NOT NULL, request_id uuid NOT NULL,
+    run_id uuid NOT NULL, actor text NOT NULL, findings jsonb NOT NULL,
+    verdict text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(case_id, request_id),
+    FOREIGN KEY(case_id, version) REFERENCES assistant.evaluation_versions(case_id, version)
+        ON DELETE CASCADE
+);
+ALTER TABLE assistant.evaluation_results ADD COLUMN IF NOT EXISTS position bigint GENERATED ALWAYS AS IDENTITY;
+CREATE UNIQUE INDEX IF NOT EXISTS evaluation_results_position_idx ON assistant.evaluation_results(position);
+CREATE INDEX IF NOT EXISTS evaluation_results_version_idx ON assistant.evaluation_results(case_id, version);
+CREATE INDEX IF NOT EXISTS evaluation_results_case_page_idx ON assistant.evaluation_results(case_id, position DESC);
 INSERT INTO assistant.schema_migrations(version) VALUES (1) ON CONFLICT DO NOTHING;
 `;

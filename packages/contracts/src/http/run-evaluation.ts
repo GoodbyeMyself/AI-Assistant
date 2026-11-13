@@ -1,0 +1,60 @@
+/** 人工运行评测的管理端契约。 */
+export type EvaluationStatus = "pending" | "ready" | "closed";
+export type EvaluationVerdict = "pass" | "fail" | "unknown";
+
+export interface EvaluationMaterial {
+    issue: string;
+    input: string;
+    context: string;
+    conditions: string[];
+}
+
+export interface EvaluationFinding {
+    verdict: EvaluationVerdict;
+    reason: string;
+}
+
+export interface EvaluationCase {
+    id: string;
+    sourceRunId: string;
+    spanId: string | null;
+    status: EvaluationStatus;
+    revision: number;
+    closeReason: string | null;
+    createdAt: string;
+}
+
+export interface EvaluationDetail extends EvaluationCase {
+    sourceAvailable: boolean;
+    sourceRating: "up" | "down" | null;
+    versions: { version: number; material: EvaluationMaterial }[] | null;
+}
+
+export interface EvaluationRecord {
+    caseId: string;
+    requestId: string;
+    version: number;
+    runId: string;
+    actor: string;
+    findings: EvaluationFinding[];
+    verdict: EvaluationVerdict;
+    createdAt: string;
+}
+
+export interface EvaluationPage<T> {
+    items: T[];
+    nextCursor: string | null;
+}
+
+export type EvaluationCommand =
+    | { action: "create"; runId: string; spanId?: string }
+    | { action: "publish"; caseId: string; revision: number; material: EvaluationMaterial }
+    | { action: "close"; caseId: string; revision: number; reason: string }
+    | {
+          action: "record";
+          caseId: string;
+          version: number;
+          runId: string;
+          requestId: string;
+          findings: EvaluationFinding[];
+      };

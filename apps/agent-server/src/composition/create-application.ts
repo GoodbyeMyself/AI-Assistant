@@ -1,6 +1,7 @@
 /** 组装 agent-server 依赖图：身份、MCP 运行时、Session/Run、模型、追踪与 HTTP API。 */
 
 import { RunFeedbackService } from "../modules/session/run-feedback.js";
+import { RunEvaluationService } from "../modules/session/run-evaluation.js";
 import { ProtectionAudit } from "../modules/mcp/protection-audit.js";
 import { connectApprovedHttpMcps } from "./http-mcp-bootstrap.js";
 import { HttpProfileIdentityProvider } from "../modules/identity/http-profile-identity.js";
@@ -640,6 +641,9 @@ export async function createAgentApplication(options: {
         }
         const embedTickets = new EmbedTicketService(identity);
         const runFeedback = storage ? new RunFeedbackService(storage.store.pool) : undefined;
+        const runEvaluation = storage
+            ? new RunEvaluationService(storage.store.pool, traces.detail.bind(traces))
+            : undefined;
         const purgeFeedback = () => {
             void runFeedback?.purgeExpired().catch(() => {
                 console.error("Failed to purge expired run feedback.");
@@ -648,9 +652,20 @@ export async function createAgentApplication(options: {
         purgeFeedback();
         const feedbackTimer = runFeedback ? setInterval(purgeFeedback, 60 * 60 * 1000) : undefined;
         feedbackTimer?.unref();
+        const purgeEvaluation = () => {
+            void runEvaluation?.purgeExpired().catch(() => {
+                console.error("Failed to purge expired run evaluations.");
+            });
+        };
+        purgeEvaluation();
+        const evaluationTimer = runEvaluation
+            ? setInterval(purgeEvaluation, 60 * 60 * 1000)
+            : undefined;
+        evaluationTimer?.unref();
         const handler = createApiHandler({
             ...(managedRuntime ? { csvDraftRuntime: managedRuntime.preflightCsvDraft } : {}),
             ...(runFeedback ? { runFeedback } : {}),
+            ...(runEvaluation ? { runEvaluation } : {}),
             ...(preferences ? { preferences } : {}),
             identity,
             ...(accounts ? { accounts } : {}),
@@ -670,6 +685,7 @@ export async function createAgentApplication(options: {
             checkpointer,
             dispose: async () => {
                 clearInterval(feedbackTimer);
+                clearInterval(evaluationTimer);
                 await runner.close();
                 await operations.close();
                 await attachments?.close();

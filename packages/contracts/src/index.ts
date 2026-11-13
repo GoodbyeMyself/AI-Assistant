@@ -87,6 +87,7 @@ export type {
     TraceCleanupResult,
     TraceExportDocument,
 } from "./http/run-traces.js";
+export type * from "./http/run-evaluation.js";
 
 // Trace 运维：指标、告警、归档与密钥轮换 DTO。
 export type {

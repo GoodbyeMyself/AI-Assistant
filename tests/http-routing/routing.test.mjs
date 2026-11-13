@@ -84,6 +84,7 @@ test("鉴权拒绝先于所有受保护的功能处理", async () => {
         "/api/v1/sessions",
         "/api/v1/models",
         "/api/v1/run-traces",
+        "/api/v1/run-evaluation",
         "/api/v1/mcp/connections",
         "/api/v1/attachments/policy",
         "/api/v1/identity",

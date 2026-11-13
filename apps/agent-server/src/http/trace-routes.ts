@@ -12,6 +12,15 @@ export async function handleTraceRoutes(
     principal: VerifiedPrincipal,
     options: ApiHandlerOptions,
 ): Promise<Response | undefined> {
+    if (url.pathname === "/api/v1/run-evaluation" && ["GET", "POST"].includes(request.method)) {
+        if (!options.runEvaluation)
+            throw new ServiceError("TRACE_UNAVAILABLE", "运行评测服务未启用。", 503);
+        const result =
+            request.method === "GET"
+                ? await options.runEvaluation.read(url.searchParams, principal)
+                : await options.runEvaluation.write(await body(request), principal);
+        return json(result, 200, { "cache-control": "no-store" });
+    }
     if (url.pathname.startsWith("/api/v1/trace-operations/"))
         return await handleTraceOperations(
             request,

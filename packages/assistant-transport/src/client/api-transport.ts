@@ -24,6 +24,8 @@ import type {
     AttachmentSection,
     RunTracePage,
     RunTraceDetail,
+    EvaluationCommand,
+    EvaluationStatus,
     TraceGovernancePolicy,
     TraceCleanupPlan,
     TraceCleanupResult,
@@ -98,6 +100,26 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     readonly #http: HttpClient;
+
+    /** 查询当前租户的评测用例。 */
+    listEvaluationCases(status?: EvaluationStatus, cursor?: string) {
+        return this.#traces.listEvaluationCases(status, cursor);
+    }
+
+    /** 读取用例及已发布版本。 */
+    getEvaluationCase(caseId: string) {
+        return this.#traces.getEvaluationCase(caseId);
+    }
+
+    /** 查询评测记录，可按用例筛选。 */
+    listEvaluationRecords(caseId?: string, cursor?: string) {
+        return this.#traces.listEvaluationRecords(caseId, cursor);
+    }
+
+    /** 提交人工评测变更。 */
+    writeEvaluation(command: EvaluationCommand) {
+        return this.#traces.writeEvaluation(command);
+    }
     readonly #options: AssistantTransportOptions;
     /** 克隆 Transport 并将 MCP 连接治理固定为 personal 作用域。 */
     forPersonalMcp(): AssistantApiTransport {

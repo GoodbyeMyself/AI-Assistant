@@ -18,6 +18,7 @@ import { TraceRepository } from "../../apps/agent-server/dist/modules/traces/per
 import { TraceService } from "../../apps/agent-server/dist/modules/traces/service.js";
 import { InMemoryAgentStore } from "../../apps/agent-server/dist/modules/session/persistence/store.js";
 import { RunFeedbackService } from "../../apps/agent-server/dist/modules/session/run-feedback.js";
+import { RunEvaluationService } from "../../apps/agent-server/dist/modules/session/run-evaluation.js";
 import { AgentService } from "../../apps/agent-server/dist/modules/session/service.js";
 import { AgentRunner } from "../../apps/agent-server/dist/modules/session/execution/runner.js";
 import { createAgentApplication } from "../../apps/agent-server/dist/composition/create-application.js";
@@ -100,6 +101,66 @@ async function makeRun(store, principal = user) {
     });
     return { session, run };
 }
+
+test("postgres: evaluation preserves versions, scopes results and purges expired cases", {
+    skip: !process.env.TEST_DATABASE_URL,
+}, async () => {
+    assert.ok(new URL(process.env.TEST_DATABASE_URL).pathname.endsWith("_test"));
+    const storage = await createPostgresStorage(process.env.TEST_DATABASE_URL, "evaluation-test@1");
+    const tenantId = randomUUID();
+    const owner = { ...user, tenantId };
+    const reviewer = { ...admin, tenantId };
+    const evaluations = new RunEvaluationService(storage.store.pool, async () => ({ spans: [] }));
+    try {
+        const { run } = await makeRun(storage.store, owner);
+        const creation = { action: "create", runId: run.id };
+        await assert.rejects(evaluations.write(creation, owner), { status: 403 });
+        await assert.rejects(evaluations.write(creation, reviewer), { status: 404 });
+        await storage.store.finishRun(run.id, "failed", { code: "TEST_FAILURE" }, "TEST_FAILURE");
+        const { id: caseId } = await evaluations.write(creation, reviewer);
+        assert.deepEqual(await evaluations.write(creation, reviewer), { id: caseId });
+        const query = new URLSearchParams({ caseId });
+        await assert.rejects(evaluations.read(query, admin), { status: 404 });
+        assert.equal((await evaluations.read(new URLSearchParams(), admin)).items.length, 0);
+        const publication = {
+            action: "publish", caseId, revision: 0,
+            material: { issue: "查询失败", input: "查询列表", context: "", conditions: ["说明失败"] },
+        };
+        await evaluations.write(publication, reviewer);
+        await assert.rejects(evaluations.write(publication, reviewer), { status: 409 });
+        const submission = {
+            action: "record", caseId, version: 1, runId: run.id, requestId: randomUUID(),
+            findings: [{ verdict: "fail", reason: "没有说明失败" }],
+        };
+        const original = await evaluations.write(submission, reviewer);
+        assert.equal(original.verdict, "fail");
+        assert.deepEqual(await evaluations.write(submission, reviewer), original);
+        await evaluations.write({ ...publication, revision: 1 }, reviewer);
+        const { run: rerun } = await makeRun(storage.store, owner);
+        await storage.store.finishRun(rerun.id, "completed", {});
+        const repeated = await evaluations.write({
+            ...submission, runId: rerun.id, requestId: randomUUID(),
+            findings: [{ verdict: "pass", reason: "已说明失败" }],
+        }, reviewer);
+        assert.equal(repeated.verdict, "pass");
+        assert.equal(repeated.version, 1);
+        assert.equal((await evaluations.read(query, reviewer)).versions.length, 2);
+        const history = await evaluations.read(new URLSearchParams({ caseId, view: "records" }), reviewer);
+        assert.deepEqual(history.items.map((item) => item.verdict), ["pass", "fail"]);
+        await storage.store.pool.query(
+            "UPDATE assistant.evaluation_cases SET created_at = now() - interval '181 days' WHERE id=$1",
+            [caseId],
+        );
+        await assert.rejects(evaluations.read(query, reviewer), { status: 404 });
+        await evaluations.purgeExpired();
+        const rows = await storage.store.pool.query(
+            "SELECT 1 FROM assistant.evaluation_results WHERE case_id=$1", [caseId],
+        );
+        assert.equal(rows.rowCount, 0);
+    } finally {
+        await storage.close();
+    }
+});
 
 test("postgres: Run feedback is owner-bound, globally reviewable and expires from first submission", {
     skip: !process.env.TEST_DATABASE_URL,

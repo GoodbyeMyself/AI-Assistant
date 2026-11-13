@@ -3,6 +3,12 @@
 import type {
     RunTracePage,
     RunTraceDetail,
+    EvaluationCase,
+    EvaluationCommand,
+    EvaluationDetail,
+    EvaluationPage,
+    EvaluationRecord,
+    EvaluationStatus,
     TraceGovernancePolicy,
     TraceCleanupPlan,
     TraceCleanupResult,
@@ -24,6 +30,36 @@ import type { HttpClient } from "../client/http-client.js";
  */
 export function createTracesClient(http: HttpClient) {
     return {
+        /** 分页查询用例。 */
+        listEvaluationCases(status?: EvaluationStatus, cursor?: string) {
+            const query = new URLSearchParams();
+            if (status) query.set("status", status);
+            if (cursor) query.set("cursor", cursor);
+            return http.request<EvaluationPage<EvaluationCase>>(`/run-evaluation?${query}`);
+        },
+
+        /** 查询用例详情。 */
+        getEvaluationCase(caseId: string) {
+            return http.request<EvaluationDetail>(
+                `/run-evaluation?${new URLSearchParams({ caseId })}`,
+            );
+        },
+
+        /** 分页查询评测记录。 */
+        listEvaluationRecords(caseId?: string, cursor?: string) {
+            const query = new URLSearchParams({ view: "records" });
+            if (caseId) query.set("caseId", caseId);
+            if (cursor) query.set("cursor", cursor);
+            return http.request<EvaluationPage<EvaluationRecord>>(`/run-evaluation?${query}`);
+        },
+
+        /** 提交用例或记录变更。 */
+        writeEvaluation(command: EvaluationCommand) {
+            return http.request<{ id: string } | EvaluationRecord>("/run-evaluation", {
+                method: "POST",
+                body: JSON.stringify(command),
+            });
+        },
         // --- trace-operations：策略、指标与告警 ---
 
         /** 读取追踪运维策略。 */

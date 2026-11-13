@@ -48,6 +48,10 @@ export const openApiDocument = {
         "/api/v1/trace-operations/keys": { get: {} },
         "/api/v1/trace-operations/keys/preview": { post: {} },
         "/api/v1/trace-operations/keys/{id}/execute": { post: {} },
+        "/api/v1/run-evaluation": {
+            get: { summary: "List or read current-tenant manual evaluation data" },
+            post: { summary: "Create, publish, close or record a manual evaluation" },
+        },
         "/api/v1/run-traces/policy": {
             get: { summary: "Deployment retention policy and current governance permissions" },
         },
