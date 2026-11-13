@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { createPostgresStorage } from "../../apps/agent-server/dist/index.js";
 import { EvaluationSets } from "../../apps/agent-server/dist/modules/session/evaluation-sets.js";
+import { EvaluationExperiments } from "../../apps/agent-server/dist/modules/session/evaluation-experiments.js";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith("_test"))
@@ -61,11 +62,57 @@ test("published membership is immutable and remains identifiable after source ex
         const published = () => service.read(query({ id, version: "1" }), principal);
         assert.equal((await published()).resolved[0].version, 1);
         assert.deepEqual((await published()).resolved[0].material, material);
+        const experiments = new EvaluationExperiments(db);
+        const request = { setId: id, version: 1, requestId: randomUUID() };
+        const start = () => experiments.create(request, "test@1", principal);
+        const [first, duplicate] = await Promise.all([start(), start()]);
+        assert.equal(first.id, duplicate.id);
+        await assert.rejects(experiments.create(request, "test@2", principal), { status: 409 });
+        await assert.rejects(experiments.create(request, "test@1", other), { status: 404 });
+        const claims = await Promise.all([
+            experiments.claimNext(first.id, principal),
+            experiments.claimNext(first.id, principal),
+        ]);
+        assert.equal(claims.filter(Boolean).length, 1);
+        assert.equal(claims.find(Boolean).input, material.input);
+        const reservations = await Promise.all(
+            Array.from({ length: 105 }, () => experiments.reserveModelCall(first.id, principal)),
+        );
+        assert.equal(reservations.filter(Boolean).length, 100);
+        assert.equal(await experiments.reserveModelCall(first.id, other), false);
+        const session = await storage.store.createSession(principal, "standalone", "实验对账");
+        const runId = randomUUID();
+        try {
+            await db.query(
+                "INSERT INTO assistant.runs(id,session_id,owner_id,tenant_id,request_key,status,record) VALUES ($1,$2,$3,$4,$5,'completed',$6)",
+                [
+                    runId,
+                    session.id,
+                    principal.id,
+                    tenantId,
+                    "message:" + claims.find(Boolean).requestId,
+                    { readOnlyEvaluation: true },
+                ],
+            );
+            await experiments.reconcile(first.id, principal);
+            const entry = await db.query(
+                "SELECT status,run_id FROM assistant.evaluation_experiment_entries WHERE experiment_id=$1",
+                [first.id],
+            );
+            assert.deepEqual(entry.rows, [{ status: "completed", run_id: runId }]);
+        } finally {
+            await db.query("DELETE FROM assistant.runs WHERE id=$1", [runId]);
+            await db.query("DELETE FROM assistant.sessions WHERE id=$1", [session.id]);
+        }
         await db.query(
             "UPDATE assistant.evaluation_cases SET created_at=now()-interval '181 days' WHERE id=$1",
             [caseId],
         );
         assert.equal((await published()).resolved[0].material, null);
+        await assert.rejects(
+            experiments.create({ ...request, requestId: randomUUID() }, "test@1", principal),
+            { status: 409 },
+        );
         await assert.rejects(publish(3), { status: 400 });
         await db.query(
             "UPDATE assistant.evaluation_sets SET created_at=now()-interval '181 days' WHERE id=$1",
@@ -83,6 +130,9 @@ test("published membership is immutable and remains identifiable after source ex
         );
     } finally {
         try {
+            await db.query("DELETE FROM assistant.evaluation_experiments WHERE tenant_id=$1", [
+                tenantId,
+            ]);
             await db.query("DELETE FROM assistant.evaluation_sets WHERE tenant_id=$1", [tenantId]);
             await db.query("DELETE FROM assistant.evaluation_cases WHERE id IN ($1,$2)", [
                 caseId,

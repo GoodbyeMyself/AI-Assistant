@@ -107,5 +107,28 @@ CREATE TABLE IF NOT EXISTS assistant.evaluation_set_versions (
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY(set_id, version)
 );
+CREATE TABLE IF NOT EXISTS assistant.evaluation_experiments (
+    id uuid PRIMARY KEY, tenant_id text NOT NULL, actor text NOT NULL, request_id uuid NOT NULL,
+    set_id uuid NOT NULL, set_version integer NOT NULL CHECK (set_version > 0),
+    model_version text NOT NULL,
+    status text NOT NULL DEFAULT 'queued' CHECK (status IN
+        ('queued','running','authorization_required','completed','failed','cancelled')),
+    model_calls integer NOT NULL DEFAULT 0 CHECK (model_calls BETWEEN 0 AND 100),
+    created_at timestamptz NOT NULL DEFAULT now(), deadline_at timestamptz NOT NULL,
+    UNIQUE (tenant_id, actor, request_id)
+);
+CREATE INDEX IF NOT EXISTS evaluation_experiments_tenant_idx ON assistant.evaluation_experiments(tenant_id, id);
+CREATE INDEX IF NOT EXISTS evaluation_experiments_expiry_idx ON assistant.evaluation_experiments(created_at);
+CREATE TABLE IF NOT EXISTS assistant.evaluation_experiment_entries (
+    experiment_id uuid NOT NULL REFERENCES assistant.evaluation_experiments(id) ON DELETE CASCADE,
+    position integer NOT NULL CHECK (position BETWEEN 1 AND 20),
+    case_id uuid NOT NULL, case_version integer NOT NULL CHECK (case_version > 0),
+    request_id uuid NOT NULL UNIQUE, session_id uuid, run_id uuid UNIQUE,
+    status text NOT NULL DEFAULT 'queued' CHECK (status IN
+        ('queued','dispatching','running','completed','failed','cancelled','unknown')),
+    PRIMARY KEY (experiment_id, position), UNIQUE (experiment_id, case_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS evaluation_experiment_one_active_entry_idx
+    ON assistant.evaluation_experiment_entries(experiment_id) WHERE status IN ('dispatching','running');
 INSERT INTO assistant.schema_migrations(version) VALUES (1) ON CONFLICT DO NOTHING;
 `;
