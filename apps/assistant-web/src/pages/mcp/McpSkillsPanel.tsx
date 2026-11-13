@@ -6,6 +6,7 @@ import { OperationFeedback } from "@assistant/assistant-ui";
 import { InfoCircleOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import {
+    Alert,
     Button,
     Collapse,
     Drawer,
@@ -46,6 +47,7 @@ export function McpSkillsPanel({
     const [detail, setDetail] = useState<McpSkillDiscoveryDto["skills"][number]>();
     const [working, setWorking] = useState(false);
     const [error, setError] = useState<string>();
+    const [discoveryError, setDiscoveryError] = useState<string>();
     const active = useRef(true);
     useEffect(() => {
         active.current = true;
@@ -73,6 +75,7 @@ export function McpSkillsPanel({
     const discover = async () => {
         setWorking(true);
         setError(undefined);
+        setDiscoveryError(undefined);
         setReview(undefined);
         onCount();
         setDetail(undefined);
@@ -94,7 +97,13 @@ export function McpSkillsPanel({
             onCount(`${approved} / ${result.skills.length}`);
             // 发现结果里的批准状态仅供参考，批量勾选仍需用户每次显式选择。
         } catch (failure) {
-            fail(failure);
+            // Skills 会在后台预加载，发现失败仅在当前页签显示。
+            if (active.current)
+                setDiscoveryError(
+                    failure instanceof AssistantApiError
+                        ? failure.message
+                        : "Skill 发现失败，请重试。",
+                );
         } finally {
             if (active.current) setWorking(false);
         }
@@ -164,6 +173,7 @@ export function McpSkillsPanel({
                 />
             )}
             {error && <OperationFeedback content={error} />}
+            {discoveryError && <Alert type="error" showIcon title={discoveryError} />}
             {approvalNeedsReview && (
                 <FloatingNotice
                     type="warning"
