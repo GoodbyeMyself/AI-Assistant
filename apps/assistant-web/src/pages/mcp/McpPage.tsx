@@ -5,13 +5,7 @@ import { FloatingNotice } from "@assistant/assistant-ui";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import {
-    ApiOutlined,
-    EditOutlined,
-    KeyOutlined,
-    MoreOutlined,
-    PlusOutlined,
-} from "@ant-design/icons";
+import { ApiOutlined, KeyOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import {
     Button,
     Empty,
@@ -346,7 +340,6 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                                     {
                                                         key: "edit",
                                                         label: "编辑连接",
-                                                        icon: <EditOutlined />,
                                                     },
                                                     { type: "divider" },
                                                     {
@@ -393,21 +386,26 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                             <Tag>{connection.serverId}</Tag>
                                         )}
                                         {connectionStatus(connection.status, connection.errorCode)}
-                                        <Switch
-                                            size="small"
-                                            aria-label={`启停连接 ${connection.name}`}
-                                            checked={connection.enabled}
-                                            checkedChildren="已启用"
-                                            unCheckedChildren="已停用"
-                                            loading={working === `state:${connection.serverId}`}
-                                            disabled={
-                                                !!working ||
-                                                (!connection.enabled &&
-                                                    !connection.approvals.length &&
-                                                    !connection.skillApproval)
-                                            }
-                                            onChange={() => connectionAction(connection, "state")}
-                                        />
+                                        <Space size={8}>
+                                            <Switch
+                                                className="mcp-connection-switch"
+                                                aria-label={`启停连接 ${connection.name}`}
+                                                checked={connection.enabled}
+                                                loading={working === `state:${connection.serverId}`}
+                                                disabled={
+                                                    !!working ||
+                                                    (!connection.enabled &&
+                                                        !connection.approvals.length &&
+                                                        !connection.skillApproval)
+                                                }
+                                                onChange={() =>
+                                                    connectionAction(connection, "state")
+                                                }
+                                            />
+                                            <Typography.Text type="secondary">
+                                                {connection.enabled ? "已启用" : "已停用"}
+                                            </Typography.Text>
+                                        </Space>
                                     </Space>
                                     <Typography.Paragraph
                                         type="secondary"

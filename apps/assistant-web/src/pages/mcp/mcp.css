@@ -143,6 +143,12 @@
 .mcp-connection-heading {
     margin-bottom: 20px;
 }
+.mcp-connection-switch.ant-switch {
+    vertical-align: middle;
+}
+.mcp-connection-switch.ant-switch:focus-visible {
+    outline-color: var(--assistant-brand, var(--ant-color-primary));
+}
 .mcp-connection-endpoint,
 .mcp-digest {
     overflow-wrap: anywhere;
