@@ -133,7 +133,6 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             !endpointUrl ||
             managed ||
             (generic ? endpointUrl.protocol === "https:" : endpointUrl.origin === profile.origin);
-        if (!matches && profile.id !== authProfile) return [];
         return [
             {
                 value: profile.id,
@@ -144,6 +143,11 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     });
     const savedToken = Boolean(
         editor?.row?.tokenConfigured &&
+        endpoint === editor.row.endpoint &&
+        authProfile === editor.row.authProfileId,
+    );
+    const savedDiscoveryToken = Boolean(
+        editor?.row?.discoveryTokenConfigured &&
         endpoint === editor.row.endpoint &&
         authProfile === editor.row.authProfileId,
     );
@@ -705,15 +709,17 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                         {authProfile === "managed-current-user" && (
                             <Form.Item
                                 name="discoveryToken"
-                                label="管理发现凭证"
+                                label={
+                                    <span className="mcp-token-label">
+                                        管理发现凭证
+                                        {savedDiscoveryToken && <Tag color="blue">已配置</Tag>}
+                                    </span>
+                                }
                                 preserve={false}
                                 extra="仅用于发现工具和 Skills。地址和认证方式保持不变时，留空保留已保存的凭证。"
                                 rules={[
                                     {
-                                        required:
-                                            !editor?.row?.discoveryTokenConfigured ||
-                                            endpoint !== editor.row.endpoint ||
-                                            editor.row.authProfileId !== authProfile,
+                                        required: !savedDiscoveryToken,
                                         message: "请输入管理发现凭证。",
                                     },
                                     {
@@ -722,7 +728,15 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                     },
                                 ]}
                             >
-                                <Input.Password autoComplete="new-password" maxLength={8192} />
+                                <Input.Password
+                                    autoComplete="new-password"
+                                    maxLength={8192}
+                                    placeholder={
+                                        savedDiscoveryToken
+                                            ? "••••••••••••••••"
+                                            : "输入管理发现凭证"
+                                    }
+                                />
                             </Form.Item>
                         )}
                         {authProfile === "access-token" && (
