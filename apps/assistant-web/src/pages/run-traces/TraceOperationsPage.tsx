@@ -1,4 +1,4 @@
-/** 管理员审计运维：指标、告警、加密归档与密钥轮换。 */
+/** 运维管理：指标、告警、加密归档与密钥轮换。 */
 
 import { FloatingNotice } from "@assistant/assistant-ui";
 
@@ -221,7 +221,7 @@ export function TraceOperationsPage({
     if (!isAdmin) return <FloatingNotice type="warning" showIcon title="需要平台管理员权限。" />;
     return (
         <PageContainer
-            header={{ title: "审计运维", subTitle: "性能、平台内告警、加密归档与密钥版本管理" }}
+            header={{ title: "运维管理", subTitle: "性能、平台内告警、加密归档与密钥版本管理" }}
         >
             <main id="main-content" className="run-traces-page">
                 {error ? <OperationFeedback content={error} /> : null}
@@ -245,7 +245,7 @@ export function TraceOperationsPage({
                     }
                     extra={
                         <RefreshButton
-                            label="刷新审计运维数据"
+                            label="刷新运维数据"
                             loading={loading}
                             disabled={busy}
                             onClick={() => setVersion((v) => v + 1)}
