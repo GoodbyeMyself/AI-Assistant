@@ -90,9 +90,9 @@ export const shellRoute: { path: string; routes: SidebarItem[] } = {
             name: "更多",
             icon: <EllipsisOutlined />,
             children: [
-                { path: "/security/rules", name: "安全防护", icon: <SafetyOutlined /> },
                 { path: "/protection-audit", name: "脱敏审计", icon: <SecurityScanOutlined /> },
                 { path: "/trace-operations", name: "运维管理", icon: <DashboardOutlined /> },
+                { path: "/security/rules", name: "安全防护", icon: <SafetyOutlined /> },
             ],
         },
         { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
