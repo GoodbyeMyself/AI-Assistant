@@ -20,10 +20,12 @@ export interface McpConnectionInput {
     authProfileId: string;
     /** 显式服务/个人 token 模式的票证；current-user 必须走本人业务绑定。 */
     token?: string;
+    discoveryToken?: string;
 }
 
 export interface McpConnectionDto {
     tokenConfigured?: boolean;
+    discoveryTokenConfigured?: boolean;
     serverId: string;
     name: string;
     endpoint: string;

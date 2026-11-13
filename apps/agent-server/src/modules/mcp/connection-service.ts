@@ -276,7 +276,7 @@ export class McpConnectionService {
             ...configuration,
             credentialRevision: state.revision,
             readManagementCredential: (serverId: string) => {
-                // 管理元数据只读部署服务凭据，绝不借用当前用户的业务票证。
+                // 管理发现使用独立凭据，绝不借用当前用户的业务票证。
                 if (state !== this.state) return Promise.reject(invalid("MCP credential changed."));
                 const entry = state.connections.find(
                     (candidate) => candidate.config.serverId === serverId,
@@ -284,12 +284,14 @@ export class McpConnectionService {
                 const reference = entry
                     ? this.effective(entry.config, entry.authProfileId).discoveryTokenEnv
                     : undefined;
-                const token = reference ? this.environment[reference]?.trim() : undefined;
+                const token =
+                    state.discoveryTokens?.[serverId] ??
+                    (reference ? this.environment[reference]?.trim() : undefined);
                 if (!token || token.length < 32 || token.length > 8192 || /\s/.test(token))
                     return Promise.reject(
                         new ServiceError(
                             "MCP_MANAGEMENT_AUTH_REQUIRED",
-                            "管理发现凭据未配置，请检查平台部署设置。",
+                            "管理发现凭据未配置，请检查连接的认证设置。",
                             403,
                         ),
                     );
@@ -379,6 +381,12 @@ export class McpConnectionService {
                     origin: "HTTPS",
                     authentication: "bearer",
                 },
+                {
+                    id: "managed-current-user",
+                    label: "当前用户认证（配置发现凭证）",
+                    origin: "",
+                    authentication: "current-user",
+                },
                 ...this.profiles().map(({ id, label, origin, authentication }) => ({
                     id,
                     label,
@@ -389,6 +397,9 @@ export class McpConnectionService {
             connections: this.state.connections.map(({ config, authProfileId }) => {
                 const observed = observedStatus(config.serverId, config.enabled);
                 return {
+                    discoveryTokenConfigured: Boolean(
+                        this.state.discoveryTokens?.[config.serverId],
+                    ),
                     serverId: config.serverId,
                     tokenConfigured:
                         this.runtimeServer(config, authProfileId).authentication !==
@@ -443,6 +454,7 @@ export class McpConnectionService {
         this.admin(principal);
         const value = this.parse(
             inputSchema.extend({
+                discoveryToken: z.string().trim().min(32).max(8192).regex(/^\S+$/).optional(),
                 token: z
                     .string()
                     .trim()
@@ -484,10 +496,22 @@ export class McpConnectionService {
                 : undefined;
         if (value.authProfileId === "access-token" && !token && !previousToken)
             throw invalid("Access token is required.");
+        const managedDiscovery = value.authProfileId === "managed-current-user";
+        const previousDiscoveryToken =
+            managedDiscovery &&
+            old?.config.endpoint === value.endpoint &&
+            old.authProfileId === value.authProfileId
+                ? this.state.discoveryTokens?.[value.serverId]
+                : undefined;
+        if (managedDiscovery && !value.discoveryToken && !previousDiscoveryToken)
+            throw invalid("请输入管理发现凭证。");
+        if (!managedDiscovery && value.discoveryToken)
+            throw invalid("请选择支持配置发现凭证的认证方式。");
         const sameTarget =
             old?.config.endpoint === value.endpoint &&
             old.authProfileId === value.authProfileId &&
-            (!token || token === previousToken);
+            (!token || token === previousToken) &&
+            (!value.discoveryToken || value.discoveryToken === previousDiscoveryToken);
         const config = this.effective(
             {
                 serverId: value.serverId,
@@ -503,6 +527,11 @@ export class McpConnectionService {
             value.authProfileId,
         );
         const next = structuredClone(this.state);
+        const discoveryToken = value.discoveryToken ?? previousDiscoveryToken;
+        if (managedDiscovery && discoveryToken) {
+            next.discoveryTokens ??= {};
+            next.discoveryTokens[value.serverId] = discoveryToken;
+        } else if (next.discoveryTokens) delete next.discoveryTokens[value.serverId];
         {
             next.tokens ??= {};
             if (value.authProfileId !== "public" && (token || previousToken)) {
@@ -554,6 +583,7 @@ export class McpConnectionService {
         const next = structuredClone(this.state);
         next.connections = next.connections.filter((c) => c.config.serverId !== id);
         if (next.tokens) delete next.tokens[id];
+        if (next.discoveryTokens) delete next.discoveryTokens[id];
         return this.commit(next, principal, "mcp.connection.removed", id);
     }
 

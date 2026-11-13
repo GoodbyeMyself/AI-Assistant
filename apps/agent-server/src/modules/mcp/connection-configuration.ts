@@ -16,6 +16,19 @@ export function resolveConnectionServer(
     profiles: () => readonly McpAuthProfile[],
 ): HttpMcpServer {
     const url = new URL(config.endpoint);
+    if (profileId === "managed-current-user") {
+        // 本地连接沿用部署已信任的主机，端口和路径由连接配置决定。
+        const localDemoHttp = profiles().some(
+            (profile) => profile.localDemoHttp && new URL(profile.origin).hostname === url.hostname,
+        );
+        return {
+            ...config,
+            allowedHosts: [url.host],
+            authentication: "current-user",
+            localDemoHttp,
+            requireWriteProof: true,
+        };
+    }
     if (profileId === "public" || profileId === "access-token") {
         if (url.protocol !== "https:")
             throw invalidConnectionConfiguration("公开连接必须使用 HTTPS。");

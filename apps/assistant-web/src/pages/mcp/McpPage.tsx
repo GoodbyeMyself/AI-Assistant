@@ -118,6 +118,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     const [credential, setCredential] = useState<McpConnectionDto>();
     const [replacingToken, setReplacingToken] = useState(false);
     const [activeServer, setActiveServer] = useState<string>();
+    const [connectionTab, setConnectionTab] = useState("tools");
     const [toolCount, setToolCount] = useState<{ scope: string; count?: string }>();
     const [skillCount, setSkillCount] = useState<{ scope: string; count?: string }>();
     const [form] = Form.useForm<Omit<McpConnectionInput, "revision">>();
@@ -128,6 +129,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         const generic = profile.id === "public" || profile.id === "access-token";
         const matches =
             !endpointUrl ||
+            profile.id === "managed-current-user" ||
             (generic ? endpointUrl.protocol === "https:" : endpointUrl.origin === profile.origin);
         if (!matches && profile.id !== authProfile) return [];
         return [{ value: profile.id, label: profile.label, disabled: !matches }];
@@ -463,6 +465,8 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                             <Tabs
                                 className="mcp-management-tabs"
                                 key={connection.serverId}
+                                activeKey={connectionTab}
+                                onChange={setConnectionTab}
                                 items={[
                                     {
                                         key: "tools",
@@ -548,6 +552,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                     onValuesChange={(changed: Partial<Omit<McpConnectionInput, "revision">>) => {
                         if ("endpoint" in changed || "authProfileId" in changed) {
                             form.setFieldValue("token", undefined);
+                            form.setFieldValue("discoveryToken", undefined);
                             setReplacingToken(false);
                         }
                     }}
@@ -555,6 +560,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                         if (!configuration) return;
                         if (!values.token?.trim()) delete values.token;
                         else values.token = values.token.trim();
+                        if (!values.discoveryToken?.trim()) delete values.discoveryToken;
                         void update(
                             "save",
                             () =>
@@ -562,10 +568,11 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                     { ...values, revision: configuration.revision },
                                     !!editor?.row,
                                 ),
-                            "连接已保存。新增或更换目标后，请测试并审批工具。",
+                            "连接已保存，平台将重新测试连接并发现工具。",
                         ).then((ok) => {
                             if (ok) {
                                 setActiveServer(values.serverId);
+                                setConnectionTab("tools");
                                 form.resetFields();
                                 setEditor(undefined);
                             }
@@ -662,6 +669,29 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                     >
                         <Select options={authenticationOptions} />
                     </Form.Item>
+                    {authProfile === "managed-current-user" && (
+                        <Form.Item
+                            name="discoveryToken"
+                            label="管理发现凭证"
+                            preserve={false}
+                            extra="仅用于发现工具和 Skills。地址和认证方式保持不变时，留空保留已保存的凭证。"
+                            rules={[
+                                {
+                                    required:
+                                        !editor?.row?.discoveryTokenConfigured ||
+                                        endpoint !== editor.row.endpoint ||
+                                        editor.row.authProfileId !== authProfile,
+                                    message: "请输入管理发现凭证。",
+                                },
+                                {
+                                    pattern: /^\S{32,8192}$/,
+                                    message: "请输入 32–8192 个非空白字符。",
+                                },
+                            ]}
+                        >
+                            <Input.Password autoComplete="new-password" maxLength={8192} />
+                        </Form.Item>
+                    )}
                     {authProfile === "access-token" && (
                         <Form.Item
                             label={
@@ -719,7 +749,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                         className="mcp-connection-guidance"
                         type="info"
                         showIcon
-                        title="保存后测试连接，再审批启用"
+                        title="保存后自动测试连接"
                         description="更新地址、认证或票证后，需重新审批工具与 Skills。"
                     />
                 </Form>

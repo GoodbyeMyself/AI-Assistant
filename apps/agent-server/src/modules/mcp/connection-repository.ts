@@ -20,6 +20,7 @@ export interface McpAuthProfile {
 export interface McpRegistryState {
     /** 运行时凭证；各持久化实现必须加密保存，禁止回显。 */
     tokens?: Record<string, string>;
+    discoveryTokens?: Record<string, string>;
     revision: number;
     connections: { config: HttpMcpServer; authProfileId: string; bindingId?: string }[];
     profiles: McpAuthProfile[];
@@ -74,22 +75,31 @@ export class PostgresMcpConnectionRepository implements McpConnectionRepository 
         private readonly master = process.env["MODEL_ENCRYPTION_KEY"] ?? "",
     ) {}
 
-    /** 共享票证按连接、地址和配置绑定加密，旧无票证记录兼容读取。 */
+    /** 共享票证和发现凭证分别按用途、连接、地址和认证方式绑定加密。 */
     private credentials(state: McpRegistryState, encrypt: boolean): McpRegistryState {
-        if (!state.tokens || Object.keys(state.tokens).length === 0) return state;
+        if (
+            !Object.keys(state.tokens ?? {}).length &&
+            !Object.keys(state.discoveryTokens ?? {}).length
+        )
+            return state;
         const cipher = new McpCredentialCipher(this.master);
         const copy = structuredClone(state);
-        copy.tokens = {};
-        for (const [id, value] of Object.entries(state.tokens)) {
-            const entry = state.connections.find((item) => item.config.serverId === id);
-            if (!entry) throw new Error("Orphaned MCP credential.");
-            const scope = JSON.stringify([
-                "shared-mcp",
-                id,
-                entry.config.endpoint,
-                entry.authProfileId,
-            ]);
-            copy.tokens[id] = encrypt ? cipher.encrypt(scope, value) : cipher.decrypt(scope, value);
+        for (const kind of ["tokens", "discoveryTokens"] as const) {
+            const credentials = copy[kind];
+            if (!credentials) continue;
+            for (const [id, value] of Object.entries(credentials)) {
+                const entry = state.connections.find((item) => item.config.serverId === id);
+                if (!entry) throw new Error("Orphaned MCP credential.");
+                const scope = JSON.stringify([
+                    kind === "tokens" ? "shared-mcp" : "discovery-mcp",
+                    id,
+                    entry.config.endpoint,
+                    entry.authProfileId,
+                ]);
+                credentials[id] = encrypt
+                    ? cipher.encrypt(scope, value)
+                    : cipher.decrypt(scope, value);
+            }
         }
         return copy;
     }

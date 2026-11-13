@@ -166,7 +166,9 @@ MCP 离线不影响平台启动，也不会使平台跳过身份验证。不要�
 私有服务使用部署方批准的认证配置。已有 Product A 的当前用户认证会随原连接自动迁移，原写入证明保持开启。
 认证配置绑定 Origin；页面不能任意读取环境变量、回显密钥、开启私网 HTTP 例外或关闭写入证明。
 
-新增认证配置可由部署方设置 MCP_AUTH_PROFILES，例如：
+自有 MCP 可在管理页面选择「当前用户认证（配置发现凭证）」，填写服务地址和管理发现凭证。保存后自动测试。已有连接可编辑并切换到此方式。公网使用 HTTPS，本地开发的内网主机继续由部署配置授权，同一已授权主机的端口、路径和发现凭证可在页面更新。地址或凭证变更后需重新审批，业务工具仍使用本人业务票证。
+
+部署预配置认证仍可通过 MCP_AUTH_PROFILES 设置，例如：
 
 ```json
 [{"id":"reporting-auth","label":"报表服务凭证","origin":"https://mcp.example.com","authentication":"bearer","bearerTokenEnv":"REPORTING_MCP_TOKEN"}]

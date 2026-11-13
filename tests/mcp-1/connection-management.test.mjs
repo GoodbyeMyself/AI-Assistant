@@ -803,6 +803,47 @@ test("credential profiles bind destination and hide environment references; publ
     assert.equal(serialized.includes("never-expose-this"), false);
 });
 
+test("administrator can move a managed MCP and update its independent discovery credential", async () => {
+    const firstToken = "discovery-a".repeat(4);
+    const secondToken = "discovery-b".repeat(4);
+    const discovered = [];
+    let now = 100000;
+    const service = await fixture({
+        now: () => now,
+        discover: async (config) => {
+            const server = config.servers[0];
+            discovered.push([
+                server.endpoint,
+                await config.readManagementCredential(server.serverId),
+            ]);
+            await assert.rejects(config.readCredential(server.serverId));
+            return candidates;
+        },
+    });
+    const first = { ...input(), authProfileId: "managed-current-user", discoveryToken: firstToken };
+    const saved = await service.save(first, admin);
+    assert.equal(saved.connections[0].discoveryTokenConfigured, true);
+    assert.ok(!JSON.stringify(saved).includes(firstToken));
+    await service.test(first.serverId, { revision: 1 }, admin);
+    const moved = { ...first, revision: 1, endpoint: "https://new.example.com/api/mcp" };
+    await assert.rejects(
+        service.save({ ...moved, discoveryToken: undefined }, admin, first.serverId),
+    );
+    const updated = await service.save(
+        { ...moved, discoveryToken: secondToken },
+        admin,
+        first.serverId,
+    );
+    assert.equal(updated.connections[0].enabled, false);
+    assert.deepEqual(updated.connections[0].approvals, []);
+    now += 4000;
+    await service.test(first.serverId, { revision: 2 }, admin);
+    assert.deepEqual(discovered, [
+        [first.endpoint, firstToken],
+        [moved.endpoint, secondToken],
+    ]);
+});
+
 test("existing approved config is imported once and survives reopening; deleted connections are not reimported", async () => {
     const repository = new MemoryMcpConnectionRepository();
 
