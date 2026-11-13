@@ -123,6 +123,15 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     const [form] = Form.useForm<Omit<McpConnectionInput, "revision">>();
     const authProfile = Form.useWatch("authProfileId", form);
     const endpoint = Form.useWatch("endpoint", form);
+    const endpointUrl = URL.canParse(endpoint ?? "") ? new URL(endpoint) : undefined;
+    const authenticationOptions = (configuration?.authProfiles ?? []).flatMap((profile) => {
+        const generic = profile.id === "public" || profile.id === "access-token";
+        const matches =
+            !endpointUrl ||
+            (generic ? endpointUrl.protocol === "https:" : endpointUrl.origin === profile.origin);
+        if (!matches && profile.id !== authProfile) return [];
+        return [{ value: profile.id, label: profile.label, disabled: !matches }];
+    });
     const savedToken = Boolean(
         editor?.row?.tokenConfigured &&
         endpoint === editor.row.endpoint &&
@@ -627,8 +636,20 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                     </Form.Item>
                     <Form.Item
                         name="authProfileId"
-                        label="认证配置"
-                        rules={[{ required: true }]}
+                        label="认证方式"
+                        rules={[
+                            { required: true },
+                            {
+                                validator: (_rule, value: string | undefined) =>
+                                    authenticationOptions.some(
+                                        (option) => option.value === value && option.disabled,
+                                    )
+                                        ? Promise.reject(
+                                              new Error("请选择与服务地址匹配的认证方式。"),
+                                          )
+                                        : Promise.resolve(),
+                            },
+                        ]}
                         extra={
                             configuration?.authProfiles.some(
                                 (profile) =>
@@ -636,17 +657,10 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                     profile.authentication === "current-user",
                             )
                                 ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
-                                : "选择与服务地址匹配的认证方式。"
+                                : "公网 HTTPS 支持公开访问和访问令牌。自有服务会按地址匹配已配置的认证。"
                         }
                     >
-                        <Select
-                            options={
-                                configuration?.authProfiles.map((profile) => ({
-                                    value: profile.id,
-                                    label: `${profile.label} · ${profile.origin}`,
-                                })) ?? []
-                            }
-                        />
+                        <Select options={authenticationOptions} />
                     </Form.Item>
                     {authProfile === "access-token" && (
                         <Form.Item
