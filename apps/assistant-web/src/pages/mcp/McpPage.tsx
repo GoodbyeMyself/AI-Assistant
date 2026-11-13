@@ -22,6 +22,7 @@ import {
     List,
     Select,
     Space,
+    Switch,
     Tag,
     Typography,
     Tabs,
@@ -221,7 +222,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     };
 
     /** 启用/停用/删除前二次确认，写操作走 revision 校验。 */
-    const connectionAction = (row: McpConnectionDto, action: string) => {
+    const connectionAction = (row: McpConnectionDto, action: "state" | "remove") => {
         if (!configuration || working) return;
         const remove = action === "remove";
         const currentRevision = configuration.revision;
@@ -343,14 +344,9 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                             menu={{
                                                 items: [
                                                     {
-                                                        key: "state",
-                                                        label: row.enabled
-                                                            ? "停用连接"
-                                                            : "启用连接",
-                                                        disabled:
-                                                            !row.enabled &&
-                                                            !row.approvals.length &&
-                                                            !row.skillApproval,
+                                                        key: "edit",
+                                                        label: "编辑连接",
+                                                        icon: <EditOutlined />,
                                                     },
                                                     { type: "divider" },
                                                     {
@@ -359,7 +355,11 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                                         danger: true,
                                                     },
                                                 ],
-                                                onClick: ({ key }) => connectionAction(row, key),
+                                                onClick: ({ key }) => {
+                                                    if (key === "edit") edit(row);
+                                                    if (key === "remove")
+                                                        connectionAction(row, "remove");
+                                                },
                                             }}
                                         >
                                             <Button
@@ -393,9 +393,21 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                             <Tag>{connection.serverId}</Tag>
                                         )}
                                         {connectionStatus(connection.status, connection.errorCode)}
-                                        <Tag color={connection.enabled ? "blue" : "default"}>
-                                            {connection.enabled ? "已启用" : "已停用"}
-                                        </Tag>
+                                        <Switch
+                                            size="small"
+                                            aria-label={`启停连接 ${connection.name}`}
+                                            checked={connection.enabled}
+                                            checkedChildren="已启用"
+                                            unCheckedChildren="已停用"
+                                            loading={working === `state:${connection.serverId}`}
+                                            disabled={
+                                                !!working ||
+                                                (!connection.enabled &&
+                                                    !connection.approvals.length &&
+                                                    !connection.skillApproval)
+                                            }
+                                            onChange={() => connectionAction(connection, "state")}
+                                        />
                                     </Space>
                                     <Typography.Paragraph
                                         type="secondary"
@@ -418,15 +430,6 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         </Button>
                                     )}
                                     <Button
-                                        color="green"
-                                        variant="solid"
-                                        icon={<EditOutlined />}
-                                        disabled={!!working}
-                                        onClick={() => edit(connection)}
-                                    >
-                                        编辑连接
-                                    </Button>
-                                    <Button
                                         color="orange"
                                         variant="solid"
                                         icon={<ApiOutlined />}
@@ -434,7 +437,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         disabled={!!working}
                                         onClick={() => void test(connection)}
                                     >
-                                        链接测试
+                                        连接测试
                                     </Button>
                                 </Space>
                             </div>
