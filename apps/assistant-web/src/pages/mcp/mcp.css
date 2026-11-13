@@ -162,6 +162,23 @@
 .mcp-connection-title-row .ant-tag {
     margin-inline-end: 0;
 }
+.mcp-connection-title-row h4.ant-typography {
+    line-height: 28px;
+}
+.mcp-connection-title-row .mcp-connection-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding-inline-end: 3px;
+}
+.mcp-connection-status > span {
+    display: inline-flex;
+}
+.mcp-connection-status .mcp-connection-test.ant-btn {
+    width: 22px;
+    height: 22px;
+    color: inherit;
+}
 .mcp-connection-metadata {
     margin-top: 4px;
     font-size: 13px;

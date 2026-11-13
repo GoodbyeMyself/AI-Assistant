@@ -18,10 +18,11 @@ import {
     Space,
     Switch,
     Tag,
+    Tooltip,
     Typography,
     Tabs,
 } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { McpSkillsPanel } from "./McpSkillsPanel.js";
 import { McpToolsPanel } from "./McpToolsPanel.js";
 import { McpPersonalCredentialModal } from "../mcp-accounts/McpPersonalCredentialModal.js";
@@ -43,7 +44,7 @@ const authenticationLabels: Record<string, string> = {
 };
 
 /** 将后端 connection.status 映射为可读 Tag 颜色与文案。 */
-function connectionStatus(status: string, errorCode?: string) {
+function connectionStatus(status: string, errorCode: string | undefined, action: ReactNode) {
     const labels: Record<string, string> = {
         ready: "最近连接正常",
         unavailable: "连接不可用",
@@ -58,6 +59,7 @@ function connectionStatus(status: string, errorCode?: string) {
             : (labels[status] ?? "未知状态");
     return (
         <Tag
+            className="mcp-connection-status"
             color={
                 status === "ready"
                     ? "green"
@@ -67,6 +69,7 @@ function connectionStatus(status: string, errorCode?: string) {
             }
         >
             {label}
+            {action}
         </Tag>
     );
 }
@@ -382,7 +385,27 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         {connection.name !== connection.serverId && (
                                             <Tag>{connection.serverId}</Tag>
                                         )}
-                                        {connectionStatus(connection.status, connection.errorCode)}
+                                        {connectionStatus(
+                                            connection.status,
+                                            connection.errorCode,
+                                            <Tooltip title="连接测试">
+                                                <span>
+                                                    <Button
+                                                        type="text"
+                                                        size="small"
+                                                        className="mcp-connection-test"
+                                                        aria-label="连接测试"
+                                                        icon={<ApiOutlined />}
+                                                        loading={
+                                                            working ===
+                                                            `test:${connection.serverId}`
+                                                        }
+                                                        disabled={!!working}
+                                                        onClick={() => void test(connection)}
+                                                    />
+                                                </span>
+                                            </Tooltip>,
+                                        )}
                                     </div>
                                     <div className="mcp-connection-metadata">
                                         <Typography.Text
@@ -425,15 +448,6 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                             设置业务票证
                                         </Button>
                                     )}
-                                    <Button
-                                        type="primary"
-                                        icon={<ApiOutlined />}
-                                        loading={working === `test:${connection.serverId}`}
-                                        disabled={!!working}
-                                        onClick={() => void test(connection)}
-                                    >
-                                        连接测试
-                                    </Button>
                                 </Space>
                             </div>
                             <Tabs
