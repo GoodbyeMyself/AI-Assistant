@@ -166,6 +166,9 @@
     line-height: 28px;
 }
 .mcp-connection-title-row .mcp-connection-status {
+    /* 补偿标题与小号标签文字的视觉中心差。 */
+    position: relative;
+    inset-block-start: 2px;
     display: inline-flex;
     align-items: center;
     gap: 4px;
