@@ -383,7 +383,6 @@ select {
 
 .codex-workspace .assistant-composer .ant-sender-main {
     border-color: #e5e7eb;
-    box-shadow: 0 10px 38px rgb(15 23 42 / 8%);
 }
 
 .codex-workspace .assistant-composer > p {
@@ -616,7 +615,7 @@ select {
     border: 1px solid #e9e9e9;
     border-radius: 20px;
     background: #fff;
-    box-shadow: 0 3px 16px rgb(0 0 0 / 4%);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
 }
 .codex-workspace .assistant-composer .ant-sender-content {
     padding: 14px 16px 8px;

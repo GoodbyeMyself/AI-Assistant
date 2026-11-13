@@ -176,7 +176,7 @@ body,
     border-color: #ececec;
     border-radius: 18px;
     background: #fff;
-    box-shadow: 0 3px 12px rgb(0 0 0 / 4%);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
 }
 
 .assistant-embed-page .assistant-composer > p {

@@ -27,7 +27,18 @@
     border: 1px solid var(--assistant-line);
     border-radius: 16px;
     background: #fff;
-    box-shadow: 0 8px 28px rgb(16 42 44 / 6%);
+    box-shadow: 0 2px 8px rgb(16 42 44 / 4%);
+}
+
+/* 标题随发送框顶部圆角，折叠区不保留底边。 */
+.assistant-composer .ant-sender > .assistant-attachments-overlay {
+    border-bottom-width: 0;
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+}
+.assistant-composer .assistant-attachments-overlay .ant-sender-header-header {
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
 }
 
 .assistant-attachments-overlay .ant-attachments-placeholder-title.ant-attachments-placeholder-title,
