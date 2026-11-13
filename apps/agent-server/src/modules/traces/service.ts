@@ -86,7 +86,7 @@ export class TraceService {
         await this.authorize(principal, "trace.list", "runs");
         for (const key of params.keys()) {
             if (
-                !["cursor", "sessionId", "groupBy", "includeTotal"].includes(key) ||
+                !["cursor", "sessionId", "sessionName", "groupBy", "includeTotal"].includes(key) ||
                 params.getAll(key).length !== 1
             )
                 throw new ServiceError("INVALID_INPUT", "无效的查询条件。", 400);
@@ -106,6 +106,17 @@ export class TraceService {
         } catch {
             throw new ServiceError("INVALID_INPUT", "无效的查询条件。", 400);
         }
+        const keyword = params.get("sessionName")?.trim().toLowerCase();
+        if (keyword && keyword.length > 200)
+            return { items: [], ...(params.has("includeTotal") ? { total: 0 } : {}) };
+        const getVisibleSummary = async (runId: string) => {
+            try {
+                return await this.store.getRunTraceSummary(runId, principal);
+            } catch (error) {
+                if (error instanceof ServiceError && error.status === 404) return undefined;
+                throw error;
+            }
+        };
         const { rows, total } = await this.repository.list(
             principal.tenantId,
             cursor,
@@ -113,14 +124,17 @@ export class TraceService {
             principal.permissionScopes.includes("platform:admin") ? undefined : principal.id,
             params.get("groupBy") === "session",
             params.get("includeTotal") === "true"
-                ? async (runId) => {
-                      try {
-                          await this.store.getRunTraceSummary(runId, principal);
-                          return true;
-                      } catch (error) {
-                          if (error instanceof ServiceError && error.status === 404) return false;
-                          throw error;
-                      }
+                ? async (runId) => Boolean(await getVisibleSummary(runId))
+                : undefined,
+            keyword
+                ? {
+                      keyword,
+                      matches: async (runId) =>
+                          Boolean(
+                              (await getVisibleSummary(runId))?.sessionTitle
+                                  .toLowerCase()
+                                  .includes(keyword),
+                          ),
                   }
                 : undefined,
         );

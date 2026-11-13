@@ -21,12 +21,14 @@ function value(input: unknown): string {
 
 export function ResourcePanel({
     title,
+    hideTitle = false,
     resource,
     transport,
     allowed = true,
     children,
 }: {
     title: string;
+    hideTitle?: boolean;
     resource: Resource;
     transport: AssistantApiTransport;
     allowed?: boolean;
@@ -88,7 +90,7 @@ export function ResourcePanel({
     }, [allowed, resource, revision, transport]);
     return (
         <ProCard
-            title={title}
+            title={hideTitle ? undefined : title}
             extra={
                 allowed ? (
                     <Space wrap>

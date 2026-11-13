@@ -1,4 +1,5 @@
 /** Harness 风格轨迹工作区：三泳道、虚拟账本与联动检视器。 */
+import { SearchInput } from "../../components/SearchInput.js";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
     ApartmentOutlined,
@@ -241,12 +242,13 @@ export function RunTrajectory({
                     <ApartmentOutlined aria-hidden="true" />
                     <span>子调用</span>
                 </button>
-                <input
-                    type="search"
+                <SearchInput
+                    className="trajectory-search"
                     value={query}
-                    placeholder="⌕ 搜索"
+                    placeholder="搜索轨迹"
                     aria-label="搜索已读取轨迹"
                     title="只搜索已读取的记录与正文"
+                    onSearch={(value) => setQuery(value)}
                     onChange={(event) => {
                         followTail.current = false;
                         setQuery(event.target.value);

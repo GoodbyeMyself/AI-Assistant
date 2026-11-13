@@ -1,7 +1,9 @@
 /** 个人与平台模型配置的列表、编辑、连通性测试与默认模型设置。 */
 
+import { CreateButton } from "../../components/CreateButton.js";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
@@ -195,32 +197,31 @@ function ModelManager({
                 title: false,
                 subTitle: personal
                     ? "使用你自己的 API Key，配置仅本人可见。个人默认只影响自己的新会话，平台额度限制仍然生效。"
-                    : "由管理员维护，已启用模型供平台用户选择使用。",
+                    : undefined,
             }}
         >
             {noticeContext}
             <main id="main-content">
                 <OperationFeedback content={error} />
                 <Space vertical size="middle" style={{ width: "100%" }}>
-                    <ProCard
-                        title="可用模型"
-                        extra={
-                            <Space>
-                                <RefreshButton
-                                    label="刷新模型列表"
-                                    loading={busy}
-                                    onClick={() => void refresh()}
-                                />
-                                <Button
-                                    type="primary"
-                                    disabled={!configuration || busy}
-                                    onClick={() => open("new")}
-                                >
-                                    新增模型
-                                </Button>
-                            </Space>
-                        }
-                    >
+                    <ProCard>
+                        <QueryTableToolbar
+                            actions={
+                                <>
+                                    <CreateButton
+                                        disabled={!configuration || busy}
+                                        onClick={() => open("new")}
+                                    >
+                                        新增模型
+                                    </CreateButton>
+                                    <RefreshButton
+                                        label="刷新模型列表"
+                                        loading={busy}
+                                        onClick={() => void refresh()}
+                                    />
+                                </>
+                            }
+                        />
                         <Table<ModelDto>
                             loading={!configuration && !error}
                             dataSource={configuration?.items ?? []}

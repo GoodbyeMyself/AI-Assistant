@@ -9,10 +9,24 @@ import type {
     EvaluationStatus,
     EvaluationVerdict,
 } from "@assistant/contracts";
-import { Alert, Button, Descriptions, Form, Input, Modal, Select, Space, Table } from "antd";
+import { EyeOutlined } from "@ant-design/icons";
+import {
+    Alert,
+    Button,
+    Descriptions,
+    Form,
+    Input,
+    Modal,
+    Select,
+    Space,
+    Table,
+    Tooltip,
+} from "antd";
 import { useEffect, useRef, useState } from "react";
 import { TrajectoryScopeView } from "./TrajectoryScopeView.js";
 import { ListPagination } from "../../components/ListPagination.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
+import { RefreshButton } from "../../components/RefreshButton.js";
 
 const statuses = { pending: "待评审", ready: "可复测", closed: "已关闭" };
 const verdicts = { pass: "通过", fail: "失败", unknown: "无法判定" };
@@ -89,29 +103,20 @@ export function RunEvaluationPanel({
     return (
         <div className="run-evaluation-panel">
             {error && <Alert type="error" message={error} />}
-            <Space wrap size={8}>
-                {caseId && <Button onClick={() => onSelect()}>返回用例列表</Button>}
-                {!records && !caseId && (
-                    <Select<EvaluationStatus>
-                        aria-label="用例状态"
-                        placeholder="全部状态"
-                        allowClear
-                        value={status ?? null}
-                        style={{ width: 140 }}
-                        options={Object.entries(statuses).map(([value, label]) => ({
-                            value,
-                            label,
-                        }))}
-                        onChange={(value) => {
-                            setStatus(value);
-                            setCursors([undefined]);
-                        }}
-                    />
-                )}
-                <Button onClick={refresh} loading={loading}>
-                    刷新
-                </Button>
-            </Space>
+            <QueryTableToolbar
+                actions={
+                    <>
+                        {caseId && <Button onClick={() => onSelect()}>返回用例列表</Button>}
+                        <RefreshButton
+                            label={
+                                caseId ? "刷新用例详情" : records ? "刷新评测记录" : "刷新评测用例"
+                            }
+                            onClick={refresh}
+                            loading={loading}
+                        />
+                    </>
+                }
+            />
             {detail && (
                 <CaseDetail
                     detail={detail}
@@ -190,9 +195,30 @@ export function RunEvaluationPanel({
                     loading={loading}
                     dataSource={cases}
                     pagination={false}
+                    onChange={(_, filters, __, extra) => {
+                        if (extra.action !== "filter") return;
+                        const value = filters["status"]?.[0];
+                        setStatus(
+                            value === "pending" || value === "ready" || value === "closed"
+                                ? value
+                                : undefined,
+                        );
+                        setCursors([undefined]);
+                    }}
                     columns={[
                         { title: "来源 Run", dataIndex: "sourceRunId" },
-                        { title: "状态", render: (_, row) => statuses[row.status] },
+                        {
+                            title: "状态",
+                            key: "status",
+                            width: 160,
+                            filters: Object.entries(statuses).map(([value, text]) => ({
+                                value,
+                                text,
+                            })),
+                            filterMultiple: false,
+                            filteredValue: status ? [status] : null,
+                            render: (_, row) => statuses[row.status],
+                        },
                         {
                             title: "创建时间",
                             render: (_, row) => new Date(row.createdAt).toLocaleString(),
@@ -200,9 +226,14 @@ export function RunEvaluationPanel({
                         {
                             title: "操作",
                             render: (_, row) => (
-                                <Button type="link" onClick={() => onSelect(row.id)}>
-                                    查看用例
-                                </Button>
+                                <Tooltip title="查看用例">
+                                    <Button
+                                        type="link"
+                                        aria-label="查看用例"
+                                        icon={<EyeOutlined />}
+                                        onClick={() => onSelect(row.id)}
+                                    />
+                                </Tooltip>
                             ),
                         },
                     ]}
@@ -438,11 +469,7 @@ function CaseDetail({
                     <Alert
                         type="error"
                         message={error}
-                        action={
-                            <Button size="small" onClick={onSave}>
-                                刷新用例
-                            </Button>
-                        }
+                        action={<RefreshButton size="small" label="刷新用例" onClick={onSave} />}
                     />
                 )}
                 <Form

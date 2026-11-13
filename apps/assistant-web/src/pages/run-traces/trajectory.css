@@ -37,7 +37,7 @@
 }
 
 .trajectory-toolbar {
-    height: 32px;
+    min-height: 40px;
     flex: none;
     display: flex;
     align-items: center;
@@ -64,19 +64,10 @@
 .trajectory-toolbar > button[aria-pressed="true"] {
     color: var(--assistant-brand, #3478ff);
 }
-.trajectory-toolbar input {
-    margin-left: auto;
-    width: 178px;
-    min-width: 70px;
-    height: 24px;
-    border: 1px solid #d9dce0;
-    border-radius: 6px;
-    padding: 2px 8px;
-    color: inherit;
-    background: #fff;
-}
-.trajectory-toolbar input::placeholder {
-    color: #a4adb7;
+.trajectory-toolbar .trajectory-search {
+    margin-inline-start: auto;
+    width: 240px;
+    min-width: 0;
 }
 .trajectory-timeline {
     --trajectory-lane-height: 18px;

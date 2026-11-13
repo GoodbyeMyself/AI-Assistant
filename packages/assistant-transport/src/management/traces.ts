@@ -229,12 +229,14 @@ export function createTracesClient(http: HttpClient) {
                 sessionId?: string;
                 groupBy?: "session";
                 includeTotal?: boolean;
+                sessionName?: string;
             } = {},
         ): Promise<RunTracePage> {
             const params = new URLSearchParams();
 
             if (query.cursor) params.set("cursor", query.cursor);
             if (query.sessionId) params.set("sessionId", query.sessionId);
+            if (query.sessionName) params.set("sessionName", query.sessionName);
             if (query.groupBy) params.set("groupBy", query.groupBy);
             const pageUrl = `/run-traces?${params}`;
             if (!query.includeTotal) return http.request(pageUrl);

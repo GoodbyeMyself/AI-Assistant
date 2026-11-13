@@ -35,13 +35,6 @@
     gap: 12px;
     margin-bottom: 20px;
 }
-.run-traces-toolbar {
-    margin-bottom: 20px;
-}
-.run-traces-toolbar .ant-input-search {
-    width: 360px;
-    max-width: 100%;
-}
 .run-traces-retention {
     display: flex;
     align-items: center;
@@ -111,22 +104,17 @@
 .trace-key-panel {
     display: grid;
     min-width: 0;
-    gap: 16px;
-}
-
-.trace-key-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
 }
 
 /* 评测详情各区块使用独立间距，展开内容对齐首个正文列。 */
 .run-evaluation-panel {
     display: grid;
     min-width: 0;
-    gap: 16px;
+    gap: var(--query-table-gap);
+}
+
+.run-evaluation-panel > .query-table-toolbar + .ant-table-wrapper {
+    margin-block-start: 0;
 }
 
 .run-evaluation-panel .run-evaluation-case-link {

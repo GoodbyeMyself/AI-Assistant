@@ -1,23 +1,12 @@
 /** 连接详情内 Skill 发现、批准与撤销（需 current-user 认证）。 */
 
+import { SearchInput } from "../../components/SearchInput.js";
 import { FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
-import { InfoCircleOutlined, SearchOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
-import {
-    Alert,
-    Button,
-    Collapse,
-    Drawer,
-    Empty,
-    Input,
-    Popover,
-    Space,
-    Tag,
-    Tooltip,
-    Typography,
-} from "antd";
+import { Alert, Button, Collapse, Drawer, Empty, Popover, Tag, Tooltip, Typography } from "antd";
 import type {
     McpConfigurationDto,
     McpConnectionDto,
@@ -25,6 +14,7 @@ import type {
 } from "@assistant/contracts";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { McpRowActions } from "./McpRowActions.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import { PaginatedTable } from "../../components/PaginatedTable.js";
 
 export function McpSkillsPanel({
@@ -234,30 +224,33 @@ export function McpSkillsPanel({
                     </div>
                 </div>
             </section>
-            <div className="mcp-section-toolbar">
-                <Input
-                    className="mcp-list-search"
-                    aria-label="搜索 Skill 名称"
-                    placeholder="搜索 Skill 名称"
-                    prefix={<SearchOutlined />}
-                    allowClear
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.target.value);
-                        setPage(1);
-                    }}
-                />
-                <Space size={8} wrap>
+            <QueryTableToolbar
+                filters={
+                    <SearchInput
+                        className="mcp-list-search"
+                        aria-label="搜索 Skill 名称"
+                        placeholder="搜索 Skill 名称"
+                        value={search}
+                        onSearch={(value) => {
+                            setSearch(value);
+                            setPage(1);
+                        }}
+                        onChange={(event) => {
+                            setSearch(event.target.value);
+                            setPage(1);
+                        }}
+                    />
+                }
+                actions={
                     <Button
-                        size="small"
                         type="primary"
                         disabled={working || !selected.length || !review || approvalNeedsReview}
                         onClick={() => void updateApproval()}
                     >
                         批量批准 · {selected.length}
                     </Button>
-                </Space>
-            </div>
+                }
+            />
             {review ? (
                 <>
                     <PaginatedTable<McpSkillDiscoveryDto["skills"][number]>

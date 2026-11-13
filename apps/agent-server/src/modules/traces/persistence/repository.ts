@@ -127,6 +127,7 @@ export class TraceRepository {
         ownerId?: string,
         groupBySession = false,
         canIncludeInTotal?: (runId: string) => Promise<boolean>,
+        sessionName?: { keyword: string; matches: (runId: string) => Promise<boolean> },
     ): Promise<{ rows: TraceRoot[]; total?: number }> {
         if (!this.pool) {
             const ordered = [...this.roots.values()]
@@ -142,8 +143,9 @@ export class TraceRepository {
                         b.run.id.localeCompare(a.run.id),
                 );
             // 内存仓缺少 SQL 的会话关联，计数时复用服务的可见性检查。
-            const allowed = canIncludeInTotal
-                ? await Promise.all(ordered.map(({ run }) => canIncludeInTotal(run.id)))
+            const checkVisibility = sessionName?.matches ?? canIncludeInTotal;
+            const allowed = checkVisibility
+                ? await Promise.all(ordered.map(({ run }) => checkVisibility(run.id)))
                 : undefined;
             const seen = new Set<string>();
             // 先取每个会话最新的运行，再应用分页游标。
@@ -168,8 +170,9 @@ export class TraceRepository {
         const visible = `FROM assistant.trace_runs t JOIN assistant.runs r ON r.id=t.run_id AND r.tenant_id=t.tenant_id
        JOIN assistant.sessions s ON s.id=r.session_id AND s.tenant_id=r.tenant_id AND s.owner_id=r.owner_id
        WHERE t.tenant_id=$1 AND ($2::uuid IS NULL OR r.session_id=$2)
-       AND ($3::text IS NULL OR (r.owner_id=$3 AND s.record->>'status'<>'deleted'))`;
-        const scope = [tenant, sessionId ?? null, ownerId ?? null];
+       AND ($3::text IS NULL OR (r.owner_id=$3 AND s.record->>'status'<>'deleted'))
+       AND ($4::text IS NULL OR strpos(lower(s.record->>'title'), lower($4)) > 0)`;
+        const scope = [tenant, sessionId ?? null, ownerId ?? null, sessionName?.keyword ?? null];
         const page = this.pool.query<{ record: TraceRoot }>(
             groupBySession
                 ? `SELECT record FROM (
@@ -178,10 +181,10 @@ export class TraceRepository {
          ${visible}
        ) visible
        WHERE position=1
-       AND ($4::text IS NULL OR (created_at,run_id)<($4,$5::uuid))
+       AND ($5::text IS NULL OR (created_at,run_id)<($5,$6::uuid))
        ORDER BY created_at DESC,run_id DESC LIMIT 11`
                 : `SELECT t.record ${visible}
-       AND ($4::text IS NULL OR (t.created_at,t.run_id)<($4,$5::uuid))
+       AND ($5::text IS NULL OR (t.created_at,t.run_id)<($5,$6::uuid))
        ORDER BY t.created_at DESC,t.run_id DESC LIMIT 11`,
             [...scope, cursor?.[0] ?? null, cursor?.[1] ?? null],
         );

@@ -1,7 +1,7 @@
 /** 连接详情内工具发现、风险展示与审批。 */
 
+import { SearchInput } from "../../components/SearchInput.js";
 import { OperationFeedback } from "@assistant/assistant-ui";
-import { SearchOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import {
     Button,
@@ -10,7 +10,6 @@ import {
     Descriptions,
     Drawer,
     Empty,
-    Input,
     Modal,
     Space,
     Tag,
@@ -19,6 +18,7 @@ import {
 import type { McpConfigurationDto, McpConnectionDto, McpDiscoveryDto } from "@assistant/contracts";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { McpRowActions } from "./McpRowActions.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import { PaginatedTable } from "../../components/PaginatedTable.js";
 
 type ToolRow = McpDiscoveryDto["tools"][number];
@@ -168,20 +168,24 @@ export function McpToolsPanel({
         <div className="mcp-skills-panel">
             {context}
             {error && <OperationFeedback content={error} />}
-            <div className="mcp-section-toolbar">
-                <Input
-                    className="mcp-list-search"
-                    aria-label="搜索工具名称"
-                    placeholder="搜索工具名称"
-                    prefix={<SearchOutlined />}
-                    allowClear
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.target.value);
-                        setPage(1);
-                    }}
-                />
-                <Space wrap>
+            <QueryTableToolbar
+                filters={
+                    <SearchInput
+                        className="mcp-list-search"
+                        aria-label="搜索工具名称"
+                        placeholder="搜索工具名称"
+                        value={search}
+                        onSearch={(value) => {
+                            setSearch(value);
+                            setPage(1);
+                        }}
+                        onChange={(event) => {
+                            setSearch(event.target.value);
+                            setPage(1);
+                        }}
+                    />
+                }
+                actions={
                     <Button
                         type="primary"
                         disabled={working || !review || !pending.length}
@@ -189,8 +193,8 @@ export function McpToolsPanel({
                     >
                         批量批准 · {pending.length}
                     </Button>
-                </Space>
-            </div>
+                }
+            />
             <PaginatedTable<ToolRow>
                 scrollRegionLabel="工具列表"
                 rowKey="toolName"

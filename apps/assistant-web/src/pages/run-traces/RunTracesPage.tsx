@@ -1,11 +1,14 @@
 /** 会话管理：会话轨迹、执行记录与单次轨迹弹窗，保留外层正文治理。 */
+import { SearchInput } from "../../components/SearchInput.js";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { ListPagination } from "../../components/ListPagination.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Badge, Button, Input, Modal, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { Badge, Button, Modal, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { ApartmentOutlined, ArrowLeftOutlined, UnorderedListOutlined } from "@ant-design/icons";
-import { Link, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { CreateButton } from "../../components/CreateButton.js";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RunTraceSummary, RunTracePage } from "@assistant/contracts";
 import { TraceGovernancePanel } from "./TraceGovernancePanel.js";
@@ -41,9 +44,10 @@ export function RunTracesPage({
     isAdmin: boolean;
 }) {
     const [params, setParams] = useSearchParams();
+    const navigate = useNavigate();
     const linkedRunId = isAdmin ? params.get("runId") : null;
-    const [sessionId, setSessionId] = useState(params.get("sessionId") ?? "");
-    const [filter, setFilter] = useState(params.get("sessionId") ?? "");
+    const [sessionName, setSessionName] = useState(params.get("sessionName") ?? "");
+    const [filter, setFilter] = useState(params.get("sessionName") ?? "");
     const [runSession, setRunSession] = useState<string>();
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
     const cursor = cursors.at(-1);
@@ -81,6 +85,7 @@ export function RunTracesPage({
         };
     }, [isAdmin, transport]);
     useEffect(() => {
+        const requestedSessionId = runSession ?? params.get("sessionId");
         let disposed = false;
         setLoading(true);
         setError(undefined);
@@ -88,7 +93,8 @@ export function RunTracesPage({
             .listRunTraces({
                 includeTotal: true,
                 ...(cursor ? { cursor } : {}),
-                ...((runSession ?? filter) ? { sessionId: runSession ?? filter } : {}),
+                ...(requestedSessionId ? { sessionId: requestedSessionId } : {}),
+                ...(!runSession && filter ? { sessionName: filter } : {}),
                 ...(runSession ? {} : { groupBy: "session" as const }),
             })
             .then((result) => {
@@ -110,7 +116,7 @@ export function RunTracesPage({
         return () => {
             disposed = true;
         };
-    }, [transport, isAdmin, cursor, filter, runSession, refresh]);
+    }, [transport, isAdmin, cursor, filter, runSession, refresh, params]);
 
     /** 明确弹窗范围；切换或关闭直接卸载加载器，不能发布旧作用域响应。 */
     const openTrace = (kind: "session" | "run", run: RunTraceSummary) => {
@@ -138,10 +144,10 @@ export function RunTracesPage({
                         onCleaned={() => setRefresh((value) => value + 1)}
                     />
                 )}
-                <ProCard
-                    title={
-                        <Space wrap className="run-traces-header-toolbar">
-                            {runSession && (
+                <ProCard>
+                    <QueryTableToolbar
+                        actions={
+                            runSession && (
                                 <Button
                                     type="primary"
                                     icon={<ArrowLeftOutlined />}
@@ -153,23 +159,30 @@ export function RunTracesPage({
                                 >
                                     返回会话列表
                                 </Button>
-                            )}
-                            <Input.Search
-                                disabled={runSession !== undefined}
-                                aria-label="按会话 ID 筛选"
-                                placeholder="输入会话 ID"
-                                value={sessionId}
-                                allowClear
-                                onChange={(event) => setSessionId(event.target.value)}
-                                onSearch={() => {
-                                    setCursors([undefined]);
-                                    setFilter(sessionId.trim());
-                                    setRefresh((value) => value + 1);
-                                }}
-                            />
-                        </Space>
-                    }
-                >
+                            )
+                        }
+                        filters={
+                            !runSession && (
+                                <SearchInput
+                                    style={{ width: "min(360px, 100%)" }}
+                                    aria-label="按会话名称搜索"
+                                    placeholder="输入会话名称"
+                                    value={sessionName}
+                                    onChange={(event) => setSessionName(event.target.value)}
+                                    onSearch={(value) => {
+                                        setCursors([undefined]);
+                                        setFilter(value.trim());
+                                        if (params.has("sessionId")) {
+                                            const next = new URLSearchParams(params);
+                                            next.delete("sessionId");
+                                            setParams(next, { replace: true });
+                                        }
+                                        setRefresh((value) => value + 1);
+                                    }}
+                                />
+                            )
+                        }
+                    />
                     {error && <OperationFeedback content={error} />}
                     <Table
                         rowKey={runSession ? "id" : "sessionId"}
@@ -307,11 +320,15 @@ export function RunTracesPage({
                         <Space wrap>
                             {selectedScope ? scopeTitle : "运行轨迹"}
                             {isAdmin && scope?.kind === "run" && (
-                                <Link
-                                    to={`/run-feedback?tab=cases&runId=${encodeURIComponent(scope.id)}`}
+                                <CreateButton
+                                    onClick={() =>
+                                        void navigate(
+                                            `/run-feedback?tab=cases&runId=${encodeURIComponent(scope.id)}`,
+                                        )
+                                    }
                                 >
                                     创建评测用例
-                                </Link>
+                                </CreateButton>
                             )}
                         </Space>
                     }

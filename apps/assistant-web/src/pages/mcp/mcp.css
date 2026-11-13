@@ -160,7 +160,6 @@
 .mcp-skills-panel > :not(.assistant-table-scroll-region) {
     flex: none;
 }
-.mcp-skills-panel > .mcp-section-toolbar,
 .mcp-skills-panel > .assistant-list-pagination {
     padding-inline-end: 8px;
 }
@@ -235,13 +234,6 @@
 .mcp-list-row.is-selected .mcp-connection-item {
     color: var(--ant-color-primary, #1677ff);
     font-weight: 600;
-}
-.mcp-section-toolbar {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-    align-items: center;
 }
 .mcp-connection-heading {
     display: flex;
@@ -319,6 +311,10 @@
 }
 .mcp-skills-panel {
     gap: 16px;
+}
+.mcp-skills-panel > .query-table-toolbar + .assistant-table-scroll-region {
+    /* 保留其他区块间距，只将工具栏与表头的距离统一。 */
+    margin-block-start: calc(var(--query-table-gap) - 16px);
 }
 .mcp-skills-panel > *,
 .mcp-skill-files > * {
@@ -419,13 +415,10 @@
     min-width: 0;
     max-width: 100%;
 }
-.mcp-connection-heading > *,
-.mcp-section-toolbar > .ant-space,
-.mcp-section-toolbar .ant-space-item {
+.mcp-connection-heading > * {
     min-width: 0;
     max-width: 100%;
 }
-.mcp-section-toolbar .ant-typography,
 .mcp-connection-heading h4 {
     overflow-wrap: anywhere;
 }

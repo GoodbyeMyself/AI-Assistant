@@ -555,6 +555,7 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
             sessionId?: string;
             groupBy?: "session";
             includeTotal?: boolean;
+            sessionName?: string;
         } = {},
     ): Promise<RunTracePage> {
         return this.#traces.listRunTraces(query);

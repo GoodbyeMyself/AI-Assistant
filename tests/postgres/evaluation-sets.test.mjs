@@ -41,6 +41,22 @@ test("published membership is immutable and remains identifiable after source ex
             );
         }
         const { id } = await service.write({ action: "create", name: "项目评测" }, principal);
+        const seeded = await service.write(
+            { action: "create", name: "带成员的草稿", members: [{ caseId, version: 1 }] },
+            principal,
+        );
+        const draft = await service.read(query({ id: seeded.id }), principal);
+        assert.deepEqual(draft.members, [{ caseId, version: 1 }]);
+        assert.equal(draft.publishedVersion, 0);
+        await assert.rejects(
+            service.write(
+                { action: "create", name: "无效成员", members: [{ caseId: foreignCase, version: 1 }] },
+                principal,
+            ),
+            { status: 400 },
+        );
+        const sets = await service.read(query({}), principal);
+        assert.equal(sets.items.length, 2);
         const save = (revision, members) =>
             service.write({ action: "save", id, revision, members }, principal);
         const publish = (revision) => service.write({ action: "publish", id, revision }, principal);

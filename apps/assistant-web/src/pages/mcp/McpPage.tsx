@@ -1,17 +1,12 @@
 /** 平台/个人 MCP 连接目录、连接测试与工具/Skill 批准管理页。 */
 
+import { CreateButton } from "../../components/CreateButton.js";
 import { FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import {
-    ApiOutlined,
-    InfoCircleOutlined,
-    KeyOutlined,
-    MoreOutlined,
-    PlusOutlined,
-} from "@ant-design/icons";
+import { ApiOutlined, InfoCircleOutlined, KeyOutlined, MoreOutlined } from "@ant-design/icons";
 import {
     Alert,
     Button,
@@ -29,6 +24,7 @@ import {
     Typography,
     Tabs,
 } from "antd";
+import { RefreshButton } from "../../components/RefreshButton.js";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { McpSkillsPanel } from "./McpSkillsPanel.js";
 import { McpToolsPanel } from "./McpToolsPanel.js";
@@ -292,14 +288,13 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     ]);
     const refreshConfigurationAction = useMemo(
         () => (
-            <Button
+            <RefreshButton
+                label="刷新配置"
                 onClick={() => {
                     setError(undefined);
                     setRevision((n) => n + 1);
                 }}
-            >
-                刷新配置
-            </Button>
+            />
         ),
         [],
     );
@@ -323,16 +318,14 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             )}
             <div className="mcp-management-layout">
                 <ProCard className="mcp-directory">
-                    <Button
+                    <CreateButton
                         block
-                        type="primary"
-                        icon={<PlusOutlined />}
                         disabled={!configuration || !!working}
                         onClick={() => edit()}
                         style={{ marginBottom: 16 }}
                     >
                         新增连接
-                    </Button>
+                    </CreateButton>
                     {configuration?.connections.length ? (
                         <div
                             className="mcp-directory-scroll"

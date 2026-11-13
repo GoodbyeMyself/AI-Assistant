@@ -366,6 +366,16 @@ for (const backend of ["memory", "postgres"]) {
                 );
                 assert.equal(list.items[0].sessionStatus, "active");
                 await store.patchSession(session.id, user, { title: "Updated audit session" });
+                const search = new URLSearchParams({
+                    sessionName: "AUDIT sess",
+                    groupBy: "session",
+                    includeTotal: "true",
+                });
+                const matches = await service.list(search, user);
+                assert.equal(matches.total, 1);
+                assert.deepEqual(matches.items.map((item) => item.id), [run.id]);
+                search.set("sessionName", "%_");
+                assert.deepEqual(await service.list(search, user), { items: [], total: 0 });
                 assert.equal(
                     (await service.list(new URLSearchParams({ sessionId: session.id }), admin))
                         .items[0].sessionTitle,

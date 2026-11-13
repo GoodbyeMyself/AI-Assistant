@@ -1,4 +1,7 @@
 /** 管理用例集草稿和查看已发布的固定版本。 */
+import { DeleteOutlined, EditOutlined, EyeOutlined } from "@ant-design/icons";
+import { RowActionButton } from "../../components/RowActionButton.js";
+import { CreateButton } from "../../components/CreateButton.js";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
     EvaluationCase,
@@ -9,11 +12,12 @@ import type {
     EvaluationSetDetail,
     EvaluationSetMember,
 } from "@assistant/contracts";
-import { Alert, Button, Descriptions, Input, InputNumber, Select, Space, Table } from "antd";
+import { Alert, Button, Drawer, Empty, Form, Input, Modal, Select, Space, Table, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { EvaluationExperiment } from "@assistant/contracts";
 import { ListPagination } from "../../components/ListPagination.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 
 function useRead<T>(read: () => Promise<T>, dependencies: readonly unknown[]) {
     const [value, setValue] = useState<T>();
@@ -52,15 +56,19 @@ export function EvaluationSetsPanel({
     version: number | undefined;
     onSelect: (id?: string, version?: number) => void;
 }) {
-    const [name, setName] = useState("");
+    const [creating, setCreating] = useState(false);
+    const [createName, setCreateName] = useState("");
+    const [createMembers, setCreateMembers] = useState<EvaluationSetDetail["resolved"]>([]);
     const [busy, setBusy] = useState(false);
+    const [dirty, setDirty] = useState(false);
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [error, setError] = useState<string>();
     const [refresh, setRefresh] = useState(0);
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
     const cursor = cursors.at(-1);
-    const list = useRead<EvaluationPage<EvaluationSet> | undefined>(
-        () => (id ? Promise.resolve(undefined) : transport.listEvaluationSets(cursor)),
-        [transport, id, cursor, refresh],
+    const list = useRead<EvaluationPage<EvaluationSet>>(
+        () => transport.listEvaluationSets(cursor),
+        [transport, cursor, refresh],
     );
     const detail = useRead<EvaluationSetDetail | undefined>(
         () => (id ? transport.getEvaluationSet(id, version) : Promise.resolve(undefined)),
@@ -76,8 +84,13 @@ export function EvaluationSetsPanel({
         setError(undefined);
         try {
             const result = await transport.writeEvaluationSet(command);
-            setName("");
-            if (command.action === "create") onSelect(result.id);
+            if (command.action === "create") {
+                setCreating(false);
+                onSelect(result.id);
+            }
+            if (command.action === "publish" && currentDetail)
+                onSelect(command.id, currentDetail.publishedVersion + 1);
+            setDirty(false);
             setRefresh((n) => n + 1);
         } catch (reason) {
             setError(message(reason));
@@ -86,87 +99,213 @@ export function EvaluationSetsPanel({
         }
     }
 
-    const failure = error ?? (id ? detail.error : list.error);
+    function closeDetail() {
+        setConfirmDiscard(false);
+        setDirty(false);
+        setError(undefined);
+        onSelect();
+    }
+
     return (
-        <Space direction="vertical" size={16} style={{ display: "flex" }}>
-            {failure && <Alert type="error" message={failure} />}
-            {id ? (
-                <>
-                    <Space wrap>
-                        <Button disabled={busy} onClick={() => onSelect()}>
-                            返回用例集列表
-                        </Button>
-                        <Button disabled={busy} onClick={() => setRefresh((n) => n + 1)}>
-                            刷新
-                        </Button>
-                    </Space>
-                    {currentDetail && (
-                        <SetDetail
-                            key={`${id}:${version ?? "draft"}:${currentDetail.revision}`}
-                            detail={currentDetail}
-                            transport={transport}
-                            busy={busy}
-                            onSelect={onSelect}
-                            write={write}
-                        />
-                    )}
-                    {!currentDetail && !detail.error && <span>正在加载用例集…</span>}
-                </>
-            ) : (
-                <>
-                    <Space wrap>
-                        <Input
-                            aria-label="用例集名称"
-                            placeholder="用例集名称"
-                            maxLength={100}
-                            value={name}
-                            onChange={(event) => setName(event.target.value)}
-                        />
-                        <Button
-                            type="primary"
-                            loading={busy}
-                            disabled={!name.trim()}
-                            onClick={() => void write({ action: "create", name })}
-                        >
-                            创建用例集
-                        </Button>
-                    </Space>
-                    <Table<EvaluationSet>
-                        rowKey="id"
-                        pagination={false}
-                        dataSource={list.value?.items}
-                        loading={!list.value && !list.error}
-                        columns={[
-                            {
-                                title: "名称",
-                                render: (_, row) => (
-                                    <Button type="link" onClick={() => onSelect(row.id)}>
-                                        {row.name}
-                                    </Button>
-                                ),
-                            },
-                            { title: "草稿用例数", render: (_, row) => row.members.length },
-                            {
-                                title: "最新发布版本",
-                                render: (_, row) => row.publishedVersion || "未发布",
-                            },
-                        ]}
-                    />
-                    <ListPagination
-                        page={cursors.length}
-                        pageSize={20}
-                        hasNext={Boolean(list.value?.nextCursor)}
-                        loading={!list.value && !list.error}
-                        onChange={(page) =>
-                            setCursors((previous) =>
-                                page <= previous.length
-                                    ? previous.slice(0, page)
-                                    : [...previous, list.value?.nextCursor ?? undefined],
-                            )
+        <Space direction="vertical" size={8} style={{ display: "flex" }}>
+            {list.error && <Alert type="error" message={list.error} />}
+            <Drawer
+                title={currentDetail?.name ?? "用例集配置"}
+                open={Boolean(id)}
+                size="min(960px, 100vw)"
+                destroyOnHidden
+                mask={{ closable: false }}
+                keyboard={!busy}
+                closable={!busy}
+                onClose={() => {
+                    if (dirty) setConfirmDiscard(true);
+                    else closeDetail();
+                }}
+            >
+                {confirmDiscard && dirty && (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        title="草稿有未保存的修改"
+                        description="选择继续编辑可返回草稿并保存。"
+                        style={{ marginBottom: 16 }}
+                        action={
+                            <Space wrap>
+                                <Button size="small" danger disabled={busy} onClick={closeDetail}>
+                                    放弃修改
+                                </Button>
+                                <Button
+                                    size="small"
+                                    type="primary"
+                                    onClick={() => setConfirmDiscard(false)}
+                                >
+                                    继续编辑
+                                </Button>
+                            </Space>
                         }
                     />
-                </>
-            )}
+                )}
+                {(error ?? detail.error) && <Alert type="error" message={error ?? detail.error} />}
+                {currentDetail && (
+                    <SetDetail
+                        key={`${id}:${version ?? "draft"}:${currentDetail.revision}`}
+                        detail={currentDetail}
+                        transport={transport}
+                        busy={busy}
+                        onSelect={onSelect}
+                        write={write}
+                        onDirtyChange={setDirty}
+                    />
+                )}
+                {!currentDetail && !detail.error && <span>正在加载用例集…</span>}
+            </Drawer>
+            <QueryTableToolbar
+                actions={
+                    <CreateButton
+                        onClick={() => {
+                            setError(undefined);
+                            setCreateName("");
+                            setCreateMembers([]);
+                            setCreating(true);
+                        }}
+                    >
+                        创建用例集
+                    </CreateButton>
+                }
+            />
+            <Modal
+                title="创建用例集"
+                open={creating}
+                width={760}
+                destroyOnHidden
+                okText="保存草稿"
+                cancelText="取消"
+                confirmLoading={busy}
+                okButtonProps={{ disabled: !createName.trim() }}
+                cancelButtonProps={{ disabled: busy }}
+                onCancel={() => {
+                    if (!busy) {
+                        setCreating(false);
+                        setError(undefined);
+                    }
+                }}
+                onOk={() =>
+                    void write({
+                        action: "create",
+                        name: createName,
+                        members: createMembers.map(ref),
+                    })
+                }
+            >
+                {error && <Alert type="error" message={error} />}
+                <Form layout="vertical">
+                    <Form.Item label="用例集名称" htmlFor="evaluation-set-name" required>
+                        <Input
+                            id="evaluation-set-name"
+                            placeholder="例如：项目查询回归"
+                            maxLength={100}
+                            value={createName}
+                            disabled={busy}
+                            onChange={(event) => setCreateName(event.target.value)}
+                        />
+                    </Form.Item>
+                    <Form.Item
+                        label={`已选用例（${createMembers.length}/20）`}
+                        extra="可先保存草稿，之后再补充用例。"
+                    >
+                        <Space direction="vertical" style={{ display: "flex" }}>
+                            {createMembers.map((member) => (
+                                <Space key={member.caseId} wrap>
+                                    <span>
+                                        {member.material?.issue ?? member.caseId} · 版本{" "}
+                                        {member.version}
+                                    </span>
+                                    <Button
+                                        type="link"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            setCreateMembers((items) =>
+                                                items.filter(
+                                                    (item) => item.caseId !== member.caseId,
+                                                ),
+                                            )
+                                        }
+                                    >
+                                        移除
+                                    </Button>
+                                </Space>
+                            ))}
+                            <MemberPicker
+                                transport={transport}
+                                members={createMembers}
+                                disabled={busy || createMembers.length >= 20}
+                                add={(member) => setCreateMembers((items) => [...items, member])}
+                            />
+                        </Space>
+                    </Form.Item>
+                </Form>
+            </Modal>
+            <Table<EvaluationSet>
+                rowKey="id"
+                pagination={false}
+                dataSource={list.value?.items}
+                loading={!list.value && !list.error}
+                locale={{
+                    emptyText: (
+                        <Empty
+                            image={Empty.PRESENTED_IMAGE_SIMPLE}
+                            description="还没有用例集。点击「创建用例集」开始配置。"
+                        />
+                    ),
+                }}
+                columns={[
+                    { title: "名称", dataIndex: "name" },
+                    { title: "草稿用例数", render: (_, row) => row.members.length },
+                    {
+                        title: "最新发布版本",
+                        render: (_, row) =>
+                            row.publishedVersion ? (
+                                <Tag>版本 {row.publishedVersion}</Tag>
+                            ) : (
+                                <Tag>未发布</Tag>
+                            ),
+                    },
+                    {
+                        title: "操作",
+                        key: "actions",
+                        width: 160,
+                        render: (_, row) => (
+                            <Space>
+                                <RowActionButton
+                                    label="编辑"
+                                    icon={<EditOutlined />}
+                                    onClick={() => onSelect(row.id)}
+                                />
+                                {row.publishedVersion > 0 && (
+                                    <RowActionButton
+                                        label="查看版本"
+                                        icon={<EyeOutlined />}
+                                        onClick={() => onSelect(row.id, row.publishedVersion)}
+                                    />
+                                )}
+                            </Space>
+                        ),
+                    },
+                ]}
+            />
+            <ListPagination
+                page={cursors.length}
+                pageSize={20}
+                hasNext={Boolean(list.value?.nextCursor)}
+                loading={!list.value && !list.error}
+                onChange={(page) =>
+                    setCursors((previous) =>
+                        page <= previous.length
+                            ? previous.slice(0, page)
+                            : [...previous, list.value?.nextCursor ?? undefined],
+                    )
+                }
+            />
         </Space>
     );
 }
@@ -177,92 +316,65 @@ function SetDetail({
     busy,
     onSelect,
     write,
+    onDirtyChange,
 }: {
     detail: EvaluationSetDetail;
     transport: AssistantApiTransport;
     busy: boolean;
     onSelect: (id?: string, version?: number) => void;
     write: (command: EvaluationSetCommand) => Promise<void>;
+    onDirtyChange: (dirty: boolean) => void;
 }) {
     const [members, setMembers] = useState(detail.resolved);
     const [pick, setPick] = useState(false);
-    const [version, setVersion] = useState(detail.selected?.version ?? detail.publishedVersion);
+    const [page, setPage] = useState(1);
+    const pageSize = 5;
+    const currentPage = Math.min(page, Math.max(1, Math.ceil(members.length / pageSize)));
     const draft = !detail.selected;
     const dirty =
         draft && JSON.stringify(members.map(ref)) !== JSON.stringify(detail.members.map(ref));
+    useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+    const unavailable = members.some((item) => !item.material);
     return (
-        <Space direction="vertical" size={16} style={{ display: "flex" }}>
-            <Descriptions
-                items={[
-                    { key: "name", label: "用例集", children: detail.name },
-                    {
-                        key: "version",
-                        label: "当前查看",
-                        children: draft ? "草稿" : `版本 ${detail.selected?.version}`,
-                    },
-                ]}
+        <Space direction="vertical" size={8} style={{ display: "flex" }}>
+            <QueryTableToolbar
+                filters={
+                    <>
+                        <label htmlFor="evaluation-set-version-filter">版本</label>
+                        <Select
+                            id="evaluation-set-version-filter"
+                            style={{ minWidth: 160 }}
+                            value={detail.selected?.version ?? 0}
+                            disabled={dirty || busy}
+                            options={[
+                                { label: "草稿", value: 0 },
+                                ...Array.from({ length: detail.publishedVersion }, (_, i) => ({
+                                    label: `版本 ${detail.publishedVersion - i}`,
+                                    value: detail.publishedVersion - i,
+                                })),
+                            ]}
+                            onChange={(version) => onSelect(detail.id, version || undefined)}
+                        />
+                    </>
+                }
+                actions={
+                    draft &&
+                    (pick ? (
+                        <Button disabled={busy} aria-expanded onClick={() => setPick(false)}>
+                            收起选择
+                        </Button>
+                    ) : (
+                        <CreateButton
+                            disabled={busy || members.length >= 20}
+                            aria-expanded={false}
+                            onClick={() => setPick(true)}
+                        >
+                            添加用例
+                        </CreateButton>
+                    ))
+                }
             />
-            {detail.publishedVersion > 0 && (
-                <Space wrap>
-                    {!draft && <Button onClick={() => onSelect(detail.id)}>查看草稿</Button>}
-                    <InputNumber
-                        aria-label="发布版本号"
-                        min={1}
-                        max={detail.publishedVersion}
-                        precision={0}
-                        value={version}
-                        onChange={(value) => {
-                            if (value !== null) setVersion(value);
-                        }}
-                    />
-                    <Button
-                        disabled={dirty || busy || version < 1 || version > detail.publishedVersion}
-                        onClick={() => onSelect(detail.id, version)}
-                    >
-                        查看发布版本
-                    </Button>
-                </Space>
-            )}
-            {draft && (
-                <Space wrap>
-                    <Button
-                        disabled={busy || members.length >= 20}
-                        onClick={() => setPick((previous) => !previous)}
-                    >
-                        添加已发布用例
-                    </Button>
-                    <Button
-                        loading={busy}
-                        disabled={!dirty || members.some((item) => !item.material)}
-                        onClick={() =>
-                            void write({
-                                action: "save",
-                                id: detail.id,
-                                revision: detail.revision,
-                                members: members.map(ref),
-                            })
-                        }
-                    >
-                        保存草稿
-                    </Button>
-                    <Button
-                        type="primary"
-                        loading={busy}
-                        disabled={
-                            dirty || members.length === 0 || members.some((item) => !item.material)
-                        }
-                        onClick={() =>
-                            void write({
-                                action: "publish",
-                                id: detail.id,
-                                revision: detail.revision,
-                            })
-                        }
-                    >
-                        发布固定版本
-                    </Button>
-                </Space>
-            )}
+            {draft && unavailable && <Alert type="warning" message="请先移除已失效的用例。" />}
             {draft && pick && (
                 <MemberPicker
                     transport={transport}
@@ -270,7 +382,7 @@ function SetDetail({
                     disabled={busy || members.length >= 20}
                     add={(member) => {
                         setMembers((previous) => [...previous, member]);
-                        setPick(false);
+                        setPage(Math.ceil((members.length + 1) / pageSize));
                     }}
                 />
             )}
@@ -284,7 +396,13 @@ function SetDetail({
             <Table
                 rowKey="caseId"
                 dataSource={members}
-                pagination={false}
+                pagination={{
+                    current: currentPage,
+                    pageSize,
+                    hideOnSinglePage: true,
+                    showSizeChanger: false,
+                    onChange: setPage,
+                }}
                 columns={[
                     {
                         title: "用例",
@@ -310,25 +428,68 @@ function SetDetail({
                               {
                                   title: "操作",
                                   render: (_: unknown, member: EvaluationSetMember) => (
-                                      <Button
-                                          type="link"
+                                      <RowActionButton
+                                          label="移除"
+                                          icon={<DeleteOutlined />}
                                           disabled={busy}
-                                          onClick={() =>
+                                          onClick={() => {
                                               setMembers((previous) =>
                                                   previous.filter(
                                                       (item) => item.caseId !== member.caseId,
                                                   ),
-                                              )
-                                          }
-                                      >
-                                          移除
-                                      </Button>
+                                              );
+                                              setPage(
+                                                  Math.min(
+                                                      currentPage,
+                                                      Math.max(
+                                                          1,
+                                                          Math.ceil(
+                                                              (members.length - 1) / pageSize,
+                                                          ),
+                                                      ),
+                                                  ),
+                                              );
+                                          }}
+                                      />
                                   ),
                               },
                           ]
                         : []),
                 ]}
             />
+            {draft && (
+                <Space wrap>
+                    <Button
+                        type={dirty ? "primary" : "default"}
+                        loading={busy}
+                        disabled={!dirty || unavailable}
+                        onClick={() =>
+                            void write({
+                                action: "save",
+                                id: detail.id,
+                                revision: detail.revision,
+                                members: members.map(ref),
+                            })
+                        }
+                    >
+                        保存草稿
+                    </Button>
+                    <Button
+                        type={!dirty ? "primary" : "default"}
+                        loading={busy}
+                        disabled={dirty || members.length === 0 || unavailable}
+                        onClick={() =>
+                            void write({
+                                action: "publish",
+                                id: detail.id,
+                                revision: detail.revision,
+                            })
+                        }
+                    >
+                        发布固定版本
+                    </Button>
+                </Space>
+            )}
         </Space>
     );
 }
@@ -386,8 +547,7 @@ function ExperimentProgress({
     return (
         <Space direction="vertical" style={{ display: "flex" }}>
             {!id && (
-                <Button
-                    type="primary"
+                <CreateButton
                     loading={loading}
                     onClick={() => {
                         setLoading(true);
@@ -402,7 +562,7 @@ function ExperimentProgress({
                     }}
                 >
                     启动只读实验
-                </Button>
+                </CreateButton>
             )}
             {error && <Alert type="error" message={error} />}
             {id && !experiment && !error && <span>正在读取实验进度…</span>}
@@ -432,7 +592,7 @@ function ExperimentProgress({
                         ]}
                     />
                     {!["queued", "running"].includes(experiment.status) && (
-                        <Button
+                        <CreateButton
                             onClick={() => {
                                 setExperimentId(undefined);
                                 setExperiment(undefined);
@@ -440,7 +600,7 @@ function ExperimentProgress({
                             }}
                         >
                             新建实验
-                        </Button>
+                        </CreateButton>
                     )}
                 </>
             )}
@@ -471,10 +631,8 @@ function MemberPicker({
         () => (caseId ? transport.getEvaluationCase(caseId) : Promise.resolve(undefined)),
         [transport, caseId],
     );
-    const selected =
-        detail.value?.id === caseId
-            ? detail.value?.versions?.find((item) => item.version === version)
-            : undefined;
+    const versions = detail.value?.id === caseId ? (detail.value?.versions ?? []) : [];
+    const selected = versions.find((item) => item.version === (version ?? versions[0]?.version));
     const error = list.error ?? detail.error;
     return (
         <Space direction="vertical">
@@ -500,15 +658,15 @@ function MemberPicker({
                     aria-label="选择用例版本"
                     placeholder="选择版本"
                     style={{ width: 150 }}
-                    value={version}
-                    disabled={!caseId || detail.value?.id !== caseId}
-                    options={(detail.value?.versions ?? []).map((item) => ({
+                    value={selected?.version}
+                    disabled={!versions.length}
+                    options={versions.map((item) => ({
                         label: `版本 ${item.version}`,
                         value: item.version,
                     }))}
                     onChange={setVersion}
                 />
-                <Button
+                <CreateButton
                     disabled={
                         disabled ||
                         !selected ||
@@ -516,28 +674,34 @@ function MemberPicker({
                         members.some((item) => item.caseId === caseId)
                     }
                     onClick={() => {
-                        if (caseId && selected) add({ caseId, ...selected });
+                        if (caseId && selected) {
+                            add({ caseId, ...selected });
+                            setCaseId(undefined);
+                            setVersion(undefined);
+                        }
                     }}
                 >
                     添加到草稿
-                </Button>
+                </CreateButton>
             </Space>
             {selected && <span>{selected.material.issue}</span>}
-            <ListPagination
-                page={cursors.length}
-                pageSize={20}
-                hasNext={Boolean(list.value?.nextCursor)}
-                loading={!list.value && !list.error}
-                onChange={(page) => {
-                    setCaseId(undefined);
-                    setVersion(undefined);
-                    setCursors((previous) =>
-                        page <= previous.length
-                            ? previous.slice(0, page)
-                            : [...previous, list.value?.nextCursor ?? undefined],
-                    );
-                }}
-            />
+            {(cursors.length > 1 || list.value?.nextCursor) && (
+                <ListPagination
+                    page={cursors.length}
+                    pageSize={20}
+                    hasNext={Boolean(list.value?.nextCursor)}
+                    loading={!list.value && !list.error}
+                    onChange={(page) => {
+                        setCaseId(undefined);
+                        setVersion(undefined);
+                        setCursors((previous) =>
+                            page <= previous.length
+                                ? previous.slice(0, page)
+                                : [...previous, list.value?.nextCursor ?? undefined],
+                        );
+                    }}
+                />
+            )}
         </Space>
     );
 }

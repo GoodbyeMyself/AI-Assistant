@@ -21,7 +21,13 @@ const members = z
         (items) => new Set(items.map(({ caseId }) => caseId.toLowerCase())).size === items.length,
     );
 const command = z.discriminatedUnion("action", [
-    z.object({ action: z.literal("create"), name: z.string().trim().min(1).max(100) }).strict(),
+    z
+        .object({
+            action: z.literal("create"),
+            name: z.string().trim().min(1).max(100),
+            members: members.default([]),
+        })
+        .strict(),
     z.object({ action: z.literal("save"), id: uuid, revision, members }).strict(),
     z.object({ action: z.literal("publish"), id: uuid, revision }).strict(),
 ]);
@@ -98,9 +104,12 @@ export class EvaluationSets {
             await client.query("BEGIN");
             const id = data.action === "create" ? randomUUID() : data.id;
             if (data.action === "create") {
+                const resolved = await this.resolve(client, principal.tenantId, data.members, true);
+                if (resolved.some(({ material }) => !material))
+                    throw invalid("有用例版本已失效或不可用。");
                 await client.query(
-                    "INSERT INTO assistant.evaluation_sets(id,tenant_id,name,creator) VALUES ($1,$2,$3,$4)",
-                    [id, principal.tenantId, data.name, principal.id],
+                    "INSERT INTO assistant.evaluation_sets(id,tenant_id,name,creator,members) VALUES ($1,$2,$3,$4,$5)",
+                    [id, principal.tenantId, data.name, principal.id, JSON.stringify(data.members)],
                 );
             } else {
                 const { rows } = await client.query<EvaluationSet>(

@@ -93,7 +93,7 @@ export interface EvaluationSetDetail extends EvaluationSet {
 }
 
 export type EvaluationSetCommand =
-    | { action: "create"; name: string }
+    | { action: "create"; name: string; members?: EvaluationSetMember[] }
     | { action: "save"; id: string; revision: number; members: EvaluationSetMember[] }
     | { action: "publish"; id: string; revision: number };
 

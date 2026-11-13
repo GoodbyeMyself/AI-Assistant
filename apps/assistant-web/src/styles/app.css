@@ -211,10 +211,6 @@ select {
     text-transform: none;
 }
 
-.codex-workspace .assistant-sidebar-heading .ant-btn {
-    color: #374151;
-}
-
 .codex-workspace .assistant-chat-header--session {
     background: #fff;
 }
@@ -558,7 +554,6 @@ select {
     height: 38px;
     margin: 0 0 26px;
     padding-inline: 12px;
-    color: #424242;
     font-size: 13px;
     text-align: left;
 }
@@ -676,4 +671,11 @@ select {
     flex-wrap: wrap;
     gap: 10px 16px;
     margin-top: 16px;
+}
+:root {
+    --query-table-gap: 8px;
+}
+
+.query-table-toolbar + .ant-table-wrapper {
+    margin-block-start: var(--query-table-gap);
 }

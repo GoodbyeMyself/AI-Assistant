@@ -10,7 +10,6 @@ import {
     Descriptions,
     Drawer,
     Empty,
-    Input,
     Tooltip,
     Select,
     Space,
@@ -18,6 +17,7 @@ import {
     Tag,
     Typography,
 } from "antd";
+import { SearchInput } from "../../components/SearchInput.js";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import {
@@ -105,6 +105,8 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
     }
 
     const [toolInput, setToolInput] = useState("");
+    const [sourceInput, setSourceInput] = useState<string>();
+    const [statusInput, setStatusInput] = useState<"processed" | "blocked">();
     const [tool, setTool] = useState("");
     const [status, setStatus] = useState<"processed" | "blocked" | undefined>();
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
@@ -152,77 +154,76 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
             active = false;
         };
     }, [transport, tool, status, before, version, serverId]);
+    function search(value: string) {
+        setCursors([undefined]);
+        setSelected(undefined);
+        setRetryMessage("");
+        setServerId(sourceInput);
+        setTool(value.trim());
+        setStatus(statusInput);
+        setVersion((current) => current + 1);
+    }
+
     return (
         <main id="main-content" className="protection-audit-page">
             <ProCard className="protection-audit-card">
-                <div className="protection-audit-header">
-                    <div>
-                        <Typography.Title level={4} className="protection-audit-record-title">
-                            <span>处理记录</span>
-                            <Tooltip title="记录反映 MCP 的脱敏处理，业务操作结果需另行核对。数量仅统计配置字段规则，历史文件不在此页面展示。">
-                                <Button
-                                    type="text"
-                                    size="small"
-                                    icon={<InfoCircleOutlined />}
-                                    aria-label="查看记录说明"
-                                />
-                            </Tooltip>
-                        </Typography.Title>
-                        <Typography.Text type="secondary">仅展示当前租户的安全摘要</Typography.Text>
-                    </div>
-                </div>
-                <div className="protection-audit-filters">
+                <form
+                    className="protection-audit-filters"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        search(toolInput);
+                    }}
+                >
                     <Select
                         aria-label="MCP 审计来源"
                         placeholder="选择 MCP 来源"
-                        value={serverId ?? null}
+                        value={sourceInput ?? null}
                         allowClear
                         options={sources.map((item) => ({
                             value: item.serverId,
                             label: `${item.name} · ${sourceStatus[item.status]}`,
                         }))}
-                        onChange={(value: string | undefined) => {
-                            setRetryMessage("");
-                            setCursors([undefined]);
-                            setSelected(undefined);
-                            setRows([]);
-                            setServerId(value);
-                        }}
-                    />
-                    <Input.Search
-                        aria-label="工具名称"
-                        placeholder="工具名称，例如 get_data_source"
-                        value={toolInput}
-                        allowClear
-                        onChange={(event) => {
-                            setToolInput(event.target.value);
-                            if (!event.target.value) {
-                                setCursors([undefined]);
-                                setTool("");
-                                setVersion((value) => value + 1);
-                            }
-                        }}
-                        onSearch={(value) => {
-                            setCursors([undefined]);
-                            setTool(value.trim());
-                            setVersion((current) => current + 1);
-                        }}
+                        onChange={setSourceInput}
                     />
                     <Select
                         aria-label="处理状态"
                         placeholder="全部状态"
                         allowClear
-                        value={status}
+                        value={statusInput ?? null}
                         options={[
                             { value: "processed", label: "处理完成" },
                             { value: "blocked", label: "已阻止" },
                         ]}
-                        onChange={(value: "processed" | "blocked" | undefined) => {
-                            setCursors([undefined]);
-                            setStatus(value);
+                        onChange={setStatusInput}
+                    />
+                    <SearchInput
+                        aria-label="工具名称"
+                        placeholder="工具名称，例如 get_data_source"
+                        value={toolInput}
+                        onChange={(event) => setToolInput(event.target.value)}
+                        onSearch={(value, _, info) => {
+                            if (info?.source !== "clear") search(value);
                         }}
                     />
-                </div>
+                    <Space>
+                        <Button
+                            onClick={() => {
+                                setSourceInput(undefined);
+                                setToolInput("");
+                                setStatusInput(undefined);
+                                setServerId(undefined);
+                                setTool("");
+                                setStatus(undefined);
+                                setCursors([undefined]);
+                                setSelected(undefined);
+                                setRetryMessage("");
+                                setVersion((current) => current + 1);
+                            }}
+                        >
+                            重置
+                        </Button>
+                    </Space>
+                </form>
                 {sourceError && <OperationFeedback content={sourceError} />}
                 {error ? <OperationFeedback content={error} /> : null}
                 {source && (
@@ -406,9 +407,12 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                             <span className="protection-audit-scope-heading">
                                                 字段 / 范围
                                                 <Tooltip title="字段名表示针对指定字段的规则；通用标签表示按敏感类型匹配的通用保护规则。">
-                                                    <Button type="text" size="small"
+                                                    <Button
+                                                        type="text"
+                                                        size="small"
                                                         icon={<InfoCircleOutlined />}
-                                                        aria-label="查看字段与范围说明" />
+                                                        aria-label="查看字段与范围说明"
+                                                    />
                                                 </Tooltip>
                                             </span>
                                         ),
@@ -417,7 +421,10 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                         render: (target: string) => {
                                             const common = /^通用[：:]\s*(.+)$/.exec(target);
                                             return common ? (
-                                                <Tag color="blue" className="protection-audit-rule-target">
+                                                <Tag
+                                                    color="blue"
+                                                    className="protection-audit-rule-target"
+                                                >
                                                     {target}
                                                 </Tag>
                                             ) : (

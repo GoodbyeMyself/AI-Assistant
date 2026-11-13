@@ -1,13 +1,17 @@
 /** 管理端用户反馈列表。 */
 
+import { CreateButton } from "../../components/CreateButton.js";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import type { AssistantApiTransport, RunFeedbackReview } from "@assistant/assistant-transport";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, Select, Space, Table, Tabs } from "antd";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ApartmentOutlined, PlusOutlined } from "@ant-design/icons";
+import { RowActionButton } from "../../components/RowActionButton.js";
+import { Alert, Space, Table, Tabs } from "antd";
 import { useEffect, useState } from "react";
 import { ListPagination } from "../../components/ListPagination.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import "./run-traces.css";
 import { RunEvaluationPanel } from "./RunEvaluationPanel.js";
 import { EvaluationSetsPanel } from "./EvaluationSetsPanel.js";
@@ -77,13 +81,9 @@ export function RunFeedbackPage({ transport }: { transport: AssistantApiTranspor
                 ) : (
                     <>
                         {tab === "cases" && runId && (
-                            <Button
-                                type="primary"
-                                loading={busy}
-                                onClick={() => void create(runId)}
-                            >
+                            <CreateButton loading={busy} onClick={() => void create(runId)}>
                                 从此 Run 创建评测用例
-                            </Button>
+                            </CreateButton>
                         )}
                         <RunEvaluationPanel
                             key={tab + (caseId ?? "")}
@@ -109,6 +109,7 @@ function FeedbackList({
     onCreate: (id: string) => void;
     busy: boolean;
 }) {
+    const navigate = useNavigate();
     const [rating, setRating] = useState<RunFeedbackReview["rating"]>();
     const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
     const [items, setItems] = useState<RunFeedbackReview[]>([]);
@@ -149,36 +150,37 @@ function FeedbackList({
     return (
         <>
             <OperationFeedback content={error} />
-            <Space wrap className="run-traces-toolbar">
-                <Select
-                    aria-label="筛选反馈评分"
-                    placeholder="全部评分"
-                    style={{ width: 140 }}
-                    allowClear
-                    value={rating}
-                    options={[
-                        { label: "有帮助", value: "up" },
-                        { label: "无帮助", value: "down" },
-                    ]}
-                    onChange={(value) => {
-                        setRating(value);
-                        setCursors([undefined]);
-                    }}
-                />
-                <RefreshButton
-                    label="刷新用户反馈"
-                    loading={loading}
-                    onClick={() => setRevision((previous) => previous + 1)}
-                />
-            </Space>
+            <QueryTableToolbar
+                actions={
+                    <RefreshButton
+                        label="刷新用户反馈"
+                        loading={loading}
+                        onClick={() => setRevision((previous) => previous + 1)}
+                    />
+                }
+            />
             <Table<RunFeedbackReview>
                 rowKey="runId"
                 dataSource={items}
                 loading={loading}
                 pagination={false}
+                onChange={(_, filters, __, extra) => {
+                    if (extra.action !== "filter") return;
+                    const value = filters["rating"]?.[0];
+                    setRating(value === "up" || value === "down" ? value : undefined);
+                    setCursors([undefined]);
+                }}
                 columns={[
                     {
                         title: "评分",
+                        key: "rating",
+                        width: 136,
+                        filters: [
+                            { text: "有帮助", value: "up" },
+                            { text: "无帮助", value: "down" },
+                        ],
+                        filterMultiple: false,
+                        filteredValue: rating ? [rating] : null,
                         render: (_, row) => (row.rating === "up" ? "有帮助" : "无帮助"),
                     },
                     { title: "租户", dataIndex: "tenantId" },
@@ -189,19 +191,24 @@ function FeedbackList({
                     },
                     { title: "运行状态", render: (_, row) => row.errorCode ?? row.status },
                     {
-                        title: "追踪",
+                        title: "操作",
                         render: (_, row) => (
                             <Space wrap>
-                                <Link to={`/run-traces?runId=${encodeURIComponent(row.runId)}`}>
-                                    查看运行轨迹
-                                </Link>
-                                <Button
-                                    type="link"
+                                <RowActionButton
+                                    label="查看运行轨迹"
+                                    icon={<ApartmentOutlined />}
+                                    onClick={() =>
+                                        void navigate(
+                                            `/run-traces?runId=${encodeURIComponent(row.runId)}`,
+                                        )
+                                    }
+                                />
+                                <RowActionButton
+                                    label="创建评测用例"
+                                    icon={<PlusOutlined />}
                                     disabled={busy}
                                     onClick={() => onCreate(row.runId)}
-                                >
-                                    创建评测用例
-                                </Button>
+                                />
                             </Space>
                         ),
                     },

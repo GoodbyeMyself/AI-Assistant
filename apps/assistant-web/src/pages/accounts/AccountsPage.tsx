@@ -1,5 +1,8 @@
 /** 平台管理员维护本地账号：列表、创建、重置密码与启停。 */
 
+import { KeyOutlined, StopOutlined, PlayCircleOutlined } from "@ant-design/icons";
+import { RowActionButton } from "../../components/RowActionButton.js";
+import { CreateButton } from "../../components/CreateButton.js";
 import { FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
@@ -7,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Button, Form, Input, Modal, Popconfirm, Select, Space, Tag } from "antd";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { accountRequest, type AccountRow, type PlatformUser } from "./api.js";
 
@@ -48,28 +52,27 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
             }}
         >
             {error && <OperationFeedback content={error} />}
-            <ProCard
-                title="平台账号"
-                extra={
-                    <Space>
-                        <RefreshButton
-                            label="刷新平台账号"
-                            loading={busy}
-                            onClick={() => void load()}
-                        />
-                        <Button
-                            type="primary"
-                            disabled={busy}
-                            onClick={() => {
-                                setError(undefined);
-                                setOpen(true);
-                            }}
-                        >
-                            创建账号
-                        </Button>
-                    </Space>
-                }
-            >
+            <ProCard>
+                <QueryTableToolbar
+                    actions={
+                        <>
+                            <RefreshButton
+                                label="刷新平台账号"
+                                loading={busy}
+                                onClick={() => void load()}
+                            />
+                            <CreateButton
+                                disabled={busy}
+                                onClick={() => {
+                                    setError(undefined);
+                                    setOpen(true);
+                                }}
+                            >
+                                创建账号
+                            </CreateButton>
+                        </>
+                    }
+                />
                 <Table<AccountRow>
                     rowKey="id"
                     dataSource={rows}
@@ -100,8 +103,9 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                             title: "操作",
                             render: (_, row) => (
                                 <Space>
-                                    <Button
-                                        type="link"
+                                    <RowActionButton
+                                        label="重置密码"
+                                        icon={<KeyOutlined />}
                                         disabled={
                                             busy || row.id === user.id || row.accountType === "host"
                                         }
@@ -109,9 +113,7 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                                             setError(undefined);
                                             setResetUser(row);
                                         }}
-                                    >
-                                        重置密码
-                                    </Button>
+                                    />
                                     <Popconfirm
                                         title={
                                             row.disabled
@@ -142,13 +144,18 @@ export function AccountsPage({ user }: { user: PlatformUser }) {
                                             })();
                                         }}
                                     >
-                                        <Button
-                                            type="link"
+                                        <RowActionButton
+                                            label={row.disabled ? "启用" : "停用"}
+                                            icon={
+                                                row.disabled ? (
+                                                    <PlayCircleOutlined />
+                                                ) : (
+                                                    <StopOutlined />
+                                                )
+                                            }
                                             danger={!row.disabled}
                                             disabled={busy || row.id === user.id}
-                                        >
-                                            {row.disabled ? "启用" : "停用"}
-                                        </Button>
+                                        />
                                     </Popconfirm>
                                 </Space>
                             ),

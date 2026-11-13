@@ -15,20 +15,15 @@
     border: 1px solid #e8edf3;
     box-shadow: 0 8px 24px rgb(27 45 73 / 4%);
 }
-.protection-audit-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
-}
-.protection-audit-header h4 {
-    margin: 0 0 4px;
-}
 .protection-audit-filters {
     display: grid;
-    grid-template-columns: minmax(0, 220px) minmax(0, 360px) minmax(0, 150px);
+    grid-template-columns: minmax(0, 220px) minmax(0, 150px) minmax(0, 360px) auto;
+    align-items: center;
     gap: 12px;
-    margin: 20px 0 16px;
+    margin: 0 0 var(--query-table-gap, 8px);
+}
+.protection-audit-filters > .ant-space {
+    justify-content: flex-end;
 }
 .protection-audit-filters > * {
     min-width: 0;
@@ -57,7 +52,6 @@
     .protection-audit-filters {
         grid-template-columns: minmax(0, 1fr);
     }
-    .protection-audit-header,
     .protection-audit-pagination {
         flex-wrap: wrap;
     }
@@ -112,19 +106,6 @@
 .protection-audit-rules-table .ant-table-tbody > tr > td {
     vertical-align: top;
     overflow-wrap: anywhere;
-}
-
-/* 标题文字与说明图标沿垂直中心对齐。 */
-.protection-audit-record-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.protection-audit-record-title .ant-btn {
-    flex: none;
-}
-.protection-audit-record-title .ant-btn {
-    color: var(--assistant-brand, #1677ff);
 }
 
 /* 通用范围整体标识，表头说明按需查看。 */

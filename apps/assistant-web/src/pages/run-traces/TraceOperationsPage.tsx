@@ -1,22 +1,32 @@
 /** 运维管理：指标、告警、加密归档与密钥轮换。 */
 
+import { CheckOutlined, DeleteOutlined, DownloadOutlined, LockOutlined } from "@ant-design/icons";
+import { RowActionButton } from "../../components/RowActionButton.js";
+import { CreateButton } from "../../components/CreateButton.js";
 import { FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
+import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
+import { SearchInput } from "../../components/SearchInput.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { InfoCircleOutlined } from "@ant-design/icons";
+import {
+    BellOutlined,
+    InboxOutlined,
+    InfoCircleOutlined,
+    LineChartOutlined,
+} from "@ant-design/icons";
 import {
     Tooltip,
     Button,
     Checkbox,
-    Input,
     Modal,
     Popconfirm,
+    Select,
     Space,
     Tabs,
     Tag,
@@ -59,6 +69,19 @@ const stateNames: Record<string, string> = {
     purged: "已移除",
 };
 
+function tabWithHelp(label: string, Icon: typeof InfoCircleOutlined, help: string) {
+    return (
+        <Space size={4}>
+            {label}
+            <Tooltip title={help} trigger={["hover", "focus"]}>
+                <span tabIndex={0} aria-label={`${label}说明`}>
+                    <Icon aria-hidden />
+                </span>
+            </Tooltip>
+        </Space>
+    );
+}
+
 export function TraceOperationsPage({
     transport,
     isAdmin,
@@ -85,7 +108,7 @@ export function TraceOperationsPage({
     const [runId, setRunId] = useState(params.get("runId") ?? ""),
         [includeContent, setIncludeContent] = useState(false),
         [rotation, setRotation] = useState<TraceRotationPlan>();
-    const [hours, setHours] = useState("24");
+    const [hours, setHours] = useState(24);
     const requestId = useRef<string | undefined>(undefined),
         generation = useRef(0);
     useEffect(() => {
@@ -112,11 +135,9 @@ export function TraceOperationsPage({
         /** 按当前 Tab 拉取指标/告警/归档/密钥清单；归档与密钥受 policy 能力开关约束。 */
         const load = async () => {
             if (tab === "metrics") {
-                const count = Number(hours);
-                if (!Number.isFinite(count) || count < 1 || count > 744)
-                    throw new Error("Invalid hours");
-                const to = new Date().toISOString(),
-                    from = new Date(Date.now() - count * 3600000).toISOString();
+                const now = Date.now();
+                const to = new Date(now).toISOString(),
+                    from = new Date(now - hours * 3600000).toISOString();
                 const result = await transport.traceMetrics(from, to);
                 if (active) setMetrics(result);
             } else if (tab === "alerts") {
@@ -199,6 +220,28 @@ export function TraceOperationsPage({
             setArchiveCursors([undefined]);
         });
 
+    const checkArchiveRun = async (value: string) => {
+        const id = value.trim();
+        if (!id || busy) return;
+        const current = generation.current;
+        setBusy(true);
+        setError(undefined);
+        setNotice(undefined);
+        try {
+            const { run } = await transport.getRunTrace(id);
+            if (current !== generation.current) return;
+            setNotice(
+                ["completed", "failed", "cancelled"].includes(run.status)
+                    ? "已找到结束的 Run，可创建加密归档。"
+                    : "已找到 Run，请等运行结束后再归档。",
+            );
+        } catch (error) {
+            if (current === generation.current) setError(errorText(error));
+        } finally {
+            if (current === generation.current) setBusy(false);
+        }
+    };
+
     /** 下载已就绪归档 JSON 到本地文件。 */
     const download = (id: string) =>
         action(async () => {
@@ -219,6 +262,14 @@ export function TraceOperationsPage({
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
     if (!isAdmin) return <FloatingNotice type="warning" showIcon title="需要平台管理员权限。" />;
+    const refreshAction = (
+        <RefreshButton
+            label="刷新运维数据"
+            loading={loading}
+            disabled={busy}
+            onClick={() => setVersion((v) => v + 1)}
+        />
+    );
     return (
         <PageContainer
             header={{ title: "运维管理", subTitle: "性能、平台内告警、加密归档与密钥版本管理" }}
@@ -243,14 +294,6 @@ export function TraceOperationsPage({
                             </Typography.Text>
                         </Space>
                     }
-                    extra={
-                        <RefreshButton
-                            label="刷新运维数据"
-                            loading={loading}
-                            disabled={busy}
-                            onClick={() => setVersion((v) => v + 1)}
-                        />
-                    }
                 >
                     <Tabs
                         activeKey={tab}
@@ -261,21 +304,13 @@ export function TraceOperationsPage({
                         items={[
                             {
                                 key: "metrics",
-                                label: "性能聚合",
+                                label: tabWithHelp(
+                                    "性能聚合",
+                                    LineChartOutlined,
+                                    "统计模型与工具调用，不重复计算编排节点。耗时来自已结束步骤；未知和中断不计作成功，Token 仅显示供应商已报告部分。",
+                                ),
                                 children: (
                                     <>
-                                        <Space style={{ marginBottom: 8 }}>
-                                            <Typography.Text>最近小时数</Typography.Text>
-                                            <Input
-                                                type="number"
-                                                min={1}
-                                                max={744}
-                                                aria-label="统计小时数"
-                                                value={hours}
-                                                onChange={(e) => setHours(e.target.value)}
-                                                style={{ width: 100 }}
-                                            />
-                                        </Space>
                                         {metrics?.truncated ? (
                                             <FloatingNotice
                                                 type="warning"
@@ -283,10 +318,27 @@ export function TraceOperationsPage({
                                                 title="分组超过上限，仅展示调用量最高的 100 组，不代表全局总计。"
                                             />
                                         ) : null}
-                                        <Typography.Paragraph type="secondary">
-                                            统计模型与工具调用，不重复计算编排节点。耗时来自已结束步骤；未知和中断不计作成功，Token
-                                            仅显示供应商已报告部分。
-                                        </Typography.Paragraph>
+                                        <QueryTableToolbar
+                                            filters={
+                                                <>
+                                                    <label htmlFor="trace-metrics-hours">
+                                                        时间范围
+                                                    </label>
+                                                    <Select<number>
+                                                        id="trace-metrics-hours"
+                                                        value={hours}
+                                                        onChange={setHours}
+                                                        options={[
+                                                            { label: "最近一天", value: 24 },
+                                                            { label: "最近一周", value: 7 * 24 },
+                                                            { label: "最近一个月", value: 30 * 24 },
+                                                        ]}
+                                                        style={{ width: 144 }}
+                                                    />
+                                                </>
+                                            }
+                                            actions={refreshAction}
+                                        />
                                         <Table
                                             rowKey="key"
                                             dataSource={metrics?.groups ?? []}
@@ -315,28 +367,35 @@ export function TraceOperationsPage({
                             },
                             {
                                 key: "alerts",
-                                label: "告警中心",
+                                label: tabWithHelp(
+                                    "告警中心",
+                                    BellOutlined,
+                                    "自动检查最近 5 分钟的失败率和慢调用，同一问题去重。确认不等于恢复，条件消失后由评估器标记恢复。此处不发送外部消息。",
+                                ),
                                 children: (
                                     <>
-                                        <Typography.Paragraph type="secondary">
-                                            自动检查最近 5
-                                            分钟的失败率和慢调用，同一问题去重。确认不等于恢复，条件消失后由评估器标记恢复。此处不发送外部消息。
-                                        </Typography.Paragraph>
-                                        <Space wrap className="run-traces-toolbar">
-                                            <Button
-                                                disabled={!policy?.canManageAlerts || busy}
-                                                onClick={() =>
-                                                    void action(async () => {
-                                                        const result =
-                                                            await transport.evaluateTraceAlerts();
-                                                        if (!result.healthy)
-                                                            throw new Error("Evaluation failed");
-                                                    })
-                                                }
-                                            >
-                                                立即评估
-                                            </Button>
-                                        </Space>
+                                        <QueryTableToolbar
+                                            actions={
+                                                <>
+                                                    <Button
+                                                        disabled={!policy?.canManageAlerts || busy}
+                                                        onClick={() =>
+                                                            void action(async () => {
+                                                                const result =
+                                                                    await transport.evaluateTraceAlerts();
+                                                                if (!result.healthy)
+                                                                    throw new Error(
+                                                                        "Evaluation failed",
+                                                                    );
+                                                            })
+                                                        }
+                                                    >
+                                                        立即评估
+                                                    </Button>
+                                                    {refreshAction}
+                                                </>
+                                            }
+                                        />
                                         <Table
                                             rowKey="id"
                                             dataSource={alerts}
@@ -378,7 +437,9 @@ export function TraceOperationsPage({
                                                 {
                                                     title: "操作",
                                                     render: (_, row) => (
-                                                        <Button
+                                                        <RowActionButton
+                                                            label="确认已知晓"
+                                                            icon={<CheckOutlined />}
                                                             disabled={
                                                                 !policy?.canManageAlerts ||
                                                                 row.state !== "open" ||
@@ -391,9 +452,7 @@ export function TraceOperationsPage({
                                                                     );
                                                                 })
                                                             }
-                                                        >
-                                                            确认已知晓
-                                                        </Button>
+                                                        />
                                                     ),
                                                 },
                                             ]}
@@ -403,46 +462,63 @@ export function TraceOperationsPage({
                             },
                             {
                                 key: "archives",
-                                label: "托管归档",
+                                label: tabWithHelp(
+                                    "托管归档",
+                                    InboxOutlined,
+                                    `归档以密文保存于私有持久卷，保留 ${policy?.archiveRetentionDays ?? "—"} 天。读取权限与在线会话独立，下载仍检查正文和导出权限。`,
+                                ),
                                 disabled: !policy?.canArchive,
                                 children: (
                                     <>
-                                        <Typography.Paragraph type="secondary">
-                                            归档以密文保存于私有持久卷，保留{" "}
-                                            {policy?.archiveRetentionDays ?? "—"}{" "}
-                                            天。读取权限与在线会话独立，下载仍检查正文和导出权限。
-                                        </Typography.Paragraph>
-                                        <Space wrap className="run-traces-toolbar">
-                                            <Input
-                                                aria-label="待归档运行 ID"
-                                                placeholder="输入已结束的 Run ID"
-                                                value={runId}
-                                                onChange={(e) => {
-                                                    setRunId(e.target.value);
-                                                    requestId.current = undefined;
-                                                }}
-                                                style={{ width: 360 }}
-                                            />
-                                            <Checkbox
-                                                checked={includeContent}
-                                                disabled={!policy?.canReadContent}
-                                                onChange={(e) => {
-                                                    setIncludeContent(e.target.checked);
-                                                    requestId.current = undefined;
-                                                }}
-                                            >
-                                                包含可读取正文
-                                            </Checkbox>
-                                            <Button
-                                                type="primary"
-                                                disabled={
-                                                    !runId.trim() || !policy?.canExport || busy
-                                                }
-                                                onClick={() => void create()}
-                                            >
-                                                创建加密归档
-                                            </Button>
-                                        </Space>
+                                        <QueryTableToolbar
+                                            filters={
+                                                <Space style={{ maxWidth: "100%" }}>
+                                                    <SearchInput
+                                                        disabled={busy}
+                                                        onSearch={(value, _, info) => {
+                                                            if (info?.source !== "clear")
+                                                                void checkArchiveRun(value);
+                                                        }}
+                                                        aria-label="待归档运行 ID"
+                                                        placeholder="输入已结束的 Run ID"
+                                                        value={runId}
+                                                        onChange={(e) => {
+                                                            setRunId(e.target.value);
+                                                            requestId.current = undefined;
+                                                        }}
+                                                        style={{
+                                                            width: "clamp(120px, 25vw, 360px)",
+                                                        }}
+                                                    />
+                                                    <Checkbox
+                                                        style={{ whiteSpace: "nowrap" }}
+                                                        checked={includeContent}
+                                                        disabled={!policy?.canReadContent}
+                                                        onChange={(e) => {
+                                                            setIncludeContent(e.target.checked);
+                                                            requestId.current = undefined;
+                                                        }}
+                                                    >
+                                                        包含可读取正文
+                                                    </Checkbox>
+                                                </Space>
+                                            }
+                                            actions={
+                                                <>
+                                                    <CreateButton
+                                                        disabled={
+                                                            !runId.trim() ||
+                                                            !policy?.canExport ||
+                                                            busy
+                                                        }
+                                                        onClick={() => void create()}
+                                                    >
+                                                        创建加密归档
+                                                    </CreateButton>
+                                                    {refreshAction}
+                                                </>
+                                            }
+                                        />
                                         <Table
                                             rowKey="id"
                                             dataSource={archives}
@@ -472,7 +548,9 @@ export function TraceOperationsPage({
                                                     title: "操作",
                                                     render: (_, row) => (
                                                         <Space wrap>
-                                                            <Button
+                                                            <RowActionButton
+                                                                label="下载"
+                                                                icon={<DownloadOutlined />}
                                                                 disabled={
                                                                     busy ||
                                                                     row.status !== "ready" ||
@@ -485,10 +563,10 @@ export function TraceOperationsPage({
                                                                 onClick={() =>
                                                                     void download(row.id)
                                                                 }
-                                                            >
-                                                                下载
-                                                            </Button>
-                                                            <Button
+                                                            />
+                                                            <RowActionButton
+                                                                label="校验 / 重加密"
+                                                                icon={<LockOutlined />}
                                                                 disabled={
                                                                     busy ||
                                                                     !policy?.canRotateKeys ||
@@ -504,9 +582,7 @@ export function TraceOperationsPage({
                                                                         );
                                                                     })
                                                                 }
-                                                            >
-                                                                校验 / 重加密
-                                                            </Button>
+                                                            />
                                                             <Popconfirm
                                                                 title="移除此归档密文？服务端只允许已到期归档或没有文件的失败任务。"
                                                                 onConfirm={() => {
@@ -517,15 +593,15 @@ export function TraceOperationsPage({
                                                                     });
                                                                 }}
                                                             >
-                                                                <Button
+                                                                <RowActionButton
+                                                                    label="移除"
+                                                                    icon={<DeleteOutlined />}
                                                                     danger
                                                                     disabled={
                                                                         busy ||
                                                                         row.status === "purged"
                                                                     }
-                                                                >
-                                                                    移除
-                                                                </Button>
+                                                                />
                                                             </Popconfirm>
                                                         </Space>
                                                     ),
@@ -554,38 +630,45 @@ export function TraceOperationsPage({
                                 disabled: !policy?.canRotateKeys,
                                 children: (
                                     <div className="trace-key-panel">
-                                        <div className="trace-key-toolbar">
-                                            <Space wrap size={8}>
-                                                <Typography.Text type="secondary">
-                                                    活动写入密钥
-                                                </Typography.Text>
-                                                <Tag>{inventory?.activeKeyId ?? "未配置"}</Tag>
-                                                <Tooltip title="密钥由部署侧 keyring 管理。页面展示版本及引用状态，退役前要求整个部署的在线引用清空，备份密钥按备份制度保留。">
+                                        <QueryTableToolbar
+                                            filters={
+                                                <Space wrap size={8}>
+                                                    <Typography.Text type="secondary">
+                                                        活动写入密钥
+                                                    </Typography.Text>
+                                                    <Tag>{inventory?.activeKeyId ?? "未配置"}</Tag>
+                                                    <Tooltip title="密钥由部署侧 keyring 管理。页面展示版本及引用状态，退役前要求整个部署的在线引用清空，备份密钥按备份制度保留。">
+                                                        <Button
+                                                            type="text"
+                                                            size="small"
+                                                            style={{
+                                                                color: "var(--assistant-brand, #1677ff)",
+                                                            }}
+                                                            icon={<InfoCircleOutlined />}
+                                                            aria-label="查看密钥管理说明"
+                                                        />
+                                                    </Tooltip>
+                                                </Space>
+                                            }
+                                            actions={
+                                                <>
                                                     <Button
-                                                        type="text"
-                                                        size="small"
-                                                        style={{
-                                                            color: "var(--assistant-brand, #1677ff)",
-                                                        }}
-                                                        icon={<InfoCircleOutlined />}
-                                                        aria-label="查看密钥管理说明"
-                                                    />
-                                                </Tooltip>
-                                            </Space>
-                                            <Button
-                                                type="primary"
-                                                disabled={busy || !inventory?.activeKeyId}
-                                                onClick={() =>
-                                                    void action(async () =>
-                                                        setRotation(
-                                                            await transport.prepareTraceRotation(),
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                预览在线正文重加密
-                                            </Button>
-                                        </div>
+                                                        type="primary"
+                                                        disabled={busy || !inventory?.activeKeyId}
+                                                        onClick={() =>
+                                                            void action(async () =>
+                                                                setRotation(
+                                                                    await transport.prepareTraceRotation(),
+                                                                ),
+                                                            )
+                                                        }
+                                                    >
+                                                        预览在线正文重加密
+                                                    </Button>
+                                                    {refreshAction}
+                                                </>
+                                            }
+                                        />
                                         <Table
                                             rowKey="id"
                                             dataSource={inventory?.keys ?? []}

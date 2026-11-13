@@ -480,7 +480,7 @@ export function ChatWorkspace({
                             <div className="assistant-sidebar-brand">{sidebarHeader}</div>
                             <Button
                                 className="assistant-new-chat"
-                                type="text"
+                                type={mode === "standalone" ? "primary" : "text"}
                                 icon={<PlusOutlined />}
                                 disabled={sessionBusy || sessionAction !== undefined}
                                 onClick={() => void createSession()}
@@ -492,7 +492,7 @@ export function ChatWorkspace({
                     <div className="assistant-sidebar-heading">
                         <span>{sidebarHeader === undefined ? "分析会话" : "最近会话"}</span>
                         <Button
-                            type="text"
+                            type={mode === "standalone" ? "primary" : "text"}
                             icon={<PlusOutlined />}
                             aria-label="新建会话"
                             title="新建会话"
