@@ -18,6 +18,7 @@ const serverSchema = z
         endpoint: z.string().url(),
         allowedHosts: z.array(z.string().min(1)).min(1),
         localDemoHttp: z.boolean().default(false),
+        managedNetwork: z.boolean().optional(),
         authentication: z
             .enum(["local-delegation", "current-user", "bearer", "none"])
             .default("none"),

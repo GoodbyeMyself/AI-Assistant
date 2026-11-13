@@ -17,18 +17,22 @@ export interface ApprovedHttpMcpEndpoint {
     readonly allowedHosts: readonly string[];
     /** Explicit local Docker/loopback demo exception; production deployments require HTTPS. */
     readonly localDemoHttp?: boolean;
+    readonly managedNetwork?: boolean | undefined;
 }
 
-/** 判定解析地址是否属于私网/环回，用于 localDemoHttp 模式下的 DNS 约束。 */
-function localAddress(address: string): boolean {
+/** 判定地址是否属于可路由的私网范围。 */
+function privateAddress(address: string): boolean {
     return (
-        address === "::1" ||
-        /^127\./.test(address) ||
         /^10\./.test(address) ||
         /^192\.168\./.test(address) ||
         /^172\.(1[6-9]|2\d|3[01])\./.test(address) ||
         /^f[cd][0-9a-f]{2}:/i.test(address)
     );
+}
+
+/** 本地演示模式额外允许环回地址。 */
+function localAddress(address: string): boolean {
+    return address === "::1" || /^127\./.test(address) || privateAddress(address);
 }
 
 /** 判定是否为可接受的公网单播地址，排除链路本地、CGNAT 与文档网段等。 */
@@ -59,9 +63,12 @@ export function validateHttpMcpEndpoint(config: ApprovedHttpMcpEndpoint): URL {
         throw new Error(
             "MCP endpoint must match an approved host/port and contain no credentials, query or fragment.",
         );
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && config.localDemoHttp === true))
+    if (
+        url.protocol !== "https:" &&
+        !(url.protocol === "http:" && (config.localDemoHttp || config.managedNetwork))
+    )
         throw new Error(
-            "MCP HTTP connections require HTTPS; plaintext is restricted to explicit local demo configuration.",
+            "MCP HTTP connections require HTTPS unless private HTTP or local demo is allowed.",
         );
     return url;
 }
@@ -94,13 +101,14 @@ export function createRestrictedMcpFetch(
             ? [{ address: hostname, family: isIP(hostname) }]
             : await lookup(hostname, { all: true });
 
-        // localDemoHttp 仅允许解析到私网；否则要求公网且非特殊保留段，降低 SSRF 风险。
-        if (
-            addresses.length === 0 ||
-            addresses.some(({ address }) =>
-                config.localDemoHttp === true ? !localAddress(address) : !publicAddress(address),
-            )
-        )
+        // 页面登记允许私网；公网目标必须使用 HTTPS。
+        const addressAllowed = config.managedNetwork
+            ? (address: string) =>
+                  privateAddress(address) || (url.protocol === "https:" && publicAddress(address))
+            : config.localDemoHttp
+              ? localAddress
+              : publicAddress;
+        if (addresses.length === 0 || addresses.some(({ address }) => !addressAllowed(address)))
             throw new Error("MCP DNS resolution is outside the approved network scope.");
 
         const address = addresses[0]!;

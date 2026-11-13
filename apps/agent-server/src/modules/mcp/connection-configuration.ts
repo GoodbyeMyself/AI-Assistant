@@ -17,15 +17,12 @@ export function resolveConnectionServer(
 ): HttpMcpServer {
     const url = new URL(config.endpoint);
     if (profileId === "managed-current-user") {
-        // 本地连接沿用部署已信任的主机，端口和路径由连接配置决定。
-        const localDemoHttp = profiles().some(
-            (profile) => profile.localDemoHttp && new URL(profile.origin).hostname === url.hostname,
-        );
         return {
             ...config,
             allowedHosts: [url.host],
             authentication: "current-user",
-            localDemoHttp,
+            localDemoHttp: false,
+            managedNetwork: true,
             requireWriteProof: true,
         };
     }

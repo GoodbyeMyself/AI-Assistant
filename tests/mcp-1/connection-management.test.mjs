@@ -825,7 +825,7 @@ test("administrator can move a managed MCP and update its independent discovery 
     assert.equal(saved.connections[0].discoveryTokenConfigured, true);
     assert.ok(!JSON.stringify(saved).includes(firstToken));
     await service.test(first.serverId, { revision: 1 }, admin);
-    const moved = { ...first, revision: 1, endpoint: "https://new.example.com/api/mcp" };
+    const moved = { ...first, revision: 1, endpoint: "http://new-internal-mcp:3200/api/mcp" };
     await assert.rejects(
         service.save({ ...moved, discoveryToken: undefined }, admin, first.serverId),
     );
@@ -835,6 +835,7 @@ test("administrator can move a managed MCP and update its independent discovery 
         first.serverId,
     );
     assert.equal(updated.connections[0].enabled, false);
+    assert.equal(service.runtimeConfiguration().servers[0].managedNetwork, true);
     assert.deepEqual(updated.connections[0].approvals, []);
     now += 4000;
     await service.test(first.serverId, { revision: 2 }, admin);

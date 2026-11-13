@@ -485,6 +485,19 @@ test("HTTP MCP uses signed per-principal requests, rechecks Schema and never fol
     }
 });
 
+test("page-managed MCP rejects loopback, link-local and plaintext public targets", async () => {
+    for (const host of ["127.0.0.1", "[::1]", "169.254.169.254", "8.8.8.8"]) {
+        const endpoint = `http://${host}/mcp`;
+        const fetch = createRestrictedMcpFetch({
+            serverId: "managed-mcp",
+            endpoint,
+            allowedHosts: [host],
+            managedNetwork: true,
+        });
+        await assert.rejects(() => fetch(endpoint), /approved network scope/);
+    }
+});
+
 test("HTTP 401 prompts renewal only on the personal credential channel", async (t) => {
     const server = createServer((_request, response) => {
         response.writeHead(401).end();
