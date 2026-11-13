@@ -167,7 +167,7 @@ body,
     box-shadow: none;
 }
 
-.assistant-embed-page .assistant-composer-model-rail + .assistant-composer-shell .ant-sender {
+.assistant-embed-page .assistant-composer-model-rail + .assistant-composer-shell .ant-sender-main {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
 }

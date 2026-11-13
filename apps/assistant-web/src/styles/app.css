@@ -365,7 +365,7 @@ select {
     box-shadow: none;
 }
 
-.codex-workspace .assistant-composer-model-rail + .assistant-composer-shell .ant-sender {
+.codex-workspace .assistant-composer-model-rail + .assistant-composer-shell .ant-sender-main {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
     border-top-color: #e5e7eb;
@@ -611,7 +611,7 @@ select {
 .codex-workspace .assistant-composer-shell {
     max-width: 760px;
 }
-.codex-workspace .assistant-composer .ant-sender {
+.codex-workspace .assistant-composer .ant-sender-main {
     border: 1px solid #e9e9e9;
     border-radius: 20px;
     background: #fff;

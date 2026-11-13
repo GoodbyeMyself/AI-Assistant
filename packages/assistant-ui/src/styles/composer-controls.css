@@ -31,10 +31,16 @@
 }
 
 /* 标题随发送框顶部圆角，折叠区不保留底边。 */
-.assistant-composer .ant-sender > .assistant-attachments-overlay {
-    border-bottom-width: 0;
+.assistant-composer .ant-sender-main > .assistant-attachments-overlay {
+    border: 0;
+    box-shadow: none;
     border-start-start-radius: inherit;
     border-start-end-radius: inherit;
+}
+.assistant-composer
+    .ant-sender-main
+    > .assistant-attachments-overlay.ant-sender-header-motion-hidden {
+    display: none;
 }
 .assistant-composer .assistant-attachments-overlay .ant-sender-header-header {
     border-start-start-radius: inherit;
