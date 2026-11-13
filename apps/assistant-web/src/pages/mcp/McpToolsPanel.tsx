@@ -1,4 +1,4 @@
-/** 连接详情内工具发现、风险展示与批准/替换批准范围。 */
+/** 连接详情内工具发现、风险展示与审批。 */
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { SearchOutlined } from "@ant-design/icons";
@@ -102,15 +102,19 @@ export function McpToolsPanel({
         review?.tools.some((tool) => tool.toolName === name && !tool.approved),
     );
 
-    /** 仅批准勾选的待审工具，其他批准由服务端保留。 */
-    const approve = () => {
-        if (!review || !pending.length) return;
+    /** 单条与批量批准共用风险确认，其他批准由服务端保留。 */
+    const approve = (toolName?: string) => {
+        const requested = toolName === undefined ? pending : [toolName];
+        if (!review || working || !requested.length) return;
         const current = review;
         const writeCount = current.tools.filter(
-            (tool) => pending.includes(tool.toolName) && tool.riskLevel !== "read",
+            (tool) => requested.includes(tool.toolName) && tool.riskLevel !== "read",
         ).length;
         modal.confirm({
-            title: `批准所选 ${pending.length} 个工具？`,
+            title:
+                toolName === undefined
+                    ? `批准所选 ${requested.length} 个工具？`
+                    : `批准 ${toolName}？`,
             content: `保留其他工具的批准。本次选择中有 ${writeCount} 个工具具有写入能力，业务写入仍须原有权限与二次确认。`,
             okText: "批准并启用",
             cancelText: "返回检查",
@@ -123,7 +127,7 @@ export function McpToolsPanel({
                         connection.serverId,
                         current.revision,
                         current.discoveryId,
-                        pending,
+                        requested,
                         true,
                     );
                     if (active.current) onChange(value);
@@ -249,12 +253,12 @@ export function McpToolsPanel({
                         render: (_, row) => (
                             <McpRowActions
                                 name={row.toolName}
-                                revoke
+                                revoke={row.approved}
                                 disabled={working}
-                                approvalHint="撤销批准"
-                                {...(savedNames.has(row.toolName)
-                                    ? { onApprove: () => void revoke(row.toolName) }
-                                    : {})}
+                                approvalHint={row.approved ? "撤销批准" : "批准此工具"}
+                                onApprove={() =>
+                                    row.approved ? void revoke(row.toolName) : approve(row.toolName)
+                                }
                                 onDetail={() => setDetail(row)}
                             />
                         ),
