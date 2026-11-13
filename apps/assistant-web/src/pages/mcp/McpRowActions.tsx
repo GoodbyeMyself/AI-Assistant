@@ -1,6 +1,6 @@
 /** 工具/Skill 表格行内的批准与详情按钮，文案由父组件传入。 */
 
-import { CheckOutlined, FileSearchOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, FileSearchOutlined } from "@ant-design/icons";
 import { Button, Space, Tooltip } from "antd";
 
 export function McpRowActions({
@@ -9,22 +9,24 @@ export function McpRowActions({
     approvalHint,
     onApprove,
     onDetail,
+    revoke = false,
 }: {
     name: string;
     disabled: boolean;
     approvalHint: string;
     onApprove: () => void;
     onDetail: () => void;
+    revoke?: boolean;
 }) {
     return (
         <Space size={4}>
             <Tooltip title={approvalHint}>
                 <span>
                     <Button
-                        color="primary"
+                        color={revoke ? "danger" : "primary"}
                         variant="text"
-                        icon={<CheckOutlined />}
-                        aria-label={`审批 ${name}`}
+                        icon={revoke ? <CloseOutlined /> : <CheckOutlined />}
+                        aria-label={`${revoke ? "撤销" : "批准"} ${name}`}
                         disabled={disabled}
                         onClick={onApprove}
                     />

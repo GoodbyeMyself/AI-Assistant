@@ -5,19 +5,7 @@ import { FloatingNotice } from "@assistant/assistant-ui";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { InfoCircleOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
-import {
-    Button,
-    Collapse,
-    Drawer,
-    Empty,
-    Input,
-    Modal,
-    Popconfirm,
-    Space,
-    Tag,
-    Tooltip,
-    Typography,
-} from "antd";
+import { Button, Collapse, Drawer, Empty, Input, Space, Tag, Tooltip, Typography } from "antd";
 import type {
     McpConfigurationDto,
     McpConnectionDto,
@@ -47,7 +35,6 @@ export function McpSkillsPanel({
     const [detail, setDetail] = useState<McpSkillDiscoveryDto["skills"][number]>();
     const [working, setWorking] = useState(false);
     const [error, setError] = useState<string>();
-    const [modal, context] = Modal.useModal();
     const active = useRef(true);
     useEffect(() => {
         active.current = true;
@@ -101,59 +88,33 @@ export function McpSkillsPanel({
             if (active.current) setWorking(false);
         }
     };
-    const requiresReplacement =
+    const approvalNeedsReview =
         !!review &&
         !!connection.skillApproval &&
         (connection.skillApproval.catalogDigest !== review.catalogDigest ||
             review.approvedNames.some((name) => review.blockedNames.includes(name)));
 
-    /** 普通批准合并当前有效审批，显式替换才用勾选项重设范围。 */
-    const approve = (skillName?: string, mode: "add" | "replace" = "add") => {
-        if (!review) return;
-        const current = review;
+    /** 批准追加所选条目，撤销只提交对应的 Skill 名称。 */
+    const updateApproval = async (skillName?: string, revoke = false) => {
+        if (!review || working) return;
         const requested = skillName ? [skillName] : selected;
-        if (!requested.length || (mode === "add" && requiresReplacement)) return;
-        const names =
-            mode === "replace" ? requested : [...new Set([...current.approvedNames, ...requested])];
-        modal.confirm({
-            title:
-                mode === "replace"
-                    ? `将 Skill 批准范围替换为选中的 ${names.length} 项？`
-                    : skillName
-                      ? `批准 Skill ${skillName}？`
-                      : `批量批准选中的 ${requested.length} 项 Skills？`,
-            content: `${mode === "replace" ? "未勾选的 Skills 将移出批准范围。" : "保留其他已批准的 Skills。"}仅批准已审核的文档内容，不增加工具或业务权限；新 Run 自动按当前用户校验并加载。`,
-            okText: mode === "replace" ? "替换并启用" : "批准并启用",
-            ...(mode === "replace" ? { okButtonProps: { danger: true } } : {}),
-            cancelText: "返回检查",
-            onOk: async () => {
-                if (!active.current) return;
-                setWorking(true);
-                setError(undefined);
-                try {
-                    const value = await transport.approveMcpSkills(
-                        connection.serverId,
-                        current.revision,
-                        current.discoveryId,
-                        names,
-                    );
-                    if (active.current) onChange(value);
-                } catch (failure) {
-                    fail(failure);
-                    throw failure;
-                } finally {
-                    if (active.current) setWorking(false);
-                }
-            },
-        });
-    };
-
-    /** 清空该连接上已批准的 Skill 列表。 */
-    const revoke = async () => {
+        if (!requested.length || (!revoke && approvalNeedsReview)) return;
         setWorking(true);
         setError(undefined);
         try {
-            const value = await transport.revokeMcpSkills(connection.serverId, revision);
+            const value = revoke
+                ? await transport.revokeMcpSkills(
+                      connection.serverId,
+                      review.revision,
+                      skillName,
+                      review.discoveryId,
+                  )
+                : await transport.approveMcpSkills(
+                      connection.serverId,
+                      review.revision,
+                      review.discoveryId,
+                      [...new Set([...review.approvedNames, ...requested])],
+                  );
             if (active.current) onChange(value);
         } catch (failure) {
             fail(failure);
@@ -185,7 +146,6 @@ export function McpSkillsPanel({
         : "发现不会自动授予加载权限";
     return (
         <div className="mcp-skills-panel">
-            {context}
             {!supported && (
                 <FloatingNotice
                     type="warning"
@@ -194,11 +154,11 @@ export function McpSkillsPanel({
                 />
             )}
             {error && <OperationFeedback content={error} />}
-            {requiresReplacement && (
+            {approvalNeedsReview && (
                 <FloatingNotice
                     type="warning"
                     showIcon
-                    title="Skill 清单或依赖已变化，请复核并勾选要保留的项目，再替换批准范围。"
+                    title="Skill 清单或依赖已变化，请先撤销需要重新审核的旧批准。"
                 />
             )}
             <section className="mcp-skills-summary" aria-label="Skills 审批与发现信息">
@@ -268,19 +228,6 @@ export function McpSkillsPanel({
                     }}
                 />
                 <Space size={8} wrap>
-                    {approval && (
-                        <Popconfirm
-                            title="撤销此 MCP 的全部 Skill 批准？"
-                            description="后续 Run 不再加载这些文档；工具批准保持不变。"
-                            okText="撤销"
-                            cancelText="取消"
-                            onConfirm={() => void revoke()}
-                        >
-                            <Button size="small" danger disabled={working}>
-                                撤销批准
-                            </Button>
-                        </Popconfirm>
-                    )}
                     <Button
                         size="small"
                         loading={working}
@@ -292,21 +239,11 @@ export function McpSkillsPanel({
                     <Button
                         size="small"
                         type="primary"
-                        disabled={working || !selected.length || !review || requiresReplacement}
-                        onClick={() => approve()}
+                        disabled={working || !selected.length || !review || approvalNeedsReview}
+                        onClick={() => void updateApproval()}
                     >
-                        批量审批 · {selected.length}
+                        批量批准 · {selected.length}
                     </Button>
-                    {approval && (
-                        <Button
-                            size="small"
-                            danger
-                            disabled={working || !selected.length || !review}
-                            onClick={() => approve(undefined, "replace")}
-                        >
-                            替换批准范围
-                        </Button>
-                    )}
                 </Space>
             </div>
             {review ? (
@@ -376,28 +313,36 @@ export function McpSkillsPanel({
                                 width: 104,
                                 align: "center",
                                 fixed: "right",
-                                render: (_, row) => (
-                                    <McpRowActions
-                                        name={row.name}
-                                        disabled={
-                                            working ||
-                                            review.approvedNames.includes(row.name) ||
-                                            review.blockedNames.includes(row.name) ||
-                                            requiresReplacement
-                                        }
-                                        approvalHint={
-                                            review.approvedNames.includes(row.name)
-                                                ? "已批准"
-                                                : review.blockedNames.includes(row.name)
-                                                  ? "请先批准依赖工具"
-                                                  : requiresReplacement
-                                                    ? "请先复核并替换批准范围"
-                                                    : "审批此 Skill"
-                                        }
-                                        onApprove={() => approve(row.name)}
-                                        onDetail={() => setDetail(row)}
-                                    />
-                                ),
+                                render: (_, row) => {
+                                    const canRevoke =
+                                        approvedNames.has(row.name) ||
+                                        previouslyApproved.has(row.name);
+                                    return (
+                                        <McpRowActions
+                                            name={row.name}
+                                            revoke={canRevoke}
+                                            disabled={
+                                                working ||
+                                                (!canRevoke &&
+                                                    (blockedNames.has(row.name) ||
+                                                        approvalNeedsReview))
+                                            }
+                                            approvalHint={
+                                                canRevoke
+                                                    ? "撤销批准"
+                                                    : blockedNames.has(row.name)
+                                                      ? "请先批准依赖工具"
+                                                      : approvalNeedsReview
+                                                        ? "请先处理旧批准"
+                                                        : "批准此 Skill"
+                                            }
+                                            onApprove={() =>
+                                                void updateApproval(row.name, canRevoke)
+                                            }
+                                            onDetail={() => setDetail(row)}
+                                        />
+                                    );
+                                },
                             },
                         ]}
                     />

@@ -356,8 +356,13 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 撤销已批准的 Skill。 */
-    revokeMcpSkills(serverId: string, revision: number): Promise<McpConfigurationDto> {
-        return this.#mcp.revokeMcpSkills(serverId, revision);
+    revokeMcpSkills(
+        serverId: string,
+        revision: number,
+        skillName?: string,
+        discoveryId?: string,
+    ): Promise<McpConfigurationDto> {
+        return this.#mcp.revokeMcpSkills(serverId, revision, skillName, discoveryId);
     }
 
     /** 批准 discovery 中的 Tool 名称列表。 */

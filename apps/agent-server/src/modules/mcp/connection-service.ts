@@ -757,16 +757,53 @@ export class McpConnectionService {
         return this.commit(next, principal, "mcp.skills.approved", id);
     }
 
-    /** 撤销已批准的 Skill 目录绑定（显式 null，不回退环境变量）。 */
+    /** 撤销指定 Skill，兼容既有的整组撤销调用。 */
     async revokeSkills(id: string, input: unknown, principal: VerifiedPrincipal) {
         this.admin(principal);
-        const value = this.parse(z.object({ revision: revisionSchema }).strict(), input);
+        const value = this.parse(
+            z
+                .object({
+                    revision: revisionSchema,
+                    skillName: z
+                        .string()
+                        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+                        .max(64)
+                        .optional(),
+                    discoveryId: z.string().uuid().optional(),
+                })
+                .strict(),
+            input,
+        );
         this.version(value.revision);
-        this.entry(id);
+        const entry = this.entry(id);
+        const approval = entry.config.skillApproval;
+        let remaining: string[] = [];
+        if (value.skillName && approval) {
+            let names = approval.skillNames;
+            if (!names) {
+                // 历史的整目录批准只有摘要，必须从相同快照恢复原批准名单。
+                const cached = this.skillDiscoveries.requireCurrent(
+                    value.discoveryId ?? "",
+                    id,
+                    principal,
+                    () => hash(entry),
+                    this.now,
+                    "Skill 发现结果已失效，请重新发现。",
+                );
+                if (cached.review.catalogDigest !== approval.catalogDigest)
+                    throw invalid("原批准清单已变化，无法确定历史批准范围。");
+                names = cached.review.skills.map((skill) => skill.name);
+            }
+            if (!names.includes(value.skillName)) throw invalid("此 Skill 尚未批准。");
+            remaining = names.filter((name) => name !== value.skillName);
+        } else if (value.skillName) {
+            throw invalid("此 Skill 尚未批准。");
+        }
         const next = structuredClone(this.state);
         next.connections.find(
             (connection) => connection.config.serverId === id,
-        )!.config.skillApproval = null;
+        )!.config.skillApproval =
+            approval && remaining.length ? { ...approval, skillNames: remaining } : null;
         return this.commit(next, principal, "mcp.skills.revoked", id);
     }
 

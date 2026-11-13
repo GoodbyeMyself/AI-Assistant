@@ -70,10 +70,15 @@ export function createMcpClient(http: HttpClient, scope: "platform" | "personal"
         },
 
         /** 撤销该 revision 下已批准的 Skill。 */
-        revokeMcpSkills(serverId: string, revision: number): Promise<McpConfigurationDto> {
+        revokeMcpSkills(
+            serverId: string,
+            revision: number,
+            skillName?: string,
+            discoveryId?: string,
+        ): Promise<McpConfigurationDto> {
             return http.request(`${base}/${encodeURIComponent(serverId)}/skills-approval`, {
                 method: "DELETE",
-                body: JSON.stringify({ revision }),
+                body: JSON.stringify({ revision, skillName, discoveryId }),
             });
         },
 
