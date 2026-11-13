@@ -6,56 +6,32 @@
 
 ```text
 assistant-web/
-├── public/  # 公开静态资源
-│   └── assistant-icon.svg
-├── src/  # 源码实现
-│   ├── app/  # 应用入口与路由
-│   │   └── App.tsx
-│   ├── components/  # 复用展示组件
-│   │   ├── ListPagination.tsx
-│   │   └── PaginatedTable.tsx
-│   ├── config/  # 应用配置
-│   │   ├── brand.ts
-│   │   ├── navigation.tsx
-│   │   └── pagination.ts
-│   ├── layout/  # 身份与页面壳布局
-│   │   ├── AppLayout.tsx
-│   │   └── outlet-context.ts
-│   ├── pages/  # 聊天与管理功能页面
-│   │   ├── assistant/
-│   │   │   └── AssistantChatPage.tsx
-│   │   ├── mcp/  # MCP 连接与工具审批
-│   │   │   └── McpPage.tsx
-│   │   ├── models/
-│   │   │   └── ModelsPage.tsx
-│   │   ├── platform-extensions/
-│   │   │   └── PlatformExtensionsPage.tsx
-│   │   ├── protection-audit/
-│   │   │   ├── protection-audit.css
-│   │   │   └── ProtectionAuditPage.tsx
-│   │   ├── run-traces/
-│   │   │   ├── run-traces.css
-│   │   │   ├── RunTracesPage.tsx
-│   │   │   ├── TraceAlertBanner.tsx
-│   │   │   ├── TraceGovernancePanel.tsx
-│   │   │   └── TraceOperationsPage.tsx
-│   │   ├── runtime/  # 官方 Agent 封装与策略
-│   │   │   └── ResourcePanel.tsx
-│   │   └── token-usage/
-│   │       ├── token-usage.css
-│   │       └── TokenUsagePage.tsx
+├── public/  # 品牌静态资源
+├── src/
+│   ├── app/  # 平台账号门禁与路由
+│   ├── components/  # 应用内表格、分页、搜索与行操作
+│   ├── config/  # 品牌、菜单与分页配置
+│   ├── layout/  # 身份、导航与页面布局
+│   ├── pages/
+│   │   ├── accounts/  # 平台账号与宿主身份交接
+│   │   ├── assistant/  # 共享 ChatWorkspace 装配
+│   │   ├── mcp/  # 连接、工具与 Skills 审批
+│   │   ├── mcp-accounts/  # 本人 MCP 业务凭据
+│   │   ├── models/  # 系统配置、模型与表达偏好
+│   │   ├── platform-extensions/  # 已批准平台扩展
+│   │   ├── protection-audit/  # 集中脱敏审计
+│   │   ├── run-traces/  # 会话轨迹、运维、反馈与评测
+│   │   ├── runtime/  # 运行资源展示组件
+│   │   ├── security/  # 额度总览与防护规则
+│   │   └── token-usage/  # 个人用量与统计组件
 │   ├── styles/  # 应用样式
-│   │   └── app.css
 │   └── main.tsx
-├── index.html
-├── package.json  # 包依赖与脚本
-├── README.md  # 模块使用与职责说明
-├── tsconfig.build.json  # 构建配置
-├── tsconfig.json  # 类型检查配置
-└── vite.config.ts  # 开发代理与构建配置
+├── vite.config.ts
+├── package.json
+└── README.md
 ```
 
-目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+目录树展示主要模块，省略模块内部文件、其他构建配置、依赖、产物和运行数据。
 
 **功能总结：** 独立 Web 壳：app 定义路由，layout 管理身份与布局，pages 承载聊天和管理功能，components 复用本应用组件，config 集中菜单、品牌、身份与分页配置。
 
@@ -64,15 +40,19 @@ assistant-web/
 | 路径 | 内容 |
 | --- | --- |
 | `/assistant` | 智能对话、会话列表、模型选择、附件、审批/表单与来源 |
-| `/mcp` | 连接配置、发现、Schema/风险审批与启停 |
-| `/models` | 模型配置、默认模型、连接测试 |
+| `/mcp` | 管理员管理连接、发现及 Schema/风险审批；普通平台账号展示本人连接 |
+| `/models` | 系统配置；模型、连接测试及本人表达偏好 |
+| `/accounts` | 平台账号页面，实际操作按后端权限校验 |
+| `/my-connections` | 本人 MCP 连接与业务凭据 |
+| `/security/overview`、`/security/rules` | 额度总览与防护规则 |
 | `/platform-extensions` | 当前部署批准的平台扩展状态 |
-| `/token-usage` | 当前租户/用户范围内的 Token 用量 |
+| `/token-usage` | 普通用户个人 Token 用量；管理员跳转额度总览 |
 | `/run-traces` | 会话管理，含运行调用链、受控正文、导出与保留治理 |
 | `/trace-operations` | 归档、性能、告警与密钥轮换管理 |
-| `/protection-audit` | 需要独立后端配置和管理员授权的 MCP 脱敏审计 |
+| `/protection-audit` | 按平台权限和租户边界查询集中脱敏审计 |
+| `/run-feedback` | 管理员查看用户反馈、评测用例、记录、用例集及实验进度 |
 
-`/sessions` 跳转到 `/run-traces`。`/runtime` 兼容跳转到 `/mcp`。路由见 `src/app/App.tsx`；`src/layout/` 为身份和桌面式壳层，`src/pages/` 为功能页面，`src/config/` 为品牌、菜单与身份配置，`src/styles/app.css` 为独立 Web 样式。
+`/preferences` 跳转到 `/models?tab=preferences`，`/sessions` 跳转到 `/run-traces`。`/runtime` 兼容跳转到 `/mcp`。路由见 `src/app/App.tsx`；`src/layout/` 为身份和桌面式壳层，`src/pages/` 为功能页面，`src/config/` 为品牌、菜单与身份配置，`src/styles/app.css` 为独立 Web 样式。
 
 ## 运行配置
 
@@ -100,7 +80,7 @@ pnpm dev:web
 
 浏览器只消费平台 REST/SSE/AG-UI 与受控 View，不访问业务数据库或模型 Key。菜单和页面提示不替代服务端授权。来源、附件、模型、MCP 和审计操作均由后端核验当前身份。
 
-以下命令由用户在主仓根目录执行：
+以下命令在主仓根目录执行，Codex 可按任务范围直接运行：
 
 ```powershell
 pnpm dev:web

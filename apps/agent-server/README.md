@@ -6,93 +6,32 @@
 
 ```text
 agent-server/
-├── migrations/  # 历史 SQL 参考
-│   └── 001_execution_loop.sql
-├── src/  # 源码实现
-│   ├── composition/  # 应用依赖装配
-│   │   ├── create-application.ts
-│   │   ├── dynamic-mcp-runtime.ts
-│   │   ├── http-mcp-bootstrap.ts
-│   │   ├── mcp-bootstrap.ts
-│   │   ├── mcp-write-approval.ts
-│   │   ├── platform-extension-bootstrap.ts
-│   │   ├── postgres-storage.ts
-│   │   └── runtime-bootstrap.ts
-│   ├── http/  # HTTP 请求与资源协议
-│   │   ├── ag-ui-events.ts
-│   │   ├── ag-ui-run.ts
-│   │   ├── api.ts
-│   │   ├── node-http.ts
-│   │   └── trace-operations.ts
-│   ├── modules/  # 平台服务模块
-│   │   ├── attachments/  # 私有附件上传、解析与访问
-│   │   │   ├── config.ts
-│   │   │   ├── parser-worker.ts
-│   │   │   ├── parser.ts
-│   │   │   ├── repository.ts
-│   │   │   └── service.ts
+├── src/
+│   ├── composition/  # 应用、运行时、MCP、模型与存储装配
+│   ├── http/  # 统一鉴权入口、功能路由与 HTTP/SSE 适配
+│   ├── modules/
+│   │   ├── attachments/  # 私有附件与解析
 │   │   ├── context/  # 上下文规范化与快照
-│   │   │   └── context-service.ts
-│   │   ├── embed/  # 嵌入票据与短期凭证
-│   │   │   └── embed-ticket.ts
-│   │   ├── identity/  # 可信身份接入
-│   │   │   ├── http-profile-identity.ts
-│   │   │   └── identity.ts
-│   │   ├── mcp/  # MCP 连接与工具审批
-│   │   │   ├── connection-repository.ts
-│   │   │   ├── connection-service.ts
-│   │   │   ├── tool-confirmation.ts
-│   │   │   └── tool-form.ts
-│   │   ├── model/  # 模型配置与连接管理
-│   │   │   ├── model-repository.ts
-│   │   │   └── model-service.ts
-│   │   ├── session/  # 会话、消息与 Run 协调
-│   │   │   ├── execution/  # 运行执行与发布校验
-│   │   │   │   ├── answer-validator.ts  # 回答发布前校验
-│   │   │   │   └── runner.ts  # 驱动官方 Agent 执行
-│   │   │   ├── history/  # 历史恢复与标题规则
-│   │   │   │   ├── restore.ts
-│   │   │   │   └── title.ts
-│   │   │   ├── persistence/  # 接口与存储实现
-│   │   │   │   ├── agent-store.ts  # 统一 Store 类型
-│   │   │   │   ├── postgres-schema.ts  # 运行时建表 SQL
-│   │   │   │   ├── postgres-store.ts  # PostgreSQL Store
-│   │   │   │   └── store.ts  # 内存 Store 与记录类型
-│   │   │   └── service.ts  # 会话应用服务与调用协调
-│   │   ├── traces/  # 运行追踪与审计治理
-│   │   │   ├── analytics/  # 性能统计聚合
-│   │   │   │   └── metrics.ts  # 性能样本聚合
-│   │   │   ├── archive/  # 私有归档文件存储
-│   │   │   │   └── archive-store.ts  # 私有加密归档文件读写
-│   │   │   ├── collection/  # 官方回调采集
-│   │   │   │   └── collector.ts  # 模型、工具及编排回调采集
-│   │   │   ├── governance/  # 保留或人机协同治理规则
-│   │   │   │   └── retention.ts  # 到期判定与清理规则
-│   │   │   ├── 部署运维/  # 归档、告警及密钥运维
-│   │   │   │   ├── config.ts
-│   │   │   │   ├── repository.ts
-│   │   │   │   └── service.ts  # 归档、告警与轮换操作协调
-│   │   │   ├── persistence/  # 接口与存储实现
-│   │   │   │   └── repository.ts
-│   │   │   ├── security/  # 追踪正文加密保护
-│   │   │   │   └── payload.ts  # 追踪正文加解密与安全元数据
-│   │   │   └── service.ts  # 追踪查询与正文访问治理
-│   │   └── usage/  # Token 用量采集与查询
-│   │       ├── usage-collector.ts
-│   │       ├── usage-repository.ts
-│   │       └── usage-service.ts
-│   ├── shared/  # 服务端公共错误处理
-│   │   └── errors.ts
-│   ├── index.ts  # 公共导出入口
-│   ├── main.ts
-│   └── server-main.ts
-├── package.json  # 包依赖与脚本
-├── README.md  # 模块使用与职责说明
-├── tsconfig.build.json  # 构建配置
-└── tsconfig.json  # 类型检查配置
+│   │   ├── embed/  # 一次性票据与短期凭证
+│   │   ├── identity/  # 平台账号、可信宿主交接与业务身份
+│   │   ├── mcp/  # 连接、审批、本人凭据与脱敏审计
+│   │   ├── model/  # 共享及个人模型
+│   │   ├── preferences/  # 本人表达偏好
+│   │   ├── security/  # 预算与防护配置
+│   │   ├── session/  # 会话、执行、历史、持久化及反馈评测
+│   │   ├── traces/  # 采集、正文保护、存储、保留、归档与运维
+│   │   └── usage/  # 用量采集与查询
+│   ├── operations/  # 认证配置预检入口
+│   ├── shared/  # 服务端公共错误
+│   ├── index.ts  # 公共导出
+│   ├── main.ts  # 开发入口
+│   └── server-main.ts  # HTTP 服务启动与关闭
+├── migrations/  # 历史 SQL 参考
+├── package.json
+└── README.md
 ```
 
-目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
+目录树展示主要模块，省略模块内部文件、其他构建配置、依赖、产物和运行数据。
 
 **功能总结：** 服务端装配与应用服务层：composition 组装依赖，http 承接请求，modules 管理身份、会话运行、MCP 治理、模型、附件和审计，shared 提供统一错误语义。
 
@@ -101,7 +40,7 @@ agent-server/
 | `src/main.ts` / `src/server-main.ts` | 开发入口转入同一正式 HTTP 服务装配 |
 | `src/composition/` | 应用组合、stdio/HTTP MCP、动态 MCP 快照、PostgreSQL、平台扩展与 Agent Runtime |
 | `src/http/` | REST、AG-UI 命令/事件与 Node HTTP 适配 |
-| `src/modules/session/` | 会话、消息、Run、事件、Evidence、发布校验与存储 |
+| `src/modules/session/` | 会话、消息、Run、事件、Evidence、发布校验、反馈评测与存储 |
 | `src/modules/session/execution/` | Runner 与回答发布校验 |
 | `src/modules/session/history/` | 历史消息恢复与会话标题规则 |
 | `src/modules/session/persistence/` | Store 接口、内存/PostgreSQL 实现与建表 SQL |
@@ -109,10 +48,12 @@ agent-server/
 | `src/modules/traces/collection/` / `security/` | 官方回调采集与正文加密保护 |
 | `src/modules/traces/persistence/` / `governance/` | 追踪存储与保留规则 |
 | `src/modules/traces/archive/` / `analytics/` / `operations/` | 私有归档、性能聚合与运维服务/配置/存储 |
-| `src/modules/identity/` / `context/` / `embed/` | HTTP/Mock 身份、Context 归一化、一次性票据与短期凭证 |
+| `src/modules/identity/` / `context/` / `embed/` | 平台账号/HTTP 业务身份、Context 归一化、一次性票据与短期凭证 |
 | `src/modules/mcp/` | 管理配置、发现/审批、写确认与 A2UI 字段收集 |
 | `src/modules/model/` / `usage/` | 加密模型配置、连接测试与 Token 用量 |
 | `src/modules/attachments/` | 私有文件、元数据、Worker 文本解析与鉴权访问 |
+| `src/modules/security/` / `preferences/` | 平台预算、防护配置与本人表达偏好 |
+| `src/modules/session/evaluation-*.ts` | 用例集、实验存储与串行派发；验收边界见[变更计划](../../docs/03、当前变更计划.md#离线批量评测) |
 
 `migrations/` 中的旧 SQL 为参考；运行时平台表初始化/版本迁移由 Store 与各 Repository 执行，官方 Checkpoint 由 PostgresSaver setup 管理。不要将旧 SQL 当作完整当前数据库结构。
 
@@ -127,7 +68,7 @@ agent-server/
 - `IDENTITY_HTTP_CONFIG_FILE` 配置实际 HTTP 身份接口；未提供时默认拒绝业务身份认证，不提供内置用户或 Mock Token。平台账号模式可独立登录。MockIdentityProvider 仅存在 tests/helpers，由测试显式注入。Context 归一化仍不是原业务授权，最终对象/行/列权限由 MCP 与业务 API 执行。
 - `DATABASE_URL` 启用 PostgreSQL Store 与官方 PostgresSaver，并持有单实例 Runner 租约；未配置时使用内存 Store/MemorySaver 及内存管理配置，重启丢失。
 - `MODEL_ENCRYPTION_KEY` 为 32 随机字节编码的 64 位十六进制，用于模型配置加密，必须长期保留。管理员在 `/models` 配置模型，旧模型环境变量只作首次导入；无模型时平台可启动，但请求前需配置启用模型。
-- `ATTACHMENTS_CONFIG_FILE` 提供附件策略及私有存储路径；默认开发存储为进程工作目录下 `.data/attachments`。完整备份同时包含数据库、私有文件、配置与模型主密钥。
+- `ATTACHMENTS_CONFIG_FILE` 提供附件策略及私有存储路径；默认开发存储为进程工作目录下 `.data/attachments`。开发阶段部署不自动备份；保留既有数据、密钥和备份，不删除数据卷。
 
 ## MCP 与平台扩展
 
@@ -143,7 +84,7 @@ stdio 仅供本地开发：`MCP_DEVELOPMENT_STDIO=true`，`MCP_SERVERS` 声明�
 
 Session、Run、SSE、附件、Evidence 和管理接口均核验当前主体；来源详情按当前批准与用户身份重新查询并核对摘要。A2UI 提交字段后仍需独立写确认，不能以会话文字同意替代审批。
 
-以下命令由用户在主仓根目录执行：
+以下命令在主仓根目录执行，Codex 可按任务范围直接运行：
 
 ```powershell
 pnpm dev:server

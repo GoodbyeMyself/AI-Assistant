@@ -32,19 +32,20 @@ apps/
 | 目录 | 职责 |
 | --- | --- |
 | `agent-server/` | 唯一服务端 Composition Root；装配身份、Session、Run、ContextSnapshot、MCP Tools、Agent Runtime、REST/SSE 和 Evidence |
-| `assistant-web/` | 独立 React 助手 Web，提供聊天、会话和少量管理页面 |
+| `assistant-web/` | 独立 React 助手 Web，提供共享聊天入口及账号、MCP、模型、安全、用量、追踪和评测管理页面 |
 | `assistant-embed/` | iframe 内的 Assistant Shell，以及声明式 `assistant-loader.js` 发布入口 |
 | `dev-host/` | 仅本地使用的 Token 调试壳，复用现有 Embed 与完整 Web 页面；见 [启动说明](dev-host/README.md) |
 | `copilotkit-shell-spike/` | 已退役的 AG-UI / CopilotKit 实验归档，保留源码与历史验证。见[归档说明](copilotkit-shell-spike/README.md) |
 
-业务产品演示不放在主仓，统一位于独立仓库 `E:\Deep-Agents-AI-Assistant-Demo`。
+业务产品演示不放在主仓，统一位于独立仓库 `Deep-Agents-AI-Assistant-Demo`。
 
 ## 依赖边界
 
 - `agent-server` 可以在组合根依赖 `core/*`、`packages/*` 和经部署批准的 `extensions/*`，但不得按 Product A/B/C
   编写运行时路由分支。
-- `assistant-web` 和 `assistant-embed` 复用 `assistant-ui`、`assistant-sdk`、
-  `assistant-transport` 与 `iframe-bridge`，不得直接访问业务数据库或产品 API。
+- `assistant-web` 通过 `assistant-transport` 和 `assistant-ui` 装配共享聊天；`assistant-embed` 通过
+  `assistant-sdk`、`assistant-transport` 与 `iframe-bridge` 接入同一聊天核心。两端不得直接访问业务数据库或产品 API。
+- `dev-host` 通过开发期 Vite alias 复用 Web、Embed 和共享包源码，不进入正式发行链。
 - 退役实验已移出活动 workspace 和常规门禁。
 - 跨应用可复用代码应下沉到 `packages/*`；通用安全与执行规则应进入 `core/*`。
 - 产品 API 字段映射只能进入各系统自己的外部 MCP 项目。
@@ -61,6 +62,9 @@ pnpm dev:host             # 手动粘贴真实 Token；自动启动样式监听
 ```
 
 正式部署使用发行产物，操作方式见 [deploy/README.md](../deploy/README.md)。当前已实现 HTTP 身份接入、
-PostgreSQL/官方 Checkpoint、动态 MCP 与模型管理、附件及审计。未配置身份接口/数据库的源码开发模式
-分别使用 Mock 身份/内存存储；业务能力仍来自外部 MCP。实现、Mock 与真实环境验收的边界见
-[实施状态](../docs/04、验证状态.md)。所有 pnpm 命令由用户执行。
+PostgreSQL/官方 Checkpoint、动态 MCP 与模型管理、附件及审计。未配置 HTTP 身份接口时默认拒绝业务身份认证，
+平台账号可按独立配置登录，不提供 Mock 身份或 Token 回退。未配置数据库时使用内存存储，重启丢失。
+业务能力来自外部 MCP，平台管理权限与本人业务调用授权分离。
+
+实现与验证范围见[当前进度](../docs/01、当前进度.md)，未完成事项见[待办清单](../docs/02、待办清单.md)。
+Codex 可执行本仓 pnpm 和本地部署命令；远端部署、push、删库/删卷、轮换密钥及真实业务写操作须逐次批准。

@@ -54,4 +54,4 @@ pnpm --filter @assistant/assistant-embed typecheck
 pnpm test:ag-ui-host-action
 ```
 
-命令由用户在主仓根目录执行。首次开发先构建共享包；修改共享组件 Tailwind 类需运行 UI 的 dev:styles，dev-host 已自动启动监听。真实票据握手和双端交互需单独验收。
+命令在主仓根目录执行，Codex 可按任务范围直接运行。首次开发先构建共享包；修改共享组件 Tailwind 类需运行 UI 的 dev:styles，dev-host 已自动启动监听。真实票据握手和双端交互需单独验收。
