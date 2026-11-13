@@ -45,6 +45,15 @@
     border-color: var(--assistant-brand, #1677ff);
     background: color-mix(in srgb, var(--assistant-brand, #1677ff) 6%, transparent);
 }
+.mcp-auth-option-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.mcp-auth-option-help {
+    color: #667085;
+    cursor: help;
+}
 
 .mcp-token-label {
     display: inline-flex;

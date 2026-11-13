@@ -5,7 +5,13 @@ import { FloatingNotice } from "@assistant/assistant-ui";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { ApiOutlined, KeyOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+    ApiOutlined,
+    InfoCircleOutlined,
+    KeyOutlined,
+    MoreOutlined,
+    PlusOutlined,
+} from "@ant-design/icons";
 import {
     Alert,
     Button,
@@ -680,28 +686,42 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                             : Promise.resolve(),
                                 },
                             ]}
-                            extra={
-                                configuration?.authProfiles.some(
-                                    (profile) =>
-                                        profile.id === authProfile &&
-                                        profile.authentication === "current-user",
-                                )
-                                    ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
-                                    : "平台要求公开访问和访问令牌使用 HTTPS。保存后测试连接。"
-                            }
                         >
                             <Radio.Group
                                 className="mcp-auth-options"
                                 aria-label="认证方式"
-                                options={authenticationOptions.map((option) => ({
-                                    ...option,
-                                    label:
-                                        option.value === "managed-current-user"
-                                            ? "当前用户认证"
-                                            : option.value === "public"
-                                              ? "公开访问"
-                                              : option.label,
-                                }))}
+                                options={authenticationOptions.map((option) => {
+                                    const currentUser = option.value === "managed-current-user";
+                                    const publicAccess = option.value === "public";
+                                    const label = currentUser
+                                        ? "当前用户认证"
+                                        : publicAccess
+                                          ? "公开访问"
+                                          : option.label;
+                                    const help = currentUser
+                                        ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
+                                        : publicAccess
+                                          ? "使用 HTTPS 连接，不发送认证凭证。"
+                                          : "使用 HTTPS 连接，由平台发送配置的访问令牌。";
+                                    return {
+                                        ...option,
+                                        label: (
+                                            <span className="mcp-auth-option-label">
+                                                {label}
+                                                <Tooltip title={help} trigger={["hover", "focus"]}>
+                                                    <span
+                                                        className="mcp-auth-option-help"
+                                                        tabIndex={0}
+                                                        aria-label={help}
+                                                        onClick={(event) => event.preventDefault()}
+                                                    >
+                                                        <InfoCircleOutlined aria-hidden="true" />
+                                                    </span>
+                                                </Tooltip>
+                                            </span>
+                                        ),
+                                    };
+                                })}
                             />
                         </Form.Item>
                         {authProfile === "managed-current-user" && (
