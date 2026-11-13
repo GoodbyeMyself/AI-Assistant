@@ -2,7 +2,7 @@
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useState } from "react";
-import { Form, Input, Modal, Typography } from "antd";
+import { Button, Form, Input, Modal, Typography } from "antd";
 import { accountRequest } from "../accounts/api.js";
 
 /** 仅提交当前账号的业务 Token；连接共享凭据和管理发现凭据不在这里修改。 */
@@ -23,12 +23,24 @@ export function McpPersonalCredentialModal({
             open
             title={`${connection.name} · 我的业务票证`}
             okText="保存本人票证"
-            cancelText="取消"
             confirmLoading={busy}
             closable={!busy}
             maskClosable={!busy}
             keyboard={!busy}
-            cancelButtonProps={{ disabled: busy }}
+            footer={(_, { OkBtn }) => (
+                <>
+                    <Button
+                        disabled={busy}
+                        onClick={() => {
+                            form.resetFields();
+                            setError(undefined);
+                        }}
+                    >
+                        清除
+                    </Button>
+                    <OkBtn />
+                </>
+            )}
             onCancel={() => {
                 form.resetFields();
                 onClose();
