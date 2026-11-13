@@ -7,6 +7,7 @@
 
 ```text
 apps/
+├── assistant-desktop/  # 在线加载 Web 的桌面壳，含本机连接设置
 ├── agent-server/  # 服务端装配与应用服务层
 │   ├── src/  # 源码实现
 │   └── README.md  # 模块使用与职责说明
@@ -32,6 +33,7 @@ apps/
 | 目录 | 职责 |
 | --- | --- |
 | `agent-server/` | 唯一服务端 Composition Root；装配身份、Session、Run、ContextSnapshot、MCP Tools、Agent Runtime、REST/SSE 和 Evidence |
+| `assistant-desktop/` | Windows/macOS 在线桌面入口，本机配置、窗口与受控文件交互；见[说明](assistant-desktop/README.md) |
 | `assistant-web/` | 独立 React 助手 Web，提供共享聊天入口及账号、MCP、模型、安全、用量、追踪和评测管理页面 |
 | `assistant-embed/` | iframe 内的 Assistant Shell，以及声明式 `assistant-loader.js` 发布入口 |
 | `dev-host/` | 仅本地使用的 Token 调试壳，复用现有 Embed 与完整 Web 页面；见 [启动说明](dev-host/README.md) |
@@ -56,6 +58,7 @@ apps/
 
 ```bash
 pnpm dev:server
+pnpm dev:desktop          # 在线加载现有平台，首次启动配置地址
 pnpm dev:web
 pnpm dev:embed
 pnpm dev:host             # 手动粘贴真实 Token；自动启动样式监听

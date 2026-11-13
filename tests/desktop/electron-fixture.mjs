@@ -1,0 +1,141 @@
+// 真实 Electron 隔离夹具，只使用本机测试页面和临时用户目录。
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { app, BrowserWindow, dialog } from "electron";
+
+app.setPath("userData", process.env["DESKTOP_TEST_DATA"]);
+app.on("browser-window-created", (_event, window) => window.hide());
+// 所有原生确认仅在本测试进程注入，不进入生产代码。
+dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+dialog.showErrorBox = (_title, content) => {
+    throw new Error(content);
+};
+
+/** 等待可观察状态，失败时有限超时，不依赖固定长休眠。 */
+async function waitFor(read) {
+    const end = Date.now() + 15_000;
+    while (Date.now() < end) {
+        const result = await read();
+        if (result) return result;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error("Electron fixture state timed out.");
+}
+
+async function run() {
+    try {
+        await import("../../apps/assistant-desktop/dist/main.js");
+        await app.whenReady();
+        const settings = await waitFor(() =>
+            BrowserWindow.getAllWindows().find((w) =>
+                w.webContents.getURL().endsWith("settings.html"),
+            ),
+        );
+        await waitFor(() =>
+            settings.webContents
+                .executeJavaScript("typeof window.desktopSettings === 'object'")
+                .catch(() => false),
+        );
+        assert.equal(
+            await settings.webContents.executeJavaScript("window.desktopSettings.read()"),
+            "",
+        );
+        await writeFile(
+            process.env["DESKTOP_TEST_SCREENSHOT"],
+            (await settings.webContents.capturePage()).toPNG(),
+        );
+        await settings.webContents.executeJavaScript(
+            `window.desktopSettings.save(${JSON.stringify(process.env["DESKTOP_TEST_ORIGIN"])})`,
+        );
+        const platform = await waitFor(() =>
+            BrowserWindow.getAllWindows().find((w) =>
+                w.webContents.getURL().endsWith("/assistant"),
+            ),
+        );
+        await waitFor(() =>
+            platform.webContents
+                .executeJavaScript("document.title === 'Desktop fixture'")
+                .catch(() => false),
+        );
+        const preferences = platform.webContents.getLastWebPreferences();
+        assert.equal(preferences.nodeIntegration, false);
+        assert.equal(preferences.contextIsolation, true);
+        assert.equal(preferences.sandbox, true);
+        assert.equal(Boolean(preferences.preload), false);
+        assert.equal(
+            await platform.webContents.executeJavaScript(
+                "typeof require + ':' + typeof window.desktopSettings",
+            ),
+            "undefined:undefined",
+        );
+        // 实际页面尝试 file 导航被拦截，原站点仍保持可用。
+        await platform.webContents.executeJavaScript(
+            "location.href = 'file:///tmp/desktop-forbidden.html'",
+        );
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        assert.equal(
+            platform.webContents.getURL(),
+            `${process.env["DESKTOP_TEST_ORIGIN"]}/assistant`,
+        );
+        const saved = JSON.parse(
+            await readFile(join(process.env["DESKTOP_TEST_DATA"], "connection.json"), "utf8"),
+        );
+        assert.deepEqual(saved, { origin: process.env["DESKTOP_TEST_ORIGIN"] });
+        const output = join(process.env["DESKTOP_TEST_DATA"], "fixture.txt");
+        const downloaded = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error("Blob download timed out.")), 10_000);
+            platform.webContents.session.prependOnceListener("will-download", (_event, item) => {
+                assert.equal(item.getInitiatorOrigin(), process.env["DESKTOP_TEST_ORIGIN"]);
+                item.setSavePath(output);
+                item.once("done", (_done, state) => {
+                    clearTimeout(timer);
+                    if (state === "completed") resolve();
+                    else reject(new Error(`Download ${state}`));
+                });
+            });
+        });
+        await platform.webContents.executeJavaScript(
+            "{ const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob(['desktop fixture'])); link.download = 'fixture.txt'; document.body.append(link); link.click(); }",
+            true,
+        );
+        await downloaded;
+        assert.equal(await readFile(output, "utf8"), "desktop fixture");
+        const oldSession = platform.webContents.session;
+        await oldSession.cookies.set({
+            url: process.env["DESKTOP_TEST_ORIGIN"],
+            name: "fixture",
+            value: "test-only",
+            httpOnly: true,
+        });
+        await assert.rejects(
+            settings.webContents.executeJavaScript(
+                "window.desktopSettings.save('http://intranet')",
+            ),
+        );
+        const nextOrigin = process.env["DESKTOP_TEST_ORIGIN"].replace("127.0.0.1", "localhost");
+        await settings.webContents.executeJavaScript(
+            `window.desktopSettings.save(${JSON.stringify(nextOrigin)})`,
+        );
+        assert.equal(platform.isDestroyed(), true);
+        assert.equal((await oldSession.cookies.get({ name: "fixture" })).length, 0);
+        const replacement = await waitFor(() =>
+            BrowserWindow.getAllWindows().find(
+                (w) => w.webContents.getURL() === `${nextOrigin}/assistant`,
+            ),
+        );
+        await replacement.webContents.loadURL(`${nextOrigin}/broken`).catch(() => undefined);
+        await waitFor(() =>
+            replacement.webContents
+                .executeJavaScript("document.title === '连接失败'")
+                .catch(() => false),
+        );
+        process.stdout.write("DESKTOP_FIXTURE_PASS\n");
+        app.exit(0);
+    } catch (error) {
+        console.error(error);
+        app.exit(1);
+    }
+}
+
+void run();

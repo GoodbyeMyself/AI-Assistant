@@ -1,0 +1,17 @@
+{
+    "name": "@assistant/assistant-desktop",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "dist/main.js",
+    "scripts": {
+        "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/settings.html','dist/settings.html')\"",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
+        "dev": "electron .",
+        "prepare:runtime": "node node_modules/electron/install.js"
+    },
+    "devDependencies": {
+        "electron": "45.3.1",
+        "electron-builder": "26.18.0"
+    }
+}
