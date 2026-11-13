@@ -135,7 +135,10 @@ test("postgres: evaluation preserves versions, scopes results and purges expired
         const original = await evaluations.write(submission, reviewer);
         assert.equal(original.verdict, "fail");
         assert.deepEqual(await evaluations.write(submission, reviewer), original);
-        await evaluations.write({ ...publication, revision: 1 }, reviewer);
+        await evaluations.write({
+            ...publication, revision: 1,
+            material: { ...publication.material, conditions: ["更新后的判定条件"] },
+        }, reviewer);
         const { run: rerun } = await makeRun(storage.store, owner);
         await storage.store.finishRun(rerun.id, "completed", {});
         const repeated = await evaluations.write({
@@ -147,6 +150,22 @@ test("postgres: evaluation preserves versions, scopes results and purges expired
         assert.equal((await evaluations.read(query, reviewer)).versions.length, 2);
         const history = await evaluations.read(new URLSearchParams({ caseId, view: "records" }), reviewer);
         assert.deepEqual(history.items.map((item) => item.verdict), ["pass", "fail"]);
+        assert.deepEqual(history.items.map((item) => item.conditions), [["说明失败"], ["说明失败"]]);
+        const globalHistory = await evaluations.read(new URLSearchParams({ view: "records" }), reviewer);
+        assert.deepEqual(globalHistory.items[0].conditions, ["说明失败"]);
+        for (let index = 0; index < 21; index++) {
+            await evaluations.write({ ...submission, requestId: randomUUID() }, reviewer);
+        }
+        const firstPage = await evaluations.read(new URLSearchParams({ view: "records" }), reviewer);
+        assert.equal(firstPage.items.length, 20);
+        assert.ok(firstPage.nextCursor);
+        const secondPage = await evaluations.read(
+            new URLSearchParams({ view: "records", cursor: firstPage.nextCursor }), reviewer,
+        );
+        assert.equal(secondPage.items.length, 3);
+        assert.equal(secondPage.nextCursor, null);
+        const identifiers = [...firstPage.items, ...secondPage.items].map((item) => item.requestId);
+        assert.equal(new Set(identifiers).size, 23);
         await storage.store.pool.query(
             "UPDATE assistant.evaluation_cases SET created_at = now() - interval '181 days' WHERE id=$1",
             [caseId],

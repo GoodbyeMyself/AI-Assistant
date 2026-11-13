@@ -37,6 +37,8 @@ export interface EvaluationRecord {
     runId: string;
     actor: string;
     findings: EvaluationFinding[];
+    /** 列表按评测使用的固定版本返回通过条件。 */
+    conditions?: string[];
     verdict: EvaluationVerdict;
     createdAt: string;
 }

@@ -100,7 +100,10 @@ export class RunEvaluationService {
 
         if (records) {
             const result = await this.pool.query<EvaluationRecord & { cursor: string }>(
-                `SELECT ${resultColumns}, position::text AS cursor FROM assistant.evaluation_results
+                `SELECT ${resultColumns}, position::text AS cursor,
+                    (SELECT material->'conditions' FROM assistant.evaluation_versions v
+                     WHERE v.case_id = r.case_id AND v.version = r.version) AS conditions
+                 FROM assistant.evaluation_results r
                  WHERE case_id IN (SELECT id FROM assistant.evaluation_cases WHERE ${visible})
                  AND ($2::uuid IS NULL OR case_id = $2)
                  AND ($3::bigint IS NULL OR position < $3)

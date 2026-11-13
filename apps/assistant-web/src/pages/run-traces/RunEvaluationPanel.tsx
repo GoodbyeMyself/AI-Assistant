@@ -12,6 +12,7 @@ import type {
 import { Alert, Button, Descriptions, Form, Input, Modal, Select, Space, Table } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { TrajectoryScopeView } from "./TrajectoryScopeView.js";
+import { ListPagination } from "../../components/ListPagination.js";
 
 const statuses = { pending: "待评审", ready: "可复测", closed: "已关闭" };
 const verdicts = { pass: "通过", fail: "失败", unknown: "无法判定" };
@@ -30,7 +31,8 @@ export function RunEvaluationPanel({
     onSelect: (id?: string) => void;
 }) {
     const [status, setStatus] = useState<EvaluationStatus>();
-    const [cursor, setCursor] = useState<string>();
+    const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+    const cursor = cursors.at(-1);
     const [next, setNext] = useState<string | null>(null);
     const [cases, setCases] = useState<EvaluationCase[]>([]);
     const [results, setResults] = useState<EvaluationRecord[]>([]);
@@ -39,13 +41,18 @@ export function RunEvaluationPanel({
     const [loading, setLoading] = useState(false);
     const [revision, setRevision] = useState(0);
     const [traceRunId, setTraceRunId] = useState<string>();
+    const previousTransport = useRef(transport);
     const refresh = () => setRevision((value) => value + 1);
 
     useEffect(() => {
         let active = true;
         setLoading(true);
         setError(undefined);
-        setDetail(undefined);
+        // 同一用例刷新保留表单草稿；身份连接变化立即清除旧详情。
+        if (previousTransport.current !== transport) {
+            setDetail(undefined);
+            previousTransport.current = transport;
+        }
         setResults([]);
         setCases([]);
         setNext(null);
@@ -89,6 +96,7 @@ export function RunEvaluationPanel({
                         aria-label="用例状态"
                         placeholder="全部状态"
                         allowClear
+                        value={status ?? null}
                         style={{ width: 140 }}
                         options={Object.entries(statuses).map(([value, label]) => ({
                             value,
@@ -96,7 +104,7 @@ export function RunEvaluationPanel({
                         }))}
                         onChange={(value) => {
                             setStatus(value);
-                            setCursor(undefined);
+                            setCursors([undefined]);
                         }}
                     />
                 )}
@@ -127,11 +135,10 @@ export function RunEvaluationPanel({
                             <ol className="run-evaluation-findings">
                                 {row.findings.map((finding, index) => (
                                     <li key={index}>
-                                        {
+                                        {row.conditions?.[index] ??
                                             detail?.versions?.find(
                                                 (version) => version.version === row.version,
-                                            )?.material.conditions[index]
-                                        }{" "}
+                                            )?.material.conditions[index]}{" "}
                                         {verdicts[finding.verdict]} · {finding.reason}
                                     </li>
                                 ))}
@@ -201,18 +208,19 @@ export function RunEvaluationPanel({
                     ]}
                 />
             )}
-            <Space>
-                {cursor && (
-                    <Button disabled={loading} onClick={() => setCursor(undefined)}>
-                        返回首页
-                    </Button>
-                )}
-                {next && (
-                    <Button disabled={loading} onClick={() => setCursor(next)}>
-                        下一页
-                    </Button>
-                )}
-            </Space>
+            <ListPagination
+                page={cursors.length}
+                pageSize={20}
+                hasNext={next !== null}
+                loading={loading}
+                onChange={(page) =>
+                    setCursors((previous) =>
+                        page <= previous.length
+                            ? previous.slice(0, page)
+                            : [...previous, next ?? undefined],
+                    )
+                }
+            />
             <Modal
                 title="运行轨迹"
                 open={!!traceRunId}
