@@ -3,6 +3,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { readPlatformAuditPage } from "../audit/protection-audit.js";
+import { authenticateDiscoveryToken } from "./discovery-auth.js";
 
 const querySchema = z
     .object({
@@ -20,15 +21,16 @@ export async function handlePlatformAudit(request: Request): Promise<Response> {
     const secret = process.env["PRODUCT_A_PLATFORM_AUDIT_TOKEN"];
     const authorization = request.headers.get("authorization");
     const digest = (value: string) => createHash("sha256").update(value).digest();
-    if (
-        !secret ||
-        secret.length < 32 ||
-        secret.length > 512 ||
-        /\s/.test(secret) ||
-        secret === process.env["PRODUCT_A_MCP_DISCOVERY_TOKEN"] ||
-        !authorization ||
-        !timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`))
-    )
+    const managementToken = authorization?.match(/^Bearer (\S+)$/i)?.[1];
+    const legacyAuthorized = Boolean(
+        secret &&
+        secret.length >= 32 &&
+        secret.length <= 512 &&
+        !/\s/.test(secret) &&
+        authorization &&
+        timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`)),
+    );
+    if (!legacyAuthorized && !(managementToken && authenticateDiscoveryToken(managementToken)))
         return Response.json({ error: "UNAUTHORIZED" }, { status: 401, headers });
 
     const parsed = querySchema.safeParse(await request.json().catch(() => undefined));

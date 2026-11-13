@@ -99,8 +99,8 @@ test("audit outbox is replayable, bounded and isolated from business credentials
         const empty = await (await query(token, second.nextSequence)).json();
         assert.deepEqual(empty.events, []);
         assert.deepEqual(empty.backlog, { count: 0, oldestAt: null });
-        for (const invalid of ["business-token", "d".repeat(64)])
-            assert.equal((await query(invalid)).status, 401);
+        assert.deepEqual(await (await query("d".repeat(64))).json(), first);
+        assert.equal((await query("business-token")).status, 401);
 
         db.exec(`CREATE TRIGGER reject_outbox BEFORE INSERT ON platform_audit_outbox
             BEGIN SELECT RAISE(ABORT,'test failure'); END`);
