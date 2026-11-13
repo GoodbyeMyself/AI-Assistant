@@ -13,9 +13,9 @@ import {
     Form,
     Input,
     Modal,
+    Radio,
     Dropdown,
     List,
-    Select,
     Space,
     Switch,
     Tag,
@@ -550,6 +550,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             <Modal
                 title={editor?.row ? "编辑 MCP 连接" : "新增 MCP 连接"}
                 open={!!editor}
+                width={620}
                 onCancel={() => {
                     if (!working) setEditor(undefined);
                 }}
@@ -561,6 +562,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                 <Form
                     form={form}
                     layout="vertical"
+                    className="mcp-connection-form"
                     onValuesChange={(changed: Partial<Omit<McpConnectionInput, "revision">>) => {
                         if ("endpoint" in changed || "authProfileId" in changed) {
                             form.setFieldValue("token", undefined);
@@ -591,172 +593,194 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                         });
                     }}
                 >
-                    <Form.Item
-                        name="serverId"
-                        label="连接标识"
-                        rules={[
-                            { required: true },
-                            {
-                                pattern: /^[a-z0-9][a-z0-9._-]{1,63}$/,
-                                message: "使用 2–64 位小写字母、数字、点、下划线或连字符",
-                            },
-                        ]}
-                    >
-                        <Input
-                            disabled={!!editor?.row}
-                            placeholder="例如 business-mcp"
-                            maxLength={64}
-                        />
-                    </Form.Item>
-                    <Form.Item
-                        name="name"
-                        label="连接名称"
-                        rules={[{ required: true, whitespace: true }]}
-                    >
-                        <Input placeholder="填写便于识别的名称" maxLength={100} />
-                    </Form.Item>
-                    <Form.Item
-                        name="endpoint"
-                        label="MCP 服务地址"
-                        rules={[
-                            { required: true, message: "请输入 MCP 服务地址" },
-                            {
-                                validator: (_rule, value: unknown) => {
-                                    if (value === undefined || value === "")
-                                        return Promise.resolve();
-                                    try {
-                                        if (
-                                            typeof value !== "string" ||
-                                            !/^https?:\/\//i.test(value) ||
-                                            /\s/.test(value)
-                                        )
-                                            throw new Error("Invalid endpoint");
-                                        const url = new URL(value);
-                                        if (
-                                            !url.hostname ||
-                                            url.username ||
-                                            url.password ||
-                                            url.hash
-                                        )
-                                            throw new Error("Invalid endpoint");
-                                        return Promise.resolve();
-                                    } catch {
-                                        return Promise.reject(
-                                            new Error(
-                                                "请输入完整的 HTTP 或 HTTPS 地址，不包含账号、密码或片段",
-                                            ),
-                                        );
-                                    }
-                                },
-                            },
-                        ]}
-                    >
-                        <Input placeholder="https://mcp.example.com/mcp" maxLength={2000} />
-                    </Form.Item>
-                    <Form.Item
-                        name="authProfileId"
-                        label="认证方式"
-                        rules={[
-                            { required: true },
-                            {
-                                validator: (_rule, value: string | undefined) =>
-                                    authenticationOptions.some(
-                                        (option) => option.value === value && option.disabled,
-                                    )
-                                        ? Promise.reject(
-                                              new Error("请选择与服务地址匹配的认证方式。"),
-                                          )
-                                        : Promise.resolve(),
-                            },
-                        ]}
-                        extra={
-                            configuration?.authProfiles.some(
-                                (profile) =>
-                                    profile.id === authProfile &&
-                                    profile.authentication === "current-user",
-                            )
-                                ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
-                                : "公网 HTTPS 支持公开访问和访问令牌。需要继承个人业务权限时，选择当前用户认证。"
-                        }
-                    >
-                        <Select options={authenticationOptions} />
-                    </Form.Item>
-                    {authProfile === "managed-current-user" && (
+                    <fieldset className="mcp-connection-section">
+                        <legend>连接信息</legend>
+                        <div className="mcp-connection-identity">
+                            <Form.Item
+                                name="serverId"
+                                label="连接标识"
+                                rules={[
+                                    { required: true },
+                                    {
+                                        pattern: /^[a-z0-9][a-z0-9._-]{1,63}$/,
+                                        message: "使用 2–64 位小写字母、数字、点、下划线或连字符",
+                                    },
+                                ]}
+                            >
+                                <Input
+                                    disabled={!!editor?.row}
+                                    placeholder="例如 business-mcp"
+                                    maxLength={64}
+                                />
+                            </Form.Item>
+                            <Form.Item
+                                name="name"
+                                label="连接名称"
+                                rules={[{ required: true, whitespace: true }]}
+                            >
+                                <Input placeholder="填写便于识别的名称" maxLength={100} />
+                            </Form.Item>
+                        </div>
                         <Form.Item
-                            name="discoveryToken"
-                            label="管理发现凭证"
-                            preserve={false}
-                            extra="仅用于发现工具和 Skills。地址和认证方式保持不变时，留空保留已保存的凭证。"
+                            name="endpoint"
+                            label="HTTP 服务地址"
                             rules={[
+                                { required: true, message: "请输入 MCP 服务地址" },
                                 {
-                                    required:
-                                        !editor?.row?.discoveryTokenConfigured ||
-                                        endpoint !== editor.row.endpoint ||
-                                        editor.row.authProfileId !== authProfile,
-                                    message: "请输入管理发现凭证。",
-                                },
-                                {
-                                    pattern: /^\S{32,8192}$/,
-                                    message: "请输入 32–8192 个非空白字符。",
+                                    validator: (_rule, value: unknown) => {
+                                        if (value === undefined || value === "")
+                                            return Promise.resolve();
+                                        try {
+                                            if (
+                                                typeof value !== "string" ||
+                                                !/^https?:\/\//i.test(value) ||
+                                                /\s/.test(value)
+                                            )
+                                                throw new Error("Invalid endpoint");
+                                            const url = new URL(value);
+                                            if (
+                                                !url.hostname ||
+                                                url.username ||
+                                                url.password ||
+                                                url.hash
+                                            )
+                                                throw new Error("Invalid endpoint");
+                                            return Promise.resolve();
+                                        } catch {
+                                            return Promise.reject(
+                                                new Error(
+                                                    "请输入完整的 HTTP 或 HTTPS 地址，不包含账号、密码或片段",
+                                                ),
+                                            );
+                                        }
+                                    },
                                 },
                             ]}
                         >
-                            <Input.Password autoComplete="new-password" maxLength={8192} />
+                            <Input placeholder="https://mcp.example.com/mcp" maxLength={2000} />
                         </Form.Item>
-                    )}
-                    {authProfile === "access-token" && (
+                    </fieldset>
+                    <fieldset className="mcp-connection-section">
+                        <legend>认证</legend>
                         <Form.Item
-                            label={
-                                <span className="mcp-token-label">
-                                    访问票证
-                                    <Tag color={savedToken ? "blue" : "default"}>
-                                        {savedToken ? "已配置" : "未配置"}
-                                    </Tag>
-                                </span>
-                            }
+                            name="authProfileId"
+                            label="认证方式"
+                            rules={[
+                                { required: true },
+                                {
+                                    validator: (_rule, value: string | undefined) =>
+                                        authenticationOptions.some(
+                                            (option) => option.value === value && option.disabled,
+                                        )
+                                            ? Promise.reject(
+                                                  new Error("请选择与服务地址匹配的认证方式。"),
+                                              )
+                                            : Promise.resolve(),
+                                },
+                            ]}
                             extra={
-                                savedToken && !replacingToken
-                                    ? "已加密保存；此为显式服务凭证连接，可访问连接的用户共享该业务身份。个人权限继承请选择当前用户认证。"
-                                    : savedToken
-                                      ? "填写新票证；留空保留原票证。"
-                                      : "此为共享服务票证。若仅本人使用，请在“我的业务票证”保存本人 Token。"
+                                configuration?.authProfiles.some(
+                                    (profile) =>
+                                        profile.id === authProfile &&
+                                        profile.authentication === "current-user",
+                                )
+                                    ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
+                                    : "公网 HTTPS 支持公开访问和访问令牌。需要继承个人业务权限时，选择当前用户认证。"
                             }
                         >
-                            {savedToken && !replacingToken ? (
-                                <div className="mcp-token-control">
-                                    <Input.Password
-                                        value="••••••••••••••••"
-                                        readOnly
-                                        visibilityToggle={false}
-                                        aria-label="已配置的访问票证（安全掩码）"
-                                    />
-                                    <Button onClick={() => setReplacingToken(true)}>
-                                        更换票证
-                                    </Button>
-                                </div>
-                            ) : (
-                                <div className="mcp-token-control">
-                                    <Form.Item name="token" noStyle preserve={false}>
-                                        <Input.Password
-                                            autoComplete="new-password"
-                                            maxLength={8192}
-                                            placeholder={savedToken ? "输入新票证" : "输入访问票证"}
-                                        />
-                                    </Form.Item>
-                                    {savedToken && (
-                                        <Button
-                                            onClick={() => {
-                                                form.setFieldValue("token", undefined);
-                                                setReplacingToken(false);
-                                            }}
-                                        >
-                                            取消更换
-                                        </Button>
-                                    )}
-                                </div>
-                            )}
+                            <Radio.Group
+                                className="mcp-auth-options"
+                                aria-label="认证方式"
+                                options={authenticationOptions.map((option) => ({
+                                    ...option,
+                                    label:
+                                        option.value === "managed-current-user"
+                                            ? "当前用户认证"
+                                            : option.value === "public"
+                                              ? "公开访问"
+                                              : option.label,
+                                }))}
+                            />
                         </Form.Item>
-                    )}
+                        {authProfile === "managed-current-user" && (
+                            <Form.Item
+                                name="discoveryToken"
+                                label="管理发现凭证"
+                                preserve={false}
+                                extra="仅用于发现工具和 Skills。地址和认证方式保持不变时，留空保留已保存的凭证。"
+                                rules={[
+                                    {
+                                        required:
+                                            !editor?.row?.discoveryTokenConfigured ||
+                                            endpoint !== editor.row.endpoint ||
+                                            editor.row.authProfileId !== authProfile,
+                                        message: "请输入管理发现凭证。",
+                                    },
+                                    {
+                                        pattern: /^\S{32,8192}$/,
+                                        message: "请输入 32–8192 个非空白字符。",
+                                    },
+                                ]}
+                            >
+                                <Input.Password autoComplete="new-password" maxLength={8192} />
+                            </Form.Item>
+                        )}
+                        {authProfile === "access-token" && (
+                            <Form.Item
+                                label={
+                                    <span className="mcp-token-label">
+                                        访问票证
+                                        <Tag color={savedToken ? "blue" : "default"}>
+                                            {savedToken ? "已配置" : "未配置"}
+                                        </Tag>
+                                    </span>
+                                }
+                                extra={
+                                    savedToken && !replacingToken
+                                        ? "已加密保存；此为显式服务凭证连接，可访问连接的用户共享该业务身份。个人权限继承请选择当前用户认证。"
+                                        : savedToken
+                                          ? "填写新票证；留空保留原票证。"
+                                          : "此为共享服务票证。若仅本人使用，请在“我的业务票证”保存本人 Token。"
+                                }
+                            >
+                                {savedToken && !replacingToken ? (
+                                    <div className="mcp-token-control">
+                                        <Input.Password
+                                            value="••••••••••••••••"
+                                            readOnly
+                                            visibilityToggle={false}
+                                            aria-label="已配置的访问票证（安全掩码）"
+                                        />
+                                        <Button onClick={() => setReplacingToken(true)}>
+                                            更换票证
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <div className="mcp-token-control">
+                                        <Form.Item name="token" noStyle preserve={false}>
+                                            <Input.Password
+                                                autoComplete="new-password"
+                                                maxLength={8192}
+                                                placeholder={
+                                                    savedToken ? "输入新票证" : "输入访问票证"
+                                                }
+                                            />
+                                        </Form.Item>
+                                        {savedToken && (
+                                            <Button
+                                                onClick={() => {
+                                                    form.setFieldValue("token", undefined);
+                                                    setReplacingToken(false);
+                                                }}
+                                            >
+                                                取消更换
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
+                            </Form.Item>
+                        )}
+                    </fieldset>
                     <Alert
                         className="mcp-connection-guidance"
                         type="info"

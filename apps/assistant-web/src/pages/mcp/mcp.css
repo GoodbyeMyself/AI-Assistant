@@ -1,5 +1,51 @@
 /* MCP的界面样式。 */
 
+.mcp-connection-form {
+    display: grid;
+    gap: 14px;
+}
+.mcp-connection-section {
+    min-width: 0;
+    margin: 0;
+    padding: 10px 14px 14px;
+    border: 1px solid #e4e7ec;
+    border-radius: 10px;
+}
+.mcp-connection-section legend {
+    width: auto;
+    margin: 0;
+    padding: 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.mcp-connection-section .ant-form-item {
+    margin-bottom: 12px;
+}
+.mcp-connection-section > .ant-form-item:last-child {
+    margin-bottom: 0;
+}
+.mcp-connection-identity {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    column-gap: 14px;
+}
+.mcp-auth-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.mcp-auth-options .ant-radio-wrapper {
+    flex: 1 0 auto;
+    margin: 0;
+    padding: 7px 10px;
+    border: 1px solid #e4e7ec;
+    border-radius: 8px;
+}
+.mcp-auth-options .ant-radio-wrapper-checked {
+    border-color: var(--assistant-brand, #1677ff);
+    background: color-mix(in srgb, var(--assistant-brand, #1677ff) 6%, transparent);
+}
+
 .mcp-token-label {
     display: inline-flex;
     align-items: center;
