@@ -11,6 +11,44 @@ import { POSTGRES_SCHEMA_V1 } from "../../apps/agent-server/dist/modules/session
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
+test("audit discovers a managed connection using its management credential", async (t) => {
+    const instanceId = randomUUID();
+    const token = "m".repeat(32);
+    const remote = createServer((request, response) => {
+        assert.equal(request.url, "/internal/platform-audit/events/query");
+        assert.equal(request.headers.authorization, `Bearer ${token}`);
+        response.setHeader("content-type", "application/json");
+        response.end(JSON.stringify({ sourceInstanceId: instanceId }));
+    });
+    await new Promise((resolve) => remote.listen(0, "127.0.0.1", resolve));
+    t.after(() => new Promise((resolve) => remote.close(resolve)));
+    const host = `127.0.0.1:${remote.address().port}`;
+    const server = {
+        serverId: "managed-mcp",
+        endpoint: `http://${host}/mcp`,
+        allowedHosts: [host],
+        localDemoHttp: true,
+        enabled: true,
+        authentication: "current-user",
+        approvals: [{}],
+    };
+    const audit = new ProtectionAudit(
+        {},
+        () => [{ server, fingerprint: "binding" }],
+        {},
+        async (id, fingerprint) => {
+            assert.equal(id, server.serverId);
+            assert.equal(fingerprint, "binding");
+            return token;
+        },
+    );
+    await audit.discoverSources();
+    assert.equal(audit.sources[0]?.instanceId, instanceId);
+    server.enabled = false;
+    await audit.discoverSources();
+    assert.deepEqual(audit.sources, []);
+});
+
 test(
     "audit imports only correlated events and queries local history by tenant",
     {

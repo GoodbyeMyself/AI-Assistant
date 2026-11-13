@@ -13,7 +13,10 @@ const sourceConfig = z
     .object({
         serverId: z.string().min(1).max(64),
         endpoint: z.string().url(),
-        credentialEnv: z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/),
+        credentialEnv: z
+            .string()
+            .regex(/^[A-Z][A-Z0-9_]{0,99}$/)
+            .optional(),
         instanceId: z.string().uuid(),
     })
     .strict();
@@ -124,7 +127,11 @@ export interface AuditDispatchReceipt {
 
 /** 按来源串行同步，事务提交同时推进游标。 */
 export class ProtectionAudit {
-    private readonly sources;
+    private readonly configuredSources;
+    private readonly managedSources = new Map<
+        string,
+        { source: z.infer<typeof sourceConfig>; fingerprint: string }
+    >();
     private timer?: NodeJS.Timeout;
     private pending?: Promise<void>;
     private readonly requested = new Map<string, number>();
@@ -135,13 +142,82 @@ export class ProtectionAudit {
         private readonly pool: Pool,
         private readonly targets: () => readonly { server: HttpMcpServer; fingerprint: string }[],
         private readonly environment: NodeJS.ProcessEnv,
+        private readonly readManagementCredential?: (
+            serverId: string,
+            fingerprint: string,
+        ) => Promise<string>,
     ) {
-        this.sources = z
+        this.configuredSources = z
             .array(sourceConfig)
             .max(50)
             .parse(JSON.parse(environment["MCP_AUDIT_SOURCES"] ?? "[]"));
         if (new Set(this.sources.map((source) => source.serverId)).size !== this.sources.length)
             throw new Error("Duplicate MCP audit source.");
+    }
+
+    private get sources() {
+        return [
+            ...this.configuredSources,
+            ...[...this.managedSources.values()].map(({ source }) => source),
+        ];
+    }
+
+    /** 通过固定只读端点识别支持审计的连接，并将实例绑定到当前连接版本。 */
+    private async discoverSources() {
+        const targets = this.targets();
+        for (const [id, known] of this.managedSources) {
+            if (
+                !targets.some(
+                    ({ server, fingerprint }) =>
+                        server.serverId === id &&
+                        server.enabled &&
+                        fingerprint === known.fingerprint,
+                )
+            )
+                this.managedSources.delete(id);
+        }
+        if (!this.readManagementCredential) return;
+        for (const { server, fingerprint } of targets) {
+            if (
+                !server.enabled ||
+                server.authentication !== "current-user" ||
+                !server.approvals.length ||
+                this.managedSources.has(server.serverId) ||
+                this.configuredSources.some((source) => source.serverId === server.serverId)
+            )
+                continue;
+            const retry = this.retry.get(server.serverId);
+            if (retry && retry.after > Date.now()) continue;
+            try {
+                const token = await this.readManagementCredential(server.serverId, fingerprint);
+                const page = await this.requestAuditPage(server, token, 0, 1);
+                const { sourceInstanceId } = z
+                    .object({ sourceInstanceId: z.string().uuid() })
+                    .parse(page);
+                if (
+                    !this.targets().some(
+                        (target) =>
+                            target.server.serverId === server.serverId &&
+                            target.server.enabled &&
+                            target.fingerprint === fingerprint,
+                    )
+                )
+                    continue;
+                if (this.sources.some((source) => source.instanceId === sourceInstanceId))
+                    throw new Error("Duplicate MCP audit instance.");
+                this.managedSources.set(server.serverId, {
+                    fingerprint,
+                    source: {
+                        serverId: server.serverId,
+                        endpoint: server.endpoint,
+                        instanceId: sourceInstanceId,
+                    },
+                });
+                this.retry.delete(server.serverId);
+            } catch {
+                this.retry.set(server.serverId, { delay: 60000, after: Date.now() + 60000 });
+            }
+        }
     }
 
     /** 新表独立启用，不读取旧业务审计记录。 */
@@ -200,6 +276,11 @@ export class ProtectionAudit {
         const source = this.sources.find((item) => item.serverId === server.serverId);
         if (!source) return undefined;
         const target = this.targets().find((item) => item.server.serverId === server.serverId);
+        if (
+            !source.credentialEnv &&
+            this.managedSources.get(server.serverId)?.fingerprint !== target?.fingerprint
+        )
+            return undefined;
         if (
             !target?.server.enabled ||
             source.endpoint !== server.endpoint ||
@@ -387,6 +468,7 @@ export class ProtectionAudit {
 
     /** 仅对仍启用且地址一致的批准来源执行拉取。 */
     private async sync() {
+        await this.discoverSources();
         for (const source of this.sources) {
             const target = this.targets().find(
                 ({ server }) =>
@@ -415,6 +497,27 @@ export class ProtectionAudit {
         }
     }
 
+    /** 只向当前连接同源的固定审计端点发送管理凭证。 */
+    private async requestAuditPage(
+        server: HttpMcpServer,
+        token: string,
+        afterSequence: number,
+        limit: number,
+    ): Promise<unknown> {
+        const endpoint = new URL("/internal/platform-audit/events/query", server.endpoint).href;
+        const request = createRestrictedMcpFetch({ ...server, endpoint }, 262144);
+        const response = await request(endpoint, {
+            method: "POST",
+            headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+            body: JSON.stringify({ afterSequence, limit }),
+            signal: AbortSignal.timeout(5000),
+        });
+        if (!response.ok) throw new Error("MCP audit unavailable.");
+        const body = await response.text();
+        if (Buffer.byteLength(body) > 262144) throw new Error("MCP audit page too large.");
+        return JSON.parse(body);
+    }
+
     /** 网络读取在事务外，提交时锁定并重新核对游标和来源。 */
     private async syncSource(
         source: z.infer<typeof sourceConfig>,
@@ -422,22 +525,34 @@ export class ProtectionAudit {
         fingerprint: string,
         replay?: QuarantineReplay,
     ) {
-        const token = this.environment[source.credentialEnv];
+        const token = source.credentialEnv
+            ? this.environment[source.credentialEnv]
+            : await this.readManagementCredential?.(server.serverId, fingerprint);
         if (
             !token ||
             token.length < 32 ||
-            token.length > 512 ||
+            token.length > (source.credentialEnv ? 512 : 8192) ||
             /\s/.test(token) ||
-            source.credentialEnv === server.discoveryTokenEnv ||
-            source.credentialEnv === server.bearerTokenEnv ||
-            token === this.environment[server.discoveryTokenEnv ?? ""] ||
+            (source.credentialEnv !== undefined &&
+                (source.credentialEnv === server.discoveryTokenEnv ||
+                    source.credentialEnv === server.bearerTokenEnv ||
+                    token === this.environment[server.discoveryTokenEnv ?? ""])) ||
             token === this.environment[server.bearerTokenEnv ?? ""]
         )
             throw new Error("Invalid MCP audit credential.");
+        // 同一持久实例在同一连接下更新绑定，保留已有游标。
         await this.pool.query(
             `INSERT INTO assistant.mcp_audit_sync_state(source_id, server_id, endpoint, target_version)
-                VALUES ($1,$2,$3,$4) ON CONFLICT (source_id) DO NOTHING`,
-            [source.instanceId, source.serverId, source.endpoint, fingerprint],
+                VALUES ($1,$2,$3,$4) ON CONFLICT (source_id) DO UPDATE
+                SET endpoint=EXCLUDED.endpoint, target_version=EXCLUDED.target_version
+                WHERE $5 AND assistant.mcp_audit_sync_state.server_id=EXCLUDED.server_id`,
+            [
+                source.instanceId,
+                source.serverId,
+                source.endpoint,
+                fingerprint,
+                !source.credentialEnv,
+            ],
         );
         const state = await this.pool.query<SyncCursorRow>(
             "SELECT cursor FROM assistant.mcp_audit_sync_state WHERE source_id=$1 AND server_id=$2 AND endpoint=$3 AND target_version=$4",
@@ -447,17 +562,6 @@ export class ProtectionAudit {
         if (!cursorRow) throw new Error("MCP audit sync state missing.");
         const cursor = sequence.parse(Number(cursorRow.cursor));
         const afterSequence = replay ? replay.sequence - 1 : cursor;
-        const endpoint = new URL("/internal/platform-audit/events/query", server.endpoint).href;
-        const request = createRestrictedMcpFetch({ ...server, endpoint }, 262144);
-        const response = await request(endpoint, {
-            method: "POST",
-            headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-            body: JSON.stringify({ afterSequence, limit: replay ? 1 : 100 }),
-            signal: AbortSignal.timeout(5000),
-        });
-        if (!response.ok) throw new Error("MCP audit unavailable.");
-        const body = await response.text();
-        if (Buffer.byteLength(body) > 262144) throw new Error("MCP audit page too large.");
         const page = z
             .object({
                 sourceInstanceId: z.literal(source.instanceId),
@@ -466,13 +570,13 @@ export class ProtectionAudit {
                 backlog: backlogSchema.optional(),
             })
             .strict()
-            .parse(JSON.parse(body));
+            .parse(await this.requestAuditPage(server, token, afterSequence, replay ? 1 : 100));
         const db = await this.pool.connect();
         try {
             await db.query("BEGIN");
             const locked = await db.query<SyncCursorRow>(
-                "SELECT cursor FROM assistant.mcp_audit_sync_state WHERE source_id=$1 FOR UPDATE",
-                [source.instanceId],
+                "SELECT cursor FROM assistant.mcp_audit_sync_state WHERE source_id=$1 AND server_id=$2 AND endpoint=$3 AND target_version=$4 FOR UPDATE",
+                [source.instanceId, source.serverId, source.endpoint, fingerprint],
             );
             const lockedRow = locked.rows[0];
             if (!lockedRow || Number(lockedRow.cursor) !== cursor) {

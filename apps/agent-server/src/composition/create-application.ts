@@ -289,6 +289,16 @@ export async function createAgentApplication(options: {
                     storage.store.pool,
                     () => management.accountTargets(),
                     options.managedMcp.environment,
+                    async (serverId, fingerprint) => {
+                        const target = management
+                            .accountTargets()
+                            .find((item) => item.server.serverId === serverId);
+                        if (!target?.server.enabled || target.fingerprint !== fingerprint)
+                            throw new Error("MCP audit target changed.");
+                        return management.runtimeConfiguration().readManagementCredential!(
+                            serverId,
+                        );
+                    },
                 );
                 await audit.initialize();
                 management.audit = audit;

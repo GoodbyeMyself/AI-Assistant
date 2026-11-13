@@ -747,7 +747,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                     </span>
                                 }
                                 preserve={false}
-                                extra="仅用于发现工具和 Skills。地址和认证方式保持不变时，留空保留已保存的凭证。"
+                                extra="用于连接测试、发现工具与 Skills，以及读取受支持的脱敏审计。留空保留已保存的凭证。"
                                 rules={[
                                     {
                                         required: !savedDiscoveryToken,
