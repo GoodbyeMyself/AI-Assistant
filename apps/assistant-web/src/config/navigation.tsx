@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import {
     AppstoreOutlined,
     SettingOutlined,
-    ApiOutlined,
     BarChartOutlined,
     DashboardOutlined,
     EllipsisOutlined,
@@ -50,13 +49,40 @@ export interface SidebarItem extends SidebarSubmenuItem {
     children?: SidebarSubmenuItem[];
 }
 
+/** 双脚插头轮廓，沿用侧栏的尺寸与颜色。 */
+function PlugOutline() {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            width="1em"
+            height="1em"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M9 3v6m6-6v6M7 9h10v3a5 5 0 0 1-10 0zm5 8v4" />
+        </svg>
+    );
+}
+
 export const shellRoute: { path: string; routes: SidebarItem[] } = {
     path: "/",
     routes: [
         { path: "/assistant", name: "智能对话", icon: <HomeOutlined /> },
         { path: "/run-traces", name: "会话管理", icon: <MessageOutlined /> },
         { path: "/run-feedback", name: "反馈与评测", icon: <FileDoneOutlined /> },
-        { path: "/mcp", name: "MCP 管理", icon: <ApiOutlined /> },
+        {
+            path: "/mcp",
+            name: "MCP 管理",
+            icon: (
+                <span className="anticon" aria-hidden="true">
+                    <PlugOutline />
+                </span>
+            ),
+        },
         { path: "/token-usage", name: "Token 用量", icon: <BarChartOutlined /> },
         { path: "/security/overview", name: "额度概览", icon: <PieChartOutlined /> },
         {
