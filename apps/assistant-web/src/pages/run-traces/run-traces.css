@@ -121,3 +121,38 @@
     justify-content: space-between;
     gap: 12px;
 }
+
+/* 评测详情各区块使用独立间距，展开内容对齐首个正文列。 */
+.run-evaluation-panel {
+    display: grid;
+    min-width: 0;
+    gap: 16px;
+}
+
+.run-evaluation-panel .run-evaluation-case-link {
+    height: auto;
+    padding: 0;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.run-evaluation-results .run-evaluation-verdict {
+    min-width: 104px;
+    white-space: nowrap;
+}
+
+.run-evaluation-results .ant-table-tbody > tr.run-evaluation-expanded-row > td.ant-table-cell {
+    padding-inline-start: 64px;
+}
+
+.run-evaluation-findings {
+    margin: 0;
+    padding: 0;
+    list-style-position: outside;
+    line-height: 1.7;
+}
+
+.run-evaluation-findings > li + li {
+    margin-top: 8px;
+}

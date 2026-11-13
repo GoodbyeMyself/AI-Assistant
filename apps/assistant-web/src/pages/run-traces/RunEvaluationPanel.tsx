@@ -79,9 +79,9 @@ export function RunEvaluationPanel({
     }, [caseId, cursor, records, revision, status, transport]);
 
     return (
-        <Space direction="vertical" style={{ width: "100%" }}>
+        <div className="run-evaluation-panel">
             {error && <Alert type="error" message={error} />}
-            <Space wrap>
+            <Space wrap size={8}>
                 {caseId && <Button onClick={() => onSelect()}>返回用例列表</Button>}
                 {!records && !caseId && (
                     <Select<EvaluationStatus>
@@ -106,13 +106,17 @@ export function RunEvaluationPanel({
             {detail && <CaseDetail detail={detail} transport={transport} onSave={refresh} />}
             {caseId || records ? (
                 <Table
+                    className="run-evaluation-results"
+                    scroll={{ x: 1000 }}
                     rowKey={(row) => row.caseId + row.requestId}
                     loading={loading}
                     dataSource={results}
                     pagination={false}
                     expandable={{
+                        columnWidth: 48,
+                        expandedRowClassName: () => "run-evaluation-expanded-row",
                         expandedRowRender: (row) => (
-                            <ol>
+                            <ol className="run-evaluation-findings">
                                 {row.findings.map((finding, index) => (
                                     <li key={index}>
                                         {
@@ -130,7 +134,11 @@ export function RunEvaluationPanel({
                         {
                             title: "用例",
                             render: (_, row) => (
-                                <Button type="link" onClick={() => onSelect(row.caseId)}>
+                                <Button
+                                    className="run-evaluation-case-link"
+                                    type="link"
+                                    onClick={() => onSelect(row.caseId)}
+                                >
                                     {row.caseId}
                                 </Button>
                             ),
@@ -141,8 +149,13 @@ export function RunEvaluationPanel({
                                 <Link to={`/run-traces?runId=${row.runId}`}>{row.runId}</Link>
                             ),
                         },
-                        { title: "版本", dataIndex: "version" },
-                        { title: "结论", render: (_, row) => verdicts[row.verdict] },
+                        { title: "版本", dataIndex: "version", width: 64 },
+                        {
+                            title: "结论",
+                            width: 104,
+                            className: "run-evaluation-verdict",
+                            render: (_, row) => verdicts[row.verdict],
+                        },
                         { title: "评审人", dataIndex: "actor" },
                         {
                             title: "评审时间",
@@ -186,7 +199,7 @@ export function RunEvaluationPanel({
                     </Button>
                 )}
             </Space>
-        </Space>
+        </div>
     );
 }
 
@@ -334,7 +347,7 @@ function CaseDetail({
                     })),
                 ]}
             />
-            <Space wrap>
+            <Space wrap size={8}>
                 {detail.status !== "closed" && (
                     <Button type="primary" onClick={() => open("publish")}>
                         发布用例版本
