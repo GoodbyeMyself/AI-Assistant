@@ -67,6 +67,43 @@ async function fixture(options = {}) {
     return service;
 }
 
+test("appending and revoking one tool preserve other approvals", async () => {
+    let now = 10000;
+    const service = await fixture({ now: () => now });
+    await service.save(input(), admin);
+    const first = await service.test("business-mcp", { revision: 1 }, admin);
+    await service.approve(
+        "business-mcp",
+        {
+            revision: 1,
+            discoveryId: first.discoveryId,
+            toolNames: ["read_item"],
+        },
+        admin,
+    );
+    now += 4000;
+    const second = await service.test("business-mcp", { revision: 2 }, admin);
+    const appended = await service.approve(
+        "business-mcp",
+        {
+            revision: 2,
+            discoveryId: second.discoveryId,
+            toolNames: ["delete_item"],
+            append: true,
+        },
+        admin,
+    );
+    assert.equal(appended.connections[0].approvals.length, 2);
+    const revoke = { revision: 3, toolName: "delete_item" };
+    await assert.rejects(service.revokeTools("business-mcp", revoke, user), { code: "FORBIDDEN" });
+    const updated = await service.revokeTools("business-mcp", revoke, admin);
+    assert.deepEqual(
+        updated.connections[0].approvals.map((tool) => tool.toolName),
+        ["read_item"],
+    );
+    assert.equal(updated.connections[0].enabled, true);
+});
+
 test("connection test status follows principal, result, expiry and current configuration", async () => {
     let now = 10000;
     let fail = false;

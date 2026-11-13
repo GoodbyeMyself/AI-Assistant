@@ -14,24 +14,26 @@ export function McpRowActions({
     name: string;
     disabled: boolean;
     approvalHint: string;
-    onApprove: () => void;
+    onApprove?: () => void;
     onDetail: () => void;
     revoke?: boolean;
 }) {
     return (
         <Space size={4}>
-            <Tooltip title={approvalHint}>
-                <span>
-                    <Button
-                        color={revoke ? "danger" : "primary"}
-                        variant="text"
-                        icon={revoke ? <CloseOutlined /> : <CheckOutlined />}
-                        aria-label={`${revoke ? "撤销" : "批准"} ${name}`}
-                        disabled={disabled}
-                        onClick={onApprove}
-                    />
-                </span>
-            </Tooltip>
+            {onApprove && (
+                <Tooltip title={approvalHint}>
+                    <span>
+                        <Button
+                            color={revoke ? "danger" : "primary"}
+                            variant="text"
+                            icon={revoke ? <CloseOutlined /> : <CheckOutlined />}
+                            aria-label={`${revoke ? "撤销" : "批准"} ${name}`}
+                            disabled={disabled}
+                            onClick={onApprove}
+                        />
+                    </span>
+                </Tooltip>
+            )}
             <Tooltip title="查看详情">
                 <Button
                     type="text"

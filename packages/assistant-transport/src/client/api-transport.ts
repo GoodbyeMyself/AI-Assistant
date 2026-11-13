@@ -371,8 +371,18 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
         revision: number,
         discoveryId: string,
         toolNames: string[],
+        append?: true,
     ): Promise<McpConfigurationDto> {
-        return this.#mcp.approveMcpTools(serverId, revision, discoveryId, toolNames);
+        return this.#mcp.approveMcpTools(serverId, revision, discoveryId, toolNames, append);
+    }
+
+    /** 撤销单个已批准工具。 */
+    revokeMcpTool(
+        serverId: string,
+        revision: number,
+        toolName: string,
+    ): Promise<McpConfigurationDto> {
+        return this.#mcp.revokeMcpTool(serverId, revision, toolName);
     }
 
     /** 启用或禁用连接，不改变审批记录。 */

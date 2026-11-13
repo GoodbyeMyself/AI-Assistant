@@ -101,6 +101,8 @@ export async function handleMcpRoutes(
             });
         if (action === "approval" && request.method === "POST")
             return json(await mcpManagement.approve(id, await body(request), principal));
+        if (action === "approval" && request.method === "DELETE")
+            return json(await mcpManagement.revokeTools(id, await body(request), principal));
         if (action === "state" && request.method === "POST")
             return json(await mcpManagement.setEnabled(id, await body(request), principal));
     }

@@ -816,6 +816,7 @@ export class McpConnectionService {
                     revision: revisionSchema,
                     discoveryId: z.string().uuid(),
                     toolNames: z.array(z.string().min(1).max(128)).min(1).max(200),
+                    append: z.literal(true).optional(),
                 })
                 .strict(),
             input,
@@ -833,12 +834,44 @@ export class McpConnectionService {
         const tools = selectTools(value.toolNames, discovery.tools);
         const next = structuredClone(this.state);
         const target = next.connections.find((c) => c.config.serverId === id)!;
-        target.config.approvals = tools.map((t) => ({
+        const approved = tools.map((t) => ({
             toolName: t.name,
             schemaDigest: t.schemaDigest,
             riskLevel: t.riskLevel,
         }));
+        const selected = new Set(value.toolNames);
+        target.config.approvals = value.append
+            ? [
+                  ...entry.config.approvals.filter((tool) => !selected.has(tool.toolName)),
+                  ...approved,
+              ]
+            : approved;
+        if (target.config.approvals.length > 200) throw invalid("工具批准数量超过上限。");
         target.config.enabled = true;
         return this.commit(next, principal, "mcp.tools.approved", id);
+    }
+
+    /** 仅撤销指定工具的批准，保留连接状态及其余批准。 */
+    async revokeTools(id: string, input: unknown, principal: VerifiedPrincipal) {
+        this.admin(principal);
+        const { revision, toolName } = this.parse(
+            z
+                .object({
+                    revision: revisionSchema,
+                    toolName: z.string().min(1).max(128),
+                })
+                .strict(),
+            input,
+        );
+        this.version(revision);
+        const entry = this.entry(id);
+        if (!entry.config.approvals.some((tool) => tool.toolName === toolName))
+            throw invalid("只能撤销已批准的工具。");
+        const next = structuredClone(this.state);
+        const target = next.connections.find((connection) => connection.config.serverId === id)!;
+        target.config.approvals = entry.config.approvals.filter(
+            (tool) => tool.toolName !== toolName,
+        );
+        return this.commit(next, principal, "mcp.tools.revoked", id);
     }
 }

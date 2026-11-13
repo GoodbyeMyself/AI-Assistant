@@ -88,10 +88,23 @@ export function createMcpClient(http: HttpClient, scope: "platform" | "personal"
             revision: number,
             discoveryId: string,
             toolNames: string[],
+            append?: true,
         ): Promise<McpConfigurationDto> {
             return http.request(`${base}/${encodeURIComponent(serverId)}/approval`, {
                 method: "POST",
-                body: JSON.stringify({ revision, discoveryId, toolNames }),
+                body: JSON.stringify({ revision, discoveryId, toolNames, append }),
+            });
+        },
+
+        /** 撤销单个已批准工具。 */
+        revokeMcpTool(
+            serverId: string,
+            revision: number,
+            toolName: string,
+        ): Promise<McpConfigurationDto> {
+            return http.request(`${base}/${encodeURIComponent(serverId)}/approval`, {
+                method: "DELETE",
+                body: JSON.stringify({ revision, toolName }),
             });
         },
 

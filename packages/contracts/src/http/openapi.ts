@@ -246,7 +246,11 @@ export const openApiDocument = {
             },
         },
         "/api/v1/mcp/connections/{id}/approval": {
-            post: { summary: "Approve an explicit tool subset and enable connection" },
+            post: {
+                summary:
+                    "Approve an explicit tool subset, optionally appending to existing approvals",
+            },
+            delete: { summary: "Revoke one approved tool by name" },
         },
         "/api/v1/mcp/connections/{id}/state": { post: { summary: "Enable or disable connection" } },
         "/api/v1/mcp/connections/{id}/skills-test": {

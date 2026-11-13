@@ -1,7 +1,5 @@
 /** 连接详情内工具发现、风险展示与批准/替换批准范围。 */
 
-import { FloatingNotice } from "@assistant/assistant-ui";
-
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { SearchOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +20,6 @@ import type { McpConfigurationDto, McpConnectionDto, McpDiscoveryDto } from "@as
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import { McpRowActions } from "./McpRowActions.js";
 import { PaginatedTable } from "../../components/PaginatedTable.js";
-import { toolApprovalNames } from "./tool-approval-selection.js";
 
 type ToolRow = McpDiscoveryDto["tools"][number];
 const riskLabels = { read: "查询", write: "新增 / 编辑", destructive: "删除 / 破坏性操作" };
@@ -101,31 +98,20 @@ export function McpToolsPanel({
     const visibleTools = orderedTools.filter((tool) =>
         tool.toolName.toLowerCase().includes(keyword),
     );
-    const singleBlocked =
-        !!review &&
-        connection.approvals.some(
-            (approval) =>
-                !review.tools.some((tool) => tool.toolName === approval.toolName && tool.approved),
-        );
+    const pending = selected.filter((name) =>
+        review?.tools.some((tool) => tool.toolName === name && !tool.approved),
+    );
 
-    /** 二次确认后提交批准列表；replace 模式会撤销未勾选的既有批准。 */
-    const approve = (toolName?: string, mode: "add" | "replace" = "add") => {
-        if (!review) return;
+    /** 仅批准勾选的待审工具，其他批准由服务端保留。 */
+    const approve = () => {
+        if (!review || !pending.length) return;
         const current = review;
-        const requested = toolName ? [toolName] : selected;
-        const names = toolApprovalNames(current.tools, requested, mode);
-        if (!names.length || (toolName && singleBlocked)) return;
         const writeCount = current.tools.filter(
-            (tool) => names.includes(tool.toolName) && tool.riskLevel !== "read",
+            (tool) => pending.includes(tool.toolName) && tool.riskLevel !== "read",
         ).length;
         modal.confirm({
-            title:
-                mode === "replace"
-                    ? "替换工具批准范围？"
-                    : toolName
-                      ? `批准工具 ${toolName}？`
-                      : `批准所选 ${requested.length} 个工具？`,
-            content: `${mode === "replace" ? "仅保留本次勾选的工具，未勾选的已批准工具将被撤销。" : "保留所有分页中摘要匹配的已批准工具，追加本次勾选。"}提交后共批准 ${names.length} 个工具并启用连接；其中 ${writeCount} 个工具具有写入能力，业务写入仍须原有权限与二次确认。`,
+            title: `批准所选 ${pending.length} 个工具？`,
+            content: `保留其他工具的批准。本次选择中有 ${writeCount} 个工具具有写入能力，业务写入仍须原有权限与二次确认。`,
             okText: "批准并启用",
             cancelText: "返回检查",
             onOk: async () => {
@@ -137,7 +123,8 @@ export function McpToolsPanel({
                         connection.serverId,
                         current.revision,
                         current.discoveryId,
-                        names,
+                        pending,
+                        true,
                     );
                     if (active.current) onChange(value);
                 } catch (failure) {
@@ -154,17 +141,29 @@ export function McpToolsPanel({
             },
         });
     };
+    /** 按当前修订撤销单条批准。 */
+    const revoke = async (toolName: string) => {
+        if (!review || working) return;
+        setWorking(true);
+        setError(undefined);
+        try {
+            const value = await transport.revokeMcpTool(
+                connection.serverId,
+                review.revision,
+                toolName,
+            );
+            if (active.current) onChange(value);
+        } catch (failure) {
+            if (active.current)
+                setError(failure instanceof AssistantApiError ? failure.message : "撤销批准失败。");
+        } finally {
+            if (active.current) setWorking(false);
+        }
+    };
     return (
         <div className="mcp-skills-panel">
             {context}
             {error && <OperationFeedback content={error} />}
-            {singleBlocked && (
-                <FloatingNotice
-                    type="warning"
-                    showIcon
-                    title="原批准工具有变化或缺失，请核对整个列表后使用批量审批。"
-                />
-            )}
             <div className="mcp-section-toolbar">
                 <Input
                     className="mcp-list-search"
@@ -184,20 +183,11 @@ export function McpToolsPanel({
                     </Button>
                     <Button
                         type="primary"
-                        disabled={working || !review || !selected.length}
+                        disabled={working || !review || !pending.length}
                         onClick={() => approve()}
                     >
-                        批量批准 · {selected.length}
+                        批量批准 · {pending.length}
                     </Button>
-                    {connection.approvals.length > 0 && (
-                        <Button
-                            danger
-                            disabled={working || !review || !selected.length}
-                            onClick={() => approve(undefined, "replace")}
-                        >
-                            替换批准范围
-                        </Button>
-                    )}
                 </Space>
             </div>
             <PaginatedTable<ToolRow>
@@ -261,15 +251,12 @@ export function McpToolsPanel({
                         render: (_, row) => (
                             <McpRowActions
                                 name={row.toolName}
-                                disabled={working || row.approved || singleBlocked}
-                                approvalHint={
-                                    row.approved
-                                        ? "已批准"
-                                        : singleBlocked
-                                          ? "请先批量复核变更"
-                                          : "审批此工具"
-                                }
-                                onApprove={() => approve(row.toolName)}
+                                revoke
+                                disabled={working}
+                                approvalHint="撤销批准"
+                                {...(savedNames.has(row.toolName)
+                                    ? { onApprove: () => void revoke(row.toolName) }
+                                    : {})}
                                 onDetail={() => setDetail(row)}
                             />
                         ),
