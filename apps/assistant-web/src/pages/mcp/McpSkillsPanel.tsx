@@ -241,6 +241,7 @@ export function McpSkillsPanel({
             {review ? (
                 <>
                     <PaginatedTable<McpSkillDiscoveryDto["skills"][number]>
+                        scrollRegionLabel="Skills 列表"
                         rowKey="name"
                         className="mcp-approval-table"
                         size="middle"

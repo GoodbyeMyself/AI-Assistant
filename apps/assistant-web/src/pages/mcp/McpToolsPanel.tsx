@@ -188,6 +188,7 @@ export function McpToolsPanel({
                 </Space>
             </div>
             <PaginatedTable<ToolRow>
+                scrollRegionLabel="工具列表"
                 rowKey="toolName"
                 className="mcp-approval-table"
                 size="middle"

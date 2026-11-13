@@ -89,11 +89,25 @@
     flex: none;
 }
 .mcp-directory-scroll,
-.mcp-management-tabs > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content-active {
+.mcp-skills-panel > .assistant-table-scroll-region {
     flex: 1;
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
+}
+.mcp-management-tabs > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content-active,
+.mcp-management-tabs .mcp-skills-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+.mcp-skills-panel > :not(.assistant-table-scroll-region) {
+    flex: none;
+}
+.mcp-skills-panel > .mcp-section-toolbar,
+.mcp-skills-panel > .assistant-list-pagination {
+    padding-inline-end: 8px;
 }
 .mcp-directory > .ant-pro-card-body > .ant-empty {
     flex: 1;
@@ -206,12 +220,14 @@
 .mcp-digest {
     overflow-wrap: anywhere;
 }
-.mcp-skills-panel,
 .mcp-skill-files {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     max-width: 100%;
+    gap: 16px;
+}
+.mcp-skills-panel {
     gap: 16px;
 }
 .mcp-skills-panel > *,
