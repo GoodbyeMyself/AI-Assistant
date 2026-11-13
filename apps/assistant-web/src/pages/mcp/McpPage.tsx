@@ -699,7 +699,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                           ? "公开访问"
                                           : option.label;
                                     const help = currentUser
-                                        ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
+                                        ? "从业务系统助手进入时会自动接续本人业务票证。独立登录且未接续票证时，可点击「设置业务票证」手动填写。工具和 Skills 的发现使用管理发现凭证。"
                                         : publicAccess
                                           ? "使用 HTTPS 连接，不发送认证凭证。"
                                           : "使用 HTTPS 连接，由平台发送配置的访问令牌。";
@@ -769,10 +769,10 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                 }
                                 extra={
                                     savedToken && !replacingToken
-                                        ? "已加密保存；此为显式服务凭证连接，可访问连接的用户共享该业务身份。个人权限继承请选择当前用户认证。"
+                                        ? "共享访问令牌已加密保存。获准使用此连接的用户共用该令牌。"
                                         : savedToken
                                           ? "填写新票证；留空保留原票证。"
-                                          : "此为共享服务票证。若要使用本人票证，请选择「当前用户认证」，保存后点击「设置业务票证」。"
+                                          : "在此填写共享访问令牌，保存后供获准使用此连接的用户共用。"
                                 }
                             >
                                 {savedToken && !replacingToken ? (
