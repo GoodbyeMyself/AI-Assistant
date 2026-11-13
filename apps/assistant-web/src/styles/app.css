@@ -291,6 +291,12 @@ select {
     margin-inline: auto;
     box-sizing: border-box;
 }
+/* 用固定留白覆盖 Bubble.List 的比例内距。 */
+.codex-workspace
+    .assistant-message-list
+    .ant-bubble-start:not(.ant-bubble-divider):not(.ant-bubble-system) {
+    padding-inline-end: 12px;
+}
 /* 助手消息占满会话列的可用空间。 */
 .codex-workspace .assistant-message-list .ant-bubble-start > .ant-bubble-body {
     flex: 1;
