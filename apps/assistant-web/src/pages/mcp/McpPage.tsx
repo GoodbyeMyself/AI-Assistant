@@ -772,7 +772,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         ? "已加密保存；此为显式服务凭证连接，可访问连接的用户共享该业务身份。个人权限继承请选择当前用户认证。"
                                         : savedToken
                                           ? "填写新票证；留空保留原票证。"
-                                          : "此为共享服务票证。若仅本人使用，请在“我的业务票证”保存本人 Token。"
+                                          : "此为共享服务票证。若要使用本人票证，请选择「当前用户认证」，保存后点击「设置业务票证」。"
                                 }
                             >
                                 {savedToken && !replacingToken ? (
