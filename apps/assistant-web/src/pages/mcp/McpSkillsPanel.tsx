@@ -255,7 +255,7 @@ export function McpSkillsPanel({
                         rowKey="name"
                         className="mcp-approval-table"
                         size="middle"
-                        scroll={{ x: 880 }}
+                        scroll={{ x: 920 }}
                         dataSource={visibleSkills}
                         pagination={{ current: page, onChange: setPage }}
                         locale={{
@@ -329,7 +329,8 @@ export function McpSkillsPanel({
                             {
                                 title: "审批状态",
                                 key: "state",
-                                width: 128,
+                                width: 168,
+                                className: "mcp-skill-approval-status",
                                 render: (_, row) =>
                                     review.blockedNames.includes(row.name) ? (
                                         <Tag color="orange">

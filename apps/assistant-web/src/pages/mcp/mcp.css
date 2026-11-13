@@ -345,6 +345,10 @@
     overflow-wrap: anywhere;
 }
 
+.mcp-approval-table .mcp-skill-approval-status .ant-tag {
+    white-space: nowrap;
+}
+
 .mcp-skills-summary {
     min-width: 0;
     padding: 12px 14px;
