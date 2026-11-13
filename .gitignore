@@ -6,9 +6,6 @@ dist/
 # Generated Docker deployment bundle
 /deploy/out/
 
-# Private discovery credentials; load after the tracked local deployment defaults.
-/deploy/.env.secrets.local
-
 # Python (mcp/high-quality-datasets)
 .venv/
 __pycache__/
