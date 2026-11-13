@@ -209,7 +209,7 @@ export function McpSkillsPanel({
                                 </span>
                             </>
                         ) : (
-                            <span>尚未发现 Skills</span>
+                            <span>{working ? "正在发现 Skills…" : "尚未发现 Skills"}</span>
                         )}
                     </div>
                 </div>
@@ -228,14 +228,6 @@ export function McpSkillsPanel({
                     }}
                 />
                 <Space size={8} wrap>
-                    <Button
-                        size="small"
-                        loading={working}
-                        disabled={!supported || working}
-                        onClick={() => void discover()}
-                    >
-                        发现 / 刷新 Skills
-                    </Button>
                     <Button
                         size="small"
                         type="primary"

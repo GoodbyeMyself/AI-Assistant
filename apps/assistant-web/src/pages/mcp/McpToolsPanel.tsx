@@ -178,9 +178,6 @@ export function McpToolsPanel({
                     }}
                 />
                 <Space wrap>
-                    <Button loading={working} disabled={working} onClick={() => void discover()}>
-                        刷新工具
-                    </Button>
                     <Button
                         type="primary"
                         disabled={working || !review || !pending.length}
@@ -201,7 +198,7 @@ export function McpToolsPanel({
                     emptyText: (
                         <Empty
                             description={
-                                review && keyword ? "未找到匹配的工具" : "暂无发现结果，请刷新工具"
+                                review && keyword ? "未找到匹配的工具" : "暂无工具发现结果"
                             }
                         />
                     ),
