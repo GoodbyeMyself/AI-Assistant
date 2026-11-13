@@ -248,6 +248,23 @@ export function McpSkillsPanel({
                         scroll={{ x: 880 }}
                         dataSource={visibleSkills}
                         pagination={{ current: page, onChange: setPage }}
+                        expandable={{
+                            rowExpandable: (row) => row.tools.length > 0,
+                            expandedRowRender: (row) => (
+                                <section aria-label={`${row.name} 的只读工具依赖`}>
+                                    <Typography.Text strong>
+                                        只读工具依赖 · {row.tools.length}
+                                    </Typography.Text>
+                                    <ul className="mcp-skill-dependency-list">
+                                        {row.tools.map((name) => (
+                                            <li key={name}>
+                                                <Tag>{name}</Tag>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            ),
+                        }}
                         locale={{
                             emptyText: (
                                 <Empty
@@ -283,9 +300,22 @@ export function McpSkillsPanel({
                                 key: "tools",
                                 width: 190,
                                 render: (_, row) =>
-                                    row.tools.length
-                                        ? row.tools.map((name) => <Tag key={name}>{name}</Tag>)
-                                        : "无依赖",
+                                    row.tools.length ? (
+                                        <div className="mcp-skill-dependency-preview">
+                                            {row.tools.slice(0, 2).map((name) => (
+                                                <Tag key={name} title={name}>
+                                                    {name}
+                                                </Tag>
+                                            ))}
+                                            {row.tools.length > 2 && (
+                                                <Typography.Text type="secondary">
+                                                    … +{row.tools.length - 2}
+                                                </Typography.Text>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        "无依赖"
+                                    ),
                             },
                             {
                                 title: "审批状态",

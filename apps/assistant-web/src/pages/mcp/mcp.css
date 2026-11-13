@@ -248,6 +248,25 @@
 .mcp-approval-table .ant-table-cell {
     vertical-align: middle;
 }
+.mcp-approval-table .mcp-skill-dependency-preview > .ant-tag {
+    display: block;
+    width: fit-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mcp-skill-dependency-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.mcp-skill-dependency-list > li {
+    min-width: 0;
+    max-width: 100%;
+}
 .mcp-approval-table .ant-tag {
     margin-inline-end: 4px;
     margin-block: 2px;
