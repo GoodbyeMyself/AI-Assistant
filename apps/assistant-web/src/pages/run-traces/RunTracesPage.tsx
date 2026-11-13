@@ -5,7 +5,7 @@ import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Badge, Button, Input, Modal, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { ApartmentOutlined, ArrowLeftOutlined, UnorderedListOutlined } from "@ant-design/icons";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type { RunTraceSummary, RunTracePage } from "@assistant/contracts";
 import { TraceGovernancePanel } from "./TraceGovernancePanel.js";
@@ -141,7 +141,6 @@ export function RunTracesPage({
                 <ProCard
                     title={
                         <Space wrap className="run-traces-header-toolbar">
-                            {isAdmin && <Link to="/run-feedback">用户反馈</Link>}
                             {runSession && (
                                 <Button
                                     type="primary"
