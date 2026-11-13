@@ -5,7 +5,18 @@ import { FloatingNotice } from "@assistant/assistant-ui";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { InfoCircleOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
-import { Button, Collapse, Drawer, Empty, Input, Space, Tag, Tooltip, Typography } from "antd";
+import {
+    Button,
+    Collapse,
+    Drawer,
+    Empty,
+    Input,
+    Popover,
+    Space,
+    Tag,
+    Tooltip,
+    Typography,
+} from "antd";
 import type {
     McpConfigurationDto,
     McpConnectionDto,
@@ -248,23 +259,6 @@ export function McpSkillsPanel({
                         scroll={{ x: 880 }}
                         dataSource={visibleSkills}
                         pagination={{ current: page, onChange: setPage }}
-                        expandable={{
-                            rowExpandable: (row) => row.tools.length > 0,
-                            expandedRowRender: (row) => (
-                                <section aria-label={`${row.name} 的只读工具依赖`}>
-                                    <Typography.Text strong>
-                                        只读工具依赖 · {row.tools.length}
-                                    </Typography.Text>
-                                    <ul className="mcp-skill-dependency-list">
-                                        {row.tools.map((name) => (
-                                            <li key={name}>
-                                                <Tag>{name}</Tag>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </section>
-                            ),
-                        }}
                         locale={{
                             emptyText: (
                                 <Empty
@@ -308,9 +302,25 @@ export function McpSkillsPanel({
                                                 </Tag>
                                             ))}
                                             {row.tools.length > 2 && (
-                                                <Typography.Text type="secondary">
-                                                    … +{row.tools.length - 2}
-                                                </Typography.Text>
+                                                <Popover
+                                                    title="只读工具依赖"
+                                                    trigger="click"
+                                                    content={
+                                                        <ul className="mcp-skill-dependency-list">
+                                                            {row.tools.map((name) => (
+                                                                <li key={name}>{name}</li>
+                                                            ))}
+                                                        </ul>
+                                                    }
+                                                >
+                                                    <Button
+                                                        type="link"
+                                                        size="small"
+                                                        aria-label={`查看 ${row.name} 的全部工具依赖`}
+                                                    >
+                                                        … +{row.tools.length - 2}
+                                                    </Button>
+                                                </Popover>
                                             )}
                                         </div>
                                     ) : (
