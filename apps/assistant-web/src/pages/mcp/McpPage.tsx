@@ -127,12 +127,20 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     const endpointUrl = URL.canParse(endpoint ?? "") ? new URL(endpoint) : undefined;
     const authenticationOptions = (configuration?.authProfiles ?? []).flatMap((profile) => {
         const generic = profile.id === "public" || profile.id === "access-token";
+        const managed = profile.id === "managed-current-user";
+        if (!generic && !managed && profile.id !== editor?.row?.authProfileId) return [];
         const matches =
             !endpointUrl ||
-            profile.id === "managed-current-user" ||
+            managed ||
             (generic ? endpointUrl.protocol === "https:" : endpointUrl.origin === profile.origin);
         if (!matches && profile.id !== authProfile) return [];
-        return [{ value: profile.id, label: profile.label, disabled: !matches }];
+        return [
+            {
+                value: profile.id,
+                label: generic || managed ? profile.label : "沿用现有认证配置",
+                disabled: !matches,
+            },
+        ];
     });
     const savedToken = Boolean(
         editor?.row?.tokenConfigured &&
@@ -664,7 +672,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                     profile.authentication === "current-user",
                             )
                                 ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
-                                : "公网 HTTPS 支持公开访问和访问令牌。自有服务会按地址匹配已配置的认证。"
+                                : "公网 HTTPS 支持公开访问和访问令牌。需要继承个人业务权限时，选择当前用户认证。"
                         }
                     >
                         <Select options={authenticationOptions} />
