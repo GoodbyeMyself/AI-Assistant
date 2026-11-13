@@ -129,15 +129,11 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         const generic = profile.id === "public" || profile.id === "access-token";
         const managed = profile.id === "managed-current-user";
         if (!generic && !managed) return [];
-        const matches =
-            !endpointUrl ||
-            managed ||
-            (generic ? endpointUrl.protocol === "https:" : endpointUrl.origin === profile.origin);
         return [
             {
                 value: profile.id,
                 label: profile.label,
-                disabled: !matches,
+                disabled: generic && !!endpointUrl && endpointUrl.protocol !== "https:",
             },
         ];
     });
@@ -200,6 +196,12 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
 
     /** 打开连接编辑弹窗；新建时默认 public 认证配置。 */
     const edit = (row?: McpConnectionDto) => {
+        const profileByAuthentication: Partial<Record<string, string>> = {
+            none: "public",
+            bearer: "access-token",
+            "current-user": "managed-current-user",
+        };
+        const profileId = row ? profileByAuthentication[row.authentication] : "public";
         setReplacingToken(false);
         form.resetFields();
         form.setFieldsValue(
@@ -208,11 +210,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                       serverId: row.serverId,
                       name: row.name,
                       endpoint: row.endpoint,
-                      ...(["public", "access-token", "managed-current-user"].includes(
-                          row.authProfileId,
-                      )
-                          ? { authProfileId: row.authProfileId }
-                          : {}),
+                      ...(profileId ? { authProfileId: profileId } : {}),
                   }
                 : { authProfileId: "public" },
         );
@@ -677,7 +675,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                             (option) => option.value === value && option.disabled,
                                         )
                                             ? Promise.reject(
-                                                  new Error("请选择与服务地址匹配的认证方式。"),
+                                                  new Error("公开访问和访问令牌要求使用 HTTPS。"),
                                               )
                                             : Promise.resolve(),
                                 },
@@ -689,7 +687,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         profile.authentication === "current-user",
                                 )
                                     ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
-                                    : "公网 HTTPS 支持公开访问或令牌；当前用户认证继承本人业务权限。"
+                                    : "平台要求公开访问和访问令牌使用 HTTPS。保存后测试连接。"
                             }
                         >
                             <Radio.Group
