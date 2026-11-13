@@ -550,7 +550,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
             <Modal
                 title={editor?.row ? "编辑 MCP 连接" : "新增 MCP 连接"}
                 open={!!editor}
-                width={620}
+                width={680}
                 onCancel={() => {
                     if (!working) setEditor(undefined);
                 }}
@@ -685,7 +685,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         profile.authentication === "current-user",
                                 )
                                     ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
-                                    : "公网 HTTPS 支持公开访问和访问令牌。需要继承个人业务权限时，选择当前用户认证。"
+                                    : "公网 HTTPS 支持公开访问或令牌；当前用户认证继承本人业务权限。"
                             }
                         >
                             <Radio.Group
