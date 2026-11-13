@@ -288,7 +288,15 @@ test("current-user ignores legacy shared tickets and requires each user's own au
     await assert.rejects(runtime.readCredential("business-mcp"), { code: "MCP_AUTH_REQUIRED" });
     assert.ok(!JSON.stringify(service.list(admin)).includes("test-only-legacy-shared-ticket"));
     // 编辑保存时清除废弃票证；旧发现闭包不能沿用新配置。
-    await service.save({ ...input(1), authProfileId: profileId }, admin, "business-mcp");
+    await service.save(
+        {
+            ...input(1),
+            authProfileId: "managed-current-user",
+            discoveryToken: "test-only-new-discovery-credential".repeat(2),
+        },
+        admin,
+        "business-mcp",
+    );
     await assert.rejects(runtime.readCredential("business-mcp"));
     await assert.rejects(discoveryConfiguration.readManagementCredential("business-mcp"));
     await assert.rejects(service.runtimeConfiguration().readCredential("business-mcp"), {
@@ -790,13 +798,16 @@ test("credential profiles bind destination and hide environment references; publ
             admin,
         ),
     );
-    await service.save(
-        { ...input(), endpoint: "https://trusted.example.com/mcp", authProfileId: "service-auth" },
-        admin,
-    );
-    assert.equal(
-        service.runtimeConfiguration().servers[0].bearerTokenEnv,
-        "PRIVATE_SERVICE_SECRET",
+    await assert.rejects(
+        service.save(
+            {
+                ...input(),
+                endpoint: "https://trusted.example.com/mcp",
+                authProfileId: "service-auth",
+            },
+            admin,
+        ),
+        { code: "MCP_CONFIGURATION_INVALID" },
     );
     const serialized = JSON.stringify(service.list(admin));
     assert.equal(serialized.includes("PRIVATE_SERVICE_SECRET"), false);

@@ -41,7 +41,7 @@ const inputSchema = z
         serverId: z.string().regex(/^[a-z0-9][a-z0-9._-]{1,63}$/),
         name: z.string().trim().min(1).max(100),
         endpoint: z.string().url().max(2000),
-        authProfileId: z.string().min(1).max(64),
+        authProfileId: z.enum(["public", "access-token", "managed-current-user"]),
     })
     .strict();
 const profileSchema = z

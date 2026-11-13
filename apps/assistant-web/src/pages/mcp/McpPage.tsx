@@ -128,7 +128,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
     const authenticationOptions = (configuration?.authProfiles ?? []).flatMap((profile) => {
         const generic = profile.id === "public" || profile.id === "access-token";
         const managed = profile.id === "managed-current-user";
-        if (!generic && !managed && profile.id !== editor?.row?.authProfileId) return [];
+        if (!generic && !managed) return [];
         const matches =
             !endpointUrl ||
             managed ||
@@ -137,7 +137,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
         return [
             {
                 value: profile.id,
-                label: generic || managed ? profile.label : "沿用现有认证配置",
+                label: profile.label,
                 disabled: !matches,
             },
         ];
@@ -204,7 +204,11 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                       serverId: row.serverId,
                       name: row.name,
                       endpoint: row.endpoint,
-                      authProfileId: row.authProfileId,
+                      ...(["public", "access-token", "managed-current-user"].includes(
+                          row.authProfileId,
+                      )
+                          ? { authProfileId: row.authProfileId }
+                          : {}),
                   }
                 : { authProfileId: "public" },
         );
