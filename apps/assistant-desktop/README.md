@@ -10,7 +10,7 @@ Windows/macOS 薄 Electron 壳，在线加载现有独立 Web，不内置 Agent 
 pnpm dev:desktop
 ```
 
-该命令准备精确版本 Electron 二进制、构建并启动。首次可能下载运行时。生产安装包只能配置 HTTPS；源码开发可显式配置回环 HTTP：
+该命令准备精确版本 Electron 二进制、构建并启动。首次可能下载运行时。安装版默认只接受 HTTPS；连接本机 `http://127.0.0.1:8080` 时须自行勾选「允许本机 HTTP 调试」，仅支持 `127.0.0.1`/`localhost`，不放行局域网或远程 HTTP。地址与开关保存在本机并在下次启动恢复。源码开发也可通过环境显式配置回环 HTTP：
 
 ```bash
 ASSISTANT_DESKTOP_URL=http://127.0.0.1:8080 pnpm dev:desktop

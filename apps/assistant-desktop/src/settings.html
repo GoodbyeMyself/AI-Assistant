@@ -15,10 +15,12 @@
             h1 { font-size: 24px; margin-top: 0; }
             p { line-height: 1.7; color: #64748b; }
             label { display: block; margin-bottom: 10px; }
-            input { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+            input[type="url"] { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
             input:focus { outline: 2px solid #1677ff; outline-offset: 2px; }
             button { background: #1677ff; color: white; border: 0; border-radius: 6px; padding: 12px 20px; margin-top: 20px; font: inherit; cursor: pointer; }
             button:disabled { opacity: .6; }
+            .local-option { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; font-size: 13px; line-height: 1.6; }
+            .local-option input { margin-top: 4px; accent-color: #1677ff; }
             #feedback { min-height: 24px; }
         </style>
     </head>
@@ -36,6 +38,10 @@
                     required
                     maxlength="2048"
                 />
+                <label class="local-option">
+                    <input id="local-http" type="checkbox" />
+                    <span>允许本机 HTTP 调试（仅 127.0.0.1 / localhost）</span>
+                </label>
                 <button type="submit">保存并连接</button>
                 <p id="feedback" role="status" aria-live="polite"></p>
             </form>

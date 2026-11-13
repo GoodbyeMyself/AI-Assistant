@@ -37,16 +37,27 @@ async function run() {
                 .executeJavaScript("typeof window.desktopSettings === 'object'")
                 .catch(() => false),
         );
-        assert.equal(
+        assert.deepEqual(
             await settings.webContents.executeJavaScript("window.desktopSettings.read()"),
-            "",
+            { origin: "", allowLocalHttp: false },
+        );
+        assert.equal(
+            await settings.webContents.executeJavaScript(
+                "document.querySelector('#local-http').checked",
+            ),
+            false,
+        );
+        await assert.rejects(
+            settings.webContents.executeJavaScript(
+                `window.desktopSettings.save(${JSON.stringify(process.env["DESKTOP_TEST_ORIGIN"])}, false)`,
+            ),
         );
         await writeFile(
             process.env["DESKTOP_TEST_SCREENSHOT"],
             (await settings.webContents.capturePage()).toPNG(),
         );
         await settings.webContents.executeJavaScript(
-            `window.desktopSettings.save(${JSON.stringify(process.env["DESKTOP_TEST_ORIGIN"])})`,
+            `window.desktopSettings.save(${JSON.stringify(process.env["DESKTOP_TEST_ORIGIN"])}, true)`,
         );
         const platform = await waitFor(() =>
             BrowserWindow.getAllWindows().find((w) =>
@@ -81,7 +92,14 @@ async function run() {
         const saved = JSON.parse(
             await readFile(join(process.env["DESKTOP_TEST_DATA"], "connection.json"), "utf8"),
         );
-        assert.deepEqual(saved, { origin: process.env["DESKTOP_TEST_ORIGIN"] });
+        assert.deepEqual(saved, {
+            origin: process.env["DESKTOP_TEST_ORIGIN"],
+            allowLocalHttp: true,
+        });
+        assert.deepEqual(
+            await settings.webContents.executeJavaScript("window.desktopSettings.read()"),
+            saved,
+        );
         const output = join(process.env["DESKTOP_TEST_DATA"], "fixture.txt");
         const downloaded = new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error("Blob download timed out.")), 10_000);
@@ -110,12 +128,12 @@ async function run() {
         });
         await assert.rejects(
             settings.webContents.executeJavaScript(
-                "window.desktopSettings.save('http://intranet')",
+                "window.desktopSettings.save('http://intranet', true)",
             ),
         );
         const nextOrigin = process.env["DESKTOP_TEST_ORIGIN"].replace("127.0.0.1", "localhost");
         await settings.webContents.executeJavaScript(
-            `window.desktopSettings.save(${JSON.stringify(nextOrigin)})`,
+            `window.desktopSettings.save(${JSON.stringify(nextOrigin)}, true)`,
         );
         assert.equal(platform.isDestroyed(), true);
         assert.equal((await oldSession.cookies.get({ name: "fixture" })).length, 0);

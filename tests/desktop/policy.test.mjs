@@ -9,7 +9,7 @@ import {
 } from "../../apps/assistant-desktop/dist/policy.js";
 
 const origin = "https://assistant.example.com";
-test("平台配置仅接受 HTTPS Origin 和显式开发回环", () => {
+test("平台配置仅接受 HTTPS Origin 和显式允许的本机回环", () => {
     assert.equal(platformOrigin(`${origin}/`), origin);
     assert.equal(platformOrigin("http://127.0.0.1:8080", true), "http://127.0.0.1:8080");
     for (const input of [
@@ -29,6 +29,9 @@ test("平台配置仅接受 HTTPS Origin 和显式开发回环", () => {
         assert.throws(() => platformOrigin(input));
     }
     assert.throws(() => platformOrigin("http://intranet", true));
+    assert.equal(platformOrigin("http://localhost:8080", true), "http://localhost:8080");
+    assert.throws(() => platformOrigin("http://192.168.3.29:8080", true));
+    assert.throws(() => platformOrigin("http://localhost.evil.test:8080", true));
 });
 test("站点导航精确比较 Origin，不允许相似域名和凭据", () => {
     assert.equal(isPlatformPage(`${origin}/assistant?tab=1`, origin), true);

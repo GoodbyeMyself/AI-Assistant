@@ -3,7 +3,11 @@ import electron = require("electron");
 const { contextBridge, ipcRenderer } = electron;
 
 contextBridge.exposeInMainWorld("desktopSettings", {
-    read: (): Promise<string> => ipcRenderer.invoke("desktop:settings:read") as Promise<string>,
-    save: (origin: string): Promise<void> =>
-        ipcRenderer.invoke("desktop:settings:save", origin) as Promise<void>,
+    read: (): Promise<{ origin: string; allowLocalHttp: boolean }> =>
+        ipcRenderer.invoke("desktop:settings:read") as Promise<{
+            origin: string;
+            allowLocalHttp: boolean;
+        }>,
+    save: (origin: string, allowLocalHttp: boolean): Promise<void> =>
+        ipcRenderer.invoke("desktop:settings:save", origin, allowLocalHttp) as Promise<void>,
 });

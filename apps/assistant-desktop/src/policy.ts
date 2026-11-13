@@ -1,7 +1,7 @@
 /** 桌面端地址、导航和下载规则；不赋予平台或业务权限。 */
 
 /** 只接受根 Origin，拒绝隐含凭据、路径及控制字符。 */
-export function platformOrigin(input: unknown, development = false): string {
+export function platformOrigin(input: unknown, allowLocalHttp = false): string {
     if (typeof input !== "string" || input.length > 2048) throw new Error("请输入平台地址。");
     const value = input.trim();
     if (
@@ -20,7 +20,7 @@ export function platformOrigin(input: unknown, development = false): string {
         throw new Error("请输入完整 HTTPS 平台地址。");
     }
     const local =
-        development &&
+        allowLocalHttp &&
         url.protocol === "http:" &&
         ["127.0.0.1", "localhost"].includes(url.hostname);
     if (

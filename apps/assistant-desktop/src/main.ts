@@ -12,6 +12,7 @@ const settingsUrl = new URL("./settings.html", import.meta.url).href;
 let platformWindow: BrowserWindow | undefined;
 let settingsWindow: BrowserWindow | undefined;
 let currentOrigin: string | undefined;
+let currentAllowLocalHttp = false;
 let currentSession: Session | undefined;
 let quitting = false;
 let saving = false;
@@ -44,7 +45,11 @@ async function readOrigin(): Promise<string | undefined> {
             await readFile(join(app.getPath("userData"), "connection.json"), "utf8"),
         );
         if (!parsed || typeof parsed !== "object" || !("origin" in parsed)) return undefined;
-        return platformOrigin(parsed.origin, !app.isPackaged);
+        // 缺少开关的既有 HTTPS 设置继续按默认禁止 HTTP 读取。
+        const allowLocalHttp = "allowLocalHttp" in parsed && parsed.allowLocalHttp === true;
+        const origin = platformOrigin(parsed.origin, allowLocalHttp);
+        currentAllowLocalHttp = allowLocalHttp;
+        return origin;
     } catch {
         return undefined;
     }
@@ -226,7 +231,7 @@ function openSettings(): void {
     const window = new BrowserWindow({
         title: "平台连接设置",
         width: 680,
-        height: 470,
+        height: 540,
         resizable: false,
         webPreferences: {
             ...securePreferences,
@@ -247,10 +252,15 @@ function openSettings(): void {
 }
 
 /** 设置写入串行化；站点切换清理失败时不静默进入新身份。 */
-async function saveOrigin(event: IpcMainInvokeEvent, input: unknown): Promise<void> {
+async function saveOrigin(
+    event: IpcMainInvokeEvent,
+    input: unknown,
+    allowLocalHttp: unknown,
+): Promise<void> {
     requireSettings(event);
     if (saving) throw new Error("Settings busy.");
-    const origin = platformOrigin(input, !app.isPackaged);
+    if (typeof allowLocalHttp !== "boolean") throw new Error("Invalid local HTTP option.");
+    const origin = platformOrigin(input, allowLocalHttp);
     saving = true;
     try {
         if (currentOrigin && currentOrigin !== origin) {
@@ -267,9 +277,10 @@ async function saveOrigin(event: IpcMainInvokeEvent, input: unknown): Promise<vo
             await clearCurrent();
         }
         const path = join(app.getPath("userData"), "connection.json");
-        await writeFile(`${path}.tmp`, JSON.stringify({ origin }), { mode: 0o600 });
+        await writeFile(`${path}.tmp`, JSON.stringify({ origin, allowLocalHttp }), { mode: 0o600 });
         await rename(`${path}.tmp`, path);
         currentOrigin = origin;
+        currentAllowLocalHttp = allowLocalHttp;
         openPlatform();
     } finally {
         saving = false;
@@ -368,9 +379,11 @@ if (!app.requestSingleInstanceLock()) {
                 !app.isPackaged && process.env["ASSISTANT_DESKTOP_URL"]
                     ? platformOrigin(process.env["ASSISTANT_DESKTOP_URL"], true)
                     : await readOrigin();
+            if (!app.isPackaged && process.env["ASSISTANT_DESKTOP_URL"])
+                currentAllowLocalHttp = currentOrigin?.startsWith("http:") === true;
             ipcMain.handle("desktop:settings:read", (event) => {
                 requireSettings(event);
-                return currentOrigin ?? "";
+                return { origin: currentOrigin ?? "", allowLocalHttp: currentAllowLocalHttp };
             });
             ipcMain.handle("desktop:settings:save", saveOrigin);
             installMenu();
