@@ -11,7 +11,7 @@ import type {
 } from "@assistant/contracts";
 import { Alert, Button, Descriptions, Form, Input, Modal, Select, Space, Table } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { TrajectoryScopeView } from "./TrajectoryScopeView.js";
 
 const statuses = { pending: "待评审", ready: "可复测", closed: "已关闭" };
 const verdicts = { pass: "通过", fail: "失败", unknown: "无法判定" };
@@ -38,6 +38,7 @@ export function RunEvaluationPanel({
     const [error, setError] = useState<string>();
     const [loading, setLoading] = useState(false);
     const [revision, setRevision] = useState(0);
+    const [traceRunId, setTraceRunId] = useState<string>();
     const refresh = () => setRevision((value) => value + 1);
 
     useEffect(() => {
@@ -103,7 +104,14 @@ export function RunEvaluationPanel({
                     刷新
                 </Button>
             </Space>
-            {detail && <CaseDetail detail={detail} transport={transport} onSave={refresh} />}
+            {detail && (
+                <CaseDetail
+                    detail={detail}
+                    transport={transport}
+                    onSave={refresh}
+                    onTrace={setTraceRunId}
+                />
+            )}
             {caseId || records ? (
                 <Table
                     className="run-evaluation-results"
@@ -146,7 +154,13 @@ export function RunEvaluationPanel({
                         {
                             title: "运行",
                             render: (_, row) => (
-                                <Link to={`/run-traces?runId=${row.runId}`}>{row.runId}</Link>
+                                <Button
+                                    className="run-evaluation-case-link"
+                                    type="link"
+                                    onClick={() => setTraceRunId(row.runId)}
+                                >
+                                    {row.runId}
+                                </Button>
                             ),
                         },
                         { title: "版本", dataIndex: "version", width: 64 },
@@ -199,6 +213,37 @@ export function RunEvaluationPanel({
                     </Button>
                 )}
             </Space>
+            <Modal
+                title="运行轨迹"
+                open={!!traceRunId}
+                onCancel={() => setTraceRunId(undefined)}
+                footer={null}
+                width="100%"
+                style={{ top: 0, maxWidth: "100vw", margin: 0, paddingBottom: 0 }}
+                className="trajectory-modal"
+                destroyOnHidden
+                styles={{
+                    container: { borderRadius: 0 },
+                    header: { borderRadius: 0 },
+                    body: {
+                        flex: 1,
+                        minHeight: 0,
+                        padding: 0,
+                        display: "flex",
+                        flexDirection: "column",
+                        overflow: "hidden",
+                    },
+                }}
+            >
+                {traceRunId && (
+                    <TrajectoryScopeView
+                        key={traceRunId}
+                        scope={{ kind: "run", id: traceRunId }}
+                        transport={transport}
+                        isAdmin
+                    />
+                )}
+            </Modal>
         </div>
     );
 }
@@ -216,10 +261,12 @@ function CaseDetail({
     detail,
     transport,
     onSave,
+    onTrace,
 }: {
     detail: EvaluationDetail;
     transport: AssistantApiTransport;
     onSave: () => void;
+    onTrace: (runId: string) => void;
 }) {
     const [form] = Form.useForm<FormValues>();
     const [mode, setMode] = useState<"publish" | "close" | "record">();
@@ -307,9 +354,13 @@ function CaseDetail({
                         key: "source",
                         label: "来源",
                         children: detail.sourceAvailable ? (
-                            <Link to={`/run-traces?runId=${detail.sourceRunId}`}>
+                            <Button
+                                className="run-evaluation-case-link"
+                                type="link"
+                                onClick={() => onTrace(detail.sourceRunId)}
+                            >
                                 查看原运行轨迹
-                            </Link>
+                            </Button>
                         ) : (
                             "原运行轨迹不可用"
                         ),
