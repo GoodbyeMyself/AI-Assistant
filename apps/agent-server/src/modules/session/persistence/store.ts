@@ -34,6 +34,7 @@ export interface SessionRecord {
     readonly createdAt: string;
 }
 export interface RunRecord {
+    readonly readOnlyEvaluation?: true;
     readonly attachments?: readonly AttachmentSummary[];
     readonly id: string;
     readonly sessionId: string;
@@ -221,6 +222,7 @@ export class InMemoryAgentStore {
 
     /** 创建运行。 */
     createRun(input: {
+        readOnlyEvaluation?: true;
         attachments?: readonly AttachmentSummary[];
         principal: VerifiedPrincipal;
         sessionId: string;
@@ -267,6 +269,7 @@ export class InMemoryAgentStore {
             contextSnapshotId: input.contextSnapshotId,
             clientRequestId: input.clientRequestId,
             message: input.message,
+            ...(input.readOnlyEvaluation ? { readOnlyEvaluation: true } : {}),
             ...(input.attachments?.length ? { attachments: input.attachments } : {}),
             modelConfigVersion: input.modelConfigVersion ?? this.modelConfigVersion,
             status: "queued",

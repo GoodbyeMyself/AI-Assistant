@@ -423,10 +423,14 @@ export async function createAgentApplication(options: {
                             );
                     }
                     await store.setRunMcpConfigVersion(run.id, snapshot.version);
-                    const tools = [...(options.tools ?? []), ...snapshot.tools];
+                    const tools = run.readOnlyEvaluation
+                        ? [...snapshot.tools]
+                        : [...(options.tools ?? []), ...snapshot.tools];
                     if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
                         throw new Error("Configured Tool names conflict.");
-                    const mcpSkills = (await snapshot.loadSkills?.(principal, run.id)) ?? [];
+                    const mcpSkills = run.readOnlyEvaluation
+                        ? []
+                        : ((await snapshot.loadSkills?.(principal, run.id)) ?? []);
                     skillSnapshot = mcpSkills.length
                         ? await createRunSkillSnapshot({
                               mcpSkills,
@@ -442,6 +446,7 @@ export async function createAgentApplication(options: {
                         tools,
                         checkpointer,
                         runtimePolicy: policyFor(run.id),
+                        ...(run.readOnlyEvaluation ? { readOnlyEvaluation: true } : {}),
                         ...(skillSnapshot
                             ? {
                                   workspaceRoot: skillSnapshot.workspaceRoot,

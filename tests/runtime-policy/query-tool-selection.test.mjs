@@ -63,6 +63,64 @@ class RoutingTestModel extends FakeStreamingChatModel {
     }
 }
 
+test("offline evaluation executes approved reads and rejects calls outside its tool list", async () => {
+    const calls = [];
+    const make = (name, metadata) =>
+        new DynamicStructuredTool({
+            name,
+            description: name,
+            metadata,
+            schema: { type: "object", properties: {}, additionalProperties: false },
+            func: async () => {
+                calls.push(name);
+                return "done";
+            },
+        });
+    const tools = [
+        make("approved_read", { assistantMcpRisk: "read", assistantMcpSchemaDigest: "fixture" }),
+        make("approved_write", { assistantMcpRisk: "write", assistantMcpSchemaDigest: "fixture" }),
+        make("unverified_read", { assistantMcpRisk: "read" }),
+        make("unclassified_tool", {}),
+    ];
+    const rejected = [
+        "approved_write",
+        "unverified_read",
+        "unclassified_tool",
+        "write_file",
+        "task",
+    ];
+    const model = new RoutingTestModel({
+        responses: [
+            new AIMessage({
+                content: "",
+                tool_calls: [...rejected, "approved_read"].map((name) => ({
+                    name,
+                    id: name,
+                    args: {},
+                })),
+            }),
+            new AIMessage("done"),
+        ],
+    });
+    const result = await createAgentRuntime({ model, tools, readOnlyEvaluation: true }).invoke(
+        { messages: [new HumanMessage("查询资料")] },
+        { context: { executionContextId: "evaluation-tools", contextSnapshotId: "snapshot" } },
+    );
+    assert.deepEqual(calls, ["approved_read"]);
+    assert.ok(model.boundNames[0].includes("approved_read"));
+    for (const name of rejected) {
+        assert.ok(model.boundNames.every((names) => !names.includes(name)));
+        assert.ok(
+            result.messages.some(
+                (message) =>
+                    ToolMessage.isInstance(message) &&
+                    message.tool_call_id === name &&
+                    message.status === "error",
+            ),
+        );
+    }
+});
+
 /** 提供fixture。 */
 function fixture(prefix = "alpha") {
     const calls = [];

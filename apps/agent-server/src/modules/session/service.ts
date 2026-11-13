@@ -189,8 +189,17 @@ export class AgentService {
     }
 
     /** 创建运行。 */
-    async createRun(sessionId: string, body: unknown, principal: VerifiedPrincipal) {
+    async createRun(
+        sessionId: string,
+        body: unknown,
+        principal: VerifiedPrincipal,
+        execution?: { readOnlyEvaluation: true },
+    ) {
         const input = parseOrThrow(createRunRequestSchema, body);
+        if (execution && !principal.permissionScopes.includes("platform:admin"))
+            throw new ServiceError("FORBIDDEN", "仅平台管理员可以执行离线评测。", 403);
+        if (execution && input.attachmentIds?.length)
+            throw new ServiceError("INVALID_INPUT", "离线评测仅支持文本输入。", 400);
         if (input.attachmentIds?.length && !this.attachments)
             throw new ServiceError("ATTACHMENTS_UNAVAILABLE", "附件服务不可用。", 503);
 
@@ -218,6 +227,7 @@ export class AgentService {
                         sessionId,
                         ...input,
                         ...binding,
+                        ...execution,
                         ...(attachments?.length ? { attachments } : {}),
                     });
                     return created;
@@ -228,6 +238,7 @@ export class AgentService {
             // Idempotency keys cannot silently change the referenced documents or question.
             if (
                 result.run.message !== input.message ||
+                result.run.readOnlyEvaluation !== execution?.readOnlyEvaluation ||
                 JSON.stringify(result.run.attachments?.map((a) => a.id) ?? []) !==
                     JSON.stringify(input.attachmentIds ?? [])
             )
@@ -241,6 +252,8 @@ export class AgentService {
     async resumeRun(runId: string, body: unknown, principal: VerifiedPrincipal) {
         const input = parseOrThrow(resumeRunRequestSchema, body);
         const previous = await this.store.requireRun(runId, principal);
+        if (previous.readOnlyEvaluation)
+            throw new ServiceError("CONFLICT", "离线评测运行不支持从中断恢复。", 409);
         if (input.status === "resolved" && "form" in input.payload)
             requireSafeInput(input.payload.form.action.context.values);
         await this.models?.prepare(principal);
