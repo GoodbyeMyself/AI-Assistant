@@ -7,6 +7,7 @@ import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { ApiOutlined, KeyOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import {
+    Alert,
     Button,
     Empty,
     Form,
@@ -628,7 +629,15 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                         name="authProfileId"
                         label="认证配置"
                         rules={[{ required: true }]}
-                        extra="选择与服务地址匹配的认证方式。"
+                        extra={
+                            configuration?.authProfiles.some(
+                                (profile) =>
+                                    profile.id === authProfile &&
+                                    profile.authentication === "current-user",
+                            )
+                                ? "从业务系统助手进入时自动接续本人业务票证。独立登录时可在「设置业务票证」保存本人 Token。工具和 Skills 的发现与审批使用独立管理通道。"
+                                : "选择与服务地址匹配的认证方式。"
+                        }
                     >
                         <Select
                             options={
@@ -692,18 +701,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                             )}
                         </Form.Item>
                     )}
-                    {configuration?.authProfiles.some(
-                        (profile) =>
-                            profile.id === authProfile && profile.authentication === "current-user",
-                    ) && (
-                        <FloatingNotice
-                            type="info"
-                            showIcon
-                            title="按当前用户的业务身份访问"
-                            description="从已配置的业务系统助手进入时自动接续本人业务票证。独立登录后可在“我的业务票证”保存本人 Token，仅本人使用。工具和 Skills 的发现与审批使用独立管理通道。"
-                        />
-                    )}
-                    <FloatingNotice
+                    <Alert
                         className="mcp-connection-guidance"
                         type="info"
                         showIcon
