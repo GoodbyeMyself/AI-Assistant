@@ -365,7 +365,20 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                                 setNotice(undefined);
                                             }}
                                         >
-                                            <span className="mcp-connection-name">{row.name}</span>
+                                            <span className="mcp-directory-icon" aria-hidden="true">
+                                                <ApiOutlined />
+                                            </span>
+                                            <span className="mcp-directory-entry">
+                                                <span className="mcp-connection-name">
+                                                    {row.name}
+                                                </span>
+                                                <span
+                                                    className="mcp-directory-status"
+                                                    data-enabled={row.enabled}
+                                                >
+                                                    {row.enabled ? "已启用" : "已停用"}
+                                                </span>
+                                            </span>
                                         </Button>
                                         <Dropdown
                                             trigger={["click"]}

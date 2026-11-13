@@ -176,20 +176,55 @@
 }
 .mcp-connection-list .mcp-list-row {
     padding: 4px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
+    border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
     border-radius: 8px;
     gap: 4px;
 }
 .mcp-list-row.is-selected {
     background: var(--ant-color-primary-bg, #e6f4ff);
+    border-color: var(--ant-color-primary-border, #91caff);
 }
 .mcp-connection-item.ant-btn {
     flex: 1;
     min-width: 0;
     height: auto;
-    padding: 10px 8px;
+    padding: 6px;
     justify-content: flex-start;
     text-align: left;
+}
+.mcp-directory-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+    color: var(--ant-color-primary, #1677ff);
+}
+.mcp-directory-entry {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+}
+.mcp-directory-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ant-color-text-secondary, #595959);
+    font-size: 11px;
+    font-weight: 400;
+}
+.mcp-directory-status::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--ant-color-text-quaternary, #bfbfbf);
+}
+.mcp-directory-status[data-enabled="true"]::before {
+    background: var(--ant-color-success, #52c41a);
 }
 .mcp-connection-name {
     min-width: 0;
