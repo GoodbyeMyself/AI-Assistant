@@ -37,6 +37,9 @@
     border-start-start-radius: inherit;
     border-start-end-radius: inherit;
 }
+.assistant-composer .ant-sender-main > .assistant-attachments-overlay.is-open {
+    border-bottom: 1px solid #e9e9e9;
+}
 .assistant-composer
     .ant-sender-main
     > .assistant-attachments-overlay.ant-sender-header-motion-hidden {

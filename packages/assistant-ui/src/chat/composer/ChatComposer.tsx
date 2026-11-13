@@ -255,7 +255,11 @@ export function ChatComposer({
                         allowSpeech={!loading && !disabled}
                         header={
                             <Sender.Header
-                                className="assistant-attachments-overlay"
+                                className={
+                                    attachmentsOpen
+                                        ? "assistant-attachments-overlay is-open"
+                                        : "assistant-attachments-overlay"
+                                }
                                 title={`附件${attachments.length ? `（${attachments.length}/${attachmentPolicy?.maxFiles ?? 0}）` : ""}`}
                                 open={attachmentsOpen}
                                 onOpenChange={setAttachmentsOpen}
