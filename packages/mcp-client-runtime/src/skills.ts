@@ -95,6 +95,7 @@ export async function readApprovedMcpSkills(options: {
     client: Pick<Client, "readResource">;
     approval: McpSkillApproval;
     approvedTools: readonly ApprovedMcpTool[];
+    skipUnavailableDependencies?: boolean;
     assertCurrent?: () => void;
 }): Promise<readonly VerifiedMcpSkill[]> {
     const { client, approval, approvedTools } = options;
@@ -139,7 +140,7 @@ export async function readApprovedMcpSkills(options: {
     const selected = options.approval.skillNames ? new Set(options.approval.skillNames) : undefined;
     const skills: VerifiedMcpSkill[] = [];
 
-    for (const raw of catalog["skills"]) {
+    skillEntries: for (const raw of catalog["skills"]) {
         const entry = object(raw);
         keys(entry, ["name", "description", "tools", "files"]);
         const name = id(entry["name"]);
@@ -168,8 +169,13 @@ export async function readApprovedMcpSkills(options: {
                     tool.name === toolName &&
                     tool.riskLevel === "read",
             );
-            if (typeof toolName !== "string" || !tool || bindings.has(toolName))
+            if (typeof toolName !== "string" || bindings.has(toolName))
                 throw new Error("MCP Skill dependency is not an approved read Tool.");
+            if (!tool) {
+                // 运行时跳过缺少当前批准工具的 Skill，其余 Skill 独立加载。
+                if (options.skipUnavailableDependencies) continue skillEntries;
+                throw new Error("MCP Skill dependency is not an approved read Tool.");
+            }
             bindings.set(
                 toolName,
                 `mcp_${approval.serverId}_${toolName}`.replaceAll(/[^a-zA-Z0-9_-]/g, "_"),
@@ -236,7 +242,7 @@ export async function readApprovedMcpSkills(options: {
         });
     }
 
-    if (selected && skills.length !== selected.size)
+    if (selected && [...selected].some((name) => !names.has(name)))
         throw new Error("Approved MCP Skill is missing.");
     options.assertCurrent?.();
     return skills;

@@ -27,10 +27,17 @@ export function selectSkillNames(
 ) {
     const names = new Set(skillNames);
     const blocked = new Set(blockedSkills(review, config));
+    const approval = config.skillApproval;
+    // 同摘要下可保留暂不可用的既有批准，新增批准仍须满足只读工具依赖。
+    const isRetained = (name: string) =>
+        approval?.catalogDigest === review.catalogDigest &&
+        (approval.skillNames === undefined || approval.skillNames.includes(name));
     if (
         names.size !== skillNames.length ||
         skillNames.some(
-            (name) => blocked.has(name) || !review.skills.some((skill) => skill.name === name),
+            (name) =>
+                (blocked.has(name) && !isRetained(name)) ||
+                !review.skills.some((skill) => skill.name === name),
         )
     )
         throw invalid("只能批准本次发现且只读工具依赖已批准的 Skills。");

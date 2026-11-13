@@ -102,8 +102,7 @@ export function McpSkillsPanel({
     const approvalNeedsReview =
         !!review &&
         !!connection.skillApproval &&
-        (connection.skillApproval.catalogDigest !== review.catalogDigest ||
-            review.approvedNames.some((name) => review.blockedNames.includes(name)));
+        connection.skillApproval.catalogDigest !== review.catalogDigest;
 
     /** 批准追加所选条目，撤销只提交对应的 Skill 名称。 */
     const updateApproval = async (skillName?: string, revoke = false) => {
@@ -169,7 +168,7 @@ export function McpSkillsPanel({
                 <FloatingNotice
                     type="warning"
                     showIcon
-                    title="Skill 清单或依赖已变化，请先撤销需要重新审核的旧批准。"
+                    title="Skill 清单已变化，请先处理旧清单的批准记录。"
                 />
             )}
             <section className="mcp-skills-summary" aria-label="Skills 审批与发现信息">
@@ -333,11 +332,21 @@ export function McpSkillsPanel({
                                 width: 128,
                                 render: (_, row) =>
                                     review.blockedNames.includes(row.name) ? (
-                                        <Tag color="orange">依赖未批准</Tag>
+                                        <Tag color="orange">
+                                            {previouslyApproved.has(row.name) && approvalNeedsReview
+                                                ? "旧批准待复核"
+                                                : approvedNames.has(row.name)
+                                                  ? "已批准 · 依赖未批准"
+                                                  : "依赖未批准"}
+                                        </Tag>
                                     ) : review.approvedNames.includes(row.name) ? (
                                         <Tag color="green">已批准</Tag>
                                     ) : (
-                                        <Tag>未批准 / 变化</Tag>
+                                        <Tag>
+                                            {previouslyApproved.has(row.name)
+                                                ? "旧批准待复核"
+                                                : "未批准"}
+                                        </Tag>
                                     ),
                             },
                             {
@@ -362,11 +371,14 @@ export function McpSkillsPanel({
                                             }
                                             approvalHint={
                                                 canRevoke
-                                                    ? "撤销批准"
+                                                    ? approvedNames.has(row.name) &&
+                                                      !blockedNames.has(row.name)
+                                                        ? "撤销批准"
+                                                        : "撤销已有批准记录"
                                                     : blockedNames.has(row.name)
                                                       ? "请先批准依赖工具"
                                                       : approvalNeedsReview
-                                                        ? "请先处理旧批准"
+                                                        ? "请先处理旧清单的批准记录"
                                                         : "批准此 Skill"
                                             }
                                             onApprove={() =>

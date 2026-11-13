@@ -46,6 +46,17 @@ test("review returns validated original document bytes; selection loads only exp
         ["inspect-status"],
     );
     assert.ok(f.reads.every((uri) => !uri.includes("not-approved")));
+    const approval = { ...f.approval, skillNames: ["inspect-status", "not-approved"] };
+    await assert.rejects(readApprovedMcpSkills({ ...f, approval }), /dependency/);
+    const available = await readApprovedMcpSkills({
+        ...f,
+        approval,
+        skipUnavailableDependencies: true,
+    });
+    assert.deepEqual(
+        available.map((skill) => skill.name),
+        ["inspect-status"],
+    );
     await assert.rejects(
         readApprovedMcpSkills({ ...f, approval: { ...f.approval, skillNames: ["unknown"] } }),
         /missing/,

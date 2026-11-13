@@ -184,6 +184,7 @@ export async function connectApprovedHttpMcps(
                                 client,
                                 approval: skillApproval,
                                 approvedTools: current.approved,
+                                skipUnavailableDependencies: true,
                                 ...(hooks.assertCurrent
                                     ? { assertCurrent: hooks.assertCurrent }
                                     : {}),

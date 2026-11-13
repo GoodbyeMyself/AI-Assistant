@@ -423,6 +423,30 @@ test("revoking one Skill preserves the other approval and the catalog digest", a
     assert.equal(empty.connections[0].skillApproval, null);
 });
 
+test("a suspended Skill approval does not block approving another Skill", async () => {
+    let now = 100000;
+    const service = await skillFixture({ now: () => now });
+    const found = await service.testSkills("business-mcp", { revision: 0 }, admin);
+    await service.approveSkills(
+        "business-mcp",
+        { revision: 0, discoveryId: found.discoveryId, skillNames: ["read-guide"] },
+        admin,
+    );
+    await service.revokeTools("business-mcp", { revision: 1, toolName: "read_item" }, admin);
+    now += 4000;
+    const fresh = await service.testSkills("business-mcp", { revision: 2 }, admin);
+    assert.ok(fresh.blockedNames.includes("read-guide"));
+    const updated = await service.approveSkills(
+        "business-mcp",
+        { revision: 2, discoveryId: fresh.discoveryId, skillNames: ["read-guide", "introduction"] },
+        admin,
+    );
+    assert.deepEqual(updated.connections[0].skillApproval.skillNames, [
+        "introduction",
+        "read-guide",
+    ]);
+});
+
 test("Skill review grants nothing; explicit subset persists, revocation survives legacy environment and endpoint changes clear approval", async () => {
     const repository = new MemoryMcpConnectionRepository();
     const service = await skillFixture({ repository });
