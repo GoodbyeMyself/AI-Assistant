@@ -132,7 +132,6 @@
     color: var(--ant-color-primary, #1677ff);
     font-weight: 600;
 }
-.mcp-connection-heading,
 .mcp-section-toolbar {
     display: flex;
     justify-content: space-between;
@@ -141,7 +140,41 @@
     align-items: center;
 }
 .mcp-connection-heading {
-    margin-bottom: 20px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-bottom: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+.mcp-connection-identity {
+    flex: 1 1 280px;
+}
+.mcp-connection-title-row,
+.mcp-connection-metadata {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+.mcp-connection-title-row .ant-tag {
+    margin-inline-end: 0;
+}
+.mcp-connection-metadata {
+    margin-top: 4px;
+    font-size: 13px;
+}
+.mcp-connection-metadata > :last-child {
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--ant-color-border, #d9d9d9);
+}
+.mcp-connection-actions {
+    align-self: flex-start;
+}
+.mcp-connection-toggle {
+    padding-inline-end: 8px;
 }
 .mcp-connection-switch.ant-switch {
     vertical-align: middle;

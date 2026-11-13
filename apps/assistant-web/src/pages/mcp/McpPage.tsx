@@ -374,50 +374,48 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                     {connection && configuration ? (
                         <>
                             <div className="mcp-connection-heading">
-                                <div>
-                                    <Typography.Title
-                                        level={4}
-                                        style={{ marginTop: 0, marginBottom: 8 }}
-                                    >
-                                        {connection.name}
-                                    </Typography.Title>
-                                    <Space wrap>
+                                <div className="mcp-connection-identity">
+                                    <div className="mcp-connection-title-row">
+                                        <Typography.Title level={4} style={{ margin: 0 }}>
+                                            {connection.name}
+                                        </Typography.Title>
                                         {connection.name !== connection.serverId && (
                                             <Tag>{connection.serverId}</Tag>
                                         )}
                                         {connectionStatus(connection.status, connection.errorCode)}
-                                        <Space size={8}>
-                                            <Switch
-                                                className="mcp-connection-switch"
-                                                aria-label={`启停连接 ${connection.name}`}
-                                                checked={connection.enabled}
-                                                loading={working === `state:${connection.serverId}`}
-                                                disabled={
-                                                    !!working ||
-                                                    (!connection.enabled &&
-                                                        !connection.approvals.length &&
-                                                        !connection.skillApproval)
-                                                }
-                                                onChange={() =>
-                                                    connectionAction(connection, "state")
-                                                }
-                                            />
-                                            <Typography.Text type="secondary">
-                                                {connection.enabled ? "已启用" : "已停用"}
-                                            </Typography.Text>
-                                        </Space>
-                                    </Space>
-                                    <Typography.Paragraph
-                                        type="secondary"
-                                        className="mcp-connection-endpoint"
-                                        style={{ marginTop: 8, marginBottom: 0 }}
-                                    >
-                                        {connection.endpoint} ·{" "}
-                                        {authenticationLabels[connection.authentication] ??
-                                            connection.authentication}
-                                    </Typography.Paragraph>
+                                    </div>
+                                    <div className="mcp-connection-metadata">
+                                        <Typography.Text
+                                            type="secondary"
+                                            className="mcp-connection-endpoint"
+                                        >
+                                            {connection.endpoint}
+                                        </Typography.Text>
+                                        <Typography.Text type="secondary">
+                                            {authenticationLabels[connection.authentication] ??
+                                                connection.authentication}
+                                        </Typography.Text>
+                                    </div>
                                 </div>
-                                <Space wrap>
+                                <Space wrap className="mcp-connection-actions">
+                                    <Space size={8} className="mcp-connection-toggle">
+                                        <Switch
+                                            className="mcp-connection-switch"
+                                            aria-label={`启停连接 ${connection.name}`}
+                                            checked={connection.enabled}
+                                            loading={working === `state:${connection.serverId}`}
+                                            disabled={
+                                                !!working ||
+                                                (!connection.enabled &&
+                                                    !connection.approvals.length &&
+                                                    !connection.skillApproval)
+                                            }
+                                            onChange={() => connectionAction(connection, "state")}
+                                        />
+                                        <Typography.Text type="secondary">
+                                            {connection.enabled ? "已启用" : "已停用"}
+                                        </Typography.Text>
+                                    </Space>
                                     {connection.authentication === "current-user" && (
                                         <Button
                                             icon={<KeyOutlined />}
@@ -428,8 +426,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         </Button>
                                     )}
                                     <Button
-                                        color="orange"
-                                        variant="solid"
+                                        type="primary"
                                         icon={<ApiOutlined />}
                                         loading={working === `test:${connection.serverId}`}
                                         disabled={!!working}
