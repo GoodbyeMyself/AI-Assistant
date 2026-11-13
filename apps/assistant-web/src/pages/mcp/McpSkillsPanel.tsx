@@ -171,7 +171,7 @@ export function McpSkillsPanel({
                     title="Skill 清单已变化，请先处理旧清单的批准记录。"
                 />
             )}
-            <section className="mcp-skills-summary" aria-label="Skills 审批与发现信息">
+            <section hidden className="mcp-skills-summary" aria-label="Skills 审批与发现信息">
                 <div className="mcp-skills-heading">
                     <div className="mcp-skills-metadata">
                         <Tooltip
