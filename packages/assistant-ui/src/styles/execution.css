@@ -1,5 +1,7 @@
 .assistant-execution {
     --muted-foreground: #858b95;
+    --execution-icon-width: 16px;
+    --execution-title-gap: 8px;
     width: 100%;
     min-width: 0;
     margin-bottom: 0;
@@ -15,10 +17,18 @@
 .assistant-execution [data-slot="reasoning-root"] {
     margin-bottom: 0;
 }
+.assistant-execution [data-slot="reasoning-trigger"] {
+    gap: var(--execution-title-gap);
+    padding-inline: 0;
+    border-inline-width: 0;
+}
+.assistant-execution [data-slot="reasoning-trigger-icon"] {
+    flex-basis: var(--execution-icon-width);
+}
 .assistant-execution-content {
-    /* 对齐标题文字，跳过 16px 图标和 8px 间距。 */
+    /* 展开说明与标题文字共用图标和间距偏移。 */
     padding: 4px 0 6px;
-    padding-inline-start: 24px;
+    padding-inline-start: calc(var(--execution-icon-width) + var(--execution-title-gap));
 }
 .assistant-execution-detail {
     margin: 8px 0 0;
