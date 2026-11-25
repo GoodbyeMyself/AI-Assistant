@@ -20,7 +20,9 @@ test("实际 Electron 配置 IPC、远程隔离、导航与 Blob 下载", { time
         response.writeHead(_request.url === "/broken" ? 503 : 200, {
             "content-type": "text/html; charset=utf-8",
         });
-        response.end("<!doctype html><title>Desktop fixture</title><p>Isolated test page</p>");
+        response.end(
+            '<!doctype html><title>Desktop fixture</title><main class="codex-workspace assistant-workspace"><aside class="assistant-conversations">Fixture history</aside><section>Isolated test page</section></main>',
+        );
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const origin = `http://127.0.0.1:${server.address().port}`;

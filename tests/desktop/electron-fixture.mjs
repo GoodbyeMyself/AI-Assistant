@@ -100,23 +100,42 @@ async function run() {
             assert.equal(window.isMenuBarVisible(), false);
             await waitFor(() =>
                 window.webContents
-                    .executeJavaScript("document.querySelector('#app-menu')?.textContent")
+                    .executeJavaScript("document.querySelector('#sidebar-toggle')?.title")
                     .catch(() => false),
             );
-            const menu = Menu.getApplicationMenu();
-            const popup = menu.popup;
-            let menuWindow;
-            menu.popup = ({ window: owner }) => {
-                menuWindow = owner;
-            };
-            try {
-                await window.webContents.executeJavaScript(
-                    "document.querySelector('#app-menu').click()",
-                );
-                await waitFor(() => menuWindow === window);
-            } finally {
-                menu.popup = popup;
+            for (const id of ["file", "edit", "window", "help"]) {
+                const submenu = Menu.getApplicationMenu().getMenuItemById(id).submenu;
+                const popup = submenu.popup;
+                let menuWindow;
+                submenu.popup = ({ window: owner }) => {
+                    menuWindow = owner;
+                };
+                try {
+                    await window.webContents.executeJavaScript(
+                        `document.querySelector('[data-menu="${id}"]').click()`,
+                    );
+                    await waitFor(() => menuWindow === window);
+                } finally {
+                    submenu.popup = popup;
+                }
             }
+
+            const clickSidebar = "document.querySelector('#sidebar-toggle').click()";
+            const sidebarHidden =
+                "getComputedStyle(document.querySelector('.assistant-conversations')).display === 'none'";
+            await window.webContents.executeJavaScript(clickSidebar);
+            await waitFor(() => platform.webContents.executeJavaScript(sidebarHidden));
+            await waitFor(() =>
+                window.webContents.executeJavaScript(
+                    "document.querySelector('#sidebar-toggle').getAttribute('aria-expanded') === 'false'",
+                ),
+            );
+            await platform.webContents.loadURL(platform.webContents.getURL());
+            await waitFor(() => platform.webContents.executeJavaScript(sidebarHidden));
+            await window.webContents.executeJavaScript(clickSidebar);
+            await waitFor(
+                async () => !(await platform.webContents.executeJavaScript(sidebarHidden)),
+            );
         }
         // 实际页面尝试 file 导航被拦截，原站点仍保持可用。
         await platform.webContents.executeJavaScript(

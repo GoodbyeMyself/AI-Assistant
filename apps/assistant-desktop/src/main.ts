@@ -21,6 +21,14 @@ const settingsUrl = new URL("./settings.html", import.meta.url).href;
 const titlebarUrl = new URL("./titlebar.html", import.meta.url).href;
 const titlebarHeight = 36;
 const compactTitlebar = process.platform === "win32";
+const sidebarStyle = `
+    .codex-workspace.assistant-workspace:has(> .assistant-conversations) {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .codex-workspace.assistant-workspace > .assistant-conversations {
+        display: none !important;
+    }
+`;
 let platformWindow: BrowserWindow | undefined;
 let platformContents: WebContents | undefined;
 let settingsWindow: BrowserWindow | undefined;
@@ -154,7 +162,7 @@ function showFailure(window: BrowserWindow, contents: WebContents): void {
 }
 
 /** Windows 将本机顶栏与远程内容分开，平台视图从原生按钮下方开始。 */
-function attachPlatformView(window: BrowserWindow, ses: Session): WebContents {
+function attachPlatformView(window: BrowserWindow, ses: Session, origin: string): WebContents {
     if (!compactTitlebar) return window.webContents;
 
     const view = new WebContentsView({ webPreferences: { ...securePreferences, session: ses } });
@@ -170,15 +178,66 @@ function attachPlatformView(window: BrowserWindow, ses: Session): WebContents {
     window.on("closed", () => view.webContents.close());
 
     const chrome = window.webContents;
+    const contents = view.webContents;
+    let sidebarCollapsed = false;
+    let sidebarCssKey: string | undefined;
+    let documentVersion = 0;
+    let sidebarUpdate = Promise.resolve();
+
+    /** 合并连续的布局更新，并在主文档切换后重新应用当前状态。 */
+    const updateSidebar = () => {
+        const version = documentVersion;
+        sidebarUpdate = sidebarUpdate
+            .then(async () => {
+                if (
+                    contents.isDestroyed() ||
+                    version !== documentVersion ||
+                    !isPlatformPage(contents.getURL(), origin)
+                )
+                    return;
+                if (sidebarCollapsed && !sidebarCssKey) {
+                    const key = await contents.insertCSS(sidebarStyle, { cssOrigin: "user" });
+                    if (version === documentVersion) sidebarCssKey = key;
+                } else if (!sidebarCollapsed && sidebarCssKey) {
+                    await contents.removeInsertedCSS(sidebarCssKey);
+                    if (version === documentVersion) sidebarCssKey = undefined;
+                }
+            })
+            .catch(() => undefined);
+        return sidebarUpdate;
+    };
+    contents.on("did-navigate", () => {
+        documentVersion++;
+        sidebarCssKey = undefined;
+    });
+    contents.on("did-finish-load", () => void updateSidebar());
+
+    const isLocalTitlebar = (event: IpcMainInvokeEvent) =>
+        event.senderFrame === chrome.mainFrame && event.senderFrame?.url === titlebarUrl;
     chrome.on("will-navigate", (event) => event.preventDefault());
     chrome.on("will-redirect", (event) => event.preventDefault());
     chrome.setWindowOpenHandler(() => ({ action: "deny" }));
-    chrome.ipc.handle("desktop:titlebar:menu", (event) => {
-        if (event.senderFrame !== chrome.mainFrame || event.senderFrame?.url !== titlebarUrl)
+    chrome.ipc.handle("desktop:titlebar:menu", (event, id: unknown, x: unknown) => {
+        if (
+            !isLocalTitlebar(event) ||
+            typeof id !== "string" ||
+            typeof x !== "number" ||
+            !Number.isInteger(x) ||
+            x < 0 ||
+            x > 400
+        )
             return;
 
-        view.webContents.focus();
-        Menu.getApplicationMenu()?.popup({ window, x: 16, y: titlebarHeight });
+        const submenu = Menu.getApplicationMenu()?.getMenuItemById(id)?.submenu;
+        if (!submenu) return;
+        contents.focus();
+        submenu.popup({ window, x, y: titlebarHeight });
+    });
+    chrome.ipc.handle("desktop:titlebar:sidebar", async (event) => {
+        if (!isLocalTitlebar(event)) return;
+        sidebarCollapsed = !sidebarCollapsed;
+        await updateSidebar();
+        return sidebarCollapsed;
     });
     view.webContents.on("page-title-updated", (_event, pageTitle) => window.setTitle(pageTitle));
     void chrome.loadURL(titlebarUrl).catch(() => {
@@ -221,7 +280,7 @@ function openPlatform(): void {
             : { ...securePreferences, session: ses },
     });
     platformWindow = window;
-    const contents = attachPlatformView(window, ses);
+    const contents = attachPlatformView(window, ses, origin);
     platformContents = contents;
     let loadTimer: ReturnType<typeof setTimeout> | undefined;
     window.on("closed", () => {
@@ -350,21 +409,23 @@ async function saveOrigin(
 
 /** 原生菜单不依赖远程页面，失败时仍能配置或重连。 */
 function installMenu(): void {
+    const about = {
+        label: "关于企业智能助手",
+        click: () => {
+            void dialog.showMessageBox({
+                title,
+                message: title,
+                detail: `客户端 ${app.getVersion()}\n首版采用手动下载安装更新。`,
+            });
+        },
+    };
     Menu.setApplicationMenu(
         Menu.buildFromTemplate([
             {
-                label: title,
+                id: "file",
+                label: compactTitlebar ? "文件" : title,
                 submenu: [
-                    {
-                        label: "关于企业智能助手",
-                        click: () => {
-                            void dialog.showMessageBox({
-                                title,
-                                message: title,
-                                detail: `客户端 ${app.getVersion()}\n首版采用手动下载安装更新。`,
-                            });
-                        },
-                    },
+                    ...(compactTitlebar ? [] : [about]),
                     { label: "平台连接设置…", click: openSettings },
                     {
                         label: "重新连接",
@@ -401,6 +462,7 @@ function installMenu(): void {
                 ],
             },
             {
+                id: "edit",
                 label: "编辑",
                 submenu: [
                     { role: "undo" },
@@ -412,7 +474,8 @@ function installMenu(): void {
                     { role: "selectAll" },
                 ],
             },
-            { label: "窗口", submenu: [{ role: "minimize" }, { role: "zoom" }] },
+            { id: "window", label: "窗口", submenu: [{ role: "minimize" }, { role: "zoom" }] },
+            ...(compactTitlebar ? [{ id: "help", label: "帮助", submenu: [about] }] : []),
         ]),
     );
 }

@@ -5,7 +5,7 @@
         <meta charset="utf-8" />
         <meta
             http-equiv="Content-Security-Policy"
-            content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
+            content="default-src 'none'; style-src 'unsafe-inline'"
         />
         <title>企业智能助手</title>
         <style>
@@ -20,23 +20,32 @@
                 box-sizing: border-box;
                 display: flex;
                 align-items: center;
-                gap: 10px;
+                gap: 2px;
                 height: 36px;
-                padding-inline: 14px;
+                padding-inline: 8px;
                 border-bottom: 1px solid #dce5f0;
                 app-region: drag;
             }
 
-            img {
-                width: 18px;
-                height: 18px;
-                pointer-events: none;
+            #sidebar-toggle {
+                display: grid;
+                place-items: center;
+                width: 30px;
+                margin-right: 6px;
             }
 
-            strong {
-                margin-right: 4px;
-                font-weight: 600;
-                user-select: none;
+            .sidebar-icon {
+                box-sizing: border-box;
+                width: 14px;
+                height: 12px;
+                border: 1px solid currentColor;
+                border-radius: 3px;
+                background: linear-gradient(to right, currentColor 1px, transparent 1px)
+                    4px 0 / 1px 100% no-repeat;
+            }
+
+            #sidebar-toggle[aria-expanded="false"] .sidebar-icon {
+                background: none;
             }
 
             button {
@@ -63,9 +72,19 @@
     </head>
     <body>
         <header>
-            <img src="../assets/icon.png" alt="" />
-            <strong>企业智能助手</strong>
-            <button id="app-menu" type="button" aria-haspopup="menu">应用菜单</button>
+            <button
+                id="sidebar-toggle"
+                type="button"
+                aria-label="收起会话侧边栏"
+                aria-expanded="true"
+                title="收起会话侧边栏"
+            >
+                <span class="sidebar-icon" aria-hidden="true"></span>
+            </button>
+            <button type="button" data-menu="file" aria-haspopup="menu">文件</button>
+            <button type="button" data-menu="edit" aria-haspopup="menu">编辑</button>
+            <button type="button" data-menu="window" aria-haspopup="menu">窗口</button>
+            <button type="button" data-menu="help" aria-haspopup="menu">帮助</button>
         </header>
     </body>
 </html>
