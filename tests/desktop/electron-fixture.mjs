@@ -120,6 +120,15 @@ async function run() {
                 }
             }
 
+            assert.deepEqual(
+                await window.webContents.executeJavaScript(`(() => {
+                    const icon = document.querySelector('.sidebar-icon').getBoundingClientRect();
+                    const menu = document.querySelector('[data-menu="file"]').getBoundingClientRect();
+                    return [icon.left + icon.width / 2, menu.left];
+                })()`),
+                [26, 70],
+            );
+
             const clickSidebar = "document.querySelector('#sidebar-toggle').click()";
             const sidebarHidden =
                 "getComputedStyle(document.querySelector('.assistant-conversations')).display === 'none'";
