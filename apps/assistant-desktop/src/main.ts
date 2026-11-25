@@ -1,6 +1,15 @@
 /** 桌面薄壳：本机连接配置、隔离窗口与文件交互，业务执行全部由平台承担。 */
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from "electron";
-import type { IpcMainInvokeEvent, Session } from "electron";
+import {
+    app,
+    BrowserWindow,
+    dialog,
+    ipcMain,
+    Menu,
+    session,
+    shell,
+    WebContentsView,
+} from "electron";
+import type { IpcMainInvokeEvent, Session, WebContents } from "electron";
 import { createHash } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +18,11 @@ import { allowDownload, isExternalPage, isPlatformPage, platformOrigin } from ".
 
 const title = "企业智能助手";
 const settingsUrl = new URL("./settings.html", import.meta.url).href;
+const titlebarUrl = new URL("./titlebar.html", import.meta.url).href;
+const titlebarHeight = 36;
+const compactTitlebar = process.platform === "win32";
 let platformWindow: BrowserWindow | undefined;
+let platformContents: WebContents | undefined;
 let settingsWindow: BrowserWindow | undefined;
 let currentOrigin: string | undefined;
 let currentAllowLocalHttp = false;
@@ -95,14 +108,14 @@ function configureSession(ses: Session, origin: string): void {
     configuredSessions.add(ses);
     ses.setPermissionCheckHandler(
         (contents, permission, requestingOrigin, details) =>
-            contents === platformWindow?.webContents &&
+            contents === platformContents &&
             details.isMainFrame &&
             requestingOrigin === origin &&
             permission === "clipboard-sanitized-write",
     );
     ses.setPermissionRequestHandler((contents, permission, callback, details) => {
         callback(
-            contents === platformWindow?.webContents &&
+            contents === platformContents &&
                 details.isMainFrame &&
                 isPlatformPage(details.requestingUrl, origin) &&
                 permission === "clipboard-sanitized-write",
@@ -110,7 +123,7 @@ function configureSession(ses: Session, origin: string): void {
     });
     ses.on("will-download", (event, item, contents) => {
         if (
-            contents !== platformWindow?.webContents ||
+            contents !== platformContents ||
             !allowDownload({
                 origin,
                 initiator: item.getInitiatorOrigin(),
@@ -130,14 +143,48 @@ function configureSession(ses: Session, origin: string): void {
 }
 
 /** 使用固定文案显示连接失败；不回显请求参数或敏感异常。 */
-function showFailure(window: BrowserWindow): void {
+function showFailure(window: BrowserWindow, contents: WebContents): void {
     if (window.isDestroyed()) return;
     const html =
         '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>连接失败</title><body style="font:16px system-ui;padding:64px;color:#334155"><h1>暂时无法连接平台</h1><p>请检查网络与平台地址，然后通过应用菜单「重新连接」重试。</p></body>';
-    void window
+    void contents
         .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
         .catch(() => undefined);
     window.show();
+}
+
+/** Windows 将本机顶栏与远程内容分开，平台视图从原生按钮下方开始。 */
+function attachPlatformView(window: BrowserWindow, ses: Session): WebContents {
+    if (!compactTitlebar) return window.webContents;
+
+    const view = new WebContentsView({ webPreferences: { ...securePreferences, session: ses } });
+    window.contentView.addChildView(view);
+    window.removeMenu();
+
+    const layout = () => {
+        const { width, height } = window.getContentBounds();
+        view.setBounds({ x: 0, y: titlebarHeight, width, height: height - titlebarHeight });
+    };
+    layout();
+    window.on("resize", layout);
+    window.on("closed", () => view.webContents.close());
+
+    const chrome = window.webContents;
+    chrome.on("will-navigate", (event) => event.preventDefault());
+    chrome.on("will-redirect", (event) => event.preventDefault());
+    chrome.setWindowOpenHandler(() => ({ action: "deny" }));
+    chrome.ipc.handle("desktop:titlebar:menu", (event) => {
+        if (event.senderFrame !== chrome.mainFrame || event.senderFrame?.url !== titlebarUrl)
+            return;
+
+        view.webContents.focus();
+        Menu.getApplicationMenu()?.popup({ window, x: 16, y: titlebarHeight });
+    });
+    view.webContents.on("page-title-updated", (_event, pageTitle) => window.setTitle(pageTitle));
+    void chrome.loadURL(titlebarUrl).catch(() => {
+        if (!window.isDestroyed()) dialog.showErrorBox(title, "无法打开桌面顶栏。");
+    });
+    return view.webContents;
 }
 
 /** 只加载当前 Origin，断线不创建新 Run，也不隐式取消旧 Run。 */
@@ -162,63 +209,77 @@ function openPlatform(): void {
         minHeight: 600,
         icon: fileURLToPath(new URL("../assets/icon.png", import.meta.url)),
         backgroundColor: "#f5f8fc",
-        webPreferences: { ...securePreferences, session: ses },
+        ...(compactTitlebar && {
+            titleBarStyle: "hidden",
+            titleBarOverlay: { height: titlebarHeight, color: "#eef3fa", symbolColor: "#283d58" },
+        }),
+        webPreferences: compactTitlebar
+            ? {
+                  ...securePreferences,
+                  preload: fileURLToPath(new URL("./titlebar-preload.cjs", import.meta.url)),
+              }
+            : { ...securePreferences, session: ses },
     });
     platformWindow = window;
+    const contents = attachPlatformView(window, ses);
+    platformContents = contents;
     let loadTimer: ReturnType<typeof setTimeout> | undefined;
     window.on("closed", () => {
         clearTimeout(loadTimer);
-        if (platformWindow === window) platformWindow = undefined;
+        if (platformWindow === window) {
+            platformWindow = undefined;
+            platformContents = undefined;
+        }
     });
-    window.webContents.on("will-attach-webview", (event) => event.preventDefault());
-    window.webContents.on("will-navigate", (event, url) => {
+    contents.on("will-attach-webview", (event) => event.preventDefault());
+    contents.on("will-navigate", (event, url) => {
         if (!isPlatformPage(url, origin)) {
             event.preventDefault();
             void openExternal(url);
         }
     });
-    window.webContents.on("will-frame-navigate", (event) => {
+    contents.on("will-frame-navigate", (event) => {
         if (!event.isMainFrame && !isPlatformPage(event.url, origin)) event.preventDefault();
     });
-    window.webContents.on("will-redirect", (event, url) => {
+    contents.on("will-redirect", (event, url) => {
         if (!isPlatformPage(url, origin)) event.preventDefault();
     });
-    window.webContents.setWindowOpenHandler((details) => {
+    contents.setWindowOpenHandler((details) => {
         if (!details.postBody) {
             if (isPlatformPage(details.url, origin)) {
-                void window.loadURL(details.url).catch(() => showFailure(window));
+                void contents.loadURL(details.url).catch(() => showFailure(window, contents));
             } else {
                 void openExternal(details.url);
             }
         }
         return { action: "deny" };
     });
-    window.webContents.on("did-fail-load", (_event, code, _description, _url, mainFrame) => {
+    contents.on("did-fail-load", (_event, code, _description, _url, mainFrame) => {
         if (mainFrame && code !== -3) {
             clearTimeout(loadTimer);
-            showFailure(window);
+            showFailure(window, contents);
         }
     });
-    window.webContents.on("render-process-gone", () => showFailure(window));
-    window.webContents.on("did-finish-load", () => {
-        if (!window.isDestroyed() && isPlatformPage(window.webContents.getURL(), origin))
+    contents.on("render-process-gone", () => showFailure(window, contents));
+    contents.on("did-finish-load", () => {
+        if (!window.isDestroyed() && isPlatformPage(contents.getURL(), origin))
             clearTimeout(loadTimer);
     });
-    window.webContents.on("did-navigate", (_event, url, status) => {
+    contents.on("did-navigate", (_event, url, status) => {
         if (isPlatformPage(url, origin) && status >= 400) {
             clearTimeout(loadTimer);
-            showFailure(window);
+            showFailure(window, contents);
         }
     });
     const loading =
         '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>正在连接平台</title><body style="font:16px system-ui;padding:64px;color:#334155"><h1>正在连接平台…</h1><p>请稍候。可通过应用菜单修改平台连接设置。</p></body>';
-    void window
+    void contents
         .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(loading)}`)
         .then(async () => {
-            loadTimer = setTimeout(() => showFailure(window), 25_000);
-            await window.loadURL(`${origin}/assistant`);
+            loadTimer = setTimeout(() => showFailure(window, contents), 25_000);
+            await contents.loadURL(`${origin}/assistant`);
         })
-        .catch(() => showFailure(window));
+        .catch(() => showFailure(window, contents));
 }
 
 /** 配置窗口独占最小 preload，不能导航至远程网页或创建新窗口。 */

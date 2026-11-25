@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, Menu, WebContentsView } from "electron";
 
 app.setPath("userData", process.env["DESKTOP_TEST_DATA"]);
 app.on("browser-window-created", (_event, window) => window.hide());
@@ -21,6 +21,18 @@ async function waitFor(read) {
         await new Promise((resolve) => setTimeout(resolve, 50));
     }
     throw new Error("Electron fixture state timed out.");
+}
+
+/** 查找各平台当前用于显示业务页面的 WebContents。 */
+function findPlatformWindow(matchesUrl) {
+    for (const window of BrowserWindow.getAllWindows()) {
+        const child = window.contentView.children.find(
+            (view) => view instanceof WebContentsView && matchesUrl(view.webContents.getURL()),
+        );
+        if (matchesUrl(window.webContents.getURL()))
+            return { window, webContents: window.webContents };
+        if (child) return { window, webContents: child.webContents, view: child };
+    }
 }
 
 async function run() {
@@ -52,17 +64,18 @@ async function run() {
                 `window.desktopSettings.save(${JSON.stringify(process.env["DESKTOP_TEST_ORIGIN"])}, false)`,
             ),
         );
-        await writeFile(
-            process.env["DESKTOP_TEST_SCREENSHOT"],
-            (await settings.webContents.capturePage()).toPNG(),
-        );
+        // Windows 的隐藏窗口可能没有可捕获的画面，实机视觉检查单列。
+        if (process.platform !== "win32") {
+            await writeFile(
+                process.env["DESKTOP_TEST_SCREENSHOT"],
+                (await settings.webContents.capturePage()).toPNG(),
+            );
+        }
         await settings.webContents.executeJavaScript(
             `window.desktopSettings.save(${JSON.stringify(process.env["DESKTOP_TEST_ORIGIN"])}, true)`,
         );
         const platform = await waitFor(() =>
-            BrowserWindow.getAllWindows().find((w) =>
-                w.webContents.getURL().endsWith("/assistant"),
-            ),
+            findPlatformWindow((url) => url.endsWith("/assistant")),
         );
         await waitFor(() =>
             platform.webContents
@@ -80,6 +93,31 @@ async function run() {
             ),
             "undefined:undefined",
         );
+        if (process.platform === "win32") {
+            const { window, view } = platform;
+            assert.equal(view.getBounds().y, 36);
+            assert.equal(view.getBounds().height, window.getContentSize()[1] - 36);
+            assert.equal(window.isMenuBarVisible(), false);
+            await waitFor(() =>
+                window.webContents
+                    .executeJavaScript("document.querySelector('#app-menu')?.textContent")
+                    .catch(() => false),
+            );
+            const menu = Menu.getApplicationMenu();
+            const popup = menu.popup;
+            let menuWindow;
+            menu.popup = ({ window: owner }) => {
+                menuWindow = owner;
+            };
+            try {
+                await window.webContents.executeJavaScript(
+                    "document.querySelector('#app-menu').click()",
+                );
+                await waitFor(() => menuWindow === window);
+            } finally {
+                menu.popup = popup;
+            }
+        }
         // 实际页面尝试 file 导航被拦截，原站点仍保持可用。
         await platform.webContents.executeJavaScript(
             "location.href = 'file:///tmp/desktop-forbidden.html'",
@@ -135,12 +173,11 @@ async function run() {
         await settings.webContents.executeJavaScript(
             `window.desktopSettings.save(${JSON.stringify(nextOrigin)}, true)`,
         );
-        assert.equal(platform.isDestroyed(), true);
+        assert.equal(platform.window.isDestroyed(), true);
+        assert.equal(platform.webContents.isDestroyed(), true);
         assert.equal((await oldSession.cookies.get({ name: "fixture" })).length, 0);
         const replacement = await waitFor(() =>
-            BrowserWindow.getAllWindows().find(
-                (w) => w.webContents.getURL() === `${nextOrigin}/assistant`,
-            ),
+            findPlatformWindow((url) => url === `${nextOrigin}/assistant`),
         );
         await replacement.webContents.loadURL(`${nextOrigin}/broken`).catch(() => undefined);
         await waitFor(() =>

@@ -1,11 +1,11 @@
 {
     "name": "@assistant/assistant-desktop",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "private": true,
     "type": "module",
     "main": "dist/main.js",
     "scripts": {
-        "build": "tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/settings.html','dist/settings.html')\"",
+        "build": "tsc -p tsconfig.json && node -e \"for (const file of ['settings.html', 'titlebar.html']) require('node:fs').copyFileSync('src/' + file, 'dist/' + file)\"",
         "typecheck": "tsc -p tsconfig.json --noEmit",
         "dev": "electron .",
         "prepare:runtime": "node node_modules/electron/install.js"

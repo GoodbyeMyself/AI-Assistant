@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Windows 本机顶栏，业务页面在独立视图中加载。 -->
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
+        />
+        <title>企业智能助手</title>
+        <style>
+            body {
+                margin: 0;
+                background: #eef3fa;
+                color: #283d58;
+                font: 12px "Segoe UI", "Microsoft YaHei UI", sans-serif;
+            }
+
+            header {
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                height: 36px;
+                padding-inline: 14px;
+                border-bottom: 1px solid #dce5f0;
+                app-region: drag;
+            }
+
+            img {
+                width: 18px;
+                height: 18px;
+                pointer-events: none;
+            }
+
+            strong {
+                margin-right: 4px;
+                font-weight: 600;
+                user-select: none;
+            }
+
+            button {
+                min-height: 26px;
+                padding-inline: 8px;
+                border: 0;
+                border-radius: 5px;
+                background: transparent;
+                color: inherit;
+                font: inherit;
+                cursor: pointer;
+                app-region: no-drag;
+            }
+
+            button:hover {
+                background: #dfe9f7;
+            }
+
+            button:focus-visible {
+                outline: 2px solid #1677ff;
+                outline-offset: -2px;
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <img src="../assets/icon.png" alt="" />
+            <strong>企业智能助手</strong>
+            <button id="app-menu" type="button" aria-haspopup="menu">应用菜单</button>
+        </header>
+    </body>
+</html>
