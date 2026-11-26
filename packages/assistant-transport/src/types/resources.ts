@@ -105,6 +105,7 @@ export interface PendingInterruptDto {
 export interface MessageListDto {
     items: MessageDto[];
     pendingInterrupts?: PendingInterruptDto[];
+    nextCursor?: string;
 }
 
 /**

@@ -52,8 +52,13 @@ export function createSessionsClient(http: HttpClient) {
         },
 
         /** 加载会话消息及 pendingInterrupts（若有）。 */
-        listMessages(sessionId: string): Promise<MessageListDto> {
-            return http.request(`/sessions/${encodeURIComponent(sessionId)}/messages`);
+        listMessages(sessionId: string, options?: SessionPageOptions): Promise<MessageListDto> {
+            const query = new URLSearchParams();
+            if (options) query.set("limit", String(options.limit ?? 20));
+            if (options?.before !== undefined) query.set("before", options.before);
+            return http.request(
+                `/sessions/${encodeURIComponent(sessionId)}/messages${query.size ? `?${query}` : ""}`,
+            );
         },
     };
 }

@@ -49,6 +49,7 @@ export interface ChatState {
 
 export type ChatAction =
     | { type: "reset"; messages: ChatMessage[] }
+    | { type: "prepend-history"; messages: ChatMessage[] }
     | { type: "submit"; user: ChatMessage; assistant: ChatMessage; runId?: string }
     | { type: "run-bound"; runId: string; userMessageId?: string }
     | {

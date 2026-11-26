@@ -3,7 +3,6 @@
 import { sessionPageQuerySchema, type SessionPageOptions } from "@assistant/contracts";
 import { z } from "zod";
 import { ServiceError } from "../../../shared/errors.js";
-import type { SessionRecord } from "../persistence/store.js";
 
 const cursorSchema = z
     .object({ createdAt: z.iso.datetime({ offset: true }), id: z.string().uuid() })
@@ -30,8 +29,8 @@ export function readSessionPage(options: SessionPageOptions) {
 }
 
 /** 将查询行切片为分页 DTO（含 nextCursor）。 */
-export function sessionPage(
-    rows: readonly { record: SessionRecord; cursorTime: string }[],
+export function sessionPage<T extends { id: string }>(
+    rows: readonly { record: T; cursorTime: string }[],
     limit: number,
 ) {
     const hasMore = rows.length > limit;

@@ -141,6 +141,81 @@ test("sidebar page HTTP endpoint enforces authentication and bounded parameters"
         assert.equal((await request(query)).status, 400);
 });
 
+for (const backend of ["memory", "postgres"]) {
+    test(
+        `${backend}: message history keeps Run groups intact and returns earlier pages without duplicates`,
+        {
+            skip: backend === "postgres" && !process.env.TEST_DATABASE_URL,
+        },
+        async (t) => {
+            const owner = principal();
+            const database = process.env.TEST_DATABASE_URL;
+            if (backend === "postgres") assert.ok(new URL(database).pathname.endsWith("_test"));
+            const storage =
+                backend === "postgres"
+                    ? await createPostgresStorage(database, "page-test@1")
+                    : null;
+            t.after(() => storage?.close());
+            const store = storage?.store ?? new InMemoryAgentStore();
+            const session = await store.createSession(owner, "standalone", "History");
+            const snapshotId = randomUUID();
+            t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+            await store.saveSnapshot({
+                id: snapshotId,
+                version: 1,
+                ownerId: owner.id,
+                tenantId: owner.tenantId,
+                mode: "standalone",
+                capturedAt: new Date().toISOString(),
+                context: {
+                    user: { id: owner.id, displayName: owner.displayName },
+                    permissions: { scopes: [] },
+                },
+            });
+            for (let index = 0; index < 23; index++) {
+                t.mock.timers.tick(1);
+                const { run } = await store.createRun({
+                    principal: owner,
+                    sessionId: session.id,
+                    message: `Question ${index}`,
+                    contextSnapshotId: snapshotId,
+                    clientRequestId: randomUUID(),
+                });
+                await store.finishRun(run.id, "completed", {});
+            }
+            const handler = createApiHandler({
+                service: { store },
+                identity: {
+                    authenticate: async (authorization) =>
+                        authorization === "Bearer viewer" ? owner : { ...owner, id: randomUUID() },
+                },
+            });
+            const url = `http://localhost/api/v1/sessions/${session.id}/messages`;
+            const request = (query, auth = "viewer") =>
+                handler(new Request(url + query, { headers: { authorization: `Bearer ${auth}` } }));
+
+            const full = await (await request("")).json();
+            const first = await (await request("?limit=20")).json();
+            assert.equal(first.items.length, 40);
+            assert.ok(first.nextCursor);
+            assert.deepEqual(first.items, full.items.slice(-40));
+            t.mock.timers.tick(1000);
+            await store.createRun({
+                principal: owner,
+                sessionId: session.id,
+                message: "New after the cursor was issued",
+                contextSnapshotId: snapshotId,
+                clientRequestId: randomUUID(),
+            });
+            const older = await (await request(`?before=${first.nextCursor}`)).json();
+            assert.equal(older.nextCursor, undefined);
+            assert.deepEqual(older.items, full.items.slice(0, 6));
+            assert.equal((await request("?limit=21")).status, 400);
+            assert.equal((await request("?limit=20", "other")).status, 404);
+        },
+    );
+}
+
 test("transport and AG-UI port forward 20/10 and the opaque cursor", async () => {
     const urls = [];
     const api = new AssistantApiTransport({

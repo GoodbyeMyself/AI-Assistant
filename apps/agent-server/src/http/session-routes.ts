@@ -61,11 +61,30 @@ export async function handleSessionRuns(
         }
     }
     const messagesMatch = url.pathname.match(/^\/api\/v1\/sessions\/([0-9a-f-]+)\/messages$/i);
-    if (messagesMatch?.[1] !== undefined && request.method === "GET")
+    if (messagesMatch?.[1] !== undefined && request.method === "GET") {
+        const sessionId = messagesMatch[1];
+        const paginated = url.searchParams.has("limit") || url.searchParams.has("before");
+        const query = sessionPageQuerySchema.safeParse(
+            paginated ? Object.fromEntries(url.searchParams) : {},
+        );
+        if (!query.success)
+            throw new ServiceError(
+                "INVALID_SESSION_PAGE",
+                "Invalid message pagination parameters.",
+                400,
+            );
+        const before = query.data.before;
+        const history = paginated
+            ? await options.service.store.listMessagePage(sessionId, principal, {
+                  limit: query.data.limit,
+                  ...(before === undefined ? {} : { before }),
+              })
+            : { items: await options.service.store.listMessages(sessionId, principal) };
         return json({
-            items: await options.service.store.listMessages(messagesMatch[1], principal),
-            pendingInterrupts: (
-                await options.service.store.listPendingInterrupts(messagesMatch[1], principal)
+            ...history,
+            pendingInterrupts: (before === undefined
+                ? await options.service.store.listPendingInterrupts(sessionId, principal)
+                : []
             ).map((interrupt) => ({
                 id: interrupt.id,
                 runId: interrupt.runId,
@@ -76,6 +95,7 @@ export async function handleSessionRuns(
                 ...(interrupt.form === undefined ? {} : { form: interrupt.form }),
             })),
         });
+    }
     const createRunMatch = url.pathname.match(/^\/api\/v1\/sessions\/([0-9a-f-]+)\/runs$/i);
     if (createRunMatch?.[1] !== undefined && request.method === "POST") {
         const run = await options.service.createRun(

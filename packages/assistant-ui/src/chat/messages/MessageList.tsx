@@ -265,6 +265,7 @@ export function MessageList({
     welcomeVariant,
     welcomeTitle,
     welcomeDescription,
+    olderHistory,
 }: {
     messages: ChatMessage[];
     transport: ChatAgentPort<AgUiEvent>;
@@ -275,6 +276,7 @@ export function MessageList({
     welcomeVariant?: "panel" | "independent";
     welcomeTitle?: string;
     welcomeDescription?: string;
+    olderHistory?: { loading: boolean; error: boolean; load: () => Promise<void> };
     onApproval: (
         approval: ApprovalRequest,
         decision: "approved" | "rejected",
@@ -309,10 +311,55 @@ export function MessageList({
 
     const listRef = useRef<ComponentRef<typeof Bubble.List>>(null);
     const followBottom = useRef(true);
+    const olderRef = useRef(olderHistory);
+    olderRef.current = olderHistory;
+    const historyAnchor = useRef<{ scroller: HTMLElement; node: Element; top: number } | undefined>(
+        undefined,
+    );
+    const firstMessageId = messages[0]?.id;
     const mapEntries = useMemo(() => conversationMapEntries(messages), [messages]);
     const map = useConversationMap(mapEntries, listRef, followBottom);
     const hasMessages = messages.length > 0;
     const latestUserMessageId = messages.findLast((message) => message.role === "user")?.id;
+
+    /** 在旧页插入后的同一帧还原可见气泡的位置。 */
+    useLayoutEffect(() => {
+        const anchor = historyAnchor.current;
+        if (!anchor) return;
+
+        let frame = 0;
+        let remaining = 3;
+        const align = () => {
+            if (historyAnchor.current !== anchor || !anchor.node.isConnected) return;
+            anchor.scroller.scrollTop += anchor.node.getBoundingClientRect().top - anchor.top;
+            // 离屏气泡进入视口后会用实测高度替换估计值，再校正一次读点。
+            if (remaining-- > 0) frame = requestAnimationFrame(align);
+            else historyAnchor.current = undefined;
+        };
+        align();
+        return () => cancelAnimationFrame(frame);
+    }, [firstMessageId]);
+
+    /** 使用实际发生滚动的容器定位首个可见气泡。 */
+    const rememberHistoryAnchor = (scroller: HTMLElement) => {
+        const viewport = scroller.getBoundingClientRect();
+        const bubbles = listRef.current?.nativeElement?.querySelectorAll(".ant-bubble") ?? [];
+        const node = Array.from(bubbles).find((bubble) => {
+            const rect = bubble.getBoundingClientRect();
+            return rect.bottom > viewport.top && rect.top < viewport.bottom;
+        });
+        if (node) historyAnchor.current = { scroller, node, top: node.getBoundingClientRect().top };
+    };
+
+    /** 顶部滚动和按钮复用同一加载入口；失败后由按钮明确重试。 */
+    const requestOlder = (scroller: HTMLElement | undefined, automatic: boolean) => {
+        const page = olderRef.current;
+        if (!page || page.loading || (automatic && page.error)) return;
+        followBottom.current = false;
+        if (scroller) rememberHistoryAnchor(scroller);
+        void page.load();
+    };
+
     useLayoutEffect(() => {
         const root = listRef.current?.nativeElement;
         if (!root) return;
@@ -357,15 +404,18 @@ export function MessageList({
             const element = event.currentTarget as HTMLElement;
             const previous = scrollPositions.get(element);
             rememberPosition(element);
+            if (historyAnchor.current?.scroller === element && olderRef.current?.loading)
+                rememberHistoryAnchor(element);
             if (element.scrollHeight <= element.clientHeight) return;
             if (
                 previous &&
                 element.scrollTop < previous.top &&
                 element.scrollHeight === previous.height &&
                 element.clientHeight === previous.viewport
-            )
+            ) {
                 followBottom.current = false;
-            else if (
+                if (element.scrollTop < 80) requestOlder(element, true);
+            } else if (
                 element.scrollHeight - element.scrollTop - element.clientHeight < 48 &&
                 (!previous || element.scrollTop > previous.top)
             )
@@ -374,7 +424,12 @@ export function MessageList({
 
         // React/打字机可能在 scroll 事件前改变布局；明确向上滚轮则立即取消排队中的贴底。
         const onWheel = (event: WheelEvent) => {
-            if (event.deltaY < 0) followBottom.current = false;
+            if (!olderRef.current?.loading) historyAnchor.current = undefined;
+            if (event.deltaY >= 0) return;
+            followBottom.current = false;
+            const element = event.currentTarget as HTMLElement;
+            if (element.scrollTop < 80 && element.scrollHeight > element.clientHeight)
+                requestOlder(element, true);
         };
 
         /** 展开执行时间线详情时不再强制贴底，避免折叠动画与用户阅读冲突。 */
@@ -401,6 +456,7 @@ export function MessageList({
         mutations.observe(root, { childList: true, characterData: true, subtree: true });
         inner?.addEventListener("scroll", onScroll, { passive: true });
         outer?.addEventListener("scroll", onScroll, { passive: true });
+        inner?.addEventListener("wheel", onWheel, { passive: true });
         outer?.addEventListener("wheel", onWheel, { passive: true });
         root.addEventListener("click", onDisclosure, true);
         scheduleScroll();
@@ -409,6 +465,7 @@ export function MessageList({
             mutations.disconnect();
             if (frame !== undefined) cancelAnimationFrame(frame);
             inner?.removeEventListener("scroll", onScroll);
+            inner?.removeEventListener("wheel", onWheel);
             outer?.removeEventListener("scroll", onScroll);
             outer?.removeEventListener("wheel", onWheel);
             root.removeEventListener("click", onDisclosure, true);
@@ -463,7 +520,7 @@ export function MessageList({
         );
     return (
         <div
-            className={`assistant-conversation-thread${mapEntries.length ? " assistant-conversation-thread--with-map" : ""}`}
+            className={`assistant-conversation-thread${mapEntries.length ? " assistant-conversation-thread--with-map" : ""}${olderHistory ? " assistant-conversation-thread--paged" : ""}`}
         >
             <ConversationMap
                 entries={mapEntries}
@@ -471,6 +528,30 @@ export function MessageList({
                 visibleIds={map.visibleIds}
                 onSelect={map.select}
             />
+            {olderHistory && (
+                <div className="assistant-history-page-control">
+                    <Button
+                        type="text"
+                        size="small"
+                        loading={olderHistory.loading}
+                        onClick={() => {
+                            const inner = listRef.current?.scrollBoxNativeElement;
+                            const outer =
+                                listRef.current?.nativeElement?.closest<HTMLElement>(
+                                    ".assistant-chat-scroll",
+                                );
+                            requestOlder(
+                                inner && inner.scrollHeight > inner.clientHeight
+                                    ? inner
+                                    : (outer ?? undefined),
+                                false,
+                            );
+                        }}
+                    >
+                        {olderHistory.error ? "加载失败，重试" : "加载更早消息"}
+                    </Button>
+                </div>
+            )}
             <Bubble.List
                 className="assistant-message-list"
                 ref={listRef}

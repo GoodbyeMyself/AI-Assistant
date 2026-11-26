@@ -75,7 +75,7 @@ export interface ChatAgentPort<TEvent> {
     deleteSession(id: string): Promise<void>;
 
     /** 加载消息及待处理的中断项。 */
-    listMessages(sessionId: string): Promise<MessageListDto>;
+    listMessages(sessionId: string, options?: SessionPageOptions): Promise<MessageListDto>;
 
     /** 固化页面 Context，返回快照 ID 供 createRun 使用。 */
     createContextSnapshot(

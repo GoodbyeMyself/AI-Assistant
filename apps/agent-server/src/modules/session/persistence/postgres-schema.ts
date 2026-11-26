@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS assistant.runs (
 CREATE UNIQUE INDEX IF NOT EXISTS runs_one_active_idx ON assistant.runs(session_id)
   WHERE status IN ('queued','running');
 CREATE INDEX IF NOT EXISTS runs_owner_idx ON assistant.runs(tenant_id, owner_id, session_id);
+CREATE INDEX IF NOT EXISTS runs_history_page_idx ON assistant.runs(session_id, created_at DESC, id DESC);
 CREATE TABLE IF NOT EXISTS assistant.run_feedback (
   run_id uuid PRIMARY KEY REFERENCES assistant.runs(id) ON DELETE CASCADE,
   rating text NOT NULL CHECK (rating IN ('up','down')),
@@ -43,6 +44,7 @@ CREATE TABLE IF NOT EXISTS assistant.messages (
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS messages_session_idx ON assistant.messages(session_id, created_at, id);
+CREATE INDEX IF NOT EXISTS messages_run_idx ON assistant.messages(run_id);
 CREATE TABLE IF NOT EXISTS assistant.events (
   event_id text PRIMARY KEY, run_id uuid NOT NULL REFERENCES assistant.runs(id),
   sequence integer NOT NULL CHECK(sequence > 0), record jsonb NOT NULL,

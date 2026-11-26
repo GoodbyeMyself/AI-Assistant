@@ -44,6 +44,12 @@
 .assistant-conversation-thread--with-map {
     position: relative;
 }
+.assistant-conversation-thread--paged {
+    grid-template-rows: auto minmax(0, 1fr);
+}
+.assistant-history-page-control {
+    text-align: center;
+}
 .assistant-conversation-thread--with-map > .assistant-message-list,
 .assistant-conversation-thread--with-map .ant-bubble-list-scroll-box {
     height: 100%;

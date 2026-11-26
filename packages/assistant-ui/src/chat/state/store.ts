@@ -106,6 +106,17 @@ function stepDuration(
 export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     if (action.type === "reset") return { ...initialChatState, messages: action.messages };
 
+    if (action.type === "prepend-history") {
+        const existing = new Set(state.messages.map((message) => message.id));
+        return {
+            ...state,
+            messages: linkExecutionContinuations([
+                ...action.messages.filter((message) => !existing.has(message.id)),
+                ...state.messages,
+            ]),
+        };
+    }
+
     if (action.type === "submit")
         return {
             messages: [

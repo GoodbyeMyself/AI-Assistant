@@ -544,6 +544,36 @@ export class InMemoryAgentStore {
         );
     }
 
+    /** 按 Run 读取一页完整消息，恢复时保留跨页延续关系。 */
+    listMessagePage(sessionId: string, principal: VerifiedPrincipal, options: SessionPageOptions) {
+        this.requireSession(sessionId, principal);
+        const { limit, cursor } = readSessionPage(options);
+        const runs = [...this.#runs.values()].filter((run) => run.sessionId === sessionId);
+        const rows = runs
+            .filter((run) => {
+                if (!cursor) return true;
+                const time = Date.parse(run.createdAt) - Date.parse(cursor.createdAt);
+                return time < 0 || (time === 0 && run.id < cursor.id);
+            })
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+            .slice(0, limit + 1);
+        const page = sessionPage(
+            rows.map((record) => ({ record, cursorTime: record.createdAt })),
+            limit,
+        );
+        const selected = page.items.reverse();
+        const ids = new Set(selected.map((run) => run.id));
+        return {
+            ...page,
+            items: restoreMessageHistory(
+                structuredClone(this.#messages.filter((message) => ids.has(message.runId))),
+                selected,
+                selected.flatMap((run) => this.#events.get(run.id) ?? []),
+                runs,
+            ),
+        };
+    }
+
     /** 列出待处理中断。 */
     listPendingInterrupts(
         sessionId: string,

@@ -47,6 +47,7 @@ export function restoreMessageHistory(
     messages: readonly MessageRecord[],
     runs: readonly RunRecord[],
     events: readonly AssistantEvent[],
+    lineageRuns: readonly RunRecord[] = runs,
 ): MessageRecord[] {
     const eventsByRun = new Map<string, AssistantEvent[]>();
     for (const event of events) {
@@ -55,6 +56,7 @@ export function restoreMessageHistory(
         eventsByRun.set(event.runId, group);
     }
     const runsById = new Map(runs.map((run) => [run.id, run]));
+    const lineageById = new Map(lineageRuns.map((run) => [run.id, run]));
     const assistantRuns = new Set(
         messages.filter((m) => m.role === "assistant").map((m) => m.runId),
     );
@@ -93,8 +95,8 @@ export function restoreMessageHistory(
             ...(run ? { runStatus: run.status } : {}),
             ...(duration === undefined ? {} : { runDurationMs: duration }),
             ...(run?.resumedFromRunId &&
-            runsById.get(run.resumedFromRunId)?.sessionId === run.sessionId &&
-            runsById.get(run.resumedFromRunId)?.tenantId === run.tenantId
+            lineageById.get(run.resumedFromRunId)?.sessionId === run.sessionId &&
+            lineageById.get(run.resumedFromRunId)?.tenantId === run.tenantId
                 ? { resumedFromRunId: run.resumedFromRunId }
                 : {}),
             executionEvents: publicExecutionEvents(runEvents),

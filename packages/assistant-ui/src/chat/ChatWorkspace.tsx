@@ -108,6 +108,13 @@ export function ChatWorkspace({
     const [archiveBusy, setArchiveBusy] = useState(false);
     const [sessionListOpen, setSessionListOpen] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [historyPage, setHistoryPage] = useState<{
+        sessionId: string;
+        cursor: string | undefined;
+        loading: boolean;
+        error: boolean;
+    }>();
+    const historyRequest = useRef({ generation: 0, loading: false });
     const [error, setError] = useState<string>();
     const [models, setModels] = useState<ModelDto[]>([]);
     const [modelBusy, setModelBusy] = useState(false);
@@ -266,23 +273,60 @@ export function ChatWorkspace({
         };
     }, [archiveOpen, transport]);
 
-    // 切换 activeSessionId 时重载该会话历史（含 pendingInterrupts → approvals）。
+    // 最新一页恢复待处理审批；切换会话时使所有旧页响应失效。
     useEffect(() => {
         if (activeSessionId === undefined) return;
 
         let disposed = false;
+        const request = historyRequest.current;
+        request.generation++;
+        request.loading = false;
+        setHistoryPage(undefined);
         setLoading(true);
         void transport
-            .listMessages(activeSessionId)
-            .then(
-                (result) => !disposed && dispatch({ type: "reset", messages: toMessages(result) }),
-            )
+            .listMessages(activeSessionId, { limit: 20 })
+            .then((result) => {
+                if (disposed) return;
+                dispatch({ type: "reset", messages: toMessages(result) });
+                setHistoryPage({
+                    sessionId: activeSessionId,
+                    cursor: result.nextCursor,
+                    loading: false,
+                    error: false,
+                });
+            })
             .catch(() => !disposed && setError("无法读取此会话。"))
             .finally(() => !disposed && setLoading(false));
         return () => {
             disposed = true;
+            request.generation++;
         };
     }, [activeSessionId, transport]);
+
+    /** 旧页只追加历史，保留正在运行的 SSE 及审批状态。 */
+    const loadOlderHistory = async () => {
+        const page = historyPage;
+        const request = historyRequest.current;
+        if (!page?.cursor || page.sessionId !== activeSessionRef.current || request.loading) return;
+        const generation = request.generation;
+        request.loading = true;
+        setHistoryPage({ ...page, loading: true, error: false });
+        try {
+            const result = await transport.listMessages(page.sessionId, {
+                limit: 20,
+                before: page.cursor,
+            });
+            if (request.generation !== generation || activeSessionRef.current !== page.sessionId)
+                return;
+            dispatch({ type: "prepend-history", messages: toMessages(result) });
+            setHistoryPage({ ...page, cursor: result.nextCursor, loading: false, error: false });
+        } catch {
+            if (request.generation === generation && activeSessionRef.current === page.sessionId)
+                setHistoryPage({ ...page, loading: false, error: true });
+        } finally {
+            if (request.generation === generation) request.loading = false;
+        }
+    };
 
     const { submit, cancel, resolveApproval } = createChatRunActions({
         transport,
@@ -574,8 +618,19 @@ export function ChatWorkspace({
                                 </div>
                             ) : (
                                 <MessageList
+                                    key={activeSessionId}
                                     messages={state.messages}
                                     transport={transport}
+                                    {...(historyPage?.cursor &&
+                                    historyPage.sessionId === activeSessionId
+                                        ? {
+                                              olderHistory: {
+                                                  loading: historyPage.loading,
+                                                  error: historyPage.error,
+                                                  load: loadOlderHistory,
+                                              },
+                                          }
+                                        : {})}
                                     compactEvidenceOverlay={mode === "assistant"}
                                     {...(selectedObject?.name
                                         ? { objectName: selectedObject.name }

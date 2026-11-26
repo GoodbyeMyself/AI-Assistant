@@ -686,6 +686,51 @@ export class PostgresAgentStore implements AgentStore {
         return restoreMessageHistory(messages, runs, events);
     }
 
+    /** 游标使用数据库时间精度，消息和事件仅读取本页 Run。 */
+    async listMessagePage(
+        sessionId: string,
+        principal: VerifiedPrincipal,
+        options: SessionPageOptions,
+    ) {
+        await this.requireSession(sessionId, principal);
+        const { limit, cursor } = readSessionPage(options);
+        const { rows } = await this.pool.query<{ record: RunRecord; cursor_time: string }>(
+            `SELECT record, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time
+             FROM assistant.runs WHERE session_id=$1
+             ${cursor ? "AND (created_at,id)<($3::timestamptz,$4::uuid)" : ""}
+             ORDER BY created_at DESC,id DESC LIMIT $2`,
+            cursor ? [sessionId, limit + 1, cursor.createdAt, cursor.id] : [sessionId, limit + 1],
+        );
+        const page = sessionPage(
+            rows.map((row) => ({ record: row.record, cursorTime: row.cursor_time })),
+            limit,
+        );
+        const runs = page.items.reverse();
+        const ids = runs.map((run) => run.id);
+        const parents = runs.flatMap((run) => (run.resumedFromRunId ? [run.resumedFromRunId] : []));
+        const [messages, events, lineage] = await Promise.all([
+            records<MessageRecord>(
+                this.pool,
+                "SELECT record FROM assistant.messages WHERE run_id=ANY($1::uuid[]) ORDER BY created_at,id",
+                [ids],
+            ),
+            records<AssistantEvent>(
+                this.pool,
+                "SELECT record FROM assistant.events WHERE run_id=ANY($1::uuid[]) AND record->>'type' IN ('view.created','tool.started','tool.completed','tool.failed','subagent.started','subagent.completed','run.started','run.completed','run.failed','run.cancelled','run.interrupted')",
+                [ids],
+            ),
+            parents.length
+                ? records<RunRecord>(
+                      this.pool,
+                      "SELECT record FROM assistant.runs WHERE session_id=$1 AND id=ANY($2::uuid[])",
+                      [sessionId, parents],
+                  )
+                : [],
+        ]);
+        await this.requireSession(sessionId, principal);
+        return { ...page, items: restoreMessageHistory(messages, runs, events, lineage) };
+    }
+
     /** 列出待处理中断。 */
     async listPendingInterrupts(
         sessionId: string,

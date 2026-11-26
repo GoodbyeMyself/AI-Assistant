@@ -22,6 +22,8 @@
 }
 .assistant-message-list .ant-bubble {
     align-items: flex-start;
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 110px;
 }
 .assistant-message-list .ant-bubble-end .ant-bubble-content-filled {
     background-color: #f3f4f6;
