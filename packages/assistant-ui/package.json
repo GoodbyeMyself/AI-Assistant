@@ -21,6 +21,7 @@
         "@assistant/context": "workspace:*",
         "@assistant/contracts": "workspace:*",
         "@base-ui/react": "^1.9.0",
+        "@tanstack/react-virtual": "3.14.21",
         "antd": "6.6.6",
         "echarts": "6.1.0",
         "class-variance-authority": "^0.7.1",

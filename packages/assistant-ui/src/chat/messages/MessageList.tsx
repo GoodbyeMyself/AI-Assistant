@@ -11,10 +11,19 @@ import { useCopyToClipboard } from "../../hooks/use-copy-to-clipboard.js";
 import { AssistantIndependentWelcome } from "./AssistantIndependentWelcome.js";
 import { MessageAttachments } from "./MessageAttachments.js";
 import { useAnswerPresentation } from "./useAnswerPresentation.js";
+import { useMessageWindow } from "./use-message-window.js";
 import { ConversationMap } from "./conversation-map/ConversationMap.js";
 import { conversationMapEntries } from "./conversation-map/model.js";
 import { useConversationMap } from "./conversation-map/use-conversation-map.js";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type ComponentRef,
+    type CSSProperties,
+} from "react";
 
 import { EvidencePanel } from "../../evidence/EvidencePanel.js";
 import { ExecutionTimeline } from "../../execution/ExecutionTimeline.js";
@@ -317,15 +326,18 @@ export function MessageList({
         undefined,
     );
     const firstMessageId = messages[0]?.id;
+    const windowed = useMessageWindow(listRef, messages, Boolean(olderHistory));
+    const windowActive = useRef(windowed.active);
+    windowActive.current = windowed.active;
     const mapEntries = useMemo(() => conversationMapEntries(messages), [messages]);
-    const map = useConversationMap(mapEntries, listRef, followBottom);
+    const map = useConversationMap(mapEntries, listRef, followBottom, windowed.jumpTo);
     const hasMessages = messages.length > 0;
     const latestUserMessageId = messages.findLast((message) => message.role === "user")?.id;
 
     /** 在旧页插入后的同一帧还原可见气泡的位置。 */
     useLayoutEffect(() => {
         const anchor = historyAnchor.current;
-        if (!anchor) return;
+        if (!anchor || windowActive.current) return;
 
         let frame = 0;
         let remaining = 3;
@@ -356,7 +368,7 @@ export function MessageList({
         const page = olderRef.current;
         if (!page || page.loading || (automatic && page.error)) return;
         followBottom.current = false;
-        if (scroller) rememberHistoryAnchor(scroller);
+        if (scroller && !windowActive.current) rememberHistoryAnchor(scroller);
         void page.load();
     };
 
@@ -553,11 +565,17 @@ export function MessageList({
                 </div>
             )}
             <Bubble.List
-                className="assistant-message-list"
+                className={`assistant-message-list${windowed.active ? " assistant-message-list--virtual" : ""}`}
                 ref={listRef}
+                style={
+                    {
+                        "--assistant-message-padding-before": `${windowed.paddingBefore}px`,
+                        "--assistant-message-padding-after": `${windowed.paddingAfter}px`,
+                    } as CSSProperties
+                }
                 autoScroll={false}
                 role={bubbleRoles}
-                items={messages.map((message) => {
+                items={windowed.rows.map(({ message, index, gapBefore }) => {
                     const isAssistant = message.role === "assistant";
                     const showActions =
                         isAssistant &&
@@ -565,7 +583,16 @@ export function MessageList({
                         message.content.trim().length > 0;
                     return {
                         key: message.id,
+                        "data-index": index,
                         role: isAssistant ? "ai" : "user",
+                        ...(gapBefore > 0
+                            ? {
+                                  styles: {
+                                      ...bubbleRoles[isAssistant ? "ai" : "user"].styles,
+                                      root: { marginBlockStart: gapBefore },
+                                  },
+                              }
+                            : {}),
                         status: message.status,
                         streaming: message.status === "loading",
                         ...(showActions

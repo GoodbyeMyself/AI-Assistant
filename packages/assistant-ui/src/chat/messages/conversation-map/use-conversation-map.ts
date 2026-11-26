@@ -21,9 +21,12 @@ export function useConversationMap(
     entries: readonly ConversationMapEntry[],
     list: RefObject<MessageListHandle | null>,
     followBottom: RefObject<boolean>,
+    jumpTo?: (id: string) => void,
 ) {
     const entriesRef = useRef(entries);
     entriesRef.current = entries;
+    const jumpRef = useRef(jumpTo);
+    jumpRef.current = jumpTo;
 
     // 轮次 id 序列变化时重绑 observer；避免 entries 引用变而内容相同导致重复订阅。
     const identity = JSON.stringify(entries.map((entry) => entry.id));
@@ -133,16 +136,16 @@ export function useConversationMap(
                 ) ?? []),
             ].find((element) => element.dataset["conversationMessageId"] === id);
 
-            if (!node) return;
-
             // 跳转到历史轮次前先取消自动贴底，避免与 live 输出争抢滚动位置。
             followBottom.current = false;
-            node.scrollIntoView({
-                block: "start",
-                behavior: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-                    ? "auto"
-                    : "smooth",
-            });
+            if (!node) jumpRef.current?.(id);
+            else
+                node.scrollIntoView({
+                    block: "start",
+                    behavior: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+                        ? "auto"
+                        : "smooth",
+                });
 
             // 立即更新 activeId；measure 会在 scroll 结束后再次对齐。
             setPosition((current) => ({ ...current, activeId: id }));
