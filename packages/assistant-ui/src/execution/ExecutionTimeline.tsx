@@ -59,16 +59,7 @@ export function ExecutionTimeline({
                 <ReasoningContent fade={false}>
                     <div className="assistant-execution-content">
                         {view.activity.length === 0 && view.running ? (
-                            <ThinkingIndicator
-                                label={
-                                    view.waitingForProgress
-                                        ? view.label
-                                        : answering
-                                          ? "正在整理回答"
-                                          : "正在分析请求"
-                                }
-                                role="status"
-                            />
+                            <ThinkingIndicator label={view.label} role="status" />
                         ) : null}
                         {view.activity.length > 0 ? (
                             <ul className="assistant-execution-steps" aria-label="执行步骤">

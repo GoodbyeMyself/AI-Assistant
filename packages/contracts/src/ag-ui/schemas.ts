@@ -44,7 +44,7 @@ export const attachmentReadValueSchema = z
     .object({
         attachmentId: z.string().uuid(),
         name: z.string().min(1).max(200),
-        outcome: z.enum(["ocr", "extracted", "cached", "unreadable"]),
+        outcome: z.enum(["reading", "ocr", "extracted", "cached", "unreadable"]),
     })
     .strip();
 

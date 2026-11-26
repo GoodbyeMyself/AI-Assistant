@@ -730,6 +730,8 @@ export class AttachmentService {
             const record = await this.require(sessionId, summary.id, principal);
             if (record.digest !== summary.digest || record.parserVersion !== summary.parserVersion)
                 throw new ServiceError("ATTACHMENT_CHANGED", "附件版本已变化。", 409);
+            // 在耗时读取前发布进度，结束时用相同附件标识更新。
+            await report?.({ attachmentId: record.id, name: record.name, outcome: "reading" });
             const { sections, notice, cached } = await this.readForRun(
                 sessionId,
                 summary.id,

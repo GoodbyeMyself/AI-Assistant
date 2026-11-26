@@ -323,6 +323,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         if (parsed.success && parsed.data.name === ATTACHMENT_READ_EVENT_NAME) {
             const { attachmentId, name, outcome } = parsed.data.value;
             const descriptions = {
+                reading: "正在读取附件",
                 ocr: "OCR 已完成",
                 extracted: "已提取文本",
                 cached: "已读取已有提取结果",
@@ -333,7 +334,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 executionSteps: upsertStep(message.executionSteps, {
                     key: `attachment:${attachmentId}`,
                     title: name,
-                    status: "success",
+                    status: outcome === "reading" ? "loading" : "success",
                     detail: descriptions[outcome],
                 }),
             }));

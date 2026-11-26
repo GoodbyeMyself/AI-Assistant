@@ -12,7 +12,12 @@ export function toolPresentation(step: PublicExecutionStep, running: boolean) {
             label: `附件读取 · ${step.title}`,
             identifier: step.title,
             detail: step.detail,
-            status: "success" as const,
+            status:
+                step.status === "loading"
+                    ? running
+                        ? ("running" as const)
+                        : ("pending" as const)
+                    : ("success" as const),
         };
     }
     const tool = step.key.startsWith("tool:");

@@ -57,6 +57,18 @@ export function executionPresentation(
                 step.interaction?.status === "submitting",
         );
 
+    // 使用真实事件推导阶段，期间仍保留长时间等待提示。
+    const activeStep = activity.findLast((step) => step.status === "loading");
+    const activeStage = activeStep?.key.startsWith("attachment:")
+        ? "正在读取附件"
+        : activeStep?.key.startsWith("tool:")
+          ? "正在调用工具，等待结果"
+          : activeStep
+            ? "正在执行协作任务"
+            : activity.length
+              ? "正在处理执行结果"
+              : "正在理解请求";
+
     const label =
         status === "abort"
             ? "执行已停止"
@@ -71,7 +83,7 @@ export function executionPresentation(
                       ? `仍在等待响应 · 已等待 ${Math.floor(idleSeconds)} 秒`
                       : answering
                         ? "正在整理回答"
-                        : "思考中"
+                        : activeStage
                   : historicalPause
                     ? "历史暂停阶段，后续结果见继续运行"
                     : unconfirmed

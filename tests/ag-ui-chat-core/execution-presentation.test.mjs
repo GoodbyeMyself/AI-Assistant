@@ -82,7 +82,7 @@ test("等待状态在 30 秒出现，新进展及结束后恢复，审批等待�
     const idle = executionPresentation([loading], "loading", false, 30);
     assert.equal(idle.label, "仍在等待响应 · 已等待 30 秒");
     assert.equal(idle.active, true);
-    assert.equal(executionPresentation([loading], "loading", false, 0).label, "思考中");
+    assert.equal(executionPresentation([loading], "loading", false, 0).label, "正在理解请求");
     for (const status of ["success", "error", "abort"]) {
         assert.equal(executionPresentation([run], status, false, 60).waitingForProgress, false);
     }
@@ -97,4 +97,14 @@ test("等待状态在 30 秒出现，新进展及结束后恢复，审批等待�
         }], "loading", false, 60).waitingForProgress,
         false,
     );
+});
+
+test("实时阶段随附件、工具和回答推进", () => {
+    const attachment = { key: "attachment:fixture", title: "fixture.txt", status: "loading" };
+    assert.equal(executionPresentation([run, attachment], "loading", false).label, "正在读取附件");
+    const completed = { ...attachment, status: "success" };
+    const activeTool = { ...tool, status: "loading" };
+    assert.equal(executionPresentation([run, completed, activeTool], "loading", false).label, "正在调用工具，等待结果");
+    assert.equal(executionPresentation([run, completed, tool], "loading", false).label, "正在处理执行结果");
+    assert.equal(executionPresentation([run, completed, tool], "loading", true).label, "正在整理回答");
 });

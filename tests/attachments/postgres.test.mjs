@@ -82,7 +82,7 @@ test("PostgreSQL persists attachments and run/message references across service 
         assert.equal((await service.require(sessionId, file.id, principal)).digest, file.digest);
         const page = await storage.store.listMessagePage(sessionId, principal, { limit: 20 });
         const message = page.items.find(({ role }) => role === "assistant");
-        assert.deepEqual(message.executionEvents.find(({ type }) => type === "attachment.read").data, {
+        assert.deepEqual(message.executionEvents.findLast(({ type }) => type === "attachment.read").data, {
             attachmentId: file.id,
             name: file.name,
             outcome: "extracted",
