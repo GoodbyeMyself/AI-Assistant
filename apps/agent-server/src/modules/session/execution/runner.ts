@@ -13,6 +13,7 @@ import {
     enterpriseInterruptValueSchema,
     hostNavigationActionSchema,
     assertSensitiveInputSafe,
+    runCommentaryValueSchema,
     SensitiveDataError,
     CHART_TOOL_NAME,
     CHART_VIEW_ARTIFACT,
@@ -357,7 +358,32 @@ export class AgentRunner {
                 const item = tuple(raw);
                 if (item === undefined) continue;
                 if (AIMessage.isInstance(item.message)) {
-                    for (const call of item.message.tool_calls ?? []) {
+                    const calls = item.message.tool_calls ?? [];
+                    const mainMessage = !item.namespace.some((part) => part.startsWith("tools:"));
+                    if (
+                        mainMessage &&
+                        calls.some((call) => !toolCallIds.has(call.id ?? `${call.name}:unknown`))
+                    ) {
+                        // 主模型同一轮的公开文本归入执行说明，最终回答另行校验发布。
+                        const content = (assistantText + item.message.text).trim();
+                        assistantText = "";
+                        const commentary = runCommentaryValueSchema.safeParse({ text: content });
+                        if (commentary.success) {
+                            let safe = true;
+                            try {
+                                assertSensitiveInputSafe(commentary.data.text);
+                            } catch {
+                                safe = false;
+                            }
+                            if (safe)
+                                await this.store.appendEvent(
+                                    run.id,
+                                    "run.commentary",
+                                    commentary.data,
+                                );
+                        }
+                    }
+                    for (const call of calls) {
                         const callId = call.id ?? `${call.name}:unknown`;
                         if (!toolCallIds.has(callId)) {
                             toolCallIds.add(callId);
@@ -378,8 +404,8 @@ export class AgentRunner {
                     if (
                         // Official model nodes can have their own namespace. Only tool/subagent
                         // descendants are excluded from the public main-agent answer.
-                        !item.namespace.some((part) => part.startsWith("tools:")) &&
-                        (item.message.tool_calls?.length ?? 0) === 0 &&
+                        mainMessage &&
+                        calls.length === 0 &&
                         item.message.text.length > 0
                     )
                         assistantText += item.message.text;

@@ -33,11 +33,12 @@ class NavigationAgent {
         const target = this.target;
         return Promise.resolve(
             (async function* navigationStream() {
+                yield [[], [new AIMessage("我先核对工单入口，")]];
                 yield [
                     [],
                     [
                         new AIMessage({
-                            content: "",
+                            content: "再为你提供页面链接。",
                             tool_calls: [
                                 {
                                     id: "navigation-call-1",
@@ -114,6 +115,20 @@ test("model tool output becomes a replayable AG-UI navigation view", async () =>
     const { store, session, run, events } = await runNavigationAgent(
         new NavigationAgent(),
         "host-action-test",
+    );
+
+    const commentaryIndex = events.findIndex((event) => event.type === "run.commentary");
+    assert.ok(
+        commentaryIndex >= 0 &&
+            commentaryIndex < events.findIndex((event) => event.type === "tool.started"),
+    );
+    assert.equal(events[commentaryIndex].data.text, "我先核对工单入口，再为你提供页面链接。");
+    assert.doesNotMatch(
+        events
+            .filter((event) => event.type === "message.delta")
+            .map((event) => event.data.delta)
+            .join(""),
+        /我先核对/,
     );
 
     const view = events.find((event) => event.type === "view.created");

@@ -5,6 +5,7 @@
 
 import {
     ATTACHMENT_READ_EVENT_NAME,
+    RUN_COMMENTARY_EVENT_NAME,
     EVIDENCE_ADDED_EVENT_NAME,
     EventType,
     VIEW_CREATED_EVENT_NAME,
@@ -320,6 +321,17 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             name: event.name,
             value: event.value as unknown,
         });
+        if (parsed.success && parsed.data.name === RUN_COMMENTARY_EVENT_NAME) {
+            const text = parsed.data.value.text;
+            messages = updateLastAssistant({ ...state, messages }, (message) => ({
+                ...message,
+                executionSteps: upsertStep(message.executionSteps, {
+                    key: `commentary:${eventId}`,
+                    title: text,
+                    status: "success",
+                }),
+            }));
+        }
         if (parsed.success && parsed.data.name === ATTACHMENT_READ_EVENT_NAME) {
             const { attachmentId, name, outcome } = parsed.data.value;
             const descriptions = {

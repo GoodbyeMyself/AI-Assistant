@@ -686,7 +686,7 @@ export class PostgresAgentStore implements AgentStore {
         );
         const events = await records<AssistantEvent>(
             this.pool,
-            "SELECT e.record FROM assistant.events e JOIN assistant.runs r ON r.id=e.run_id WHERE r.session_id=$1 AND e.record->>'type' IN ('view.created','attachment.read','tool.started','tool.completed','tool.failed','subagent.started','subagent.completed','run.started','run.completed','run.failed','run.cancelled','run.interrupted') ORDER BY e.created_at,e.sequence",
+            "SELECT e.record FROM assistant.events e JOIN assistant.runs r ON r.id=e.run_id WHERE r.session_id=$1 AND e.record->>'type' IN ('view.created','run.commentary','attachment.read','tool.started','tool.completed','tool.failed','subagent.started','subagent.completed','run.started','run.completed','run.failed','run.cancelled','run.interrupted') ORDER BY e.created_at,e.sequence",
             [sessionId],
         );
         const runs = await records<RunRecord>(
@@ -729,7 +729,7 @@ export class PostgresAgentStore implements AgentStore {
             ),
             records<AssistantEvent>(
                 this.pool,
-                "SELECT record FROM assistant.events WHERE run_id=ANY($1::uuid[]) AND record->>'type' IN ('view.created','attachment.read','tool.started','tool.completed','tool.failed','subagent.started','subagent.completed','run.started','run.completed','run.failed','run.cancelled','run.interrupted')",
+                "SELECT record FROM assistant.events WHERE run_id=ANY($1::uuid[]) AND record->>'type' IN ('view.created','run.commentary','attachment.read','tool.started','tool.completed','tool.failed','subagent.started','subagent.completed','run.started','run.completed','run.failed','run.cancelled','run.interrupted')",
                 [ids],
             ),
             parents.length

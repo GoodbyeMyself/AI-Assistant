@@ -13,7 +13,10 @@ export function executionPresentation(
 ) {
     // 以下标志从消息 status 与公开步骤推导，供 label / defaultOpen 优先级使用。
     const running = status === "loading";
-    const activity = steps.filter((step) => step.key !== "run");
+    const commentary = steps.filter((step) => step.key.startsWith("commentary:"));
+    const activity = steps.filter(
+        (step) => step.key !== "run" && !step.key.startsWith("commentary:"),
+    );
     const failedCount = activity.filter(
         (step) => step.status === "error" || step.continuation?.outcome === "error",
     ).length;
@@ -60,14 +63,14 @@ export function executionPresentation(
     // 使用真实事件推导阶段，期间仍保留长时间等待提示。
     const activeStep = activity.findLast((step) => step.status === "loading");
     const activeStage = activeStep?.key.startsWith("attachment:")
-        ? "正在读取附件"
+        ? `正在读取「${activeStep.title}」`
         : activeStep?.key.startsWith("tool:")
-          ? "正在调用工具，等待结果"
+          ? activeStep.title === "调用受控业务能力"
+              ? `正在调用 ${activeStep.detail?.replace(/^业务能力 · /, "") || "工具"}`
+              : `正在${activeStep.title}`
           : activeStep
             ? "正在执行协作任务"
-            : activity.length
-              ? "正在处理执行结果"
-              : "正在理解请求";
+            : "思考中";
 
     const label =
         status === "abort"
@@ -94,35 +97,9 @@ export function executionPresentation(
                           ? summary
                           : "分析完成 · 无工具调用记录";
 
-    // 说明当前动作；工具结果正文与原始参数只留在各自的展示入口。
-    let progress: string | undefined;
-    if (
-        running &&
-        !failed &&
-        !waitingForProgress &&
-        !steps.some(
-            (step) => step.status === "pending" || step.interaction?.status === "submitting",
-        )
-    ) {
-        if (activeStep?.key.startsWith("attachment:")) {
-            progress = `我正在读取「${activeStep.title}」，看看有哪些内容可以用来回答你的问题。`;
-        } else if (activeStep?.key.startsWith("tool:")) {
-            progress =
-                activeStep.title === "调用受控业务能力"
-                    ? "我已把请求交给工具，等结果回来后再继续。"
-                    : `我正在${activeStep.title}，等结果回来后再继续。`;
-        } else if (activeStep) {
-            progress = "我已发起协作任务，正在等结果返回。";
-        } else if (answering || activity.length) {
-            progress = "我在整理已经拿到的信息。";
-        } else {
-            progress = "我先看看这个问题需要哪些信息。";
-        }
-    }
-
     return {
         running,
-        progress,
+        commentary,
         waitingForProgress,
         activity,
         label,

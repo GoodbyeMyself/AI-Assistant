@@ -1,6 +1,7 @@
 /** 会话运行、历史恢复与持久化。 */
 
 import {
+    runCommentaryValueSchema,
     attachmentReadValueSchema,
     assistantViewSchema,
     type AssistantEvent,
@@ -30,6 +31,10 @@ function runDurationMs(events: readonly AssistantEvent[]): number | undefined {
 /** Only public execution metadata; never return arbitrary persisted event payloads. */
 export function publicExecutionEvents(events: readonly AssistantEvent[]): AssistantEvent[] {
     return events.flatMap((event) => {
+        if (event.type === "run.commentary") {
+            const value = runCommentaryValueSchema.safeParse(event.data);
+            return value.success ? [{ ...event, data: value.data }] : [];
+        }
         if (event.type === "attachment.read") {
             const value = attachmentReadValueSchema.safeParse(event.data);
             return value.success ? [{ ...event, data: value.data }] : [];

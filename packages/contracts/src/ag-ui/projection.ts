@@ -13,6 +13,7 @@ import { assistantViewSchema } from "../ui/views.js";
 import { encodeAgUiEventCursor } from "./cursor.js";
 import {
     ATTACHMENT_READ_EVENT_NAME,
+    RUN_COMMENTARY_EVENT_NAME,
     ENTERPRISE_ASSISTANT_METADATA_KEY,
     EVIDENCE_ADDED_EVENT_NAME,
     enterpriseAssistantCustomEventSchema,
@@ -216,10 +217,14 @@ export function projectAssistantEventToAgUi(
             return projectCandidates(event, [customEvent], state);
         }
 
+        case "run.commentary":
         case "attachment.read": {
             const customEvent = enterpriseAssistantCustomEventSchema.parse({
                 type: EventType.CUSTOM,
-                name: ATTACHMENT_READ_EVENT_NAME,
+                name:
+                    event.type === "run.commentary"
+                        ? RUN_COMMENTARY_EVENT_NAME
+                        : ATTACHMENT_READ_EVENT_NAME,
                 value: event.data,
             }) as Event;
             return projectCandidates(event, [customEvent], state);

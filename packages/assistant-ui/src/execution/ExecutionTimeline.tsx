@@ -50,20 +50,20 @@ export function ExecutionTimeline({
             data-status={status}
             aria-label="公开执行过程"
         >
+            {view.commentary.map((step) => (
+                <p className="assistant-execution-progress" key={step.key}>
+                    {step.title}
+                </p>
+            ))}
             <ReasoningRoot
                 variant="ghost"
                 open={open}
                 onOpenChange={(next) => setDisclosure({ phase: view.phase, open: next })}
             >
                 <ReasoningTrigger active={view.active} label={view.label} />
-                {view.progress && (
-                    <p className="assistant-execution-progress" role="status">
-                        {view.progress}
-                    </p>
-                )}
                 <ReasoningContent fade={false}>
                     <div className="assistant-execution-content">
-                        {view.activity.length === 0 && view.running && !view.progress ? (
+                        {view.activity.length === 0 && view.running ? (
                             <ThinkingIndicator label={view.label} role="status" />
                         ) : null}
                         {view.activity.length > 0 ? (

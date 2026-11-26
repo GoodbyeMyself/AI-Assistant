@@ -16,6 +16,7 @@ export const assistantEventTypeSchema = z.enum([
     "evidence.added",
     "view.created",
     "attachment.read",
+    "run.commentary",
     "subagent.started",
     "subagent.completed",
     "approval.required",
