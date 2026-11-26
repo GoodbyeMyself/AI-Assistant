@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
+import type { AttachmentObjectConfiguration } from "./object-storage.js";
 import { attachmentPolicySchema } from "@assistant/contracts";
 
 export const attachmentConfigurationSchema = attachmentPolicySchema
@@ -26,7 +27,9 @@ export const attachmentConfigurationSchema = attachmentPolicySchema
         draftRetentionHours: z.number().int().min(1).max(168),
     })
     .strict();
-export type AttachmentConfiguration = z.infer<typeof attachmentConfigurationSchema>;
+export type AttachmentConfiguration = z.infer<typeof attachmentConfigurationSchema> & {
+    objectStorage?: AttachmentObjectConfiguration;
+};
 
 /** 读取附件配置。 */
 export function readAttachmentConfiguration(
@@ -59,5 +62,31 @@ export function readAttachmentConfiguration(
         throw new Error("Image attachments require configured OCR");
     if (config.ocr && !/^[\x21-\x7e]{32,}$/.test(environment["DOCUMENT_PARSER_TOKEN"] ?? ""))
         throw new Error("Configure DOCUMENT_PARSER_TOKEN before enabling OCR");
-    return config;
+    const endpoint = environment["ATTACHMENTS_S3_ENDPOINT"];
+    const bucket = environment["ATTACHMENTS_S3_BUCKET"];
+    const accessKeyId = environment["ATTACHMENTS_S3_ACCESS_KEY"];
+    const secretAccessKey = environment["ATTACHMENTS_S3_SECRET_KEY"];
+    if (!endpoint && !bucket && !accessKeyId && !secretAccessKey) return config;
+    if (!endpoint || !bucket || !accessKeyId || !secretAccessKey)
+        throw new Error("Incomplete attachment object storage configuration");
+    const url = new URL(endpoint);
+    if (
+        !["http:", "https:"].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.pathname !== "/" ||
+        url.search ||
+        url.hash
+    )
+        throw new Error("Invalid attachment object storage endpoint");
+    return {
+        ...config,
+        objectStorage: {
+            endpoint: url.origin,
+            bucket,
+            accessKeyId,
+            secretAccessKey,
+            region: environment["ATTACHMENTS_S3_REGION"] || "us-east-1",
+        },
+    };
 }

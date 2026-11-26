@@ -2,6 +2,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { Readable } from "node:stream";
@@ -27,6 +28,7 @@ import {
     type CsvDraft,
 } from "./csv-draft.js";
 import { parseSingleRecordCsv } from "./single-record-csv.js";
+import { AttachmentObjectStorage } from "./object-storage.js";
 import { parseWithPython } from "./python-parser.js";
 
 const MB = 1024 * 1024;
@@ -54,6 +56,7 @@ export class AttachmentService {
     private readonly workers = new Set<Worker>();
     private readonly cancelUploads = new Set<() => void>();
     private closed = false;
+    private readonly objects: AttachmentObjectStorage | undefined;
     readonly root: string;
 
     /** 初始化实例依赖与状态。 */
@@ -62,7 +65,10 @@ export class AttachmentService {
         private readonly repository: AttachmentRepository,
         private readonly store: AgentStore,
     ) {
-        this.root = resolve(config.storageDirectory);
+        this.objects = config.objectStorage && new AttachmentObjectStorage(config.objectStorage);
+        this.root = this.objects
+            ? join(tmpdir(), "assistant-attachment-staging")
+            : resolve(config.storageDirectory);
     }
 
     /** 对外暴露解析与大小策略（Zod 校验 config）。 */
@@ -73,10 +79,12 @@ export class AttachmentService {
     /** 初始化依赖与当前状态。 */
     async initialize() {
         await mkdir(this.root, { recursive: true, mode: 0o700 });
+        await this.objects?.initialize();
         await this.repository.initialize();
         // An interrupted parse is never reported as ready after restart.
         for await (const record of this.repository.all()) {
             if (record.status === "processing") {
+                await this.objects?.remove(record.id);
                 await this.repository.save({
                     ...record,
                     status: "failed",
@@ -100,6 +108,7 @@ export class AttachmentService {
         this.cancelUploads.forEach((cancel) => cancel());
         await Promise.all([...this.workers].map((worker) => worker.terminate()));
         await Promise.allSettled([...this.locks.values()]);
+        this.objects?.close();
     }
 
     /** 附件记录对应的私有目录（UUID 校验防路径穿越）。 */
@@ -299,15 +308,27 @@ export class AttachmentService {
                     await this.store.requireSession(sessionId, principal);
                     const serialized = JSON.stringify(sections);
                     record.textDigest = createHash("sha256").update(serialized).digest("hex");
-                    await writeFile(join(directory, "text.json"), serialized, {
-                        flag: "wx",
-                        mode: 0o600,
-                    });
+                    if (this.objects) {
+                        await this.objects.put(
+                            id,
+                            "original",
+                            await readFile(join(directory, "original")),
+                        );
+                        await this.objects.put(id, "text.json", serialized);
+                        await rm(directory, { recursive: true, force: true });
+                    } else {
+                        await writeFile(join(directory, "text.json"), serialized, {
+                            flag: "wx",
+                            mode: 0o600,
+                        });
+                    }
                     record.status = "ready";
                     await this.repository.save(record);
                     return this.dto(record);
                 } catch (error) {
                     await rm(directory, { recursive: true, force: true });
+                    // 清理失败则保留 processing，重启或过期任务会重试删除对象。
+                    await this.objects?.remove(id);
                     record.status = "failed";
                     record.error =
                         error instanceof ServiceError
@@ -600,6 +621,14 @@ export class AttachmentService {
 
     /** 从私有目录读取草稿，只有文件尚未建立时返回空。 */
     private async readCsvDraft(id: string): Promise<CsvDraft | undefined> {
+        if (this.objects) {
+            const contents = await this.objects.read(
+                id,
+                "draft.json",
+                this.config.maxExpandedBytes,
+            );
+            return contents && (JSON.parse(contents.toString("utf8")) as CsvDraft);
+        }
         try {
             const serialized = await readFile(join(this.directory(id), "draft.json"), "utf8");
             return JSON.parse(serialized) as CsvDraft;
@@ -614,8 +643,13 @@ export class AttachmentService {
     /** 在同一目录原子替换草稿，避免读取到部分写入的内容。 */
     private async saveCsvDraft(id: string, draft: CsvDraft): Promise<void> {
         const directory = this.directory(id);
+        const serialized = JSON.stringify(draft);
+        if (this.objects) {
+            await this.objects.put(id, "draft.json", serialized);
+            return;
+        }
         const temporary = join(directory, "draft.tmp");
-        await writeFile(temporary, JSON.stringify(draft), { mode: 0o600 });
+        await writeFile(temporary, serialized, { mode: 0o600 });
         await rename(temporary, join(directory, "draft.json"));
     }
 
@@ -628,8 +662,13 @@ export class AttachmentService {
         const record = await this.require(sessionId, id, principal);
         if (record.status !== "ready")
             throw new ServiceError("ATTACHMENT_NOT_READY", "附件尚未就绪。", 409);
-        const serialized = await readFile(join(this.directory(id), "text.json"), "utf8");
+        const serialized = this.objects
+            ? (await this.objects.read(id, "text.json", this.config.maxExpandedBytes))?.toString(
+                  "utf8",
+              )
+            : await readFile(join(this.directory(id), "text.json"), "utf8");
         if (
+            serialized === undefined ||
             !record.textDigest ||
             createHash("sha256").update(serialized).digest("hex") !== record.textDigest
         )
@@ -680,6 +719,21 @@ ${JSON.stringify(documents)}`;
         const record = await this.require(sessionId, id, principal);
         if (record.status !== "ready")
             throw new ServiceError("ATTACHMENT_NOT_READY", "附件尚未就绪。", 409);
+        const headers = {
+            "content-type": "application/octet-stream",
+            "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(record.name)}`,
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            "content-security-policy": "default-src 'none'; sandbox",
+        };
+        if (this.objects) {
+            const contents = await this.objects.read(id, "original", record.size);
+            if (!contents || createHash("sha256").update(contents).digest("hex") !== record.digest)
+                throw new ServiceError("ATTACHMENT_CHANGED", "附件内容已变化。", 409);
+            await this.store.requireSession(sessionId, principal);
+            await this.repository.audit(record, "download");
+            return new Response(new Uint8Array(contents), { headers });
+        }
         const file = await open(join(this.directory(id), "original"), "r");
         try {
             const hash = createHash("sha256");
@@ -696,15 +750,7 @@ ${JSON.stringify(documents)}`;
                 Readable.toWeb(
                     file.createReadStream({ start: 0, autoClose: true }),
                 ) as ReadableStream<Uint8Array>,
-                {
-                    headers: {
-                        "content-type": "application/octet-stream",
-                        "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(record.name)}`,
-                        "cache-control": "no-store",
-                        "x-content-type-options": "nosniff",
-                        "content-security-policy": "default-src 'none'; sandbox",
-                    },
-                },
+                { headers },
             );
         } catch (error) {
             await file.close();
@@ -724,6 +770,7 @@ ${JSON.stringify(documents)}`;
                 );
             await this.repository.audit(await this.require(sessionId, id, principal), "remove");
             await rm(this.directory(id), { recursive: true, force: true });
+            await this.objects?.remove(id);
             await this.repository.remove(id);
         });
     }
@@ -738,6 +785,7 @@ ${JSON.stringify(documents)}`;
                 if (await this.store.hasAttachmentReference(record.id)) return;
                 await this.repository.audit(record, "expire");
                 await rm(this.directory(record.id), { recursive: true, force: true });
+                await this.objects?.remove(record.id);
                 await this.repository.remove(record.id);
             });
         }

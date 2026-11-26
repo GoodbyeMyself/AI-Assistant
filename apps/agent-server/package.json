@@ -20,6 +20,7 @@
         "@assistant/platform-easter-egg-extension": "workspace:*",
         "@assistant/platform-extension-runtime": "workspace:*",
         "@assistant/platform-host-navigation-extension": "workspace:*",
+        "@aws-sdk/client-s3": "3.1178.0",
         "@langchain/core": "catalog:",
         "@langchain/langgraph": "catalog:",
         "@langchain/langgraph-checkpoint": "catalog:",

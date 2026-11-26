@@ -321,3 +321,9 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参数；账号模式仍需原账号覆盖配置。直接 Compose 部署时，在原文件列表最后追加 `-f deploy/docker-compose.ocr.yml`，保留当前项目名、环境文件与其他覆盖文件。macOS 的 docker-compose.macos.json 也可叠加该文件。第一次启动前先完成用户门禁和打包；本轮没有部署。
 
 增加 `pnpm test:document-parser`：构建独立测试镜像，在无外网、无宿主端口、只读根文件系统的临时容器运行 Python 边界测试及真实 OCR 合成样本测试。若设置 `OCR_TEST_CHINESE_FONT` 为 Docker 可读取的本地中文字体文件，则包含中文真实识别；未设置会明确跳过中文项，不得宣称中文验收通过。字体不进入发行包。
+
+## 独立附件对象存储
+
+先在独立 MinIO 主机准备私有桶，并创建专用服务凭据。Agent Server 需要桶探测权限和该桶内对象的读、写、删除权限；通过 TLS 连接跨主机服务。设置 `ATTACHMENTS_S3_ENDPOINT`、`ATTACHMENTS_S3_BUCKET`、`ATTACHMENTS_S3_ACCESS_KEY` 和 `ATTACHMENTS_S3_SECRET_KEY`，可选 `ATTACHMENTS_S3_REGION`（默认 `us-east-1`）。Compose 将这些配置传递给后端。凭据放在部署环境中。
+
+启用后，原件、提取文本、CSV 草稿都写入桶。上传期间使用系统临时目录；PostgreSQL 保存附件归属、引用、状态及摘要。已有卷中的附件不迁移也不参与回读，切换前按开发环境约定以新会话上传附件验证。全部连接配置为空时可使用本地目录模式。

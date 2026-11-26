@@ -31,6 +31,11 @@
             "image": "assistant-agent-server:${IMAGE_TAG:-local}",
             "environment": {
                 "ATTACHMENTS_CONFIG_FILE": "/opt/assistant/attachments.json",
+                "ATTACHMENTS_S3_ENDPOINT": "${ATTACHMENTS_S3_ENDPOINT:-}",
+                "ATTACHMENTS_S3_BUCKET": "${ATTACHMENTS_S3_BUCKET:-}",
+                "ATTACHMENTS_S3_ACCESS_KEY": "${ATTACHMENTS_S3_ACCESS_KEY:-}",
+                "ATTACHMENTS_S3_SECRET_KEY": "${ATTACHMENTS_S3_SECRET_KEY:-}",
+                "ATTACHMENTS_S3_REGION": "${ATTACHMENTS_S3_REGION:-}",
                 "DEPLOYMENT_ID": "${DEPLOYMENT_ID:-local}",
                 "MODEL_ENCRYPTION_KEY": "${MODEL_ENCRYPTION_KEY:?Configure a persistent model encryption master key}",
                 "MODEL_NAME": "${MODEL_NAME:-deepseek-chat}",

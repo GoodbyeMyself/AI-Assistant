@@ -7,6 +7,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { AttachmentService } from "../../apps/agent-server/dist/modules/attachments/service.js";
 import { AttachmentRepository } from "../../apps/agent-server/dist/modules/attachments/repository.js";
@@ -573,4 +574,100 @@ test("CSV confirmation dispatches once when the business response is lost", asyn
     assert.equal(duplicate.status, "fulfilled");
     assert.equal(duplicate.value.submission, "unknown");
     assert.equal(calls, 1);
+});
+
+test("S3 backend stores originals, extracted text and drafts and retries object cleanup", async (t) => {
+    const objects = new Map();
+    let failDeletion = false;
+    const server = createServer((request, response) => {
+        const url = new URL(request.url, "http://localhost");
+        const key = url.pathname.slice("/attachments/".length);
+        if (request.method === "HEAD") {
+            response.end();
+        } else if (request.method === "PUT") {
+            const chunks = [];
+            request.on("data", (chunk) => chunks.push(chunk));
+            request.on("end", () => {
+                objects.set(key, Buffer.concat(chunks));
+                response.end();
+            });
+        } else if (request.method === "GET") {
+            const body = objects.get(key);
+            if (body) {
+                response.setHeader("content-length", body.length);
+                response.end(body);
+            } else {
+                response.writeHead(404, { "content-type": "application/xml" });
+                response.end("<Error><Code>NoSuchKey</Code></Error>");
+            }
+        } else if (request.method === "POST" && url.searchParams.has("delete")) {
+            let body = "";
+            request.setEncoding("utf8");
+            request.on("data", (chunk) => (body += chunk));
+            request.on("end", () => {
+                response.setHeader("content-type", "application/xml");
+                if (failDeletion) {
+                    response.end(
+                        "<DeleteResult><Error><Code>AccessDenied</Code></Error></DeleteResult>",
+                    );
+                    return;
+                }
+                for (const match of body.matchAll(/<Key>([^<]+)<\/Key>/g)) {
+                    objects.delete(match[1]);
+                }
+                response.end("<DeleteResult/>");
+            });
+        } else {
+            response.writeHead(405).end();
+        }
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    t.after(() => server.close());
+    const objectStorage = {
+        endpoint: `http://127.0.0.1:${server.address().port}`,
+        bucket: "attachments",
+        region: "us-east-1",
+        accessKeyId: "fixture-key",
+        secretAccessKey: "fixture-secret",
+    };
+    const f = await fixture(t, { objectStorage });
+    const source = "name\nexample";
+    const attachment = await f.upload("device.csv", source);
+    assert.equal(attachment.status, "ready", attachment.error);
+    assert.deepEqual([...objects.keys()].sort(), [
+        `${attachment.id}/original`,
+        `${attachment.id}/text.json`,
+    ]);
+    await assert.rejects(readFile(join(f.attachments.root, attachment.id, "original")), {
+        code: "ENOENT",
+    });
+
+    const args = [f.session.id, attachment.id, principal];
+    assert.equal(await (await f.attachments.download(...args)).text(), source);
+    assert.match(JSON.stringify(await f.attachments.sections(...args)), /example/);
+    await assert.rejects(
+        f.attachments.download(f.session.id, attachment.id, { ...principal, id: "other-owner" }),
+        { code: "NOT_FOUND" },
+    );
+    await f.attachments.initializeCsvDraft(...args, {
+        serverId: "test",
+        name: "create",
+        riskLevel: "write",
+        schemaDigest: "write",
+        inputSchema: {
+            type: "object",
+            properties: { name: { type: "string" } },
+            required: ["name"],
+            "x-csv-draft": { columns: { name: "name" }, preflightTool: "validate" },
+        },
+    });
+    assert.ok(objects.has(`${attachment.id}/draft.json`));
+
+    failDeletion = true;
+    await assert.rejects(f.attachments.remove(...args), /object deletion failed/);
+    assert.equal(await (await f.attachments.download(...args)).text(), source);
+    failDeletion = false;
+    await f.attachments.remove(...args);
+    assert.equal(objects.size, 0);
+    await assert.rejects(f.attachments.download(...args), { code: "NOT_FOUND" });
 });
