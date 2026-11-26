@@ -5,7 +5,7 @@
         <meta charset="utf-8" />
         <meta
             http-equiv="Content-Security-Policy"
-            content="default-src 'none'; style-src 'unsafe-inline'"
+            content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
         />
         <title>企业智能助手</title>
         <style>
@@ -33,6 +33,36 @@
                 place-items: center;
                 width: 30px;
                 margin-inline-end: 27px;
+            }
+
+            #workspace-controls {
+                display: contents;
+            }
+
+            #login-brand {
+                display: none;
+                align-items: center;
+                gap: 8px;
+                font-size: 13px;
+                font-weight: 600;
+                user-select: none;
+            }
+
+            #login-brand img {
+                width: 22px;
+                height: 22px;
+                padding: 2px;
+                border: 1px solid #dce5f0;
+                border-radius: 7px;
+                background: #fff;
+            }
+
+            body[data-login] #workspace-controls {
+                display: none;
+            }
+
+            body[data-login] #login-brand {
+                display: flex;
             }
 
             .sidebar-icon {
@@ -71,21 +101,27 @@
             }
         </style>
     </head>
-    <body>
+    <body data-login>
         <header>
-            <button
-                id="sidebar-toggle"
-                type="button"
-                aria-label="收起会话侧边栏"
-                aria-expanded="true"
-                title="收起会话侧边栏"
-            >
-                <span class="sidebar-icon" aria-hidden="true"></span>
-            </button>
-            <button type="button" data-menu="file" aria-haspopup="menu">文件</button>
-            <button type="button" data-menu="edit" aria-haspopup="menu">编辑</button>
-            <button type="button" data-menu="window" aria-haspopup="menu">窗口</button>
-            <button type="button" data-menu="help" aria-haspopup="menu">帮助</button>
+            <div id="login-brand">
+                <img src="../assets/icon.png" alt="" />
+                <span>Copilot AI · 业务智能助手</span>
+            </div>
+            <div id="workspace-controls">
+                <button
+                    id="sidebar-toggle"
+                    type="button"
+                    aria-label="收起会话侧边栏"
+                    aria-expanded="true"
+                    title="收起会话侧边栏"
+                >
+                    <span class="sidebar-icon" aria-hidden="true"></span>
+                </button>
+                <button type="button" data-menu="file" aria-haspopup="menu">文件</button>
+                <button type="button" data-menu="edit" aria-haspopup="menu">编辑</button>
+                <button type="button" data-menu="window" aria-haspopup="menu">窗口</button>
+                <button type="button" data-menu="help" aria-haspopup="menu">帮助</button>
+            </div>
         </header>
     </body>
 </html>

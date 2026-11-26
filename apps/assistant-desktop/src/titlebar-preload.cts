@@ -2,6 +2,10 @@
 import electron = require("electron");
 
 window.addEventListener("DOMContentLoaded", () => {
+    electron.ipcRenderer.on("desktop:titlebar:login", (_event, login: boolean) => {
+        document.body.toggleAttribute("data-login", login);
+    });
+
     document.querySelectorAll<HTMLButtonElement>("button[data-menu]").forEach((button) => {
         button.addEventListener("click", () => {
             const x = Math.round(button.getBoundingClientRect().left);

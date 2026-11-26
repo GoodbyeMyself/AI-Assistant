@@ -100,9 +100,33 @@ async function run() {
             assert.equal(window.isMenuBarVisible(), false);
             await waitFor(() =>
                 window.webContents
-                    .executeJavaScript("document.querySelector('#sidebar-toggle')?.title")
+                    .executeJavaScript("document.body && !document.body.hasAttribute('data-login')")
                     .catch(() => false),
             );
+            const loginMode = "document.body.hasAttribute('data-login')";
+            await platform.webContents.executeJavaScript(`(() => {
+                const login = document.createElement('div');
+                login.className = 'platform-login';
+                login.innerHTML = '<header class="platform-login-header">Brand</header>';
+                document.body.append(login);
+            })()`);
+            await waitFor(() => window.webContents.executeJavaScript(loginMode));
+            assert.equal(
+                await platform.webContents.executeJavaScript(
+                    "getComputedStyle(document.querySelector('.platform-login-header')).display",
+                ),
+                "none",
+            );
+            assert.equal(
+                await window.webContents.executeJavaScript(
+                    "getComputedStyle(document.querySelector('#workspace-controls')).display",
+                ),
+                "none",
+            );
+            await platform.webContents.executeJavaScript(
+                "document.querySelector('.platform-login').remove()",
+            );
+            await waitFor(async () => !(await window.webContents.executeJavaScript(loginMode)));
             for (const id of ["file", "edit", "window", "help"]) {
                 const submenu = Menu.getApplicationMenu().getMenuItemById(id).submenu;
                 const popup = submenu.popup;

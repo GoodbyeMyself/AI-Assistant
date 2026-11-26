@@ -21,6 +21,8 @@ const settingsUrl = new URL("./settings.html", import.meta.url).href;
 const titlebarUrl = new URL("./titlebar.html", import.meta.url).href;
 const titlebarHeight = 36;
 const compactTitlebar = process.platform === "win32";
+const loginHeader =
+    ".platform-login:not(:has(.platform-login-card--error)) > .platform-login-header";
 const sidebarStyle = `
     .codex-workspace.assistant-workspace:has(> .assistant-conversations) {
         grid-template-columns: minmax(0, 1fr) !important;
@@ -179,10 +181,52 @@ function attachPlatformView(window: BrowserWindow, ses: Session, origin: string)
 
     const chrome = window.webContents;
     const contents = view.webContents;
+    let loginView = true;
+    let titlebarReady = false;
     let sidebarCollapsed = false;
     let sidebarCssKey: string | undefined;
     let documentVersion = 0;
     let sidebarUpdate = Promise.resolve();
+
+    /** 只读取已批准文档的登录布局，结果仅控制本机标题栏样式。 */
+    const showLoginBrand = (show: boolean) => {
+        loginView = show;
+        if (titlebarReady && !chrome.isDestroyed()) chrome.send("desktop:titlebar:login", show);
+    };
+
+    const watchLoginLayout = async () => {
+        if (!isPlatformPage(contents.getURL(), origin)) {
+            if (contents.getTitle() === "连接失败") showLoginBrand(false);
+            return;
+        }
+        const version = documentVersion;
+        try {
+            await contents.insertCSS(`${loginHeader} { display: none !important; }`, {
+                cssOrigin: "user",
+            });
+            while (!contents.isDestroyed() && version === documentVersion) {
+                const result: unknown = await contents.executeJavaScriptInIsolatedWorld(1001, [
+                    {
+                        code: `new Promise(resolve => {
+                            const check = () => {
+                                const login = Boolean(document.querySelector(${JSON.stringify(loginHeader)}));
+                                if (login === ${loginView}) return;
+                                observer.disconnect();
+                                resolve(login);
+                            };
+                            const observer = new MutationObserver(check);
+                            observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+                            check();
+                        })`,
+                    },
+                ]);
+                if (version !== documentVersion || typeof result !== "boolean") return;
+                showLoginBrand(result);
+            }
+        } catch {
+            // 文档跳转或窗口关闭会结束旧文档中的监听。
+        }
+    };
 
     /** 合并连续的布局更新，并在主文档切换后重新应用当前状态。 */
     const updateSidebar = () => {
@@ -210,13 +254,20 @@ function attachPlatformView(window: BrowserWindow, ses: Session, origin: string)
         documentVersion++;
         sidebarCssKey = undefined;
     });
-    contents.on("did-finish-load", () => void updateSidebar());
+    contents.on("did-finish-load", () => {
+        void updateSidebar();
+        void watchLoginLayout();
+    });
 
     const isLocalTitlebar = (event: IpcMainInvokeEvent) =>
         event.senderFrame === chrome.mainFrame && event.senderFrame?.url === titlebarUrl;
     chrome.on("will-navigate", (event) => event.preventDefault());
     chrome.on("will-redirect", (event) => event.preventDefault());
     chrome.setWindowOpenHandler(() => ({ action: "deny" }));
+    chrome.once("did-finish-load", () => {
+        titlebarReady = true;
+        showLoginBrand(loginView);
+    });
     chrome.ipc.handle("desktop:titlebar:menu", (event, id: unknown, x: unknown) => {
         if (
             !isLocalTitlebar(event) ||
