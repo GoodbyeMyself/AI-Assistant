@@ -4,8 +4,80 @@ import { OperationFeedback } from "../../components/OperationFeedback.js";
 import type { ChatAgentPort } from "@assistant/assistant-transport";
 import type { AgUiEvent, AttachmentSection, AttachmentSummary } from "@assistant/contracts";
 import { FileCard } from "@ant-design/x";
-import { Button, Empty, Flex, Modal, Spin } from "antd";
-import { useState } from "react";
+import { Button, Empty, Flex, Modal, Spin, Tabs } from "antd";
+import { useEffect, useState } from "react";
+
+/** 从鉴权下载接口读取原始字节，按白名单选择浏览器可安全展示的格式。 */
+function OriginalAttachment({
+    file,
+    sessionId,
+    transport,
+}: {
+    file: AttachmentSummary;
+    sessionId: string;
+    transport: ChatAgentPort<AgUiEvent>;
+}) {
+    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const text = ["txt", "md", "csv"].includes(extension);
+    const imageMime =
+        extension === "png"
+            ? "image/png"
+            : ["jpg", "jpeg"].includes(extension)
+              ? "image/jpeg"
+              : undefined;
+    const supported = Boolean(transport.downloadAttachment && (text || imageMime));
+    const [preview, setPreview] = useState<string>();
+    const [error, setError] = useState(false);
+
+    useEffect(() => {
+        if (!supported || !transport.downloadAttachment) return;
+        let disposed = false;
+        let objectUrl: string | undefined;
+
+        void transport
+            .downloadAttachment(sessionId, file.id)
+            .then(async (blob) => {
+                if (text) {
+                    const content = await blob.text();
+                    if (!disposed) setPreview(content);
+                } else if (!disposed) {
+                    // 原件只作为图片资源加载，禁止用 iframe 当网页执行。
+                    objectUrl = URL.createObjectURL(blob.slice(0, blob.size, imageMime));
+                    setPreview(objectUrl);
+                }
+            })
+            .catch(() => {
+                if (!disposed) setError(true);
+            });
+        return () => {
+            disposed = true;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        };
+    }, [file.id, imageMime, sessionId, supported, text, transport]);
+
+    if (!supported) return <Empty description="请下载原文件查看完整内容" />;
+    if (error) return <OperationFeedback content="原文件预览失败，请重新打开预览或下载查看。" />;
+    if (preview === undefined)
+        return (
+            <Spin tip="正在读取原文件">
+                <div className="assistant-attachment-preview-loading" />
+            </Spin>
+        );
+    return (
+        <div className="assistant-attachment-sections">
+            {text ? (
+                <pre>{preview}</pre>
+            ) : (
+                <img
+                    src={preview}
+                    alt={file.name}
+                    style={{ maxWidth: "100%" }}
+                    onError={() => setError(true)}
+                />
+            )}
+        </div>
+    );
+}
 
 export function MessageAttachments({
     files,
@@ -22,6 +94,8 @@ export function MessageAttachments({
     const [sections, setSections] = useState<AttachmentSection[]>([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [downloadError, setDownloadError] = useState("");
+    const [tab, setTab] = useState("text");
     const [downloading, setDownloading] = useState(false);
     return (
         <>
@@ -31,9 +105,15 @@ export function MessageAttachments({
                         className="assistant-message-file-card"
                         key={file.id}
                         role="button"
-                        tabIndex={!transport.attachmentText || busy ? -1 : 0}
+                        tabIndex={
+                            (!transport.attachmentText && !transport.downloadAttachment) || busy
+                                ? -1
+                                : 0
+                        }
                         aria-label={`查看附件：${file.name}`}
-                        aria-disabled={!transport.attachmentText || busy}
+                        aria-disabled={
+                            (!transport.attachmentText && !transport.downloadAttachment) || busy
+                        }
                         onKeyDown={(event) => {
                             if (event.key === "Enter" || event.key === " ") {
                                 event.preventDefault();
@@ -41,10 +121,17 @@ export function MessageAttachments({
                             }
                         }}
                         onClick={() => {
-                            if (!transport.attachmentText || busy) return;
+                            if (
+                                (!transport.attachmentText && !transport.downloadAttachment) ||
+                                busy
+                            )
+                                return;
                             setSelected(file);
+                            setTab(transport.attachmentText ? "text" : "original");
+                            setDownloadError("");
                             setSections([]);
                             setError("");
+                            if (!transport.attachmentText) return;
                             setBusy(true);
                             void transport
                                 .attachmentText(sessionId, file.id)
@@ -70,8 +157,7 @@ export function MessageAttachments({
                             {selected?.name ?? "附件资料"}
                         </span>
                         <span className="assistant-attachment-preview-meta">
-                            提取文本{sections.length > 0 ? ` · ${sections.length} 个片段` : ""}
-                            {selected ? ` · ${(selected.size / 1024).toFixed(1)} KB` : ""}
+                            {selected ? `${(selected.size / 1024).toFixed(1)} KB` : ""}
                         </span>
                     </div>
                 }
@@ -84,13 +170,12 @@ export function MessageAttachments({
                     <Button
                         type="primary"
                         loading={downloading}
-                        disabled={
-                            !selected || !transport.downloadAttachment || busy || Boolean(error)
-                        }
+                        disabled={!selected || !transport.downloadAttachment}
                         onClick={() => {
                             if (!selected || !transport.downloadAttachment) return;
                             const file = selected;
                             setDownloading(true);
+                            setDownloadError("");
                             void transport
                                 .downloadAttachment(sessionId, file.id)
                                 .then((blob) => {
@@ -103,7 +188,7 @@ export function MessageAttachments({
                                     link.remove();
                                     setTimeout(() => URL.revokeObjectURL(url), 1000);
                                 })
-                                .catch(() => setError("附件下载失败，请重试。"))
+                                .catch(() => setDownloadError("附件下载失败，请重试。"))
                                 .finally(() => setDownloading(false));
                         }}
                     >
@@ -119,33 +204,70 @@ export function MessageAttachments({
                         </span>
                     )}
                 </div>
-                {selected?.name.toLowerCase().endsWith(".csv") && runId && transport.csvDraft && (
-                    <CsvDraftReview
-                        key={selected.id}
-                        runId={runId}
-                        request={(input) => transport.csvDraft!(sessionId, selected.id, input)}
-                    />
-                )}
-                {error && <OperationFeedback content={error} />}
-                {busy ? (
-                    <div className="assistant-attachment-preview-loading">
-                        <Spin tip="正在读取附件">
-                            <div />
-                        </Spin>
-                    </div>
-                ) : (
-                    <div className="assistant-attachment-sections">
-                        {sections.length === 0 && !error && (
-                            <Empty description="暂无可预览文本，请下载原文件查看" />
-                        )}
-                        {sections.map((section, index) => (
-                            <section key={index}>
-                                <strong>{section.location}</strong>
-                                <pre>{section.text}</pre>
-                            </section>
-                        ))}
-                    </div>
-                )}
+                {downloadError && <OperationFeedback content={downloadError} />}
+                <Tabs
+                    activeKey={tab}
+                    onChange={setTab}
+                    items={[
+                        {
+                            key: "text",
+                            label: "提取文本",
+                            disabled: !transport.attachmentText,
+                            children: (
+                                <>
+                                    {selected?.name.toLowerCase().endsWith(".csv") &&
+                                        runId &&
+                                        transport.csvDraft && (
+                                            <CsvDraftReview
+                                                key={selected.id}
+                                                runId={runId}
+                                                request={(input) =>
+                                                    transport.csvDraft!(
+                                                        sessionId,
+                                                        selected.id,
+                                                        input,
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                    {error && <OperationFeedback content={error} />}
+                                    {busy ? (
+                                        <div className="assistant-attachment-preview-loading">
+                                            <Spin tip="正在读取附件">
+                                                <div />
+                                            </Spin>
+                                        </div>
+                                    ) : (
+                                        <div className="assistant-attachment-sections">
+                                            {sections.length === 0 && !error && (
+                                                <Empty description="暂无可预览文本，请下载原文件查看" />
+                                            )}
+                                            {sections.map((section, index) => (
+                                                <section key={index}>
+                                                    <strong>{section.location}</strong>
+                                                    <pre>{section.text}</pre>
+                                                </section>
+                                            ))}
+                                        </div>
+                                    )}
+                                </>
+                            ),
+                        },
+                        {
+                            key: "original",
+                            label: "原文件",
+                            disabled: !transport.downloadAttachment,
+                            children: tab === "original" && selected && (
+                                <OriginalAttachment
+                                    key={selected.id}
+                                    file={selected}
+                                    sessionId={sessionId}
+                                    transport={transport}
+                                />
+                            ),
+                        },
+                    ]}
+                />
             </Modal>
         </>
     );
