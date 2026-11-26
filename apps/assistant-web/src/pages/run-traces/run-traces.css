@@ -35,6 +35,10 @@
     gap: 12px;
     margin-bottom: 20px;
 }
+
+.trajectory-modal .run-traces-governance {
+    margin: 0;
+}
 .run-traces-retention {
     display: flex;
     align-items: center;

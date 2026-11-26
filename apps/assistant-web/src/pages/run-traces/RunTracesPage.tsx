@@ -342,7 +342,15 @@ export function RunTracesPage({
                         }
                         setRefresh((value) => value + 1);
                     }}
-                    footer={null}
+                    footer={
+                        isAdmin && scope?.kind === "run" ? (
+                            <TraceGovernancePanel
+                                key={scope.id}
+                                transport={transport}
+                                runId={scope.id}
+                            />
+                        ) : null
+                    }
                     width="100%"
                     style={{ top: 0, maxWidth: "100vw", margin: 0, paddingBottom: 0 }}
                     className="trajectory-modal"
