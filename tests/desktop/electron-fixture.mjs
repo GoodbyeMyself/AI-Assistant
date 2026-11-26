@@ -114,10 +114,11 @@ async function run() {
             assert.deepEqual(
                 await window.webContents.executeJavaScript(`(() => {
                     const header = document.querySelector('header');
-                    const brand = getComputedStyle(document.querySelector('#login-brand'));
-                    return [header.offsetHeight, getComputedStyle(header).borderBottomWidth, brand.fontSize, brand.fontWeight];
+                    const name = getComputedStyle(document.querySelector('.brand-name'));
+                    const description = getComputedStyle(document.querySelector('.brand-description'));
+                    return [header.offsetHeight, getComputedStyle(header).borderBottomWidth, name.fontSize, name.fontWeight, name.color, description.fontSize, description.fontWeight, description.color];
                 })()`),
-                [37, "1px", "12px", "400"],
+                [37, "1px", "12px", "700", "rgb(23, 34, 54)", "11px", "400", "rgb(102, 115, 132)"],
             );
             assert.equal(
                 await platform.webContents.executeJavaScript(
