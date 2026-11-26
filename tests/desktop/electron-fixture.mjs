@@ -95,8 +95,8 @@ async function run() {
         );
         if (process.platform === "win32") {
             const { window, view } = platform;
-            assert.equal(view.getBounds().y, 36);
-            assert.equal(view.getBounds().height, window.getContentSize()[1] - 36);
+            assert.equal(view.getBounds().y, 37);
+            assert.equal(view.getBounds().height, window.getContentSize()[1] - 37);
             assert.equal(window.isMenuBarVisible(), false);
             await waitFor(() =>
                 window.webContents
@@ -111,6 +111,14 @@ async function run() {
                 document.body.append(login);
             })()`);
             await waitFor(() => window.webContents.executeJavaScript(loginMode));
+            assert.deepEqual(
+                await window.webContents.executeJavaScript(`(() => {
+                    const header = document.querySelector('header');
+                    const brand = getComputedStyle(document.querySelector('#login-brand'));
+                    return [header.offsetHeight, getComputedStyle(header).borderBottomWidth, brand.fontSize, brand.fontWeight];
+                })()`),
+                [37, "1px", "12px", "400"],
+            );
             assert.equal(
                 await platform.webContents.executeJavaScript(
                     "getComputedStyle(document.querySelector('.platform-login-header')).display",

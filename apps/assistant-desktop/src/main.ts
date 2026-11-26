@@ -20,6 +20,7 @@ const title = "企业智能助手";
 const settingsUrl = new URL("./settings.html", import.meta.url).href;
 const titlebarUrl = new URL("./titlebar.html", import.meta.url).href;
 const titlebarHeight = 36;
+const titlebarContentOffset = titlebarHeight + 1;
 const compactTitlebar = process.platform === "win32";
 const loginHeader =
     ".platform-login:not(:has(.platform-login-card--error)) > .platform-login-header";
@@ -173,7 +174,13 @@ function attachPlatformView(window: BrowserWindow, ses: Session, origin: string)
 
     const layout = () => {
         const { width, height } = window.getContentBounds();
-        view.setBounds({ x: 0, y: titlebarHeight, width, height: height - titlebarHeight });
+        // 分隔线放在原生窗口按钮下方，避免按钮背景遮住右侧线段。
+        view.setBounds({
+            x: 0,
+            y: titlebarContentOffset,
+            width,
+            height: height - titlebarContentOffset,
+        });
     };
     layout();
     window.on("resize", layout);
@@ -321,6 +328,8 @@ function openPlatform(): void {
         backgroundColor: "#f5f8fc",
         ...(compactTitlebar && {
             titleBarStyle: "hidden",
+            accentColor: "#c8cdd4",
+            hasShadow: true,
             titleBarOverlay: { height: titlebarHeight, color: "#eef3fa", symbolColor: "#283d58" },
         }),
         webPreferences: compactTitlebar
