@@ -115,10 +115,11 @@ async function run() {
                 await window.webContents.executeJavaScript(`(() => {
                     const header = document.querySelector('header');
                     const name = document.querySelector('.brand-wordmark');
+                    const wordmark = name.getBoundingClientRect();
                     const description = getComputedStyle(document.querySelector('.brand-description'));
-                    return [header.offsetHeight, getComputedStyle(header).borderBottomWidth, name.naturalWidth, name.alt, getComputedStyle(name).height, description.fontSize, description.fontWeight, description.color];
+                    return [header.offsetHeight, getComputedStyle(header).borderBottomWidth, name.naturalWidth, name.alt, wordmark.width, wordmark.height, description.fontSize, description.fontWeight, description.color];
                 })()`),
-                [37, "1px", 408, "Copilot AI", "9px", "11px", "400", "rgb(102, 115, 132)"],
+                [37, "1px", 408, "Copilot AI", 98, 10, "11px", "400", "rgb(102, 115, 132)"],
             );
             assert.equal(
                 await platform.webContents.executeJavaScript(
