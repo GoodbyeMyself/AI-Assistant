@@ -167,33 +167,35 @@ export function MessageAttachments({
                 open={selected !== undefined}
                 onCancel={() => setSelected(undefined)}
                 footer={
-                    <Button
-                        type="primary"
-                        loading={downloading}
-                        disabled={!selected || !transport.downloadAttachment}
-                        onClick={() => {
-                            if (!selected || !transport.downloadAttachment) return;
-                            const file = selected;
-                            setDownloading(true);
-                            setDownloadError("");
-                            void transport
-                                .downloadAttachment(sessionId, file.id)
-                                .then((blob) => {
-                                    const url = URL.createObjectURL(blob);
-                                    const link = document.createElement("a");
-                                    link.href = url;
-                                    link.download = file.name;
-                                    document.body.append(link);
-                                    link.click();
-                                    link.remove();
-                                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                                })
-                                .catch(() => setDownloadError("附件下载失败，请重试。"))
-                                .finally(() => setDownloading(false));
-                        }}
-                    >
-                        下载原文件
-                    </Button>
+                    tab === "original" ? (
+                        <Button
+                            type="primary"
+                            loading={downloading}
+                            disabled={!selected || !transport.downloadAttachment}
+                            onClick={() => {
+                                if (!selected || !transport.downloadAttachment) return;
+                                const file = selected;
+                                setDownloading(true);
+                                setDownloadError("");
+                                void transport
+                                    .downloadAttachment(sessionId, file.id)
+                                    .then((blob) => {
+                                        const url = URL.createObjectURL(blob);
+                                        const link = document.createElement("a");
+                                        link.href = url;
+                                        link.download = file.name;
+                                        document.body.append(link);
+                                        link.click();
+                                        link.remove();
+                                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                    })
+                                    .catch(() => setDownloadError("附件下载失败，请重试。"))
+                                    .finally(() => setDownloading(false));
+                            }}
+                        >
+                            下载原文件
+                        </Button>
+                    ) : null
                 }
             >
                 <div className="assistant-attachment-preview-notice" role="note">
@@ -204,7 +206,9 @@ export function MessageAttachments({
                         </span>
                     )}
                 </div>
-                {downloadError && <OperationFeedback content={downloadError} />}
+                {tab === "original" && downloadError && (
+                    <OperationFeedback content={downloadError} />
+                )}
                 <Tabs
                     activeKey={tab}
                     onChange={setTab}
@@ -240,7 +244,7 @@ export function MessageAttachments({
                                     ) : (
                                         <div className="assistant-attachment-sections">
                                             {sections.length === 0 && !error && (
-                                                <Empty description="暂无可预览文本，请下载原文件查看" />
+                                                <Empty description="暂无可预览文本" />
                                             )}
                                             {sections.map((section, index) => (
                                                 <section key={index}>
