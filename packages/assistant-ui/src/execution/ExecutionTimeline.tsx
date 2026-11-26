@@ -50,6 +50,11 @@ export function ExecutionTimeline({
             data-status={status}
             aria-label="公开执行过程"
         >
+            {view.progress && (
+                <p className="assistant-execution-progress" role="status">
+                    {view.progress}
+                </p>
+            )}
             <ReasoningRoot
                 variant="ghost"
                 open={open}
@@ -58,7 +63,7 @@ export function ExecutionTimeline({
                 <ReasoningTrigger active={view.active} label={view.label} />
                 <ReasoningContent fade={false}>
                     <div className="assistant-execution-content">
-                        {view.activity.length === 0 && view.running ? (
+                        {view.activity.length === 0 && view.running && !view.progress ? (
                             <ThinkingIndicator label={view.label} role="status" />
                         ) : null}
                         {view.activity.length > 0 ? (

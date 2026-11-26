@@ -102,8 +102,13 @@ test("等待状态在 30 秒出现，新进展及结束后恢复，审批等待�
 test("实时阶段随附件、工具和回答推进", () => {
     const attachment = { key: "attachment:fixture", title: "fixture.txt", status: "loading" };
     assert.equal(executionPresentation([run, attachment], "loading", false).label, "正在读取附件");
+    assert.match(executionPresentation([run, attachment], "loading", false).progress, /fixture\.txt/);
+    assert.equal(executionPresentation([run, attachment], "loading", false, 35).progress, undefined);
+    assert.equal(executionPresentation([run, attachment], "abort", false).progress, undefined);
     const completed = { ...attachment, status: "success" };
     const activeTool = { ...tool, status: "loading" };
+    const queryTool = { ...activeTool, title: "查询数据质量趋势" };
+    assert.match(executionPresentation([run, queryTool], "loading", false).progress, /查询数据质量趋势/);
     assert.equal(executionPresentation([run, completed, activeTool], "loading", false).label, "正在调用工具，等待结果");
     assert.equal(executionPresentation([run, completed, tool], "loading", false).label, "正在处理执行结果");
     assert.equal(executionPresentation([run, completed, tool], "loading", true).label, "正在整理回答");

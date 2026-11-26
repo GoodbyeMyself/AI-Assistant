@@ -84,3 +84,11 @@
 .assistant-execution-step[data-status="running"] .assistant-execution-step-heading svg {
     color: var(--assistant-brand);
 }
+
+.assistant-execution-progress {
+    margin: 0 0 8px;
+    color: var(--assistant-text, #202938);
+    font-size: 13px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}

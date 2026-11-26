@@ -94,8 +94,35 @@ export function executionPresentation(
                           ? summary
                           : "分析完成 · 无工具调用记录";
 
+    // 说明当前动作；工具结果正文与原始参数只留在各自的展示入口。
+    let progress: string | undefined;
+    if (
+        running &&
+        !failed &&
+        !waitingForProgress &&
+        !steps.some(
+            (step) => step.status === "pending" || step.interaction?.status === "submitting",
+        )
+    ) {
+        if (activeStep?.key.startsWith("attachment:")) {
+            progress = `我正在读取「${activeStep.title}」，看看有哪些内容可以用来回答你的问题。`;
+        } else if (activeStep?.key.startsWith("tool:")) {
+            progress =
+                activeStep.title === "调用受控业务能力"
+                    ? "我已把请求交给工具，等结果回来后再继续。"
+                    : `我正在${activeStep.title}，等结果回来后再继续。`;
+        } else if (activeStep) {
+            progress = "我已发起协作任务，正在等结果返回。";
+        } else if (answering || activity.length) {
+            progress = "我在整理已经拿到的信息。";
+        } else {
+            progress = "我先看看这个问题需要哪些信息。";
+        }
+    }
+
     return {
         running,
+        progress,
         waitingForProgress,
         activity,
         label,
