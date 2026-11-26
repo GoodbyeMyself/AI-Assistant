@@ -19,6 +19,7 @@ import {
     type AssistantInterrupt,
     type HostNavigationAction,
     type ResumeRunRequest,
+    type AttachmentReadValue,
 } from "@assistant/contracts";
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
@@ -145,7 +146,11 @@ export class AgentRunner {
     policyForRun: ((run: RunRecord) => AgentRuntimePolicy) | undefined;
     traceForRun: ((run: RunRecord) => Promise<TraceCollector>) | undefined;
     attachmentContextProvider:
-        | ((run: RunRecord, principal: VerifiedPrincipal) => Promise<string>)
+        | ((
+              run: RunRecord,
+              principal: VerifiedPrincipal,
+              report: (result: AttachmentReadValue) => Promise<void>,
+          ) => Promise<string>)
         | undefined;
     readonly #controllers = new Map<string, AbortController>();
     readonly #completions = new Map<string, Promise<void>>();
@@ -308,7 +313,18 @@ export class AgentRunner {
                                   run.message,
                                   snapshot,
                                   run.createdAt,
-                                  (await this.attachmentContextProvider?.(run, principal)) ?? "",
+                                  (await this.attachmentContextProvider?.(
+                                      run,
+                                      principal,
+                                      async (result) => {
+                                          executionSignal.throwIfAborted();
+                                          await this.store.appendEvent(
+                                              run.id,
+                                              "attachment.read",
+                                              result,
+                                          );
+                                      },
+                                  )) ?? "",
                                   trace,
                                   (await this.preferencesContextProvider?.(principal)) ?? "",
                               ),

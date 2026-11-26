@@ -4,6 +4,7 @@
  */
 
 import {
+    ATTACHMENT_READ_EVENT_NAME,
     EVIDENCE_ADDED_EVENT_NAME,
     EventType,
     VIEW_CREATED_EVENT_NAME,
@@ -319,6 +320,24 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             name: event.name,
             value: event.value as unknown,
         });
+        if (parsed.success && parsed.data.name === ATTACHMENT_READ_EVENT_NAME) {
+            const { attachmentId, name, outcome } = parsed.data.value;
+            const descriptions = {
+                ocr: "OCR 已完成",
+                extracted: "已提取文本",
+                cached: "已读取已有提取结果",
+                unreadable: "未读取到可用内容",
+            };
+            messages = updateLastAssistant({ ...state, messages }, (message) => ({
+                ...message,
+                executionSteps: upsertStep(message.executionSteps, {
+                    key: `attachment:${attachmentId}`,
+                    title: name,
+                    status: "success",
+                    detail: descriptions[outcome],
+                }),
+            }));
+        }
         if (parsed.success && parsed.data.name === EVIDENCE_ADDED_EVENT_NAME) {
             const { referenceId } = parsed.data.value;
             messages = updateLastAssistant({ ...state, messages }, (message) => ({

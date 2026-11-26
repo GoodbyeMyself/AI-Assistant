@@ -40,8 +40,13 @@ export function restoreHistoryMessage(message: MessageDto): ChatMessage {
     let projection = initialAgUiProjectionState;
 
     for (const source of message.executionEvents ?? []) {
-        // 历史重放只恢复工具与子 Agent 步骤，不重播正文、导航、Evidence 与审批。
-        if (!source.type.startsWith("tool.") && !source.type.startsWith("subagent.")) continue;
+        // 历史重放只恢复附件、工具与子 Agent 步骤，不重播正文、导航、Evidence 与审批。
+        if (
+            source.type !== "attachment.read" &&
+            !source.type.startsWith("tool.") &&
+            !source.type.startsWith("subagent.")
+        )
+            continue;
 
         const projected = projectAssistantEventToAgUi(source, projection);
         projection = projected.state;

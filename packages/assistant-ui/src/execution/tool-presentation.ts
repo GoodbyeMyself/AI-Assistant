@@ -7,6 +7,14 @@ import type { PublicExecutionStep } from "../chat/state/types.js";
  * 仅使用 Reducer 已写入的公开字段，不得把标识符当作业务结果展示。
  */
 export function toolPresentation(step: PublicExecutionStep, running: boolean) {
+    if (step.key.startsWith("attachment:")) {
+        return {
+            label: `附件读取 · ${step.title}`,
+            identifier: step.title,
+            detail: step.detail,
+            status: "success" as const,
+        };
+    }
     const tool = step.key.startsWith("tool:");
     const name = tool ? step.detail?.replace(/^业务能力\s*·\s*/, "").trim() : undefined;
     const label =

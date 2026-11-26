@@ -11,6 +11,7 @@ import {
     attachmentSummarySchema,
     assertSensitiveInputSafe,
     type AttachmentDto,
+    type AttachmentReadValue,
     type AttachmentSection,
     type AttachmentSummary,
 } from "@assistant/contracts";
@@ -667,11 +668,11 @@ export class AttachmentService {
         sessionId: string,
         id: string,
         principal: VerifiedPrincipal,
-    ): Promise<{ sections: AttachmentSection[]; notice?: string }> {
+    ): Promise<{ sections: AttachmentSection[]; notice?: string; cached?: true }> {
         return this.withOwnerLock(principal, async () => {
             const record = await this.require(sessionId, id, principal);
             if (record.textDigest)
-                return { sections: await this.sections(sessionId, id, principal) };
+                return { sections: await this.sections(sessionId, id, principal), cached: true };
             const source = await this.download(sessionId, id, principal, "parse.read");
             const directory = await mkdtemp(join(this.root, "parse-"));
             try {
@@ -720,6 +721,7 @@ export class AttachmentService {
         sessionId: string,
         summaries: readonly AttachmentSummary[],
         principal: VerifiedPrincipal,
+        report?: (result: AttachmentReadValue) => Promise<void>,
     ): Promise<string> {
         if (!summaries.length) return "";
         let characters = 0;
@@ -728,10 +730,23 @@ export class AttachmentService {
             const record = await this.require(sessionId, summary.id, principal);
             if (record.digest !== summary.digest || record.parserVersion !== summary.parserVersion)
                 throw new ServiceError("ATTACHMENT_CHANGED", "附件版本已变化。", 409);
-            const { sections, notice } = await this.readForRun(sessionId, summary.id, principal);
+            const { sections, notice, cached } = await this.readForRun(
+                sessionId,
+                summary.id,
+                principal,
+            );
             const length = sections.reduce((count, section) => count + section.text.length, 0);
             const fits = characters + length <= this.config.maxRunCharacters;
             if (fits) characters += length;
+            const outcome =
+                !fits || notice || sections.length === 0
+                    ? "unreadable"
+                    : cached
+                      ? "cached"
+                      : sections.some((section) => section.method === "ocr")
+                        ? "ocr"
+                        : "extracted";
+            await report?.({ attachmentId: record.id, name: record.name, outcome });
             documents.push({
                 attachmentId: record.id,
                 name: record.name,

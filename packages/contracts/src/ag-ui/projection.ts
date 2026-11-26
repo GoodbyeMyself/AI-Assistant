@@ -12,6 +12,7 @@ import type { AssistantEvent } from "../sse/assistant-events.js";
 import { assistantViewSchema } from "../ui/views.js";
 import { encodeAgUiEventCursor } from "./cursor.js";
 import {
+    ATTACHMENT_READ_EVENT_NAME,
     ENTERPRISE_ASSISTANT_METADATA_KEY,
     EVIDENCE_ADDED_EVENT_NAME,
     enterpriseAssistantCustomEventSchema,
@@ -211,6 +212,15 @@ export function projectAssistantEventToAgUi(
                 type: EventType.CUSTOM,
                 name: VIEW_CREATED_EVENT_NAME,
                 value: assistantViewSchema.parse(event.data),
+            }) as Event;
+            return projectCandidates(event, [customEvent], state);
+        }
+
+        case "attachment.read": {
+            const customEvent = enterpriseAssistantCustomEventSchema.parse({
+                type: EventType.CUSTOM,
+                name: ATTACHMENT_READ_EVENT_NAME,
+                value: event.data,
             }) as Event;
             return projectCandidates(event, [customEvent], state);
         }

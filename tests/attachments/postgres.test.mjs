@@ -66,7 +66,9 @@ test("PostgreSQL persists attachments and run/message references across service 
             clientRequestId: "request",
             attachments,
         });
-        await service.context(sessionId, attachments, principal);
+        await service.context(sessionId, attachments, principal, async (result) => {
+            await storage.store.appendEvent(run.id, "attachment.read", result);
+        });
         await storage.store.finishRun(run.id, "completed", {});
         await service.close();
         await storage.close();
@@ -78,6 +80,13 @@ test("PostgreSQL persists attachments and run/message references across service 
         );
         await service.initialize();
         assert.equal((await service.require(sessionId, file.id, principal)).digest, file.digest);
+        const page = await storage.store.listMessagePage(sessionId, principal, { limit: 20 });
+        const message = page.items.find(({ role }) => role === "assistant");
+        assert.deepEqual(message.executionEvents.find(({ type }) => type === "attachment.read").data, {
+            attachmentId: file.id,
+            name: file.name,
+            outcome: "extracted",
+        });
         assert.match(
             (await service.sections(sessionId, file.id, principal))[0].text,
             /Persistent report/,

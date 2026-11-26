@@ -527,8 +527,8 @@ export async function createAgentApplication(options: {
             ? async (principal) => expressionPreferencesContext(await preferences.read(principal))
             : undefined;
         runner.attachmentContextProvider = attachments
-            ? (run, principal) =>
-                  attachments.context(run.sessionId, run.attachments ?? [], principal)
+            ? (run, principal, report) =>
+                  attachments.context(run.sessionId, run.attachments ?? [], principal, report)
             : undefined;
         const service = new AgentService(
             store,

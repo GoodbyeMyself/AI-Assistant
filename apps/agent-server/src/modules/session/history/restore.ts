@@ -1,6 +1,10 @@
 /** 会话运行、历史恢复与持久化。 */
 
-import { assistantViewSchema, type AssistantEvent } from "@assistant/contracts";
+import {
+    attachmentReadValueSchema,
+    assistantViewSchema,
+    type AssistantEvent,
+} from "@assistant/contracts";
 import { MCP_AUTH_REQUIRED_MESSAGE } from "../../../shared/errors.js";
 import type { MessageRecord, RunRecord } from "../persistence/store.js";
 
@@ -26,6 +30,11 @@ function runDurationMs(events: readonly AssistantEvent[]): number | undefined {
 /** Only public execution metadata; never return arbitrary persisted event payloads. */
 export function publicExecutionEvents(events: readonly AssistantEvent[]): AssistantEvent[] {
     return events.flatMap((event) => {
+        if (event.type === "attachment.read") {
+            const value = attachmentReadValueSchema.safeParse(event.data);
+            return value.success ? [{ ...event, data: value.data }] : [];
+        }
+
         const fields = event.type.startsWith("tool.")
             ? ["toolCallId", "toolName"]
             : event.type.startsWith("subagent.")

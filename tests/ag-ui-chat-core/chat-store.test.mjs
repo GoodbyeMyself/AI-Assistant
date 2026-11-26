@@ -466,3 +466,32 @@ test("live resumed result updates the paused call and retains its own tool name"
         /mcp_generic_remove/,
     );
 });
+
+test("attachment read events replay as attachment steps without exposing extra payload fields", () => {
+    const sessionId = "0b39f2f5-34fe-4cf3-90fb-2ce3fe6ce45d";
+    const runId = "5feaf2a0-2a5b-42aa-9d19-3c75603109d5";
+    const attachmentId = "ef81b67b-0022-46ac-b309-6c6117265222";
+    const timestamp = "2026-11-26T08:00:00.000Z";
+    const source = {
+        schemaVersion: "1",
+        sessionId, runId, timestamp,
+        eventId: "attachment-read",
+        sequence: 1,
+        type: "attachment.read",
+        data: { attachmentId, name: "fixture.png", outcome: "ocr", text: "private content" },
+    };
+    const projection = projectAssistantEventToAgUi(source, initialAgUiProjectionState);
+    assert.deepEqual(projection.events[0].value, { attachmentId, name: "fixture.png", outcome: "ocr" });
+    const input = {
+        id: "assistant-fixture", role: "assistant", sessionId, runId,
+        content: "Answer", evidenceRefs: [], runStatus: "completed",
+    };
+    const historical = restoreHistoryMessage({ ...input, executionEvents: [source] });
+    const live = chatReducer({ ...initialChatState, messages: [restoreHistoryMessage(input)] }, {
+        type: "event", event: projection.events[0],
+    }).messages[0];
+    assert.deepEqual(live.executionSteps[1], historical.executionSteps[1]);
+    assert.deepEqual(historical.executionSteps[1], {
+        key: `attachment:${attachmentId}`, title: "fixture.png", status: "success", detail: "OCR 已完成",
+    });
+});

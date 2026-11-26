@@ -17,6 +17,7 @@ export const ENTERPRISE_ASSISTANT_METADATA_KEY = "enterprise-assistant";
 export const AG_UI_PROTOCOL_VERSION = PROTOCOL_VERSION;
 /** 平台 evidence.added 在 AG-UI 侧的 CUSTOM 事件名（版本化字符串，非 EventType 枚举值）。 */
 export const EVIDENCE_ADDED_EVENT_NAME = "enterprise.evidence.added.v1";
+export const ATTACHMENT_READ_EVENT_NAME = "enterprise.attachment.read.v1";
 export const VIEW_CREATED_EVENT_NAME = "enterprise.view.created.v1";
 
 /** 每条投影 AG-UI 事件携带，用于 1:N 展开时的唯一 eventId 与重放游标。 */
@@ -38,11 +39,27 @@ export const enterpriseEvidenceAddedValueSchema = z
     })
     .strict();
 
+/** 附件读取仅发布名称、标识及结果，不包含文件内容或解析错误。 */
+export const attachmentReadValueSchema = z
+    .object({
+        attachmentId: z.string().uuid(),
+        name: z.string().min(1).max(200),
+        outcome: z.enum(["ocr", "extracted", "cached", "unreadable"]),
+    })
+    .strip();
+
+export type AttachmentReadValue = z.infer<typeof attachmentReadValueSchema>;
+
 export const enterpriseAssistantCustomEventSchema = z.discriminatedUnion("name", [
     z.object({
         type: z.literal(EventType.CUSTOM),
         name: z.literal(EVIDENCE_ADDED_EVENT_NAME),
         value: enterpriseEvidenceAddedValueSchema,
+    }),
+    z.object({
+        type: z.literal(EventType.CUSTOM),
+        name: z.literal(ATTACHMENT_READ_EVENT_NAME),
+        value: attachmentReadValueSchema,
     }),
     z.object({
         type: z.literal(EventType.CUSTOM),
