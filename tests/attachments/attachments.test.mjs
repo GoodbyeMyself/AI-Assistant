@@ -192,23 +192,28 @@ test("owner, tenant, session and deletion checks cover metadata, text and downlo
     });
 });
 
-test("invalid binary, sensitive content, size and extraction budget fail without retained raw data", async (t) => {
+test("upload enforces metadata and size; unsafe content is excluded from the Run", async (t) => {
     const f = await fixture(t, { maxFileSizeMB: 0.001, maxExtractedCharacters: 1000 });
     await assert.rejects(f.upload("image.png", new Uint8Array([1, 2])), {
         code: "UNSUPPORTED_FILE",
     });
     await assert.rejects(f.upload("../escape.txt", "text"), { code: "INVALID_FILE_NAME" });
+    const oversized = await f.upload("big.txt", "x".repeat(2000));
+    assert.equal(oversized.status, "failed");
+    await assert.rejects(readFile(join(f.root, oversized.id, "original")), { code: "ENOENT" });
     for (const [name, data] of [
         ["binary.txt", new Uint8Array([0, 1])],
         ["secret.txt", "password=never-log-this"],
-        ["big.txt", "x".repeat(2000)],
     ]) {
         const file = await f.upload(name, data);
-        assert.equal(file.status, "failed");
-        await assert.rejects(readFile(join(f.root, file.id, "original")), { code: "ENOENT" });
-        await assert.rejects(f.attachments.selected(f.session.id, [file.id], principal), {
-            code: "ATTACHMENT_NOT_READY",
-        });
+        assert.equal(file.status, "ready");
+        assert.deepEqual(await f.attachments.sections(f.session.id, file.id, principal), []);
+        const selected = await f.attachments.selected(f.session.id, [file.id], principal);
+        const context = await f.attachments.context(f.session.id, selected, principal);
+        assert.match(context, /"notice":/);
+        assert.doesNotMatch(context, /never-log-this/);
+        assert.deepEqual(await f.attachments.sections(f.session.id, file.id, principal), []);
+        await assert.rejects(readFile(join(f.root, file.id, "text.json")), { code: "ENOENT" });
     }
 });
 
@@ -224,12 +229,14 @@ test("document archive verification rejects expansion bombs and external entity 
             "word/document.xml": strToU8(body),
         });
     const bomb = await f.upload("bomb.docx", contents("x".repeat(20000)));
-    assert.equal(bomb.status, "failed");
+    assert.equal(bomb.status, "ready");
+    assert.match(await f.attachments.context(f.session.id, [bomb], principal), /"notice":/);
     const entity = await f.upload(
         "entity.docx",
         contents('<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a/>'),
     );
-    assert.equal(entity.status, "failed");
+    assert.equal(entity.status, "ready");
+    assert.match(await f.attachments.context(f.session.id, [entity], principal), /"notice":/);
 });
 
 test("real DOCX extracts paragraphs; text and CSV preserve physical line locations", async (t) => {
@@ -247,19 +254,22 @@ test("real DOCX extracts paragraphs; text and CSV preserve physical line locatio
     });
     const file = await f.upload("sample.docx", docx);
     assert.equal(file.status, "ready", file.error);
+    assert.deepEqual(await f.attachments.sections(f.session.id, file.id, principal), []);
+    await f.attachments.context(f.session.id, [file], principal);
     assert.match(
         (await f.attachments.sections(f.session.id, file.id, principal))[0].text,
         /Document sample/,
     );
     const csv = await f.upload("sample.csv", "name,count\nexample,42");
     assert.equal(csv.status, "ready");
+    await f.attachments.context(f.session.id, [csv], principal);
     assert.equal(
         (await f.attachments.sections(f.session.id, csv.id, principal))[0].location,
         "行 1–2",
     );
 });
 
-test("real PDF extracts page text; blank PDF is rejected without claiming OCR", async (t) => {
+test("real PDF parses during the Run; a blank PDF still uploads and downloads", async (t) => {
     const f = await fixture(t);
 
     /** 提供pdf。 */
@@ -289,11 +299,26 @@ test("real PDF extracts page text; blank PDF is rejected without claiming OCR", 
     for (let attempt = 0; attempt < 3; attempt++) {
         const file = await f.upload(`sample-${attempt}.pdf`, pdf(true));
         assert.equal(file.status, "ready", file.error);
+        await f.attachments.context(f.session.id, [file], principal);
         assert.match(
             (await f.attachments.sections(f.session.id, file.id, principal))[0].text,
             /Document sample/,
         );
-        assert.equal((await f.upload(`blank-${attempt}.pdf`, pdf(false))).status, "failed");
+        const blank = await f.upload(`blank-${attempt}.pdf`, pdf(false));
+        assert.equal(blank.status, "ready");
+        const run = await f.service.createRun(f.session.id, {
+            message: "Read the PDF",
+            contextSnapshotId: f.snapshot.id,
+            clientRequestId: randomUUID(),
+            attachmentIds: [blank.id],
+        }, principal);
+        await f.runner.wait(run.id);
+        assert.match(f.captured.at(-1).messages[0].content, /未提取到文字|OCR 服务未配置/);
+        assert.equal(f.captured.length, attempt + 1);
+        assert.deepEqual(await f.attachments.sections(f.session.id, blank.id, principal), []);
+        const original = await f.attachments.download(f.session.id, blank.id, principal);
+        assert.equal(original.status, 200);
+        assert.equal(await original.text(), pdf(false));
     }
 });
 
@@ -332,9 +357,10 @@ test("real Node HTTP streams a file larger than JSON limit through authenticated
 test("limits bind each run; attachment versions and combined context cannot be bypassed", async (t) => {
     const f = await fixture(t, { maxFiles: 1, maxRunCharacters: 10 });
     const a = await f.upload("a.txt", "12345678901");
-    await assert.rejects(f.attachments.selected(f.session.id, [a.id], principal), {
-        code: "ATTACHMENT_CONTEXT_TOO_LONG",
-    });
+    const selected = await f.attachments.selected(f.session.id, [a.id], principal);
+    const context = await f.attachments.context(f.session.id, selected, principal);
+    assert.match(context, /超过读取限制/);
+    assert.doesNotMatch(context, /12345678901/);
     await assert.rejects(f.attachments.selected(f.session.id, [a.id, a.id], principal), {
         code: "INVALID_ATTACHMENTS",
     });
@@ -525,14 +551,15 @@ test("Python parser transport validates pages, bounds output and never forwards 
     );
     mode = "low";
     const failed = await f.upload("blurred.jpg", "private file bytes");
-    assert.equal(failed.status, "failed");
-    assert.match(failed.error, /质量偏低/);
+    assert.equal(failed.status, "ready");
+    assert.match(await f.attachments.context(f.session.id, [failed], principal), /质量偏低/);
     mode = "sensitive";
     const sensitive = await f.upload("sensitive.png", "private file bytes");
-    assert.equal(sensitive.status, "failed");
-    assert.match(sensitive.error, /敏感信息/);
+    assert.equal(sensitive.status, "ready");
+    assert.match(await f.attachments.context(f.session.id, [sensitive], principal), /敏感信息/);
 
-    await assert.rejects(readFile(join(f.root, failed.id, "original")), { code: "ENOENT" });
+    assert.equal(await readFile(join(f.root, failed.id, "original"), "utf8"), "private file bytes");
+    assert.deepEqual(await f.attachments.sections(f.session.id, failed.id, principal), []);
 });
 
 test("CSV confirmation dispatches once when the business response is lost", async (t) => {
@@ -634,10 +661,9 @@ test("S3 backend stores originals, extracted text and drafts and retries object 
     const source = "name\nexample";
     const attachment = await f.upload("device.csv", source);
     assert.equal(attachment.status, "ready", attachment.error);
-    assert.deepEqual([...objects.keys()].sort(), [
-        `${attachment.id}/original`,
-        `${attachment.id}/text.json`,
-    ]);
+    assert.deepEqual([...objects.keys()], [`${attachment.id}/original`]);
+    await f.attachments.context(f.session.id, [attachment], principal);
+    assert.ok(objects.has(`${attachment.id}/text.json`));
     await assert.rejects(readFile(join(f.attachments.root, attachment.id, "original")), {
         code: "ENOENT",
     });

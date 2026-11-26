@@ -66,6 +66,7 @@ test("PostgreSQL persists attachments and run/message references across service 
             clientRequestId: "request",
             attachments,
         });
+        await service.context(sessionId, attachments, principal);
         await storage.store.finishRun(run.id, "completed", {});
         await service.close();
         await storage.close();
