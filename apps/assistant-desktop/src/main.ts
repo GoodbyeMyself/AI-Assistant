@@ -19,7 +19,7 @@ import { allowDownload, isExternalPage, isPlatformPage, platformOrigin } from ".
 const title = "企业智能助手";
 const settingsUrl = new URL("./settings.html", import.meta.url).href;
 const titlebarUrl = new URL("./titlebar.html", import.meta.url).href;
-const titlebarHeight = 36;
+const titlebarHeight = 42;
 const titlebarContentOffset = titlebarHeight + 1;
 const compactTitlebar = process.platform === "win32";
 const loginHeader =
@@ -289,7 +289,7 @@ function attachPlatformView(window: BrowserWindow, ses: Session, origin: string)
         const submenu = Menu.getApplicationMenu()?.getMenuItemById(id)?.submenu;
         if (!submenu) return;
         contents.focus();
-        submenu.popup({ window, x, y: titlebarHeight });
+        submenu.popup({ window, x, y: titlebarContentOffset });
     });
     chrome.ipc.handle("desktop:titlebar:sidebar", async (event) => {
         if (!isLocalTitlebar(event)) return;

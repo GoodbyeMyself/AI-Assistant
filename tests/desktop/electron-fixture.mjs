@@ -95,8 +95,8 @@ async function run() {
         );
         if (process.platform === "win32") {
             const { window, view } = platform;
-            assert.equal(view.getBounds().y, 37);
-            assert.equal(view.getBounds().height, window.getContentSize()[1] - 37);
+            assert.equal(view.getBounds().y, 43);
+            assert.equal(view.getBounds().height, window.getContentSize()[1] - 43);
             assert.equal(window.isMenuBarVisible(), false);
             await waitFor(() =>
                 window.webContents
@@ -119,7 +119,7 @@ async function run() {
                     const description = getComputedStyle(document.querySelector('.brand-description'));
                     return [header.offsetHeight, getComputedStyle(header).borderBottomWidth, name.naturalWidth, name.alt, wordmark.width, wordmark.height, description.fontSize, description.fontWeight, description.color];
                 })()`),
-                [37, "1px", 408, "Copilot AI", 98, 10, "11px", "400", "rgb(102, 115, 132)"],
+                [43, "1px", 408, "Copilot AI", 98, 10, "11px", "400", "rgb(102, 115, 132)"],
             );
             assert.equal(
                 await platform.webContents.executeJavaScript(
