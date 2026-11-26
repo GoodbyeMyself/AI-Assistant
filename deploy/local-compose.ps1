@@ -45,6 +45,20 @@ foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root 
 if ($Service -eq 'parser') { $Ocr = $true }
 # Use the same switch for start/status/logs/stop so the optional service stays in scope.
 if ($Ocr -or $parserConfigured) { $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.ocr.yml')) }
+# Attach the server to Silo only when the effective local endpoint selects it.
+$attachmentEndpoint = $null
+foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root '.env'))) {
+    if (Test-Path -LiteralPath $envPath) {
+        foreach ($line in [IO.File]::ReadAllLines($envPath)) {
+            if ($line -match '^ATTACHMENTS_S3_ENDPOINT=(.*)$') { $attachmentEndpoint = $Matches[1] }
+        }
+    }
+}
+if (Test-Path Env:ATTACHMENTS_S3_ENDPOINT) { $attachmentEndpoint = $env:ATTACHMENTS_S3_ENDPOINT }
+if ($attachmentEndpoint -eq 'http://minio:9000') {
+    $arguments += @('--env-file', (Join-Path $PSScriptRoot '.env.silo.local'),
+        '-f', (Join-Path $PSScriptRoot 'docker-compose.silo.yml'))
+}
 switch ($Action) {
     'start' {
         $arguments += @('up', '-d', '--build', '--wait', '--wait-timeout', '300')

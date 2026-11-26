@@ -323,6 +323,12 @@ Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参�
 增加 `pnpm test:document-parser`：构建独立测试镜像，在无外网、无宿主端口、只读根文件系统的临时容器运行 Python 边界测试及真实 OCR 合成样本测试。若设置 `OCR_TEST_CHINESE_FONT` 为 Docker 可读取的本地中文字体文件，则包含中文真实识别；未设置会明确跳过中文项，不得宣称中文验收通过。字体不进入发行包。
 
 ## 独立附件对象存储
+### 本机 MinIO 服务（PGSTY Silo）
+
+运行 `./deploy/start-local-silo.ps1` 初始化私有桶和桶级应用凭据，再运行 `./deploy/local-compose.ps1 start -Service server` 让后端加载对象存储配置。Silo 使用固定版本及镜像摘要，在 Docker Desktop 中属于 `assistant-agents` 分组，容器名是 `minio`。S3 API 通过内部网络提供给 Agent Server，数据存于独立持久卷。初始化脚本可重复执行，并保留已生成的本机凭据。
+
+下述独立主机配置适用于需要物理分离的部署。
+
 
 先在独立 MinIO 主机准备私有桶，并创建专用服务凭据。Agent Server 需要桶探测权限和该桶内对象的读、写、删除权限；通过 TLS 连接跨主机服务。设置 `ATTACHMENTS_S3_ENDPOINT`、`ATTACHMENTS_S3_BUCKET`、`ATTACHMENTS_S3_ACCESS_KEY` 和 `ATTACHMENTS_S3_SECRET_KEY`，可选 `ATTACHMENTS_S3_REGION`（默认 `us-east-1`）。Compose 将这些配置传递给后端。凭据放在部署环境中。
 

@@ -1,0 +1,56 @@
+# Silo 以 minio 服务加入 agents 工程，并保留独立数据卷。
+name: assistant-agents
+services:
+  agent-server:
+    networks: [default, integration, attachment-storage]
+    depends_on:
+      minio:
+        condition: service_healthy
+
+  minio:
+    container_name: minio
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${SILO_ROOT_USER:?Initialize local Silo first}
+      MINIO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD:?Initialize local Silo first}
+    volumes:
+      - silo-data:/data
+    networks: [attachment-storage]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  initialize-minio:
+    profiles: [minio-init]
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mcli alias set storage http://minio:9000 "$$SILO_ROOT_USER" "$$SILO_ROOT_PASSWORD" >/dev/null
+        mcli mb --ignore-existing storage/assistant-attachments >/dev/null
+        mcli admin policy create storage assistant-attachments /opt/assistant/attachment-policy.json >/dev/null
+        mcli admin user add storage assistant-attachments "$$SILO_ATTACHMENT_SECRET" >/dev/null
+        mcli admin policy attach storage assistant-attachments --user assistant-attachments >/dev/null
+        mcli alias set app http://minio:9000 assistant-attachments "$$SILO_ATTACHMENT_SECRET" >/dev/null
+        mcli ls app/assistant-attachments >/dev/null
+    environment:
+      SILO_ROOT_USER: ${SILO_ROOT_USER:?Initialize local Silo first}
+      SILO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD:?Initialize local Silo first}
+      SILO_ATTACHMENT_SECRET: ${SILO_ATTACHMENT_SECRET:?Initialize local Silo first}
+    volumes:
+      - ./silo-attachment-policy.json:/opt/assistant/attachment-policy.json:ro
+    networks: [attachment-storage]
+
+networks:
+  attachment-storage:
+    external: true
+    name: assistant-attachment-storage
+
+volumes:
+  silo-data:
+    external: true
+    name: assistant-silo_silo-data
