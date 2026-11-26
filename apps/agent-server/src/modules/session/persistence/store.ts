@@ -137,13 +137,22 @@ export class InMemoryAgentStore {
     }
 
     /** 列出会话。 */
-    listSessions(principal: VerifiedPrincipal): SessionRecord[] {
+    listSessions(principal: VerifiedPrincipal, sentOnly = false): SessionRecord[] {
+        const sentSessionIds = sentOnly
+            ? new Set(
+                  this.#messages
+                      .filter((item) => item.role === "user")
+                      .map((item) => item.sessionId),
+              )
+            : undefined;
+
         return [...this.#sessions.values()]
             .filter(
                 (item) =>
                     item.ownerId === principal.id &&
                     item.tenantId === principal.tenantId &&
-                    item.status !== "deleted",
+                    item.status !== "deleted" &&
+                    (sentSessionIds === undefined || sentSessionIds.has(item.id)),
             )
             .sort(
                 (a, b) =>
@@ -153,9 +162,13 @@ export class InMemoryAgentStore {
     }
 
     /** 列出会话分页。 */
-    listSessionPage(principal: VerifiedPrincipal, options: SessionPageOptions = {}) {
+    listSessionPage(
+        principal: VerifiedPrincipal,
+        options: SessionPageOptions = {},
+        sentOnly = false,
+    ) {
         const { limit, cursor } = readSessionPage(options);
-        const rows = this.listSessions(principal)
+        const rows = this.listSessions(principal, sentOnly)
             .filter(
                 (item) =>
                     item.status === "active" &&

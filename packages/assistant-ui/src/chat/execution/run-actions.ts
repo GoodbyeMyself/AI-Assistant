@@ -23,6 +23,7 @@ interface ChatRunActionOptions {
     modelBusy: boolean;
     sessionBusy: boolean;
     createSession: () => Promise<string | undefined>;
+    onRunAccepted?: (sessionId: string) => void;
     refreshSessions: () => Promise<SessionDto[]>;
     dispatch: (action: ChatAction) => void;
     setError: (error: string | undefined) => void;
@@ -41,6 +42,7 @@ export function createChatRunActions({
     modelBusy,
     sessionBusy,
     createSession,
+    onRunAccepted,
     refreshSessions,
     dispatch,
     setError,
@@ -110,6 +112,7 @@ export function createChatRunActions({
             });
             const runId = run.runId ?? run.id;
             if (runId === undefined) throw new Error("Missing run ID");
+            onRunAccepted?.(sessionId);
             dispatch({ type: "run-bound", runId, userMessageId: `user:${localId}` });
 
             // 首条消息可能触发服务端改标题；刷新列表失败不应把已接受的 Run 标为发送失败。

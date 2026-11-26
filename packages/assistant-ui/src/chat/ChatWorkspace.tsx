@@ -99,6 +99,11 @@ export function ChatWorkspace({
     const removedSessionIds = useRef(new Set<string>());
     const sessionTransportRef = useRef(transport);
     sessionTransportRef.current = transport;
+    // 草稿保留附件与模型配置所需的 ID，首次发送成功后才进入历史。
+    const [draftSessionId, setDraftSessionId] = useState<string>();
+    const draftSessionRef = useRef<string>(undefined);
+    const creatingDraft = useRef(false);
+    const visibleSessions = sessions.filter((session) => session.id !== draftSessionId);
     const [activeSessionId, setActiveSessionId] = useState<string>();
     const [archivedSessions, setArchivedSessions] = useState<SessionDto[]>([]);
     const [archiveOpen, setArchiveOpen] = useState(false);
@@ -219,18 +224,31 @@ export function ChatWorkspace({
             void loadMoreSessions();
     };
 
-    /** 创建会话并切为 active，清空 Reducer 消息列表。 */
+    /** 准备新聊天草稿，清空当前消息和输入区。 */
     const createSession = useCallback(async () => {
+        if (creatingDraft.current) return undefined;
+        creatingDraft.current = true;
         setError(undefined);
         try {
             const session = await transport.createSession({ title: "新会话", mode });
-            setSessions((current) => [session, ...current]);
+            if (sessionTransportRef.current !== transport) return undefined;
+            const previousDraft = draftSessionRef.current;
+            draftSessionRef.current = session.id;
+            setDraftSessionId(session.id);
+            setSessions((current) => [
+                session,
+                ...current.filter((item) => item.id !== previousDraft),
+            ]);
+            activeSessionRef.current = session.id;
             setActiveSessionId(session.id);
+            setLoading(false);
             dispatch({ type: "reset", messages: [] });
             return session.id;
         } catch {
             setError("无法创建新会话，请检查登录状态或刷新助手。");
             return undefined;
+        } finally {
+            creatingDraft.current = false;
         }
     }, [mode, transport]);
 
@@ -275,7 +293,7 @@ export function ChatWorkspace({
 
     // 最新一页恢复待处理审批；切换会话时使所有旧页响应失效。
     useEffect(() => {
-        if (activeSessionId === undefined) return;
+        if (activeSessionId === undefined || activeSessionId === draftSessionRef.current) return;
 
         let disposed = false;
         const request = historyRequest.current;
@@ -340,6 +358,11 @@ export function ChatWorkspace({
         modelBusy,
         sessionBusy,
         createSession,
+        onRunAccepted: (sessionId) => {
+            if (draftSessionRef.current !== sessionId) return;
+            draftSessionRef.current = undefined;
+            setDraftSessionId(undefined);
+        },
         refreshSessions,
         dispatch,
         setError,
@@ -399,7 +422,7 @@ export function ChatWorkspace({
         dispatch,
     });
 
-    const sessionItems = sessions.map((session) => ({
+    const sessionItems = visibleSessions.map((session) => ({
         key: session.id,
         label: session.title,
         disabled: sessionBusy || archiveBusy || sessionAction !== undefined,
@@ -424,7 +447,7 @@ export function ChatWorkspace({
 
     const sessionListFooter = (
         <SessionListFooter
-            sessions={sessions}
+            sessions={visibleSessions}
             sessionPage={sessionPage}
             loadMoreSessions={loadMoreSessions}
         />
@@ -435,7 +458,7 @@ export function ChatWorkspace({
             className={`assistant-session-menu${panelLayout ? " assistant-session-drawer-list" : ""}`}
             onScrollCapture={onSessionScroll}
         >
-            {sessions.length === 0 ? (
+            {visibleSessions.length === 0 ? (
                 <p className="assistant-session-menu-empty">还没有会话</p>
             ) : (
                 <Conversations
@@ -478,7 +501,10 @@ export function ChatWorkspace({
             {sessionListTrigger}
         </Popover>
     );
-    const activeSessionMenu = activeSessionId ? sessionMenu({ key: activeSessionId }) : undefined;
+    const activeSessionMenu =
+        activeSessionId && activeSessionId !== draftSessionId
+            ? sessionMenu({ key: activeSessionId })
+            : undefined;
 
     // 会话头部直接复用页签，避免重复标题和两行导航。
     const conversationTabs = renderTrajectory ? (

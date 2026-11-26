@@ -157,22 +157,34 @@ export class PostgresAgentStore implements AgentStore {
     }
 
     /** 列出会话。 */
-    listSessions(principal: VerifiedPrincipal): Promise<SessionRecord[]> {
+    listSessions(principal: VerifiedPrincipal, sentOnly = false): Promise<SessionRecord[]> {
         return records(
             this.pool,
-            "SELECT record FROM assistant.sessions WHERE owner_id=$1 AND tenant_id=$2 AND record->>'status'<>'deleted' ORDER BY created_at DESC,id DESC",
-            [principal.id, principal.tenantId],
+            `SELECT record FROM assistant.sessions
+       WHERE owner_id=$1 AND tenant_id=$2 AND record->>'status'<>'deleted'
+         AND (NOT $3::boolean OR EXISTS (
+             SELECT 1 FROM assistant.messages m WHERE m.session_id=sessions.id AND m.record->>'role'='user'
+         ))
+       ORDER BY created_at DESC,id DESC`,
+            [principal.id, principal.tenantId, sentOnly],
         );
     }
 
     /** 列出会话分页。 */
-    async listSessionPage(principal: VerifiedPrincipal, options: SessionPageOptions = {}) {
+    async listSessionPage(
+        principal: VerifiedPrincipal,
+        options: SessionPageOptions = {},
+        sentOnly = false,
+    ) {
         const { limit, cursor } = readSessionPage(options);
         const result = await this.pool.query<{ record: SessionRecord; cursor_time: string }>(
             `SELECT record, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time
        FROM assistant.sessions
        WHERE owner_id=$1 AND tenant_id=$2 AND record->>'status'='active'
          AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid))
+         AND (NOT $6::boolean OR EXISTS (
+             SELECT 1 FROM assistant.messages m WHERE m.session_id=sessions.id AND m.record->>'role'='user'
+         ))
        ORDER BY created_at DESC,id DESC LIMIT $5`,
             [
                 principal.id,
@@ -180,6 +192,7 @@ export class PostgresAgentStore implements AgentStore {
                 cursor?.createdAt ?? null,
                 cursor?.id ?? null,
                 limit + 1,
+                sentOnly,
             ],
         );
         return sessionPage(

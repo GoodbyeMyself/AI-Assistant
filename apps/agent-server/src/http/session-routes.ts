@@ -22,7 +22,7 @@ export async function handleSessionCollection(
     if (url.pathname === "/api/v1/sessions" && request.method === "POST")
         return json(await options.service.createSession(await body(request), principal), 201);
     if (url.pathname === "/api/v1/sessions" && request.method === "GET")
-        return json({ items: await options.service.store.listSessions(principal) });
+        return json({ items: await options.service.store.listSessions(principal, true) });
     if (url.pathname === "/api/v1/sessions/page" && request.method === "GET") {
         const query = sessionPageQuerySchema.safeParse(Object.fromEntries(url.searchParams));
         if (!query.success)
@@ -32,10 +32,14 @@ export async function handleSessionCollection(
                 400,
             );
         return json(
-            await options.service.store.listSessionPage(principal, {
-                limit: query.data.limit,
-                ...(query.data.before === undefined ? {} : { before: query.data.before }),
-            }),
+            await options.service.store.listSessionPage(
+                principal,
+                {
+                    limit: query.data.limit,
+                    ...(query.data.before === undefined ? {} : { before: query.data.before }),
+                },
+                true,
+            ),
         );
     }
     return undefined;

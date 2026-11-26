@@ -109,7 +109,30 @@ for (const backend of ["memory", "postgres"]) {
 test("sidebar page HTTP endpoint enforces authentication and bounded parameters", async () => {
     const owner = principal();
     const store = new InMemoryAgentStore();
-    for (let i = 0; i < 32; i++) store.createSession(owner, "standalone", `Session ${i}`);
+    const snapshotId = randomUUID();
+    await store.saveSnapshot({
+        id: snapshotId,
+        version: 1,
+        ownerId: owner.id,
+        tenantId: owner.tenantId,
+        mode: "standalone",
+        capturedAt: new Date().toISOString(),
+        context: {
+            user: { id: owner.id, displayName: owner.displayName },
+            permissions: { scopes: [] },
+        },
+    });
+    for (let i = 0; i < 32; i++) {
+        const session = await store.createSession(owner, "standalone", `Session ${i}`);
+        await store.createRun({
+            principal: owner,
+            sessionId: session.id,
+            message: "Question",
+            contextSnapshotId: snapshotId,
+            clientRequestId: randomUUID(),
+        });
+    }
+    const draft = await store.createSession(owner, "standalone", "Draft");
     const handler = createApiHandler({
         service: { store },
         identity: {
@@ -131,6 +154,7 @@ test("sidebar page HTTP endpoint enforces authentication and bounded parameters"
     assert.equal((await request("", false)).status, 401);
     const first = await (await request("")).json();
     assert.equal(first.items.length, 20);
+    assert.ok(first.items.every((item) => item.id !== draft.id));
     const second = await (await request(`?limit=10&before=${first.nextCursor}`)).json();
     assert.equal(second.items.length, 10);
     assert.equal(
@@ -190,6 +214,20 @@ for (const backend of ["memory", "postgres"]) {
                         authorization === "Bearer viewer" ? owner : { ...owner, id: randomUUID() },
                 },
             });
+            const draft = await store.createSession(owner, "standalone", "Draft");
+            for (const path of ["sessions", "sessions/page?limit=1"]) {
+                const response = await handler(
+                    new Request(`http://localhost/api/v1/${path}`, {
+                        headers: { authorization: "Bearer viewer" },
+                    }),
+                );
+                assert.equal(response.status, 200);
+                assert.deepEqual(
+                    (await response.json()).items.map((item) => item.id),
+                    [session.id],
+                );
+            }
+            assert.equal((await store.requireSession(draft.id, owner)).id, draft.id);
             const url = `http://localhost/api/v1/sessions/${session.id}/messages`;
             const request = (query, auth = "viewer") =>
                 handler(new Request(url + query, { headers: { authorization: `Bearer ${auth}` } }));
