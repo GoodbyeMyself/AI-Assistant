@@ -92,3 +92,13 @@
     line-height: 1.65;
     overflow-wrap: anywhere;
 }
+
+.assistant-context-compaction {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+    color: #687381;
+    font-size: 13px;
+    line-height: 20px;
+}

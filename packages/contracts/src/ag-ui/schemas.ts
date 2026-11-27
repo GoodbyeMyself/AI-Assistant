@@ -18,7 +18,10 @@ export const AG_UI_PROTOCOL_VERSION = PROTOCOL_VERSION;
 /** 平台 evidence.added 在 AG-UI 侧的 CUSTOM 事件名（版本化字符串，非 EventType 枚举值）。 */
 export const EVIDENCE_ADDED_EVENT_NAME = "enterprise.evidence.added.v1";
 export const RUN_COMMENTARY_EVENT_NAME = "enterprise.run.commentary.v1";
-export const runCommentaryValueSchema = z.object({ text: z.string().trim().min(1).max(480) });
+export const runCommentaryValueSchema = z.object({
+    text: z.string().trim().min(1).max(480),
+    kind: z.enum(["auto-compaction", "manual-compaction"]).optional(),
+});
 export const ATTACHMENT_READ_EVENT_NAME = "enterprise.attachment.read.v1";
 export const VIEW_CREATED_EVENT_NAME = "enterprise.view.created.v1";
 

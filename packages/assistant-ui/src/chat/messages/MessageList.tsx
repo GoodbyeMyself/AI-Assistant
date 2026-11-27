@@ -195,6 +195,11 @@ function AssistantMessageBody({
 }) {
     const presentation = useAnswerPresentation(message.content, message.status);
     const isStreaming = message.status === "loading";
+    const manualCompaction = message.executionSteps.some((step) =>
+        step.key.startsWith("commentary:manual-compaction:"),
+    );
+    if (manualCompaction)
+        return <ExecutionTimeline steps={message.executionSteps} status={message.status} />;
 
     // 流式或打字机未结束时只展示时间线与 Evidence 流，避免半成品 View/审批闪烁。
     const showStructuredResults = !isStreaming && !presentation.presenting;
@@ -580,6 +585,9 @@ export function MessageList({
                     const showActions =
                         isAssistant &&
                         message.status !== "loading" &&
+                        !message.executionSteps.some((step) =>
+                            step.key.startsWith("commentary:manual-compaction:"),
+                        ) &&
                         message.content.trim().length > 0;
                     return {
                         key: message.id,

@@ -496,6 +496,10 @@ export async function createAgentApplication(options: {
                     const agent = runtime.agent as unknown as StreamingAgent;
                     return {
                         stream: (input, config) => agent.stream(input, config),
+                        contextSummary: (config) =>
+                            runtime.contextSummary(
+                                config as Parameters<typeof runtime.contextSummary>[0],
+                            ),
                         maintainContext: (command, config) =>
                             runtime.maintainContext(
                                 command,

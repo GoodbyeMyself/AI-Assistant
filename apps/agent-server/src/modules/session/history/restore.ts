@@ -30,7 +30,7 @@ function runDurationMs(events: readonly AssistantEvent[]): number | undefined {
 
 /** Only public execution metadata; never return arbitrary persisted event payloads. */
 export function publicExecutionEvents(events: readonly AssistantEvent[]): AssistantEvent[] {
-    return events.flatMap((event) => {
+    return events.flatMap<AssistantEvent>((event) => {
         if (event.type === "run.commentary") {
             const value = runCommentaryValueSchema.safeParse(event.data);
             return value.success ? [{ ...event, data: value.data }] : [];

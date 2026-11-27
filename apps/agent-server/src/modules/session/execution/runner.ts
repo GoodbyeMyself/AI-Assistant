@@ -39,6 +39,7 @@ import { McpToolInvocationError, MCP_QUERY_EVIDENCE_ARTIFACT } from "@assistant/
 export interface StreamingAgent {
     dispose?(): Promise<void>;
     maintainContext?(command: "/clear" | "/compact", config: unknown): Promise<boolean>;
+    contextSummary?(config: unknown): Promise<string | undefined>;
     stream(input: unknown, config: unknown): Promise<AsyncIterable<unknown>>;
     getState?(config: unknown): Promise<{
         readonly tasks?: readonly {
@@ -313,8 +314,13 @@ export class AgentRunner {
                 const content = changed
                     ? command === "/clear"
                         ? "已清空模型上下文，聊天记录仍可查看。"
-                        : "已压缩模型上下文，后续将使用摘要和近期消息。"
+                        : "上下文已手动压缩完毕"
                     : "当前没有需要处理的模型上下文。";
+                if (changed && command === "/compact")
+                    await this.store.appendEvent(run.id, "run.commentary", {
+                        text: content,
+                        kind: "manual-compaction",
+                    });
                 await this.store.appendEvent(run.id, "message.delta", { delta: content });
                 await this.store.addMessage({
                     sessionId: session.id,
@@ -364,6 +370,7 @@ export class AgentRunner {
                                         interrupt_id: input.response.interruptId,
                                     },
                       });
+            const summaryBefore = await agent.contextSummary?.(config).catch(() => null);
             const pendingStream = agent.stream(agentInput, config).then((stream) => {
                 if (executionSignal.aborted) {
                     // 流创建晚于取消时也尝试关闭，迟到异常由等待器消费。
@@ -540,6 +547,17 @@ export class AgentRunner {
             }
             if (signal.aborted) return;
             if (timeoutSignal.aborted) throw new Error("RUN_TIMEOUT");
+
+            const summaryAfter = await agent.contextSummary?.(config).catch(() => null);
+            if (
+                typeof summaryAfter === "string" &&
+                summaryBefore !== null &&
+                summaryAfter !== summaryBefore
+            )
+                await this.store.appendEvent(run.id, "run.commentary", {
+                    text: "上下文已自动压缩",
+                    kind: "auto-compaction",
+                });
 
             const interrupts = await waitForExecution(
                 this.#readInterrupts(config, agent),

@@ -322,11 +322,11 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             value: event.value as unknown,
         });
         if (parsed.success && parsed.data.name === RUN_COMMENTARY_EVENT_NAME) {
-            const text = parsed.data.value.text;
+            const { text, kind } = parsed.data.value;
             messages = updateLastAssistant({ ...state, messages }, (message) => ({
                 ...message,
                 executionSteps: upsertStep(message.executionSteps, {
-                    key: `commentary:${eventId}`,
+                    key: kind ? `commentary:${kind}:${eventId}` : `commentary:${eventId}`,
                     title: text,
                     status: "success",
                 }),

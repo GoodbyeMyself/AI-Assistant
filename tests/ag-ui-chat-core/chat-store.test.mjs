@@ -495,3 +495,27 @@ test("attachment read events replay as attachment steps without exposing extra p
         key: `attachment:${attachmentId}`, title: "fixture.png", status: "success", detail: "OCR 已完成",
     });
 });
+
+test("history restores automatic and manual compaction notices as distinct commentary", () => {
+    for (const [kind, text] of [
+        ["auto-compaction", "上下文已自动压缩"],
+        ["manual-compaction", "上下文已手动压缩完毕"],
+    ]) {
+        const message = restoreHistoryMessage({
+            id: kind,
+            sessionId,
+            runId,
+            role: "assistant",
+            content: text,
+            evidenceRefs: [],
+            createdAt: "2026-10-21T00:00:00Z",
+            runStatus: "completed",
+            executionEvents: [assistantEvent(1, "run.commentary", { kind, text })],
+        });
+        const notices = message.executionSteps.filter((step) =>
+            step.key.startsWith(`commentary:${kind}:`),
+        );
+        assert.equal(notices.length, 1);
+        assert.equal(notices[0].title, text);
+    }
+});

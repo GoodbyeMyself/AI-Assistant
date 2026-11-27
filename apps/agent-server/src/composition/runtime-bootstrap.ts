@@ -63,5 +63,22 @@ export function createAgentPlatformRuntime(options: {
         await checkpointGraph.updateState(config, update);
         return true;
     };
-    return { agent, runtimePolicy, tools, maintainContext };
+    // 摘要内容仅用于判断检查点是否发生变化，不写入公开事件。
+    const contextSummary = async (config: CheckpointConfig) => {
+        const state = await checkpointGraph.getState(config);
+        const summary = state.values?.messages?.find(
+            (message) => message.additional_kwargs["lc_source"] === "summarization",
+        );
+        const content = summary?.content;
+        if (
+            typeof content !== "string" ||
+            !content.split("\n\n").slice(1).join("\n\n").trim() ||
+            /Error generating summary:|Previous conversation was too long to summarize\./.test(
+                content,
+            )
+        )
+            return;
+        return JSON.stringify([summary?.id, content]);
+    };
+    return { agent, runtimePolicy, tools, maintainContext, contextSummary };
 }

@@ -1,5 +1,6 @@
 /** 可折叠的公开执行时间线：工具步骤 Trace 与 Run 级状态摘要。 */
 
+import { CompressOutlined } from "@ant-design/icons";
 import { useState } from "react";
 
 import type { ApprovalRequest, PublicExecutionStep } from "../chat/state/types.js";
@@ -50,47 +51,59 @@ export function ExecutionTimeline({
             data-status={status}
             aria-label="公开执行过程"
         >
-            {view.commentary.map((step) => (
-                <p className="assistant-execution-progress" key={step.key}>
-                    {step.title}
-                </p>
-            ))}
-            <ReasoningRoot
-                variant="ghost"
-                open={open}
-                onOpenChange={(next) => setDisclosure({ phase: view.phase, open: next })}
-            >
-                <ReasoningTrigger active={view.active} label={view.label} />
-                <ReasoningContent fade={false}>
-                    <div className="assistant-execution-content">
-                        {view.running &&
-                        view.activity.length === 0 &&
-                        view.commentary.length === 0 &&
-                        !view.runDetail ? (
-                            <ThinkingIndicator label="正在分析需求" role="status" />
-                        ) : null}
-                        {view.activity.length > 0 ? (
-                            <ul className="assistant-execution-steps" aria-label="执行步骤">
-                                {view.activity.map((step) => (
-                                    <ToolExecutionStep
-                                        key={step.key}
-                                        step={step}
-                                        running={view.running}
-                                    />
-                                ))}
-                            </ul>
-                        ) : null}
-                        {view.activity.length === 0 && !view.running ? (
-                            <p className="assistant-execution-detail">
-                                本次运行未收到公开的工具或协作调用记录。
-                            </p>
-                        ) : null}
-                        {view.runDetail && !historyNote && !duplicatesAnswer ? (
-                            <p className="assistant-execution-detail">{view.runDetail}</p>
-                        ) : null}
-                    </div>
-                </ReasoningContent>
-            </ReasoningRoot>
+            {view.commentary.map((step) =>
+                step.key.startsWith("commentary:auto-compaction:") ||
+                step.key.startsWith("commentary:manual-compaction:") ? (
+                    <p className="assistant-context-compaction" key={step.key} role="status">
+                        <CompressOutlined aria-hidden />
+                        {step.title}
+                    </p>
+                ) : (
+                    <p className="assistant-execution-progress" key={step.key}>
+                        {step.title}
+                    </p>
+                ),
+            )}
+            {view.commentary.some((step) =>
+                step.key.startsWith("commentary:manual-compaction:"),
+            ) ? null : (
+                <ReasoningRoot
+                    variant="ghost"
+                    open={open}
+                    onOpenChange={(next) => setDisclosure({ phase: view.phase, open: next })}
+                >
+                    <ReasoningTrigger active={view.active} label={view.label} />
+                    <ReasoningContent fade={false}>
+                        <div className="assistant-execution-content">
+                            {view.running &&
+                            view.activity.length === 0 &&
+                            view.commentary.length === 0 &&
+                            !view.runDetail ? (
+                                <ThinkingIndicator label="正在分析需求" role="status" />
+                            ) : null}
+                            {view.activity.length > 0 ? (
+                                <ul className="assistant-execution-steps" aria-label="执行步骤">
+                                    {view.activity.map((step) => (
+                                        <ToolExecutionStep
+                                            key={step.key}
+                                            step={step}
+                                            running={view.running}
+                                        />
+                                    ))}
+                                </ul>
+                            ) : null}
+                            {view.activity.length === 0 && !view.running ? (
+                                <p className="assistant-execution-detail">
+                                    本次运行未收到公开的工具或协作调用记录。
+                                </p>
+                            ) : null}
+                            {view.runDetail && !historyNote && !duplicatesAnswer ? (
+                                <p className="assistant-execution-detail">{view.runDetail}</p>
+                            ) : null}
+                        </div>
+                    </ReasoningContent>
+                </ReasoningRoot>
+            )}
         </section>
     );
 }
