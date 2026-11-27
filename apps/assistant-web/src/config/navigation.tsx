@@ -8,7 +8,7 @@ import {
     DashboardOutlined,
     EllipsisOutlined,
     FileDoneOutlined,
-    HomeOutlined,
+    HistoryOutlined,
     MessageOutlined,
     SafetyOutlined,
     SecurityScanOutlined,
@@ -71,8 +71,8 @@ function PlugOutline() {
 export const shellRoute: { path: string; routes: SidebarItem[] } = {
     path: "/",
     routes: [
-        { path: "/assistant", name: "智能对话", icon: <HomeOutlined /> },
-        { path: "/run-traces", name: "会话管理", icon: <MessageOutlined /> },
+        { path: "/assistant", name: "智能对话", icon: <MessageOutlined /> },
+        { path: "/run-traces", name: "会话管理", icon: <HistoryOutlined /> },
         { path: "/run-feedback", name: "反馈与评测", icon: <FileDoneOutlined /> },
         {
             path: "/mcp",
