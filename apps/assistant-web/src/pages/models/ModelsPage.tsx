@@ -98,7 +98,6 @@ function SharedModels({ transport }: { transport: AssistantApiTransport }) {
 /** 管理员在模型列表上方保存全平台调用状态。 */
 function PlatformModelCalls({ transport }: { transport: AssistantApiTransport }) {
     const [configuration, setConfiguration] = useState<SecurityConfiguration>();
-    const [paused, setPaused] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
     const [setNotice, noticeContext] = useOperationMessage();
@@ -110,7 +109,6 @@ function PlatformModelCalls({ transport }: { transport: AssistantApiTransport })
             .then((config) => {
                 if (!active) return;
                 setConfiguration(config);
-                setPaused(config.policy.paused);
             })
             .catch((cause: unknown) => {
                 if (active) setError(errorMessage(cause));
@@ -120,7 +118,8 @@ function PlatformModelCalls({ transport }: { transport: AssistantApiTransport })
         };
     }, [transport]);
 
-    const save = async () => {
+    const save = async (paused: boolean) => {
+        if (!configuration || busy) return;
         setBusy(true);
         setError(undefined);
         setNotice(undefined);
@@ -132,7 +131,6 @@ function PlatformModelCalls({ transport }: { transport: AssistantApiTransport })
                 policy: { ...current.policy, paused },
             });
             setConfiguration(saved);
-            setPaused(saved.policy.paused);
             setNotice(saved.policy.paused ? "全平台模型调用已暂停。" : "全平台模型调用已恢复。");
         } catch (cause) {
             setError(errorMessage(cause));
@@ -152,24 +150,15 @@ function PlatformModelCalls({ transport }: { transport: AssistantApiTransport })
                         暂停后，全平台将停止发起后续模型请求。已发出的请求可继续，用户仍可查看历史或取消运行。
                     </p>
                 </div>
-                <Space wrap>
-                    <Switch
-                        checked={paused}
-                        disabled={!configuration || busy}
-                        onChange={setPaused}
-                        aria-label="暂停全平台模型调用"
-                        checkedChildren="已暂停"
-                        unCheckedChildren="允许调用"
-                    />
-                    <Button
-                        type="primary"
-                        disabled={!configuration || paused === configuration.policy.paused}
-                        loading={busy}
-                        onClick={() => void save()}
-                    >
-                        保存状态
-                    </Button>
-                </Space>
+                <Switch
+                    checked={configuration?.policy.paused ?? false}
+                    disabled={!configuration || busy}
+                    loading={busy}
+                    onChange={(paused) => void save(paused)}
+                    aria-label="暂停全平台模型调用"
+                    checkedChildren="已暂停"
+                    unCheckedChildren="允许调用"
+                />
             </section>
         </ProCard>
     );
