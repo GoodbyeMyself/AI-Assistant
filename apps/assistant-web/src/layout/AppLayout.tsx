@@ -127,6 +127,7 @@ export function AppLayout({
     const navigation = visibleNavigation(outletContext.isAdmin, Boolean(platformUser));
     const usagePath = outletContext.isAdmin ? "/security/overview" : "/token-usage";
     const usageNavigation = navigation.find((item) => item.path === usagePath);
+    const dividerPath = outletContext.isAdmin ? "/platform-extensions" : "/models";
 
     return (
         <div className="assistant-desktop-shell">
@@ -146,7 +147,7 @@ export function AppLayout({
                                 <RailSubmenu key={item.path} item={item} />
                             ) : (
                                 <Fragment key={item.path}>
-                                    {item.path === "/platform-extensions" && (
+                                    {item.path === dividerPath && (
                                         <hr className="assistant-desktop-rail-divider" />
                                     )}
                                     <Tooltip title={item.name} placement="right">
