@@ -5,7 +5,6 @@ import { useState } from "react";
 import type { ApprovalRequest, PublicExecutionStep } from "../chat/state/types.js";
 import { approvalExecutionSteps } from "./approval-presentation.js";
 import { ReasoningContent, ReasoningRoot, ReasoningTrigger } from "../components/reasoning.js";
-import { ThinkingIndicator } from "../components/thinking-indicator.js";
 import { ToolExecutionStep } from "./ToolExecutionStep.js";
 import { useExecutionWait } from "./useExecutionWait.js";
 import { executionPresentation } from "./presentation.js";
@@ -63,9 +62,6 @@ export function ExecutionTimeline({
                 <ReasoningTrigger active={view.active} label={view.label} />
                 <ReasoningContent fade={false}>
                     <div className="assistant-execution-content">
-                        {view.activity.length === 0 && view.running ? (
-                            <ThinkingIndicator label={view.label} role="status" />
-                        ) : null}
                         {view.activity.length > 0 ? (
                             <ul className="assistant-execution-steps" aria-label="执行步骤">
                                 {view.activity.map((step) => (
