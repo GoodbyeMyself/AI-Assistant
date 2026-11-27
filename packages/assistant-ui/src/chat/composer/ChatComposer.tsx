@@ -5,6 +5,8 @@
 
 import { OperationFeedback } from "../../components/OperationFeedback.js";
 import {
+    ClearOutlined,
+    CompressOutlined,
     CloudUploadOutlined,
     LineChartOutlined,
     PaperClipOutlined,
@@ -226,14 +228,37 @@ export function ChatComposer({
                         commandQuery !== undefined &&
                         `${command.value} ${command.label}`.toLowerCase().includes(commandQuery),
                 )
-                .map(({ value: command, label }) => ({
-                    value: command,
-                    label:
-                        command === "/compact" && contextPercent !== undefined
-                            ? `${label}（已使用 ${contextPercent}%）`
-                            : label,
-                    extra: command,
-                })),
+                .map(({ value: command, label }) => {
+                    const isCompact = command === "/compact";
+                    const hasUsage = isCompact && contextPercent !== undefined;
+                    const usage = hasUsage ? Math.min(100, Math.max(0, contextPercent)) : 0;
+                    const description = isCompact
+                        ? `压缩此会话的上下文${hasUsage ? `（已使用 ${contextPercent}%）` : ""}`
+                        : "清空模型上下文，保留聊天记录";
+                    return {
+                        value: command,
+                        label: (
+                            <span className="assistant-command-label">
+                                <span className="assistant-command-name">{label}</span>
+                                <span className="assistant-command-description">{description}</span>
+                            </span>
+                        ),
+                        icon: hasUsage ? (
+                            <span
+                                aria-hidden="true"
+                                className="assistant-command-usage"
+                                style={{
+                                    backgroundImage: `conic-gradient(var(--assistant-command-accent) ${usage}%, var(--assistant-command-track) 0)`,
+                                }}
+                            />
+                        ) : isCompact ? (
+                            <CompressOutlined aria-hidden />
+                        ) : (
+                            <ClearOutlined aria-hidden />
+                        ),
+                        extra: <span className="assistant-command-shortcut">{command}</span>,
+                    };
+                }),
         [commandQuery, contextPercent],
     );
     const canSuggest = !disabled && !loading && !activeModeKey && commandItems.length > 0;
@@ -267,6 +292,7 @@ export function ChatComposer({
             {topSlot}
             <Suggestion
                 block
+                classNames={{ popup: "assistant-command-popup" }}
                 items={commandItems}
                 open={suggestionOpen && canSuggest}
                 onOpenChange={setSuggestionOpen}

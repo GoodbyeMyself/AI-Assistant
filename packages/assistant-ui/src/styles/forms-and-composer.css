@@ -30,3 +30,76 @@
     flex-wrap: wrap;
     gap: 8px;
 }
+
+/* 快捷指令弹层通过门户挂载，独立设置菜单宽度与选中状态。 */
+.assistant-command-popup.ant-cascader-dropdown {
+    --assistant-command-accent: #42618b;
+    --assistant-command-track: #dbe2eb;
+    padding: 4px;
+    border: 1px solid #e4e8ef;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 16px rgb(31 45 66 / 10%);
+}
+.assistant-command-popup .ant-cascader-menus,
+.assistant-command-popup .ant-cascader-menu {
+    width: 100%;
+    min-width: 0;
+}
+.assistant-command-popup .ant-cascader-menu {
+    padding: 0;
+}
+.assistant-command-popup .ant-cascader-menu-item {
+    min-width: 0;
+    max-width: none;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-weight: 400;
+}
+.assistant-command-popup .ant-cascader-menu-item-active:not(.ant-cascader-menu-item-disabled),
+.assistant-command-popup .ant-cascader-menu-item:hover {
+    background: #eef3f9;
+}
+.assistant-command-popup .ant-cascader-menu-item-content {
+    min-width: 0;
+}
+.assistant-command-popup .ant-cascader-menu-item-content > div {
+    align-items: center;
+    gap: 8px;
+}
+.assistant-command-label {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    font-size: 13px;
+}
+.assistant-command-name {
+    flex-shrink: 0;
+    color: #223145;
+    font-weight: 600;
+}
+.assistant-command-description {
+    overflow: hidden;
+    color: #627287;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.assistant-command-shortcut {
+    color: #52667e;
+    font-size: 12px;
+}
+.assistant-command-usage {
+    display: block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    mask-image: radial-gradient(circle, transparent 4px, #000 4.5px);
+}
+@media (max-width: 480px) {
+    .assistant-command-shortcut {
+        display: none;
+    }
+}
