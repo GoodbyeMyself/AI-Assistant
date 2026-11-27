@@ -145,30 +145,16 @@
     font-size: 12px;
     font-weight: 400;
 }
-.security-pause-control {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 20px;
-    padding: 0 0 18px;
-    margin-bottom: 8px;
-    border-bottom: 1px solid var(--ant-color-border-secondary, #edf0f4);
-}
-.security-pause-control h3,
 .security-tab-intro h3 {
     font-size: 14px;
     font-weight: 600;
     margin: 0 0 5px;
 }
-.security-pause-control p,
 .security-tab-intro p {
     font-size: 12px;
     color: var(--ant-color-text-secondary, #7a8393);
     margin: 0;
     line-height: 1.6;
-}
-.security-pause-control .ant-switch {
-    flex-shrink: 0;
 }
 .security-tab-intro {
     margin: 4px 0 24px;

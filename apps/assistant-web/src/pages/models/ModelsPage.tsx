@@ -24,7 +24,12 @@ import {
 import { ApiOutlined, EditOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
-import type { ModelConfigurationDto, ModelDto, ModelInput } from "@assistant/contracts";
+import type {
+    ModelConfigurationDto,
+    ModelDto,
+    ModelInput,
+    SecurityConfiguration,
+} from "@assistant/contracts";
 
 import "./models.css";
 
@@ -87,6 +92,86 @@ function SharedModels({ transport }: { transport: AssistantApiTransport }) {
                 ]}
             />
         </PageContainer>
+    );
+}
+
+/** 管理员在模型列表上方保存全平台调用状态。 */
+function PlatformModelCalls({ transport }: { transport: AssistantApiTransport }) {
+    const [configuration, setConfiguration] = useState<SecurityConfiguration>();
+    const [paused, setPaused] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string>();
+    const [setNotice, noticeContext] = useOperationMessage();
+
+    useEffect(() => {
+        let active = true;
+        void transport
+            .getSecurityConfiguration()
+            .then((config) => {
+                if (!active) return;
+                setConfiguration(config);
+                setPaused(config.policy.paused);
+            })
+            .catch((cause: unknown) => {
+                if (active) setError(errorMessage(cause));
+            });
+        return () => {
+            active = false;
+        };
+    }, [transport]);
+
+    const save = async () => {
+        setBusy(true);
+        setError(undefined);
+        setNotice(undefined);
+        try {
+            // 以最新策略为基线只修改暂停字段，保存时仍由服务端检查 revision。
+            const current = await transport.getSecurityConfiguration();
+            const saved = await transport.saveSecurityConfiguration({
+                revision: current.revision,
+                policy: { ...current.policy, paused },
+            });
+            setConfiguration(saved);
+            setPaused(saved.policy.paused);
+            setNotice(saved.policy.paused ? "全平台模型调用已暂停。" : "全平台模型调用已恢复。");
+        } catch (cause) {
+            setError(errorMessage(cause));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <ProCard>
+            {noticeContext}
+            <OperationFeedback content={error} />
+            <section className="platform-model-calls" aria-label="全平台模型调用">
+                <div>
+                    <h3>全平台模型调用</h3>
+                    <p>
+                        暂停后，全平台将停止发起后续模型请求。已发出的请求可继续，用户仍可查看历史或取消运行。
+                    </p>
+                </div>
+                <Space wrap>
+                    <Switch
+                        checked={paused}
+                        disabled={!configuration || busy}
+                        onChange={setPaused}
+                        aria-label="暂停全平台模型调用"
+                        checkedChildren="已暂停"
+                        unCheckedChildren="允许调用"
+                    />
+                    <Button
+                        type="primary"
+                        disabled={!configuration || paused === configuration.policy.paused}
+                        loading={busy}
+                        onClick={() => void save()}
+                    >
+                        保存状态
+                    </Button>
+                </Space>
+            </section>
+        </ProCard>
     );
 }
 
@@ -205,6 +290,7 @@ function ModelManager({
             <main id="main-content">
                 <OperationFeedback content={error} />
                 <Space vertical size="middle" style={{ width: "100%" }}>
+                    {!personal && <PlatformModelCalls transport={transport} />}
                     <ProCard>
                         <QueryTableToolbar
                             actions={

@@ -67,3 +67,22 @@
         width: 100%;
     }
 }
+
+.platform-model-calls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+}
+.platform-model-calls h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.platform-model-calls p {
+    margin: 0;
+    color: var(--ant-color-text-secondary, #667085);
+    font-size: 12px;
+    line-height: 1.6;
+}

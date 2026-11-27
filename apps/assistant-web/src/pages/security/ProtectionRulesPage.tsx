@@ -16,7 +16,6 @@ import {
     InputNumber,
     Select,
     Space,
-    Switch,
     Tabs,
     Tooltip,
 } from "antd";
@@ -236,7 +235,10 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
             setError("请检查标记的配置项后再保存。");
             return;
         }
-        const parsed = securityPolicySchema.safeParse(values);
+        const parsed = securityPolicySchema.safeParse({
+            ...values,
+            paused: configuration.policy.paused,
+        });
         if (!parsed.success) {
             const field = parsed.error.issues[0]?.path[0];
             setActiveTab(typeof field === "string" ? fieldTab(field) : "requests");
@@ -254,7 +256,7 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
             setConfiguration(saved);
             form.setFieldsValue(saved.policy);
             setDirty(false);
-            setNotice("安全配置已保存。新运行使用最新单次限制，暂停和每日额度影响后续模型调用。");
+            setNotice("安全配置已保存。新运行使用最新单次限制，每日额度影响后续模型调用。");
         } catch (e) {
             setError(message(e));
         } finally {
@@ -313,22 +315,6 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
                         disabled={!configuration || busy}
                         onValuesChange={() => setDirty(true)}
                     >
-                        <div className="security-pause-control">
-                            <div>
-                                <h3>模型调用状态</h3>
-                                <p>
-                                    切换后点击“保存配置”生效。暂停将阻止后续模型请求，已发出的请求不受影响；仍可查看历史和取消运行。
-                                </p>
-                            </div>
-                            <Form.Item name="paused" valuePropName="checked" noStyle>
-                                <Switch
-                                    size="default"
-                                    aria-label="暂停模型调用，开启为已暂停，关闭为允许调用"
-                                    checkedChildren="已暂停"
-                                    unCheckedChildren="允许调用"
-                                />
-                            </Form.Item>
-                        </div>
                         <Tabs
                             activeKey={activeTab}
                             onChange={(key) => setActiveTab(key as PolicyTab)}
