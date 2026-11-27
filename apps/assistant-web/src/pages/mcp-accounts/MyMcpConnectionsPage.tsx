@@ -4,7 +4,7 @@ import { ApiOutlined } from "@ant-design/icons";
 import { PageContainer } from "@ant-design/pro-components";
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useState } from "react";
-import { Button, Empty, Skeleton, Tag } from "antd";
+import { Button, Empty, Skeleton, Tabs, Tag } from "antd";
 import { accountRequest } from "../accounts/api.js";
 import { McpPersonalCredentialModal } from "./McpPersonalCredentialModal.js";
 import "./mcp-accounts.css";
@@ -29,6 +29,16 @@ const labels: Record<string, string> = {
     removed: "连接已移除",
     service: "使用服务凭据，无需个人票证",
 };
+
+/** 根据当前有效来源和连接状态提示用户是否需要配置票证。 */
+function credentialSource(item: CredentialTarget) {
+    if (item.status === "service") return { label: "无需个人票证" };
+    if (item.status === "disabled" || item.status === "removed") return undefined;
+    if (item.authorizationSource === "host") return { label: "宿主自动接续", color: "blue" };
+    if (item.status === "saved") return { label: "已手动设置", color: "cyan" };
+    if (item.canBind) return { label: "需要手动设置", color: "gold" };
+    return undefined;
+}
 
 /** 请求结果按页面生命周期隔离；已保存的秘密不进入列表响应。 */
 export function MyMcpConnectionsPage() {
@@ -68,33 +78,22 @@ export function MyMcpConnectionsPage() {
             )
             .finally(() => setWorking(undefined));
     };
-    return (
-        <PageContainer
-            header={{
-                title: "我的业务票证",
-                subTitle: "票证仅供本人调用业务工具。连接与审批由平台管理员管理。",
-            }}
-        >
-            {error && <OperationFeedback content={error} />}
-            {items === undefined && !error && (
-                <div className="mcp-personal-empty" role="status" aria-label="正在加载业务票证">
-                    <Skeleton active paragraph={{ rows: 2 }} />
-                </div>
-            )}
-            {items?.length === 0 && (
-                <div className="mcp-personal-empty">
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无平台连接" />
-                </div>
-            )}
-            {items && items.length > 0 && (
-                <ul className="mcp-personal-list">
-                    {items.map((item) => (
+    /** 页签间共用卡片与权限判断，切换页签不会改变票证。 */
+    const renderTargets = (targets: readonly CredentialTarget[], empty: string) =>
+        targets.length ? (
+            <ul className="mcp-personal-list">
+                {targets.map((item) => {
+                    const source = credentialSource(item);
+                    return (
                         <li key={item.serverId} className="mcp-personal-card">
                             <div className="mcp-personal-connection">
                                 <span className="mcp-access-symbol" aria-hidden="true">
                                     <ApiOutlined />
                                 </span>
-                                <h2>{item.name}</h2>
+                                <div className="mcp-personal-heading">
+                                    <h2>{item.name}</h2>
+                                    {source && <Tag color={source.color ?? "default"}>{source.label}</Tag>}
+                                </div>
                             </div>
                             <div className="mcp-personal-details">
                                 <dl className="mcp-personal-metadata">
@@ -102,9 +101,6 @@ export function MyMcpConnectionsPage() {
                                         <dt>票证状态</dt>
                                         <dd>
                                             <Tag>{labels[item.status] ?? item.status}</Tag>
-                                            {item.authorizationSource === "host" && (
-                                                <Tag color="blue">宿主自动接续</Tag>
-                                            )}
                                         </dd>
                                     </div>
                                     {item.expiresAt && (
@@ -122,7 +118,11 @@ export function MyMcpConnectionsPage() {
                                     <div className="mcp-personal-actions">
                                         {item.canBind && (
                                             <Button
-                                                type="primary"
+                                                type={
+                                                    item.authorizationSource === "host"
+                                                        ? "default"
+                                                        : "primary"
+                                                }
                                                 disabled={!!working}
                                                 onClick={() => setEditing(item)}
                                             >
@@ -144,8 +144,70 @@ export function MyMcpConnectionsPage() {
                                 )}
                             </div>
                         </li>
-                    ))}
-                </ul>
+                    );
+                })}
+            </ul>
+        ) : (
+            <div className="mcp-personal-empty">
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
+            </div>
+        );
+
+    const automatic = items?.filter((item) => item.authorizationSource === "host") ?? [];
+    const manual =
+        items?.filter(
+            (item) =>
+                !item.authorizationSource &&
+                item.status !== "service" &&
+                (item.canBind || item.hasBinding),
+        ) ?? [];
+    const other =
+        items?.filter(
+            (item) =>
+                !item.authorizationSource &&
+                (item.status === "service" || (!item.canBind && !item.hasBinding)),
+        ) ?? [];
+    return (
+        <PageContainer
+            header={{
+                title: "我的业务票证",
+                subTitle: "票证仅供本人调用业务工具。连接与审批由平台管理员管理。",
+            }}
+        >
+            {error && <OperationFeedback content={error} />}
+            {items === undefined && !error && (
+                <div className="mcp-personal-empty" role="status" aria-label="正在加载业务票证">
+                    <Skeleton active paragraph={{ rows: 2 }} />
+                </div>
+            )}
+            {items?.length === 0 && (
+                <div className="mcp-personal-empty">
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无平台连接" />
+                </div>
+            )}
+            {items && items.length > 0 && (
+                <>
+                    <Tabs
+                        items={[
+                            {
+                                key: "host",
+                                label: "宿主自动接续",
+                                children: renderTargets(automatic, "暂无宿主自动接续的票证"),
+                            },
+                            {
+                                key: "manual",
+                                label: "手动设置",
+                                children: renderTargets(manual, "暂无可手动设置的业务票证"),
+                            },
+                        ]}
+                    />
+                    {other.length > 0 && (
+                        <section className="mcp-personal-other" aria-label="其他连接">
+                            <h2>其他连接</h2>
+                            {renderTargets(other, "")}
+                        </section>
+                    )}
+                </>
             )}
             {editing && (
                 <McpPersonalCredentialModal

@@ -297,6 +297,16 @@
     align-items: center;
     gap: 12px;
 }
+.mcp-personal-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    min-width: 0;
+}
+.mcp-personal-heading .ant-tag {
+    margin-inline-end: 0;
+}
 .mcp-personal-connection h2 {
     min-width: 0;
     margin: 0;
@@ -341,4 +351,13 @@
 .mcp-personal-metadata time {
     font-size: 13px;
     font-variant-numeric: tabular-nums;
+}
+
+.mcp-personal-other {
+    margin-top: 20px;
+}
+.mcp-personal-other > h2 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 600;
 }
