@@ -578,7 +578,7 @@ test("a source-looking string without a factory evidence receipt is never reused
     assert.equal(executed, 2);
 });
 
-test("manual context commands update the thread checkpoint without invoking business tools", async () => {
+test("manual compaction updates the thread checkpoint without invoking business tools", async () => {
     const { createAgentPlatformRuntime } =
         await import("../../apps/agent-server/dist/composition/runtime-bootstrap.js");
     const model = new ScriptedReadModel({
@@ -590,7 +590,6 @@ test("manual context commands update the thread checkpoint without invoking busi
                 throw new Error("summary unavailable");
             },
             new AIMessage("早期会话摘要"),
-            new AIMessage("清空后的回答"),
         ],
     });
     const { agent, maintainContext } = createAgentPlatformRuntime({
@@ -603,23 +602,16 @@ test("manual context commands update the thread checkpoint without invoking busi
     const original = (await agent.getState(config)).values.messages.map(
         (message) => message.content,
     );
-    await assert.rejects(maintainContext("/compact", config), /无法生成可用的上下文摘要/);
+    await assert.rejects(maintainContext(config), /无法生成可用的上下文摘要/);
     assert.deepEqual(
         (await agent.getState(config)).values.messages.map((message) => message.content),
         original,
     );
-    assert.equal(await maintainContext("/compact", config), true);
+    assert.equal(await maintainContext(config), true);
     const compacted = (await agent.getState(config)).values.messages;
     assert.match(compacted[0].content, /早期会话摘要/);
     assert.deepEqual(
         compacted.slice(1).map((message) => message.content),
         ["第二个问题", "第二条回答"],
-    );
-    assert.equal(await maintainContext("/clear", config), true);
-    assert.deepEqual((await agent.getState(config)).values.messages, []);
-    await agent.invoke({ messages: [new HumanMessage("新问题")] }, config);
-    assert.deepEqual(
-        (await agent.getState(config)).values.messages.map((message) => message.content),
-        ["新问题", "清空后的回答"],
     );
 });

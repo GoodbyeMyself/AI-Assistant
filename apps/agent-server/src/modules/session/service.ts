@@ -206,10 +206,7 @@ export class AgentService {
         if (execution && !principal.permissionScopes.includes("platform:admin"))
             throw new ServiceError("FORBIDDEN", "仅平台管理员可以执行离线评测。", 403);
         const command = input.message.trim();
-        if (
-            (command === "/clear" || command === "/compact") &&
-            (execution || input.attachmentIds?.length)
-        )
+        if (command === "/compact" && (execution || input.attachmentIds?.length))
             throw new ServiceError(
                 "INVALID_INPUT",
                 "上下文命令仅支持普通会话中的纯文本操作。",

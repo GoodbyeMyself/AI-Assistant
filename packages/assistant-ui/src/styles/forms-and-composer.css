@@ -33,7 +33,7 @@
 
 /* 快捷指令弹层通过门户挂载，独立设置菜单宽度与选中状态。 */
 .assistant-command-popup.ant-cascader-dropdown {
-    --assistant-command-accent: #42618b;
+    --assistant-command-accent: #505b68;
     --assistant-command-track: #dbe2eb;
     padding: 4px;
     border: 1px solid #e4e8ef;
@@ -52,7 +52,7 @@
 .assistant-command-popup .ant-cascader-menu-item {
     min-width: 0;
     max-width: none;
-    padding: 6px 10px;
+    padding: 4px 8px;
     border-radius: 7px;
     font-weight: 400;
 }
@@ -82,14 +82,10 @@
 }
 .assistant-command-description {
     overflow: hidden;
-    color: #627287;
+    color: #66717d;
     font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-.assistant-command-shortcut {
-    color: #52667e;
-    font-size: 12px;
 }
 .assistant-command-usage {
     display: block;
@@ -97,9 +93,4 @@
     height: 14px;
     border-radius: 50%;
     mask-image: radial-gradient(circle, transparent 4px, #000 4.5px);
-}
-@media (max-width: 480px) {
-    .assistant-command-shortcut {
-        display: none;
-    }
 }

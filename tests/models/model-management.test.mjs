@@ -332,11 +332,6 @@ test("session context usage counts checkpoint messages against the selected mode
             autoCompactTokenLimit: 2048,
         });
         assert.equal((await request("mock-token-user-b")).status, 404);
-        assert.equal(await app.maintainContext("/clear", config), true);
-        assert.deepEqual(await (await request("mock-token-user-a")).json(), {
-            estimatedTokens: 0,
-            autoCompactTokenLimit: 2048,
-        });
     } finally {
         await app.dispose();
     }

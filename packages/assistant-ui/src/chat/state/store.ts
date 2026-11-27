@@ -126,7 +126,16 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 action.user,
                 {
                     ...action.assistant,
-                    executionSteps: [{ key: "run", title: "正在分析请求", status: "loading" }],
+                    executionSteps: [
+                        {
+                            key: "run",
+                            title:
+                                action.user.content.trim() === "/compact"
+                                    ? "正在压缩上下文"
+                                    : "正在分析请求",
+                            status: "loading",
+                        },
+                    ],
                 },
             ],
             seenEventIds: new Set(),

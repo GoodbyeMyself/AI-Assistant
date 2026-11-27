@@ -1,6 +1,6 @@
 /** 平台 Agent 运行时策略契约，以及敏感数据、工具清单、摘要与调用限额的中间件装配。 */
 
-import { RemoveMessage, SystemMessage, type BaseMessage } from "@langchain/core/messages";
+import { SystemMessage, type BaseMessage } from "@langchain/core/messages";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
 import {
     createMiddleware,
@@ -9,7 +9,6 @@ import {
     toolCallLimitMiddleware,
     type AgentMiddleware,
 } from "langchain";
-import { REMOVE_ALL_MESSAGES } from "@langchain/langgraph";
 import { assertSensitiveInputSafe } from "@assistant/contracts";
 import { z } from "zod";
 
@@ -113,14 +112,12 @@ export function resolveAgentRuntimePolicy(input?: AgentRuntimePolicyInput): Agen
 
 /** 复用自动摘要器的裁剪和工具配对逻辑，计算显式命令的消息更新。 */
 export async function contextCommandUpdate(
-    command: "/clear" | "/compact",
     messages: BaseMessage[],
     model: BaseLanguageModel,
     policy: AgentRuntimePolicy,
     config: object,
 ): Promise<{ messages: BaseMessage[] } | undefined> {
     if (messages.length === 0) return;
-    if (command === "/clear") return { messages: [new RemoveMessage({ id: REMOVE_ALL_MESSAGES })] };
 
     for (const message of messages) {
         assertSensitiveInputSafe(message.content);

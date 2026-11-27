@@ -90,14 +90,14 @@ function assistantEvent(sequence, type, data = {}) {
 }
 
 /** 提供submitted状态。 */
-function submittedState() {
+function submittedState(content = "检查质量趋势") {
     return chatReducer(initialChatState, {
         type: "submit",
         runId,
         user: {
             id: "user-message",
             role: "user",
-            content: "检查质量趋势",
+            content,
             status: "success",
             executionSteps: [],
             evidenceIds: [],
@@ -518,4 +518,12 @@ test("history restores automatic and manual compaction notices as distinct comme
         assert.equal(notices.length, 1);
         assert.equal(notices[0].title, text);
     }
+});
+
+test("manual compaction immediately uses its own progress title before server events", () => {
+    assert.equal(
+        submittedState(" /compact ").messages.at(-1).executionSteps[0].title,
+        "正在压缩上下文",
+    );
+    assert.equal(submittedState().messages.at(-1).executionSteps[0].title, "正在分析请求");
 });

@@ -5,8 +5,6 @@
 
 import { OperationFeedback } from "../../components/OperationFeedback.js";
 import {
-    ClearOutlined,
-    CompressOutlined,
     CloudUploadOutlined,
     LineChartOutlined,
     PaperClipOutlined,
@@ -35,10 +33,7 @@ const SenderSwitch = Sender.Switch;
 type ComposerAttachment = NonNullable<AttachmentsProps<AttachmentDto>["items"]>[number];
 
 // 上下文命令选中后填入输入框，提交时由服务端执行。
-const quickCommands = [
-    { value: "/clear", label: "清空上下文" },
-    { value: "/compact", label: "压缩上下文" },
-];
+const quickCommands = [{ value: "/compact", label: "压缩" }];
 
 type AnalysisModeKey = "quality" | "trend" | "anomaly";
 
@@ -229,12 +224,9 @@ export function ChatComposer({
                         `${command.value} ${command.label}`.toLowerCase().includes(commandQuery),
                 )
                 .map(({ value: command, label }) => {
-                    const isCompact = command === "/compact";
-                    const hasUsage = isCompact && contextPercent !== undefined;
+                    const hasUsage = contextPercent !== undefined;
                     const usage = hasUsage ? Math.min(100, Math.max(0, contextPercent)) : 0;
-                    const description = isCompact
-                        ? `压缩此会话的上下文${hasUsage ? `（已使用 ${contextPercent}%）` : ""}`
-                        : "清空模型上下文，保留聊天记录";
+                    const description = `压缩此聊天的上下文${hasUsage ? `（已使用 ${contextPercent}%）` : ""}`;
                     return {
                         value: command,
                         label: (
@@ -243,7 +235,7 @@ export function ChatComposer({
                                 <span className="assistant-command-description">{description}</span>
                             </span>
                         ),
-                        icon: hasUsage ? (
+                        icon: (
                             <span
                                 aria-hidden="true"
                                 className="assistant-command-usage"
@@ -251,12 +243,7 @@ export function ChatComposer({
                                     backgroundImage: `conic-gradient(var(--assistant-command-accent) ${usage}%, var(--assistant-command-track) 0)`,
                                 }}
                             />
-                        ) : isCompact ? (
-                            <CompressOutlined aria-hidden />
-                        ) : (
-                            <ClearOutlined aria-hidden />
                         ),
-                        extra: <span className="assistant-command-shortcut">{command}</span>,
                     };
                 }),
         [commandQuery, contextPercent],

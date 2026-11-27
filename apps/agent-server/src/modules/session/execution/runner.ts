@@ -39,7 +39,7 @@ import { McpToolInvocationError, MCP_QUERY_EVIDENCE_ARTIFACT } from "@assistant/
 
 export interface StreamingAgent {
     dispose?(): Promise<void>;
-    maintainContext?(command: "/clear" | "/compact", config: unknown): Promise<boolean>;
+    maintainContext?(config: unknown): Promise<boolean>;
     contextSummary?(config: unknown): Promise<string | undefined>;
     stream(input: unknown, config: unknown): Promise<AsyncIterable<unknown>>;
     getState?(config: unknown): Promise<{
@@ -342,15 +342,11 @@ export class AgentRunner {
                 signal: executionSignal,
             };
             const command = input.type === "message" ? run.message.trim() : "";
-            if (command === "/clear" || command === "/compact") {
+            if (command === "/compact") {
                 if (!agent.maintainContext) throw new Error("当前运行环境不支持上下文维护。");
-                const changed = await agent.maintainContext(command, config);
-                const content = changed
-                    ? command === "/clear"
-                        ? "已清空模型上下文，聊天记录仍可查看。"
-                        : "上下文已手动压缩完毕"
-                    : "当前没有需要处理的模型上下文。";
-                if (changed && command === "/compact")
+                const changed = await agent.maintainContext(config);
+                const content = changed ? "上下文已手动压缩完毕" : "当前没有需要处理的模型上下文。";
+                if (changed)
                     await this.store.appendEvent(run.id, "run.commentary", {
                         text: content,
                         kind: "manual-compaction",

@@ -40,10 +40,19 @@ export function ExecutionTimeline({
             step.key.startsWith("commentary:compaction-started:") ||
             step.key.startsWith("commentary:compaction-stopped:"),
     );
+    // 手动命令从提交起显示专用状态，避免等待服务端摘要事件时回退到思考中。
+    const manualCompacting = steps.some(
+        (step) => step.key === "run" && step.title === "正在压缩上下文",
+    );
     const compacting =
         status === "loading" &&
-        compactionProgress?.key.startsWith("commentary:compaction-started:") === true;
-    const compactionSeconds = useExecutionWait(compactionProgress?.key ?? "", compacting);
+        (manualCompacting ||
+            compactionProgress?.key.startsWith("commentary:compaction-started:") === true) &&
+        !view.commentary.some((step) => step.key.startsWith("commentary:manual-compaction:"));
+    const compactionSeconds = useExecutionWait(
+        manualCompacting ? "manual-compaction" : (compactionProgress?.key ?? ""),
+        compacting,
+    );
 
     // phase 变化时回到默认展开策略；用户手动折叠/展开在同 phase 内保留。
     const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();

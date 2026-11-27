@@ -49,10 +49,9 @@ export function createAgentPlatformRuntime(options: {
         ): Promise<unknown>;
     };
     // 使用同一个线程检查点更新模型消息，聊天列表由会话存储独立维护。
-    const maintainContext = async (command: "/clear" | "/compact", config: CheckpointConfig) => {
+    const maintainContext = async (config: CheckpointConfig) => {
         const state = await checkpointGraph.getState(config);
         const update = await contextCommandUpdate(
-            command,
             state.values?.messages ?? [],
             options.model,
             runtimePolicy,

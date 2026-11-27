@@ -505,10 +505,9 @@ export async function createAgentApplication(options: {
                             runtime.contextSummary(
                                 config as Parameters<typeof runtime.contextSummary>[0],
                             ),
-                        maintainContext: (command, config) =>
+                        maintainContext: (config) =>
                             runtime.maintainContext(
-                                command,
-                                config as Parameters<typeof runtime.maintainContext>[1],
+                                config as Parameters<typeof runtime.maintainContext>[0],
                             ),
                         ...(agent.getState
                             ? { getState: (config: unknown) => agent.getState!(config) }
