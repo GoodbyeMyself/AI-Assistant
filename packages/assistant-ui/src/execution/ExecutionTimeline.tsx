@@ -71,8 +71,13 @@ export function ExecutionTimeline({
         >
             {compacting && (
                 <p className="assistant-context-compaction" role="status">
-                    <CompressOutlined aria-hidden />
-                    正在压缩上下文{compactionSeconds >= 10 && " · 可能需要几分钟"}
+                    <CompressOutlined
+                        className="animate-pulse motion-reduce:animate-none"
+                        aria-hidden
+                    />
+                    <span className="shimmer motion-reduce:animate-none">
+                        正在压缩上下文{compactionSeconds >= 10 && " · 可能需要几分钟"}
+                    </span>
                 </p>
             )}
             {view.commentary

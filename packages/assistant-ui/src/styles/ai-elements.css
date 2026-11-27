@@ -141,7 +141,8 @@
 /* Preserve the official shimmer with a narrow sweep for short Chinese labels. */
 .assistant-ai-elements
     [data-slot="reasoning-trigger"][data-active="true"]
-    [data-slot="reasoning-trigger-label"] {
+    [data-slot="reasoning-trigger-label"],
+.assistant-ai-elements .assistant-context-compaction > .shimmer {
     --shimmer-track-width: 3em;
     --shimmer-track-height: 20px;
     --shimmer-spread: 24px;
