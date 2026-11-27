@@ -80,5 +80,7 @@ export function createAgentPlatformRuntime(options: {
             return;
         return JSON.stringify([summary?.id, content]);
     };
-    return { agent, runtimePolicy, tools, maintainContext, contextSummary };
+    const contextMessages = async (config: CheckpointConfig) =>
+        (await checkpointGraph.getState(config)).values?.messages ?? [];
+    return { agent, runtimePolicy, tools, maintainContext, contextSummary, contextMessages };
 }

@@ -21,7 +21,13 @@ import {
 import { Badge, Button, Dropdown, Flex, Upload, type MenuProps } from "antd";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 
-import type { AttachmentPolicy, AttachmentDto, AttachmentSummary } from "@assistant/contracts";
+import type { ChatAgentPort } from "@assistant/assistant-transport";
+import type {
+    AgUiEvent,
+    AttachmentPolicy,
+    AttachmentDto,
+    AttachmentSummary,
+} from "@assistant/contracts";
 
 const SenderSwitch = Sender.Switch;
 type ComposerAttachment = NonNullable<AttachmentsProps<AttachmentDto>["items"]>[number];
@@ -113,6 +119,9 @@ const iconButtonStyle = { fontSize: 16 };
 /** 底部 Composer：校验附件与策略后调用 `onSubmit`，Run 进行中由 `loading` 展示取消。 */
 export function ChatComposer({
     compact = false,
+    contextUsageTransport,
+    contextUsageSessionId,
+    contextUsageModelId,
     loading,
     disabled,
     placeholder,
@@ -126,6 +135,9 @@ export function ChatComposer({
     onCancel,
 }: {
     compact?: boolean;
+    contextUsageTransport?: ChatAgentPort<AgUiEvent>;
+    contextUsageSessionId?: string | undefined;
+    contextUsageModelId?: string | undefined;
     loading: boolean;
     disabled?: boolean;
     objectName: string;
@@ -183,6 +195,29 @@ export function ChatComposer({
 
     // 输入为 `/` 或 `/xxx` 时匹配 quickCommands，与活动分析模板互斥。
     const commandQuery = /^\/([^\s/]*)$/.exec(value)?.[1]?.toLowerCase();
+    const [contextPercent, setContextPercent] = useState<number>();
+    const lookupUsage =
+        !disabled &&
+        !loading &&
+        !activeModeKey &&
+        commandQuery !== undefined &&
+        "compact".includes(commandQuery);
+    useEffect(() => {
+        setContextPercent(undefined);
+        if (!lookupUsage || !contextUsageSessionId || !contextUsageTransport?.contextUsage) return;
+        let current = true;
+        void contextUsageTransport
+            .contextUsage(contextUsageSessionId)
+            .then(({ estimatedTokens, autoCompactTokenLimit }) => {
+                if (current && autoCompactTokenLimit > 0)
+                    setContextPercent(Math.round((estimatedTokens / autoCompactTokenLimit) * 100));
+            })
+            .catch(() => undefined);
+        return () => {
+            current = false;
+        };
+    }, [lookupUsage, contextUsageSessionId, contextUsageModelId, contextUsageTransport]);
+
     const commandItems = useMemo(
         () =>
             quickCommands
@@ -191,8 +226,15 @@ export function ChatComposer({
                         commandQuery !== undefined &&
                         `${command.value} ${command.label}`.toLowerCase().includes(commandQuery),
                 )
-                .map(({ value: command, label }) => ({ value: command, label, extra: command })),
-        [commandQuery],
+                .map(({ value: command, label }) => ({
+                    value: command,
+                    label:
+                        command === "/compact" && contextPercent !== undefined
+                            ? `${label}（已使用 ${contextPercent}%）`
+                            : label,
+                    extra: command,
+                })),
+        [commandQuery, contextPercent],
     );
     const canSuggest = !disabled && !loading && !activeModeKey && commandItems.length > 0;
 

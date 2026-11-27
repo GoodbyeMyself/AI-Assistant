@@ -1,5 +1,6 @@
 /** Chat Shell 与 SDK 共用的传输端口类型；不含管理台专用 API。 */
 
+import type { ContextUsageDto } from "@assistant/contracts";
 import type { ExpressionPreferences } from "@assistant/contracts";
 import type { RunFeedback, SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
@@ -75,6 +76,8 @@ export interface ChatAgentPort<TEvent> {
     deleteSession(id: string): Promise<void>;
 
     /** 加载消息及待处理的中断项。 */
+    contextUsage?(sessionId: string): Promise<ContextUsageDto>;
+
     listMessages(sessionId: string, options?: SessionPageOptions): Promise<MessageListDto>;
 
     /** 固化页面 Context，返回快照 ID 供 createRun 使用。 */

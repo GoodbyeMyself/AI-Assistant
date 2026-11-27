@@ -106,6 +106,10 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
     }
 
     /** 加载会话消息列表及待处理的中断项。 */
+    contextUsage(sessionId: string) {
+        return this.transport.contextUsage(sessionId);
+    }
+
     listMessages(sessionId: string, options?: SessionPageOptions): Promise<MessageListDto> {
         return this.transport.listMessages(sessionId, options);
     }

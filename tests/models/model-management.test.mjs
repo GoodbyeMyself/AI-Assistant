@@ -301,3 +301,43 @@ test("official Deep Agents uses the selected model per run and keeps the same co
         await app.dispose();
     }
 });
+
+test("session context usage counts checkpoint messages against the selected model limit", async () => {
+    const identity = new MockIdentityProvider();
+    const app = await createAgentApplication({
+        identity,
+        managedModels: { environment: environment() },
+    });
+    try {
+        await app.models.save({ ...input(), autoCompactTokenLimit: 2048 }, admin);
+        const owner = await identity.authenticate("Bearer mock-token-user-a");
+        const session = await app.service.createSession({ mode: "standalone" }, owner);
+        const config = { configurable: { thread_id: session.threadId } };
+        await app.agent.updateState(
+            config,
+            { messages: [new AIMessage("x".repeat(1200))] },
+            "__start__",
+        );
+        const url = `http://local/api/v1/sessions/${session.id}/context-usage`;
+        const request = (token) =>
+            app.handler(
+                new Request(url, {
+                    headers: { authorization: `Bearer ${token}` },
+                }),
+            );
+        const response = await request("mock-token-user-a");
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), {
+            estimatedTokens: 300,
+            autoCompactTokenLimit: 2048,
+        });
+        assert.equal((await request("mock-token-user-b")).status, 404);
+        assert.equal(await app.maintainContext("/clear", config), true);
+        assert.deepEqual(await (await request("mock-token-user-a")).json(), {
+            estimatedTokens: 0,
+            autoCompactTokenLimit: 2048,
+        });
+    } finally {
+        await app.dispose();
+    }
+});

@@ -64,6 +64,12 @@ export async function handleSessionRuns(
             return new Response(null, { status: 204 });
         }
     }
+    const usageMatch = url.pathname.match(/^\/api\/v1\/sessions\/([0-9a-f-]+)\/context-usage$/i);
+    if (usageMatch?.[1] && request.method === "GET" && options.service.contextUsage)
+        return json(await options.service.contextUsage(usageMatch[1], principal), 200, {
+            "cache-control": "no-store",
+        });
+
     const messagesMatch = url.pathname.match(/^\/api\/v1\/sessions\/([0-9a-f-]+)\/messages$/i);
     if (messagesMatch?.[1] !== undefined && request.method === "GET") {
         const sessionId = messagesMatch[1];

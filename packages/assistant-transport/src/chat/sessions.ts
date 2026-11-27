@@ -1,5 +1,6 @@
 /** 会话与消息的 REST 客户端。 */
 
+import type { ContextUsageDto } from "@assistant/contracts";
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type { SessionDto, MessageListDto } from "../types/resources.js";
 
@@ -49,6 +50,10 @@ export function createSessionsClient(http: HttpClient) {
         /** 删除指定会话；路径 id 经 URL 编码。 */
         deleteSession(id: string): Promise<void> {
             return http.request(`/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+        },
+
+        contextUsage(sessionId: string): Promise<ContextUsageDto> {
+            return http.request(`/sessions/${encodeURIComponent(sessionId)}/context-usage`);
         },
 
         /** 加载会话消息及 pendingInterrupts（若有）。 */

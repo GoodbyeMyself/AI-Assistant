@@ -153,16 +153,11 @@ export async function contextCommandUpdate(
     return update;
 }
 
-/**
- * 基于公开 LangChain API 组装项目治理中间件栈。
- *
- * Deep Agents 1.14.2 已内置同名 SummarizationMiddleware；此处显式传入 token 阈值会
- * 替换其自动配置实例，而非叠加第二个摘要器，以兼容非 OpenAI 模型。
- */
-export function createRuntimePolicyMiddleware(
+/** 获取摘要器与会话用量共同采用的自动压缩阈值。 */
+export function resolveAutoCompactTokenLimit(
     model: BaseLanguageModel,
     policy: AgentRuntimePolicy,
-): readonly AgentMiddleware[] {
+): number {
     // 模型提供输入窗口时预留空间，显式策略仍可提前触发。
     const maxInputTokens = (model as { profile?: { maxInputTokens?: number } }).profile
         ?.maxInputTokens;
@@ -176,7 +171,21 @@ export function createRuntimePolicyMiddleware(
                   Math.max(1, Math.floor(maxInputTokens * 0.8)),
               )
             : configuredTrigger;
+    return policy.contextCompression.modelAutoCompactTokenLimit ?? windowTrigger;
+}
 
+export { countTokensApproximately as countContextTokens } from "langchain";
+
+/**
+ * 基于公开 LangChain API 组装项目治理中间件栈。
+ *
+ * Deep Agents 1.14.2 已内置同名 SummarizationMiddleware；此处显式传入 token 阈值会
+ * 替换其自动配置实例，而非叠加第二个摘要器，以兼容非 OpenAI 模型。
+ */
+export function createRuntimePolicyMiddleware(
+    model: BaseLanguageModel,
+    policy: AgentRuntimePolicy,
+): readonly AgentMiddleware[] {
     return [
         createMiddleware({
             name: "SensitiveDataGuard",
@@ -237,7 +246,7 @@ export function createRuntimePolicyMiddleware(
         createSummarizationMiddleware({
             model,
             trigger: {
-                tokens: policy.contextCompression.modelAutoCompactTokenLimit ?? windowTrigger,
+                tokens: resolveAutoCompactTokenLimit(model, policy),
             },
             keep: { messages: policy.contextCompression.keepRecentMessages },
             trimTokensToSummarize: policy.contextCompression.trimTokensToSummarize,

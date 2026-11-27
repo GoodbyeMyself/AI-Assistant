@@ -16,6 +16,8 @@ export {
 export {
     agentRuntimePolicySchema,
     contextCommandUpdate,
+    countContextTokens,
+    resolveAutoCompactTokenLimit,
     createRuntimePolicyMiddleware,
     defaultAgentRuntimePolicy,
     resolveAgentRuntimePolicy,

@@ -17,7 +17,12 @@ import {
 import type { PlatformAccountsConfig } from "../modules/identity/accounts/config.js";
 import { SecurityService } from "../modules/security/service.js";
 import { SecurityRepository } from "../modules/security/repository.js";
-import { resolveAgentRuntimePolicy, type AgentRuntimePolicy } from "@assistant/agent-runtime";
+import {
+    countContextTokens,
+    resolveAgentRuntimePolicy,
+    resolveAutoCompactTokenLimit,
+    type AgentRuntimePolicy,
+} from "@assistant/agent-runtime";
 import type { UsageBudgetGuard } from "../modules/usage/usage-collector.js";
 import type { VerifiedPrincipal } from "@assistant/context";
 import { createRunSkillSnapshot, runSkillPermissions } from "./mcp-skill-snapshot.js";
@@ -584,6 +589,34 @@ export async function createAgentApplication(options: {
             models,
             attachments,
         );
+        service.contextUsage = async (sessionId, principal) => {
+            const session = await store.requireSession(sessionId, principal);
+            await models?.prepare(principal);
+            const version = models?.version(session.modelId, principal);
+            const model =
+                version === undefined
+                    ? bootstrapModel
+                    : (models?.modelForVersion(version, principal) ?? bootstrapModel);
+            const modelLimit =
+                version === undefined
+                    ? undefined
+                    : models?.describeVersion(version, principal).autoCompactTokenLimit;
+            const base = resolveAgentRuntimePolicy(options.runtimePolicy);
+            const policy = resolveAgentRuntimePolicy({
+                ...base,
+                contextCompression: {
+                    ...base.contextCompression,
+                    ...(modelLimit === undefined ? {} : { modelAutoCompactTokenLimit: modelLimit }),
+                },
+            });
+            const messages = await boot.contextMessages({
+                configurable: { thread_id: session.threadId },
+            });
+            return {
+                estimatedTokens: countContextTokens(messages),
+                autoCompactTokenLimit: resolveAutoCompactTokenLimit(model, policy),
+            };
+        };
         service.admission = async (principal, modelVersion) => {
             // 从已校验归属的模型版本解析范围，个人模型只使用平台频率和并发准入。
             const isPersonal =

@@ -282,6 +282,10 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 加载消息与 pendingInterrupts。 */
+    contextUsage(sessionId: string) {
+        return this.#sessions.contextUsage(sessionId);
+    }
+
     listMessages(sessionId: string, options?: SessionPageOptions): Promise<MessageListDto> {
         return this.#sessions.listMessages(sessionId, options);
     }

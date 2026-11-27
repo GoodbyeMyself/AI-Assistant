@@ -1,5 +1,6 @@
 /** 会话与 Run 的创建、恢复、Evidence 解析及 Runner 调度入口。 */
 
+import type { ContextUsageDto } from "@assistant/contracts";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
 import {
     createRunRequestSchema,
@@ -48,6 +49,8 @@ function requireSafeInput(value: unknown): void {
 }
 
 export class AgentService {
+    contextUsage?: (sessionId: string, principal: VerifiedPrincipal) => Promise<ContextUsageDto>;
+
     admission:
         | ((
               principal: VerifiedPrincipal,

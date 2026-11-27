@@ -20,6 +20,12 @@ export interface ModelConfigurationDto {
     items: ModelDto[];
 }
 
+/** 当前会话检查点的估算用量与实际生效的压缩阈值。 */
+export interface ContextUsageDto {
+    estimatedTokens: number;
+    autoCompactTokenLimit: number;
+}
+
 export interface ModelInput {
     revision: number;
     id: string;

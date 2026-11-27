@@ -68,6 +68,11 @@ export function WorkspaceComposer({
                 {/* 切换会话时 remount Composer，清空附件队列与输入草稿。 */}
                 <ChatComposer
                     compact={compact}
+                    contextUsageTransport={transport}
+                    contextUsageSessionId={activeSessionId}
+                    contextUsageModelId={
+                        sessions.find((session) => session.id === activeSessionId)?.modelId
+                    }
                     preferencesSlot={
                         transport.expressionPreferences ? (
                             <ExpressionPreferencesSettings

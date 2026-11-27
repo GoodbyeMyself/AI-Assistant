@@ -57,7 +57,12 @@ export type {
     McpSkillDiscoveryDto,
 } from "./http/mcp-management.js";
 
-export type { ModelDto, ModelInput, ModelConfigurationDto } from "./http/model-management.js";
+export type {
+    ContextUsageDto,
+    ModelDto,
+    ModelInput,
+    ModelConfigurationDto,
+} from "./http/model-management.js";
 
 export type {
     TokenUsageTotals,
