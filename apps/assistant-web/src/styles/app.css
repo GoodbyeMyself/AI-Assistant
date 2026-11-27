@@ -548,9 +548,9 @@ select {
     font-weight: 600;
 }
 .codex-workspace .assistant-new-chat.ant-btn {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: center;
     height: 38px;
     margin: 0 var(--assistant-session-inset) 26px;
     padding-inline: 12px;
@@ -560,6 +560,7 @@ select {
 }
 .codex-workspace .assistant-new-chat .ant-btn-icon {
     display: inline-flex;
+    justify-self: end;
     align-items: center;
 }
 .codex-workspace .assistant-new-chat .ant-btn-icon .anticon {
