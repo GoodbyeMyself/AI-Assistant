@@ -15,3 +15,10 @@
 @import "./panel-welcome.css";
 @import "./session-navigation.css";
 @import "./conversation-tabs.css";
+
+/* 弹窗标题与正文之间使用统一分隔线，全屏轨迹保留自己的标题布局。 */
+.ant-modal:not(.trajectory-modal) .ant-modal-header {
+    padding-block-end: 12px;
+    margin-block-end: 16px;
+    border-bottom: 1px solid var(--ant-color-border-secondary, #eceef2);
+}
