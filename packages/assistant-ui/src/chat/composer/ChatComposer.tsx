@@ -26,16 +26,10 @@ import type { AttachmentPolicy, AttachmentDto, AttachmentSummary } from "@assist
 const SenderSwitch = Sender.Switch;
 type ComposerAttachment = NonNullable<AttachmentsProps<AttachmentDto>["items"]>[number];
 
-// 可编辑的写作提示模板，不是 MCP Tool，也不代表已授予业务权限。
+// 上下文命令选中后填入输入框，提交时由服务端执行。
 const quickCommands = [
-    { value: "/summarize", label: "总结内容", prompt: "请总结以下内容，提炼要点：\n" },
-    { value: "/explain", label: "解释说明", prompt: "请解释以下内容，并给出易懂的示例：\n" },
-    { value: "/compare", label: "对比分析", prompt: "请对比以下内容，说明差异和适用条件：\n" },
-    {
-        value: "/sources",
-        label: "核对依据",
-        prompt: "请核对以下结论的依据，区分已验证事实、推断和未知信息：\n",
-    },
+    { value: "/clear", label: "清空上下文" },
+    { value: "/compact", label: "压缩上下文" },
 ];
 
 type AnalysisModeKey = "quality" | "trend" | "anomaly";
@@ -239,8 +233,7 @@ export function ChatComposer({
                     const command = quickCommands.find((item) => item.value === commandValue);
                     if (!command) return;
 
-                    // 选中快捷指令后整段替换为预置 prompt，便于用户在其后粘贴正文。
-                    setValue(command.prompt);
+                    setValue(command.value);
                     setSuggestionOpen(false);
                     senderRef.current?.focus({ cursor: "end" });
                 }}

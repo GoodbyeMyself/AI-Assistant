@@ -577,3 +577,49 @@ test("a source-looking string without a factory evidence receipt is never reused
     }
     assert.equal(executed, 2);
 });
+
+test("manual context commands update the thread checkpoint without invoking business tools", async () => {
+    const { createAgentPlatformRuntime } =
+        await import("../../apps/agent-server/dist/composition/runtime-bootstrap.js");
+    const model = new ScriptedReadModel({
+        sleep: 0,
+        responses: [
+            new AIMessage("第一条回答"),
+            new AIMessage("第二条回答"),
+            () => {
+                throw new Error("summary unavailable");
+            },
+            new AIMessage("早期会话摘要"),
+            new AIMessage("清空后的回答"),
+        ],
+    });
+    const { agent, maintainContext } = createAgentPlatformRuntime({
+        model,
+        checkpointer: new MemorySaver(),
+    });
+    const config = { configurable: { thread_id: randomUUID() }, context: context() };
+    await agent.invoke({ messages: [new HumanMessage("第一个问题")] }, config);
+    await agent.invoke({ messages: [new HumanMessage("第二个问题")] }, config);
+    const original = (await agent.getState(config)).values.messages.map(
+        (message) => message.content,
+    );
+    await assert.rejects(maintainContext("/compact", config), /无法生成可用的上下文摘要/);
+    assert.deepEqual(
+        (await agent.getState(config)).values.messages.map((message) => message.content),
+        original,
+    );
+    assert.equal(await maintainContext("/compact", config), true);
+    const compacted = (await agent.getState(config)).values.messages;
+    assert.match(compacted[0].content, /早期会话摘要/);
+    assert.deepEqual(
+        compacted.slice(1).map((message) => message.content),
+        ["第二个问题", "第二条回答"],
+    );
+    assert.equal(await maintainContext("/clear", config), true);
+    assert.deepEqual((await agent.getState(config)).values.messages, []);
+    await agent.invoke({ messages: [new HumanMessage("新问题")] }, config);
+    assert.deepEqual(
+        (await agent.getState(config)).values.messages.map((message) => message.content),
+        ["新问题", "清空后的回答"],
+    );
+});

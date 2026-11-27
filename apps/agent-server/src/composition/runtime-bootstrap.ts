@@ -1,11 +1,13 @@
 /** 创建 Deep Agents 平台 Runtime（模型、Tool、Checkpointer 与 Policy 注入）。 */
 
 import {
+    contextCommandUpdate,
     createAgentRuntime,
     resolveAgentRuntimePolicy,
     type AgentRuntimePolicyInput,
 } from "@assistant/agent-runtime";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
+import type { BaseMessage } from "@langchain/core/messages";
 import type { StructuredToolInterface } from "@langchain/core/tools";
 import type { BaseCheckpointSaver } from "@langchain/langgraph-checkpoint";
 import type { FilesystemPermission } from "deepagents";
@@ -38,5 +40,28 @@ export function createAgentPlatformRuntime(options: {
         ...(options.skills === undefined ? {} : { skills: [...options.skills] }),
         ...(options.permissions === undefined ? {} : { permissions: [...options.permissions] }),
     });
-    return { agent, runtimePolicy, tools };
+    type CheckpointConfig = Parameters<typeof agent.getState>[0];
+    const checkpointGraph = agent as unknown as {
+        getState(config: CheckpointConfig): Promise<{ values?: { messages?: BaseMessage[] } }>;
+        updateState(
+            config: CheckpointConfig,
+            update: { messages: BaseMessage[] },
+        ): Promise<unknown>;
+    };
+    // 使用同一个线程检查点更新模型消息，聊天列表由会话存储独立维护。
+    const maintainContext = async (command: "/clear" | "/compact", config: CheckpointConfig) => {
+        const state = await checkpointGraph.getState(config);
+        const update = await contextCommandUpdate(
+            command,
+            state.values?.messages ?? [],
+            options.model,
+            runtimePolicy,
+            config,
+        );
+        if (!update) return false;
+        config.signal?.throwIfAborted();
+        await checkpointGraph.updateState(config, update);
+        return true;
+    };
+    return { agent, runtimePolicy, tools, maintainContext };
 }

@@ -1,6 +1,6 @@
 /** 平台 Agent 运行时策略契约，以及敏感数据、工具清单、摘要与调用限额的中间件装配。 */
 
-import { SystemMessage } from "@langchain/core/messages";
+import { RemoveMessage, SystemMessage, type BaseMessage } from "@langchain/core/messages";
 import type { BaseLanguageModel } from "@langchain/core/language_models/base";
 import {
     createMiddleware,
@@ -9,6 +9,7 @@ import {
     toolCallLimitMiddleware,
     type AgentMiddleware,
 } from "langchain";
+import { REMOVE_ALL_MESSAGES } from "@langchain/langgraph";
 import { assertSensitiveInputSafe } from "@assistant/contracts";
 import { z } from "zod";
 
@@ -39,6 +40,7 @@ const createModelCallLimitMiddleware =
 const contextCompressionPolicySchema = z
     .object({
         triggerTokens: z.number().int().positive().default(40_000),
+        modelAutoCompactTokenLimit: z.number().int().positive().optional(),
         keepRecentMessages: z.number().int().positive().default(24),
         trimTokensToSummarize: z.number().int().positive().default(32_000),
     })
@@ -109,6 +111,48 @@ export function resolveAgentRuntimePolicy(input?: AgentRuntimePolicyInput): Agen
     return freezePolicy(agentRuntimePolicySchema.parse(input ?? {}));
 }
 
+/** 复用自动摘要器的裁剪和工具配对逻辑，计算显式命令的消息更新。 */
+export async function contextCommandUpdate(
+    command: "/clear" | "/compact",
+    messages: BaseMessage[],
+    model: BaseLanguageModel,
+    policy: AgentRuntimePolicy,
+    config: object,
+): Promise<{ messages: BaseMessage[] } | undefined> {
+    if (messages.length === 0) return;
+    if (command === "/clear") return { messages: [new RemoveMessage({ id: REMOVE_ALL_MESSAGES })] };
+
+    for (const message of messages) {
+        assertSensitiveInputSafe(message.content);
+        if ("tool_calls" in message) assertSensitiveInputSafe(message.tool_calls ?? []);
+    }
+    const middleware = createSummarizationMiddleware({
+        model,
+        trigger: { tokens: 1 },
+        keep: { messages: 2 },
+        trimTokensToSummarize: policy.contextCompression.trimTokensToSummarize,
+    });
+    const beforeModel = middleware.beforeModel as unknown as (
+        state: { messages: BaseMessage[] },
+        runtime: object,
+    ) => Promise<{ messages: BaseMessage[] } | undefined>;
+    const update = await beforeModel({ messages }, { ...config, context: {} });
+    if (update) {
+        const summary = update.messages[1]?.content;
+        if (
+            typeof summary !== "string" ||
+            !summary.split("\n\n").slice(1).join("\n\n").trim() ||
+            /Error generating summary:|Previous conversation was too long to summarize\./.test(
+                summary,
+            )
+        ) {
+            throw new Error("无法生成可用的上下文摘要。");
+        }
+        assertSensitiveInputSafe(summary);
+    }
+    return update;
+}
+
 /**
  * 基于公开 LangChain API 组装项目治理中间件栈。
  *
@@ -119,6 +163,20 @@ export function createRuntimePolicyMiddleware(
     model: BaseLanguageModel,
     policy: AgentRuntimePolicy,
 ): readonly AgentMiddleware[] {
+    // 模型提供输入窗口时预留空间，显式策略仍可提前触发。
+    const maxInputTokens = (model as { profile?: { maxInputTokens?: number } }).profile
+        ?.maxInputTokens;
+    const configuredTrigger = policy.contextCompression.triggerTokens;
+    const windowTrigger =
+        typeof maxInputTokens === "number" && Number.isFinite(maxInputTokens) && maxInputTokens > 0
+            ? Math.min(
+                  configuredTrigger === defaultAgentRuntimePolicy.contextCompression.triggerTokens
+                      ? Number.POSITIVE_INFINITY
+                      : configuredTrigger,
+                  Math.max(1, Math.floor(maxInputTokens * 0.8)),
+              )
+            : configuredTrigger;
+
     return [
         createMiddleware({
             name: "SensitiveDataGuard",
@@ -178,7 +236,9 @@ export function createRuntimePolicyMiddleware(
         }),
         createSummarizationMiddleware({
             model,
-            trigger: { tokens: policy.contextCompression.triggerTokens },
+            trigger: {
+                tokens: policy.contextCompression.modelAutoCompactTokenLimit ?? windowTrigger,
+            },
             keep: { messages: policy.contextCompression.keepRecentMessages },
             trimTokensToSummarize: policy.contextCompression.trimTokensToSummarize,
         }),

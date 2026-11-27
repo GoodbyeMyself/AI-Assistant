@@ -11,6 +11,7 @@ export interface ModelDto {
     version: number;
     keyConfigured: boolean;
     maxTokens: number;
+    autoCompactTokenLimit?: number | undefined;
     temperature: number;
 }
 
@@ -30,5 +31,6 @@ export interface ModelInput {
     enabled: boolean;
     isDefault: boolean;
     maxTokens: number;
+    autoCompactTokenLimit?: number | undefined;
     temperature: number;
 }

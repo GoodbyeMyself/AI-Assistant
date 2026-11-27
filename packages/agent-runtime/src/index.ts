@@ -15,6 +15,7 @@ export {
 } from "./runtime/mcp-tool-routing.js";
 export {
     agentRuntimePolicySchema,
+    contextCommandUpdate,
     createRuntimePolicyMiddleware,
     defaultAgentRuntimePolicy,
     resolveAgentRuntimePolicy,

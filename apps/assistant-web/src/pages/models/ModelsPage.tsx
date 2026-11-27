@@ -166,6 +166,7 @@ function ModelManager({
                 ...(values.apiKey?.trim() ? { apiKey: values.apiKey.trim() } : {}),
             };
             if (!values.apiKey?.trim()) delete input.apiKey;
+            if (input.autoCompactTokenLimit == null) delete input.autoCompactTokenLimit;
             setConfiguration(await transport.saveModel(input, editing !== "new", scope));
             form.resetFields();
             setEditing(undefined);
@@ -439,6 +440,13 @@ function ModelManager({
                                 <InputNumber min={0} max={2} step={0.1} />
                             </Form.Item>
                         </Space>
+                        <Form.Item
+                            name="autoCompactTokenLimit"
+                            label="自动压缩 Token 上限"
+                            extra="留空时按模型输入窗口自动计算。"
+                        >
+                            <InputNumber min={1024} max={10000000} precision={0} />
+                        </Form.Item>
                         <Space size="large">
                             <Form.Item name="enabled" label="启用" valuePropName="checked">
                                 <Switch />

@@ -35,6 +35,7 @@ const schema = z
         enabled: z.boolean(),
         isDefault: z.boolean(),
         maxTokens: z.number().int().min(128).max(32768),
+        autoCompactTokenLimit: z.number().int().min(1_024).max(10_000_000).optional(),
         temperature: z.number().min(0).max(2),
     })
     .strict();

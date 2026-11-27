@@ -465,12 +465,25 @@ export async function createAgentApplication(options: {
                               ...(options.skills ? { skills: options.skills } : {}),
                           })
                         : undefined;
-                    const agent = createAgentPlatformRuntime({
+                    const policy = policyFor(run.id);
+                    const modelLimit = models?.describeVersion(
+                        run.modelConfigVersion,
+                        principal,
+                    ).autoCompactTokenLimit;
+                    const runtime = createAgentPlatformRuntime({
                         ...options,
                         model,
                         tools,
                         checkpointer,
-                        runtimePolicy: policyFor(run.id),
+                        runtimePolicy: {
+                            ...policy,
+                            contextCompression: {
+                                ...policy.contextCompression,
+                                ...(modelLimit === undefined
+                                    ? {}
+                                    : { modelAutoCompactTokenLimit: modelLimit }),
+                            },
+                        },
                         ...(run.readOnlyEvaluation ? { readOnlyEvaluation: true } : {}),
                         ...(skillSnapshot
                             ? {
@@ -479,9 +492,15 @@ export async function createAgentApplication(options: {
                                   permissions: runSkillPermissions,
                               }
                             : {}),
-                    }).agent as unknown as StreamingAgent;
+                    });
+                    const agent = runtime.agent as unknown as StreamingAgent;
                     return {
                         stream: (input, config) => agent.stream(input, config),
+                        maintainContext: (command, config) =>
+                            runtime.maintainContext(
+                                command,
+                                config as Parameters<typeof runtime.maintainContext>[1],
+                            ),
                         ...(agent.getState
                             ? { getState: (config: unknown) => agent.getState!(config) }
                             : {}),
