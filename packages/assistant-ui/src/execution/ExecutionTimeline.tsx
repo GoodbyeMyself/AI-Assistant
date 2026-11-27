@@ -35,6 +35,15 @@ export function ExecutionTimeline({
         !currentSteps.some((step) => step.status === "pending");
     const idleSeconds = useExecutionWait(progressKey, observing);
     const view = executionPresentation(currentSteps, status, answering, idleSeconds);
+    const compactionProgress = view.commentary.findLast(
+        (step) =>
+            step.key.startsWith("commentary:compaction-started:") ||
+            step.key.startsWith("commentary:compaction-stopped:"),
+    );
+    const compacting =
+        status === "loading" &&
+        compactionProgress?.key.startsWith("commentary:compaction-started:") === true;
+    const compactionSeconds = useExecutionWait(compactionProgress?.key ?? "", compacting);
 
     // phase 变化时回到默认展开策略；用户手动折叠/展开在同 phase 内保留。
     const [disclosure, setDisclosure] = useState<{ phase: string; open: boolean }>();
@@ -51,20 +60,29 @@ export function ExecutionTimeline({
             data-status={status}
             aria-label="公开执行过程"
         >
-            {view.commentary.map((step) =>
-                step.key.startsWith("commentary:auto-compaction:") ||
-                step.key.startsWith("commentary:manual-compaction:") ? (
-                    <p className="assistant-context-compaction" key={step.key} role="status">
-                        <CompressOutlined aria-hidden />
-                        {step.title}
-                    </p>
-                ) : (
-                    <p className="assistant-execution-progress" key={step.key}>
-                        {step.title}
-                    </p>
-                ),
+            {compacting && (
+                <p className="assistant-context-compaction" role="status">
+                    <CompressOutlined aria-hidden />
+                    正在压缩上下文{compactionSeconds >= 10 && " · 可能需要几分钟"}
+                </p>
             )}
-            {view.commentary.some((step) =>
+            {view.commentary
+                .filter((step) => !step.key.startsWith("commentary:compaction-"))
+                .map((step) =>
+                    step.key.startsWith("commentary:auto-compaction:") ||
+                    step.key.startsWith("commentary:manual-compaction:") ? (
+                        <p className="assistant-context-compaction" key={step.key} role="status">
+                            <CompressOutlined aria-hidden />
+                            {step.title}
+                        </p>
+                    ) : (
+                        <p className="assistant-execution-progress" key={step.key}>
+                            {step.title}
+                        </p>
+                    ),
+                )}
+            {compacting ||
+            view.commentary.some((step) =>
                 step.key.startsWith("commentary:manual-compaction:"),
             ) ? null : (
                 <ReasoningRoot

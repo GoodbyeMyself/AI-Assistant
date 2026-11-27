@@ -22,6 +22,7 @@ import {
     type ResumeRunRequest,
     type AttachmentReadValue,
 } from "@assistant/contracts";
+import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
@@ -284,8 +285,41 @@ export class AgentRunner {
             runAgent = agent;
             executionSignal.throwIfAborted();
             usage = this.usageForRun?.(run, principal);
+            const appendCompaction = (
+                text: string,
+                kind: "compaction-started" | "compaction-stopped",
+            ) => this.store.appendEvent(run.id, "run.commentary", { text, kind });
+            const activeSummaries = new Set<string>();
+            const stopSummary = async (id: string) => {
+                if (activeSummaries.delete(id) && activeSummaries.size === 0)
+                    await appendCompaction("摘要调用已结束", "compaction-stopped");
+            };
+            // LangChain 为摘要模型调用附加来源标记，工具或普通回答不会触发提示。
+            const compactionProgress = BaseCallbackHandler.fromMethods({
+                async handleChatModelStart(
+                    _model,
+                    _messages,
+                    id,
+                    _parent,
+                    _extra,
+                    _tags,
+                    metadata,
+                ) {
+                    if (metadata?.["lc_source"] !== "summarization") return;
+                    activeSummaries.add(id);
+                    if (activeSummaries.size === 1)
+                        await appendCompaction("正在压缩上下文", "compaction-started");
+                },
+                handleLLMEnd: (_output, id) => stopSummary(id),
+                handleLLMError: (_error, id) => stopSummary(id),
+            });
+            compactionProgress.awaitHandlers = true;
             const config = {
-                callbacks: [...(usage ? [usage] : []), ...(trace ? [trace] : [])],
+                callbacks: [
+                    compactionProgress,
+                    ...(usage ? [usage] : []),
+                    ...(trace ? [trace] : []),
+                ],
                 context: {
                     executionContextId,
                     contextSnapshotId: snapshot.id,

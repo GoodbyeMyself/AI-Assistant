@@ -20,7 +20,9 @@ export const EVIDENCE_ADDED_EVENT_NAME = "enterprise.evidence.added.v1";
 export const RUN_COMMENTARY_EVENT_NAME = "enterprise.run.commentary.v1";
 export const runCommentaryValueSchema = z.object({
     text: z.string().trim().min(1).max(480),
-    kind: z.enum(["auto-compaction", "manual-compaction"]).optional(),
+    kind: z
+        .enum(["auto-compaction", "manual-compaction", "compaction-started", "compaction-stopped"])
+        .optional(),
 });
 export const ATTACHMENT_READ_EVENT_NAME = "enterprise.attachment.read.v1";
 export const VIEW_CREATED_EVENT_NAME = "enterprise.view.created.v1";
