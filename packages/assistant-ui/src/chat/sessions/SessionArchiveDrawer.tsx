@@ -66,6 +66,7 @@ export function SessionArchiveDrawer(
     return (
         <Drawer
             title="我的归档会话"
+            closable={{ placement: "end" }}
             placement="right"
             size="min(420px, 100%)"
             open={archiveOpen}

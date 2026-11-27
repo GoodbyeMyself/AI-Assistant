@@ -116,7 +116,7 @@ export function EvaluationSetsPanel({
                 destroyOnHidden
                 mask={{ closable: false }}
                 keyboard={!busy}
-                closable={!busy}
+                closable={busy ? false : { placement: "end" }}
                 onClose={() => {
                     if (dirty) setConfirmDiscard(true);
                     else closeDetail();

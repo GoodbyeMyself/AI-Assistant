@@ -337,6 +337,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
             </ProCard>
             <Drawer
                 title="脱敏审计详情"
+                closable={{ placement: "end" }}
                 open={selected !== undefined}
                 onClose={() => setSelected(undefined)}
                 size={640}

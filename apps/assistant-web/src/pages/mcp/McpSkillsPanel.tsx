@@ -401,6 +401,7 @@ export function McpSkillsPanel({
             )}
             <Drawer
                 title={`Skill 详情 · ${detail?.name ?? ""}`}
+                closable={{ placement: "end" }}
                 open={!!detail}
                 width={760}
                 onClose={() => setDetail(undefined)}

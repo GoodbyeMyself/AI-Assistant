@@ -271,6 +271,7 @@ export function McpToolsPanel({
             />
             <Drawer
                 title="工具详情"
+                closable={{ placement: "end" }}
                 open={!!detail}
                 onClose={() => setDetail(undefined)}
                 width={760}
