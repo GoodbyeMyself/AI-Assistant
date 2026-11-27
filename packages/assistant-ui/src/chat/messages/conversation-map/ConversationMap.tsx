@@ -69,6 +69,11 @@ export function ConversationMap({
                     <Tooltip
                         key={entry.id}
                         placement="right"
+                        arrow={false}
+                        classNames={{
+                            root: "assistant-conversation-map-popup",
+                            container: "assistant-conversation-map-popup__body",
+                        }}
                         trigger={["hover", "focus"]}
                         title={
                             <div className="assistant-conversation-map__preview">

@@ -45,11 +45,14 @@ export function conversationMapEntries(messages: readonly ChatMessage[]): Conver
             entries.push({ id: message.id, title, preview: "" });
         } else {
             const entry = entries.at(-1);
-            if (entry)
-                entry.preview = excerpt(
-                    [entry.preview, message.content].filter(Boolean).join(" "),
-                    240,
+            if (entry) {
+                // 预览省略仅用于 Markdown 排版的表格分隔行。
+                const content = message.content.replace(
+                    /^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*$/gm,
+                    "",
                 );
+                entry.preview = excerpt([entry.preview, content].filter(Boolean).join(" "), 240);
+            }
         }
     }
 
