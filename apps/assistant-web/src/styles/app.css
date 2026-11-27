@@ -536,6 +536,7 @@ select {
     background: #fff;
 }
 .codex-workspace .assistant-conversations {
+    --assistant-session-inset: 12px;
     padding: 20px 10px 12px;
     background: #fafbfc;
     border-right-color: #f1f3f5;
@@ -550,9 +551,8 @@ select {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    width: 100%;
     height: 38px;
-    margin: 0 0 26px;
+    margin: 0 var(--assistant-session-inset) 26px;
     padding-inline: 12px;
     font-size: 13px;
     text-align: left;
@@ -564,6 +564,9 @@ select {
 }
 .codex-workspace .assistant-sidebar-heading > .ant-btn {
     display: none;
+}
+.codex-workspace .assistant-conversations-body .ant-conversations {
+    padding-inline: var(--assistant-session-inset);
 }
 .codex-workspace .assistant-conversations .ant-conversations-item {
     height: 36px;
