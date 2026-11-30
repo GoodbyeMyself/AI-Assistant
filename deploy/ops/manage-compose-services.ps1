@@ -3,7 +3,8 @@
 param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status',
       [ValidateSet('agents')][string]$Group = 'agents',
       [ValidateSet('all', 'server', 'web', 'embed', 'parser')][string]$Service = 'all',
-      [switch]$Ocr)
+      [switch]$Ocr,
+      [switch]$HostIdentity)
 $ErrorActionPreference = 'Stop'
 $deployDir = Split-Path $PSScriptRoot -Parent
 $root = Split-Path $deployDir -Parent
@@ -36,6 +37,9 @@ $arguments = @('compose', '--project-name', 'assistant-agents', '--project-direc
     '--env-file', (Join-Path $deployDir '.env.local'))
 if (Test-Path -LiteralPath (Join-Path $root '.env')) { $arguments += @('--env-file', (Join-Path $root '.env')) }
 $arguments += @('-f', (Join-Path $composeDir 'docker-compose.postgres.yml'), '-f', (Join-Path $composeDir 'docker-compose.yml'), '-f', (Join-Path $composeDir 'docker-compose.integration.yml'))
+if ($HostIdentity) {
+    $arguments += @('-f', (Join-Path $composeDir 'docker-compose.host-identity.yml'))
+}
 # Preserve configured account and OCR modes on both full and targeted updates.
 if (Test-Path -LiteralPath (Join-Path $deployDir 'platform-accounts/config.json')) {
     $arguments += @('-f', (Join-Path $composeDir 'docker-compose.accounts.yml'))

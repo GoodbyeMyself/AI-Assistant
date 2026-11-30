@@ -6,6 +6,7 @@ backups
 .git
 .pack-tmp
 .pack.lock
+identity-http.local.json
 mcp
 platform-accounts
 trace-keys/*.json
