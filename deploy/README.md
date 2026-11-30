@@ -26,7 +26,6 @@ deploy/
 ├── compose/    # Compose 基础配置、覆盖文件和 macOS 兼容配置
 ├── config/     # 普通附件、OCR 附件配置和 Silo 附件策略
 ├── docker/     # Dockerfile、Nginx 模板和测试数据库初始化
-├── env/        # 其他部署模式的环境变量示例
 ├── local/      # 本机初始化、服务管理、健康检查、Silo 初始化和备份
 ├── packaging/  # 发行打包入口和辅助模块
 └── trace-keys/ # 私有追踪密钥挂载目录及使用说明
