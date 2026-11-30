@@ -18,7 +18,7 @@ if ($Action -eq 'start') {
     & docker network inspect assistant-integration *> $null
     if ($LASTEXITCODE -ne 0) { Invoke-CheckedDocker -Arguments @('network', 'create', 'assistant-integration') }
     $serviceArtifacts = @{
-        server = 'out/server/dist/server-main.js'
+        server = 'out/server.tar.gz'
         web = 'out/web/index.html'
         embed = 'out/embed/index.html'
         parser = 'out/document-parser/server.py'

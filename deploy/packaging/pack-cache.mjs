@@ -11,6 +11,17 @@ import {
 } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
+export const dependencyInputs = [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    ".pnpmfile.cjs",
+    ".pnpmfile.mjs",
+    "deploy/packaging/pack-cache.mjs",
+    "deploy/packaging/pack-server.mjs",
+];
+
 /** 验证真实路径留在指定目录内，禁止操作外部依赖或仓库源码。 */
 export function containedPath(root, target) {
     const absolute = resolve(target);
@@ -60,22 +71,14 @@ export function dependencyFingerprint(root, packages) {
     const hash = createHash("sha256");
     hash.update(
         JSON.stringify([
-            2,
+            3,
             process.platform,
             process.arch,
             process.version,
             process.env.npm_config_user_agent ?? "",
         ]),
     );
-    const paths = [
-        "package.json",
-        "pnpm-lock.yaml",
-        "pnpm-workspace.yaml",
-        ".npmrc",
-        ".pnpmfile.cjs",
-        ".pnpmfile.mjs",
-        "deploy/docker/normalize-deploy-links.cjs",
-    ];
+    const paths = [...dependencyInputs];
     for (const { folder } of packages.values())
         paths.push(relative(root, join(folder, "package.json")));
     /** 补丁字节变化也使缓存失效。 */

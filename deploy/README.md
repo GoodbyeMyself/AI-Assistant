@@ -70,9 +70,9 @@ cd E:\Deep-Agents-AI-Assistant
 
 单服务更新使用 `--no-deps`，适用于依赖服务已运行的环境；首次部署使用完整启动。Shared Chat Core/UI/Transport/Contracts 修改可能同时影响多个产物，必须构建并打包所有受影响的消费者，不能只更新一个 Shell。主仓、Demo、MCP 仍独立发布。
 
-后端第一次打包仍需 `pnpm deploy --prod --legacy`。之后以锁文件、生产 workspace 清单、根包与包管理配置、patches、Node 版本、操作系统和架构的摘要判断依赖是否可复用。命中时保留第三方依赖，刷新后端及所有生产 workspace 包的 dist（含 peer 副本），并导入发行模块验证；依赖布局或导入异常退回完整依赖组装。包含非 dist 运行时入口的 workspace 包保守退回完整组装。
+后端打包需要运行 Linux 容器的 Docker。首次由 Node 22 Linux 容器执行 `pnpm deploy --prod --legacy`，输出 `deploy/out/server.tar.gz`。Dockerfile 直接解包，依赖的相对链接全程保留为 Linux 链接。缓存根据锁文件、生产 workspace 清单、包管理配置、补丁和 Linux Node/系统/架构判断是否复用。命中时刷新后端及工作区 `dist`（含 peer 副本），验证链接和发行模块可加载。缓存异常时重新组装，打包完成后替换上一份归档。
 
-需要强制重组依赖时：`pnpm pack:server -- --refresh-deps`。不修改锁文件、不升级 pnpm，也不在本阶段移除 legacy 模式。缓存位于已忽略的 `deploy/out/server/.deploy-dependencies.json`，不包含密钥。删除 out 后会自动冷启动重组依赖。
+需要强制重组依赖时执行 `pnpm pack:server -- --refresh-deps`。缓存随 `server.tar.gz` 保存。缺少归档时自动重新组装依赖。
 
 `release.json` 增加 updatedServices 和各服务打包时间；单服务打包不冒充其他服务已更新，未选中产物保持不动。失败后不保留成功标记。打包锁 `deploy/.pack.lock` 防止并发写；如果进程被强制结束，确认没有打包进程后再手动删除该锁。打包期间不要同时构建或更新同一输出目录。
 
@@ -91,7 +91,7 @@ pnpm pack:local
 node deploy/local/verify-local.mjs
 ```
 
-`pack:local` 只生成平台的 `deploy/out/server`、`web`、`embed` 和发布信息，不生成或刷新 MCP 批准。
+`pack:local` 生成 `deploy/out/server.tar.gz`、`web`、`embed`、`document-parser` 和平台发布信息。
 新增或修改跨包导出后，先执行 typecheck（该命令先构建并刷新 dist 类型声明），再执行带类型信息的 lint；否则 ESLint 可能读取旧声明并产生大量类型无法解析的连带错误。
 启动器只管理平台四个服务，保留 `-Group agents` 兼容旧命令，其他 Group 不再提供。
 平台自行创建本地集成网络，不需要先启动业务或 MCP 容器来创建网络。

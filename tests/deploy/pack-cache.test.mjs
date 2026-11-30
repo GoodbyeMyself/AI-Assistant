@@ -99,15 +99,18 @@ test("cache refresh replaces every workspace peer copy and removes obsolete dist
     assert.throws(() => workspaceTargets(server, packages), /outside/);
 });
 
-test("web-only packaging neither invokes pnpm nor changes server artifacts; missing inputs preserve the previous release", (t) => {
-    const root = fixture(t);
+/** 将发行入口复制到独立测试工作区。 */
+function copyPackaging(root) {
     const source = fileURLToPath(new URL("../../deploy/packaging/", import.meta.url));
-    mkdirSync(join(root, "deploy/packaging"), { recursive: true });
-    for (const file of ["pack.mjs", "pack-cache.mjs", "document-parser-artifacts.mjs"])
-        cpSync(join(source, file), join(root, "deploy/packaging", file));
+    cpSync(source, join(root, "deploy/packaging"), { recursive: true });
+}
+
+test("web-only packaging works without Docker and preserves the server archive", (t) => {
+    const root = fixture(t);
+    copyPackaging(root);
     write(join(root, "apps/assistant-web/dist/index.html"), "latest web");
     write(join(root, "deploy/out/web/obsolete.js"), "old web");
-    const server = join(root, "deploy/out/server/dist/server-main.js");
+    const server = join(root, "deploy/out/server.tar.gz");
     write(server, "server untouched");
     const release = join(root, "deploy/out/release.json");
     write(release, { artifacts: { server: { packedAt: "previous-server" } } });
@@ -129,4 +132,26 @@ test("web-only packaging neither invokes pnpm nor changes server artifacts; miss
     rmSync(join(root, "apps/assistant-web/dist/index.html"));
     assert.notEqual(run().status, 0);
     assert.equal(readFileSync(release, "utf8"), previous);
+});
+
+test("failed Linux packaging leaves the previous server archive and release manifest intact", (t) => {
+    const root = fixture(t);
+    copyPackaging(root);
+    const archive = join(root, "deploy/out/server.tar.gz");
+    const release = join(root, "deploy/out/release.json");
+    write(archive, "previous archive");
+    write(release, "{}");
+    const result = spawnSync(
+        process.execPath,
+        [join(root, "deploy/packaging/pack.mjs"), "--service", "server"],
+        {
+            encoding: "utf8",
+            env: { ...process.env, PATH: "" },
+        },
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /spawnSync docker ENOENT/);
+    assert.equal(readFileSync(archive, "utf8"), "previous archive");
+    assert.equal(readFileSync(release, "utf8"), "{}");
+    assert.equal(existsSync(join(root, "deploy/.pack.lock")), false);
 });
