@@ -3,7 +3,7 @@
 import { platformAccountsConfigSchema } from "./modules/identity/accounts/config.js";
 import { readOperationsConfig, readTraceKeyring } from "./modules/traces/operations/config.js";
 import { readTraceRetentionDays } from "./modules/traces/governance/retention.js";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import {
     loadApprovedPlatformExtensions,
     readPlatformExtensionDeploymentConfig,
@@ -18,7 +18,6 @@ import {
 import { importInstalledPlatformExtension } from "./composition/platform-extension-bootstrap.js";
 import { createNodeHttpServer } from "./http/node-http.js";
 import { readAttachmentConfiguration } from "./modules/attachments/config.js";
-import { readHttpMcpDeploymentConfig } from "./composition/http-mcp-bootstrap.js";
 import { HttpProfileIdentityProvider } from "./modules/identity/http-profile-identity.js";
 
 /** 读取 trim 后的环境变量；空串视为未配置。 */
@@ -33,24 +32,6 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error("SERVER_PORT must be an integer between 1 and 65535.");
 }
 const developmentMcpConfig = readDevelopmentMcpDeploymentConfig(process.env, process.execPath);
-const httpMcpFile = envValue("MCP_HTTP_CONFIG_FILE");
-if (httpMcpFile !== undefined && envValue("MCP_HTTP_SERVERS") !== undefined)
-    throw new Error("Use either MCP_HTTP_CONFIG_FILE or MCP_HTTP_SERVERS.");
-const hasHttpMcpConfig = httpMcpFile !== undefined || envValue("MCP_HTTP_SERVERS") !== undefined;
-
-/** 加载HTTPMCP配置。 */
-const loadHttpMcpConfig = () => {
-    if (httpMcpFile !== undefined && !existsSync(httpMcpFile)) return undefined;
-    const raw =
-        httpMcpFile === undefined
-            ? process.env["MCP_HTTP_SERVERS"]
-            : readFileSync(httpMcpFile, "utf8");
-    if (raw && Buffer.byteLength(raw, "utf8") > 1048576)
-        throw new Error("MCP configuration is too large.");
-    return readHttpMcpDeploymentConfig({ ...process.env, MCP_HTTP_SERVERS: raw });
-};
-if (developmentMcpConfig !== undefined && hasHttpMcpConfig)
-    throw new Error("Configure either stdio or HTTP MCP, not both.");
 const accountsFile = envValue("PLATFORM_ACCOUNTS_CONFIG_FILE");
 const platformAccounts = accountsFile
     ? platformAccountsConfigSchema.parse(JSON.parse(readFileSync(accountsFile, "utf8")))
@@ -106,7 +87,6 @@ const application = await createAgentApplication({
         ? {
               managedMcp: {
                   environment: process.env,
-                  seed: loadHttpMcpConfig,
                   ...(identity
                       ? {
                             credentialFor: (

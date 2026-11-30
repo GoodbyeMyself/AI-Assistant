@@ -139,7 +139,7 @@ test("PostgreSQL restores A2UI forms, rolls back invalid responses and consumes 
     }
 });
 
-test("PostgreSQL MCP registry persists edits and audit, imports once, and rejects concurrent stale writes", async () => {
+test("PostgreSQL MCP registry preserves managed connections after restart and rejects stale writes", async () => {
     const principal = {
         id: `mcp-${randomUUID()}`,
         tenantId: `test-${randomUUID()}`,
@@ -166,7 +166,6 @@ test("PostgreSQL MCP registry persists edits and audit, imports once, and reject
         let service = new McpConnectionService(
             new PostgresMcpConnectionRepository(storage.store.pool),
             {},
-            () => undefined,
         );
         await service.initialize();
         const revision = service.list(principal).revision;
@@ -183,9 +182,6 @@ test("PostgreSQL MCP registry persists edits and audit, imports once, and reject
         service = new McpConnectionService(
             new PostgresMcpConnectionRepository(storage.store.pool),
             {},
-            () => {
-                throw Error("Existing database must not reimport bootstrap");
-            },
         );
         await service.initialize();
         assert.equal(
@@ -195,7 +191,6 @@ test("PostgreSQL MCP registry persists edits and audit, imports once, and reject
         const stale = new McpConnectionService(
             new PostgresMcpConnectionRepository(storage.store.pool),
             {},
-            () => undefined,
         );
         await stale.initialize();
         await service.save({ ...value, revision: revision + 1, name: "新名称" }, principal, id);

@@ -80,7 +80,6 @@ import type { AgentStore } from "../modules/session/persistence/agent-store.js";
 import type { ConfiguredMcpRuntime } from "./mcp-bootstrap.js";
 import { ServiceError } from "../shared/errors.js";
 import { DynamicMcpRuntime } from "./dynamic-mcp-runtime.js";
-import type { HttpMcpConfiguration } from "./http-mcp-bootstrap.js";
 import { McpConnectionService } from "../modules/mcp/connection-service.js";
 import {
     MemoryMcpConnectionRepository,
@@ -115,7 +114,6 @@ export async function createAgentApplication(options: {
     resolveMcpEvidence?: ConfiguredMcpRuntime["resolveEvidence"];
     managedMcp?: {
         environment: NodeJS.ProcessEnv;
-        seed: () => HttpMcpConfiguration | undefined;
         credentialFor?: Parameters<typeof connectApprovedHttpMcps>[1];
     };
     dynamicMcp?: ConfiguredMcpRuntime & {
@@ -292,7 +290,6 @@ export async function createAgentApplication(options: {
                       )
                     : new MemoryMcpConnectionRepository(),
                 options.managedMcp.environment,
-                options.managedMcp.seed,
             );
             await mcpManagement.initialize();
             const management = mcpManagement;

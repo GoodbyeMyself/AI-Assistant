@@ -1011,6 +1011,33 @@ test("HTTP management endpoints enforce auth, reject malformed input, persist ed
     }
 });
 
+test("HTTP application starts with an empty MCP registry and accepts administrator configuration", async () => {
+    const app = await createAgentApplication({
+        identity: new MockIdentityProvider(),
+        model: new FakeStreamingChatModel({ responses: [] }),
+        managedMcp: {
+            environment: {
+                MCP_HTTP_SERVERS: JSON.stringify([
+                    {
+                        serverId: "legacy-mcp",
+                        endpoint: input().endpoint,
+                        allowedHosts: ["mcp.example.com"],
+                        approvals: [],
+                    },
+                ]),
+            },
+        },
+    });
+    try {
+        assert.deepEqual(app.mcpManagement.list(admin).connections, []);
+        const saved = await app.mcpManagement.save(input(), admin);
+        assert.equal(saved.connections[0].serverId, "business-mcp");
+        assert.equal(saved.connections[0].enabled, false);
+    } finally {
+        await app.dispose();
+    }
+});
+
 test("missing management credentials cannot fall back to a personal business ticket", async () => {
     let configuration;
     const service = await fixture({

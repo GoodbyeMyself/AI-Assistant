@@ -24,7 +24,7 @@
 deploy/
 ├── build/      # 前端构建元数据及类型声明
 ├── compose/    # Compose 基础配置、覆盖文件和 macOS 兼容配置
-├── config/     # 附件、OCR、MCP 配置示例和 Silo 附件策略
+├── config/     # 附件、OCR 配置示例和 Silo 附件策略
 ├── docker/     # Dockerfile、Nginx 模板和测试数据库初始化
 ├── env/        # 其他部署模式的环境变量示例
 ├── local/      # 本机初始化、服务管理、健康检查、Silo 初始化和备份
@@ -32,7 +32,7 @@ deploy/
 └── trace-keys/ # 私有追踪密钥挂载目录及使用说明
 ```
 
-`pnpm pack:*` 命令从仓库根目录调用 `packaging/`。本机配置和数据路径以 `deploy/` 为基准，包括 `.env.local`、`.env.silo.local`、`identity-http.local.json`、`mcp/servers.json`、`platform-accounts/config.json`、`out/` 和 `backups/`。数据库备份由本机单独保管，Git 忽略 `backups/`。
+`pnpm pack:*` 命令从仓库根目录调用 `packaging/`。本机配置和数据路径以 `deploy/` 为基准，包括 `.env.local`、`.env.silo.local`、`identity-http.local.json`、`platform-accounts/config.json`、`out/` 和 `backups/`。数据库备份由本机单独保管，Git 忽略 `backups/`。
 
 ## 1. 初始化配置
 
@@ -46,12 +46,9 @@ cd E:\Deep-Agents-AI-Assistant
 | 位置 | 用途 |
 | --- | --- |
 | `deploy/.env.local` | 数据库密码、模型配置、本地演示的发现/写入证明密钥 |
-| `deploy/mcp/servers.json` | 首次迁移使用的 MCP 配置，不含 Token，后续以数据库为准 |
 | `deploy/identity-http.local.json` | 当前部署的业务身份接口、字段映射和浏览器 Origin |
 
-初始化只补缺失项，不覆盖现有值。首次创建 `servers.json` 时，若平台原有的
-`deploy/out/local-mcp-approval.json` 存在，则原样迁移一次；否则写入 `[]`。
-后续初始化和打包不覆盖该文件，不访问 MCP 仓库。现有部署应先初始化，再重新打包。
+初始化只补缺失的本机环境变量。平台启动后由管理员[在页面配置 MCP 连接](#3-页面配置-mcp)。
 
 模型 Key、MODEL_NAME 和模型地址使用现有 `.env` 或 `deploy/.env.local`，不要提交秘密文件。
 启动器先加载 `deploy/.env.local`、再加载根目录 `.env`，同名插值项以后者为准。
@@ -135,19 +132,17 @@ MCP 离线不影响平台启动，也不会使平台跳过身份验证。不要�
 已批准工具发生 Schema/风险漂移或缺失时仍拒绝调用。write/destructive 始终需要平台 AG-UI 二次确认。
 移除只移除连接配置，不停止 MCP、不删除业务数据或回执；再次接入需要重新测试和批准。
 
-### 存储与首次迁移
+### 配置存储
 
 连接保存在平台 PostgreSQL 的 assistant.mcp_configuration，包含版本和创建/更新时间。
 配置变更与管理员审计同事务提交，版本冲突需刷新重试，不自动覆盖他人修改。
-平台首次没有数据库记录时，从现有 MCP_HTTP_CONFIG_FILE 或 MCP_HTTP_SERVERS 导入一次，保留原批准与认证引用。
-此后数据库为唯一来源，编辑 deploy/mcp/servers.json 不会覆盖页面配置，移除后也不会重新导入。
-该只读挂载文件仅保留为迁移/回退输入，不应删除数据库配置记录来强制重新导入。
+新部署从空连接列表开始，由管理员在页面添加连接。现有部署启动时读取 PostgreSQL 中已保存的配置。
 无数据库的开发模式在页面显示临时存储警告，重启后不保留修改。
 
 ### 认证与网络目标
 
 “公开服务”不发送凭据，只允许公网 HTTPS，保留 DNS、固定目标、防重定向、超时及响应大小检查。
-私有服务使用部署方批准的认证配置。已有 Product A 的当前用户认证会随原连接自动迁移，原写入证明保持开启。
+私有服务使用部署方批准的认证配置。已有连接的认证和写入证明按数据库中的当前配置生效。
 认证配置绑定 Origin；页面不能任意读取环境变量、回显密钥、开启私网 HTTP 例外或关闭写入证明。
 
 自有 MCP 可在管理页面选择「当前用户认证（配置发现凭证）」，填写服务地址和管理发现凭证。保存后自动测试。已有连接可编辑并切换到此方式。主机、端口、路径和发现凭证可直接在页面更新。公网使用 HTTPS，内网可使用 HTTP 或 HTTPS，环回和链路本地地址不允许。地址或凭证变更后需重新审批，业务工具仍使用本人业务票证。
@@ -220,7 +215,7 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 Windows 启动器依次加载 PostgreSQL、基础和本机配置，再按当前设置追加账号、OCR、Silo。手动运行 Compose 时，在主仓根目录指定 `--project-directory deploy`，并使用 `-f deploy/compose/<文件名>`。构建上下文与相对挂载由此从 `deploy/` 解析。
 
-打包输出在 `out/`，临时文件在 `.pack-tmp/`。旧的 `out/local-mcp-approval.json` 仅用于一次性迁移。分别构建和打包所选服务。打包失败时保留运行中的旧镜像。
+打包输出在 `out/`，临时文件在 `.pack-tmp/`。分别构建和打包所选服务。打包失败时保留运行中的旧镜像。
 
 服务异常见[故障排查](../docs/07、部署运维/02、故障排查.md)。
 

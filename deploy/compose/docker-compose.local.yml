@@ -12,7 +12,6 @@ services:
       MCP_AUDIT_SOURCES: ${MCP_AUDIT_SOURCES:-[]}
       MCP_PLATFORM_AUDIT_TOKEN: ${MCP_PLATFORM_AUDIT_TOKEN:-}
       MCP_AUDIT_SERVER_ID: ${MCP_AUDIT_SERVER_ID:-}
-      MCP_HTTP_CONFIG_FILE: /opt/assistant/mcp/servers.json
       MCP_AUTH_PROFILES: ${MCP_AUTH_PROFILES:-[]}
       MCP_SKILL_APPROVALS: ${MCP_SKILL_APPROVALS:-[]}
       IDENTITY_HTTP_CONFIG_FILE: /opt/assistant/identity-http.json
@@ -20,7 +19,6 @@ services:
       PLATFORM_SKILLS_DIR: /opt/assistant/skills
     volumes:
       - ../skills:/opt/assistant/skills:ro
-      - ./mcp:/opt/assistant/mcp:ro
       - ./identity-http.local.json:/opt/assistant/identity-http.json:ro
     depends_on:
       postgres:

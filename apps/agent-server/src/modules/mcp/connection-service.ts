@@ -100,7 +100,7 @@ export class McpConnectionService {
     constructor(
         private readonly repository: McpConnectionRepository,
         private readonly environment: NodeJS.ProcessEnv,
-        private readonly seed: () => HttpMcpConfiguration | undefined,
+        private readonly seed: () => HttpMcpConfiguration | undefined = () => undefined,
         private readonly discover: (
             config: HttpMcpConfiguration,
         ) => Promise<readonly McpToolCandidate[]> = discoverHttpMcpConnection,

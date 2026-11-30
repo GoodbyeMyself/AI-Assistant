@@ -72,7 +72,7 @@ agent-server/
 
 ## MCP 与平台扩展
 
-默认管理路径支持 Streamable HTTP。`MCP_HTTP_CONFIG_FILE` 与 `MCP_HTTP_SERVERS` 二选一，作为首次配置种子；PostgreSQL 中已有配置后以数据库为准。管理员在 `/mcp` 发现、选择并批准工具。启动不要求 MCP 在线；新 Run 加载当前批准快照，配置变化后旧审批不能继续执行。
+默认管理路径支持 Streamable HTTP。新部署从空连接列表开始，管理员在 `/mcp` 添加连接，发现、选择并批准工具。已有配置从 PostgreSQL 读取。启动不要求 MCP 在线；新 Run 加载当前批准快照，配置变化后旧审批不能继续执行。
 
 HTTP 传输执行网络目标、DNS/SSRF、重定向、大小与超时限制。私网 HTTP 仅限部署方显式批准的本地例外。凭证在传输层提供，不进入模型参数；MCP 输出仍是不可信资料。
 
