@@ -42,7 +42,7 @@ services:
       SILO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD:?Initialize local Silo first}
       SILO_ATTACHMENT_SECRET: ${SILO_ATTACHMENT_SECRET:?Initialize local Silo first}
     volumes:
-      - ./silo-attachment-policy.json:/opt/assistant/attachment-policy.json:ro
+      - ./config/silo-attachment-policy.json:/opt/assistant/attachment-policy.json:ro
     networks: [attachment-storage]
 
 networks:

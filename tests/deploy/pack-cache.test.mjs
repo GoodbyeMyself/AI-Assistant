@@ -20,7 +20,7 @@ import {
     refreshWorkspaceDist,
     serverPackages,
     workspaceTargets,
-} from "../../deploy/pack-cache.mjs";
+} from "../../deploy/scripts/pack-cache.mjs";
 
 /** 创建目录后写入测试数据。 */
 function write(file, value) {
@@ -102,9 +102,9 @@ test("cache refresh replaces every workspace peer copy and removes obsolete dist
 test("web-only packaging neither invokes pnpm nor changes server artifacts; missing inputs preserve the previous release", (t) => {
     const root = fixture(t);
     const source = fileURLToPath(new URL("../../deploy/", import.meta.url));
-    mkdirSync(join(root, "deploy"), { recursive: true });
-    for (const name of ["pack.mjs", "pack-cache.mjs", "document-parser-artifacts.mjs"])
-        cpSync(join(source, name), join(root, "deploy", name));
+    mkdirSync(join(root, "deploy/scripts"), { recursive: true });
+    for (const file of ["pack.mjs", "scripts/pack-cache.mjs", "scripts/document-parser-artifacts.mjs"])
+        cpSync(join(source, file), join(root, "deploy", file));
     write(join(root, "apps/assistant-web/dist/index.html"), "latest web");
     write(join(root, "deploy/out/web/obsolete.js"), "old web");
     const server = join(root, "deploy/out/server/dist/server-main.js");

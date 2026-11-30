@@ -59,13 +59,15 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the MinIO data volume.' }
 }
 
-$composeArgs = @('compose', '--project-name', 'assistant-agents',
+$composeDir = Join-Path $PSScriptRoot 'compose'
+# 与平台启动器使用相同的相对挂载路径基准。
+$composeArgs = @('compose', '--project-name', 'assistant-agents', '--project-directory', $PSScriptRoot,
     '--env-file', $credentialsPath, '--env-file', $platformPath)
 $rootEnv = Join-Path (Split-Path $PSScriptRoot) '.env'
 if (Test-Path -LiteralPath $rootEnv) { $composeArgs += @('--env-file', $rootEnv) }
 foreach ($file in @('docker-compose.postgres.yml', 'docker-compose.yml',
         'docker-compose.local.yml', 'docker-compose.silo.yml')) {
-    $composeArgs += @('-f', (Join-Path $PSScriptRoot $file))
+    $composeArgs += @('-f', (Join-Path $composeDir $file))
 }
 & docker @composeArgs up -d --wait --wait-timeout 90 minio
 if ($LASTEXITCODE -ne 0) { throw 'Silo startup failed.' }

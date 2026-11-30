@@ -63,7 +63,7 @@
             },
             "volumes": [
                 "attachment-data:/var/lib/assistant/attachments",
-                "./attachments.example.json:/opt/assistant/attachments.json:ro",
+                "./config/attachments.example.json:/opt/assistant/attachments.json:ro",
                 "./mcp:/opt/assistant/mcp:ro",
                 "./identity-http.local.json:/opt/assistant/identity-http.json:ro",
                 "trace-archive-data:/var/lib/assistant/trace-archives",

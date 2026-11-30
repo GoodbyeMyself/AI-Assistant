@@ -1,54 +1,36 @@
 # 智能体平台部署与更新
 
-> 当前开发阶段规则（用户于 2026-11-03 指定）：主仓、Demo、MCP 均直接部署，不自动备份数据库、数据卷、配置、密钥、发行包或旧镜像，也不以备份作为部署前置条件。已有备份不动。本文后续保留的备份/恢复工具说明不属于当前开发部署流程；仅在用户以后明确要求时才执行。继续保留目标、密钥一致性及健康检查。账号模式部署仍须追加 `docker-compose.accounts.yml`。
+> 当前开发阶段规则（用户于 2026-11-03 指定）：主仓、Demo、MCP 均直接部署，不自动备份数据库、数据卷、配置、密钥、发行包或旧镜像，也不以备份作为部署前置条件。已有备份不动。本文后续保留的备份/恢复工具说明不属于当前开发部署流程；仅在用户以后明确要求时才执行。继续保留目标、密钥一致性及健康检查。账号模式部署仍须追加 `compose/docker-compose.accounts.yml`。
 
 本目录只负责 `assistant-agents`：`postgres`、`agent-server`、`assistant-web`、`assistant-embed`。
-本机于 2026-11-04 启用文档解析器后，后续更新必须继续追加 `docker-compose.ocr.yml`，并保留 `docker-compose.accounts.yml`。只使用默认四服务配置会遗漏解析器及后端 OCR 接入。DOCUMENT_PARSER_TOKEN 保存在本地环境文件，双方共用，禁止显示或提交；不重新生成已有令牌。脚本入口使用 `-Ocr`，账号模式仍须追加账号 overlay。
+本机于 2026-11-04 启用文档解析器后，后续更新必须继续追加 `compose/docker-compose.ocr.yml`，并保留 `compose/docker-compose.accounts.yml`。只使用默认四服务配置会遗漏解析器及后端 OCR 接入。DOCUMENT_PARSER_TOKEN 保存在本地环境文件，双方共用，禁止显示或提交；不重新生成已有令牌。脚本入口使用 `-Ocr`，账号模式仍须追加账号 overlay。
 业务系统与 MCP 分别部署。平台构建、启动和健康检查不要求 MCP 在线，也不读取其他仓库。
 适用环境：Windows PowerShell、Docker Desktop Linux containers、Node 22+、项目声明的 pnpm。
 实施方按[仓库执行约束](../AGENTS.md)运行适用的 pnpm 门禁、构建和打包。
 
-## 目录结构
+## 目录与入口
+
+从主仓根目录执行以下命令。完整步骤见[构建和启动平台](#2-构建和启动平台)。
+
+| 操作 | 入口 |
+| --- | --- |
+| 初始化本机配置 | `./deploy/initialize-local.ps1` |
+| 打包已构建的产物 | `pnpm pack:local` |
+| 启动、停止、查看状态或日志 | `./deploy/local-compose.ps1 start`，按需改用 `stop`、`status` 或 `logs` |
+| 检查本机平台服务 | `node deploy/verify-local.mjs` |
+| 初始化本机 Silo | `./deploy/start-local-silo.ps1` |
 
 ```text
 deploy/
-├── docker/  # 容器与代理配置
-│   ├── nginx/  # Web/Embed 代理模板
-│   │   ├── embed.conf.template
-│   │   └── web.conf.template
-│   ├── postgres/  # 测试数据库初始化
-│   │   └── init-test-database.sql
-│   ├── embed.Dockerfile
-│   ├── normalize-deploy-links.cjs
-│   ├── server.Dockerfile
-│   └── web.Dockerfile
-├── env/  # 部署配置样例
-│   ├── process-product-a.example
-│   ├── process-product-b.example
-│   ├── product-a.example
-│   └── product-b.example
-├── trace-keys/  # 私有密钥挂载目录
-│   └── README.md  # 模块使用与职责说明
-├── attachments.example.json
-├── backup-local.mjs
-├── build-info.d.mts
-├── build-info.mjs
-├── docker-compose.local.yml
-├── docker-compose.macos.json
-├── docker-compose.postgres.yml
-├── docker-compose.yml
-├── initialize-local.ps1
-├── local-compose.ps1
-├── mcp-servers.example.json
-├── pack-local.mjs
-├── pack.mjs
-├── README.md  # 模块使用与职责说明
-└── verify-local.mjs
+├── compose/    # Compose 基础配置、覆盖文件和 macOS 兼容配置
+├── config/     # 附件、OCR、MCP 配置示例和 Silo 附件策略
+├── docker/     # Dockerfile、Nginx 模板和测试数据库初始化
+├── env/        # 其他部署模式的环境变量示例
+├── scripts/    # 打包入口使用的内部模块
+└── trace-keys/ # 私有追踪密钥挂载目录及使用说明
 ```
 
-目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
-
-**功能总结：** 发行与运维层：pack 组装产物，docker 提供镜像和代理模板，初始化/Compose/备份/检查脚本管理本地部署，env 提供配置样例。
+日常入口、发行打包脚本 `pack.mjs` 和前端构建引用的 `build-info.*` 位于 `deploy/` 根目录。本机配置和数据继续使用原路径，包括 `.env.local`、`.env.silo.local`、`identity-http.local.json`、`mcp/servers.json`、`platform-accounts/config.json`、`out/` 和 `backups/`。数据库备份由本机单独保管，Git 忽略 `backups/`。
 
 ## 1. 初始化配置
 
@@ -129,7 +111,7 @@ MCP 离线不影响平台启动，也不会使平台跳过身份验证。不要�
 
 ### 业务助手打开独立 Web 时接续本人业务票证
 
-账号模式部署须加载 `docker-compose.accounts.yml`。该 overlay 将 `deploy/platform-accounts/config.json` 只读挂载到后端。通过业务助手打开独立 Web 时，后端只为配置了 `hostGrantTargets` 映射的已启用 `current-user` MCP 连接保存本人票证。缺少映射时，用户仍可能进入 Web，但「我的业务票证」会显示「未保存本人票证」。
+账号模式部署须加载 `compose/docker-compose.accounts.yml`。该 overlay 将 `deploy/platform-accounts/config.json` 只读挂载到后端。通过业务助手打开独立 Web 时，后端只为配置了 `hostGrantTargets` 映射的已启用 `current-user` MCP 连接保存本人票证。缺少映射时，用户仍可能进入 Web，但「我的业务票证」会显示「未保存本人票证」。
 
 1. 核对实际挂载的宿主身份配置。本地为 `deploy/identity-http.local.json`。按 `endpoint`、`allowedOrigin`、`tenantId`、`idPath` 的顺序组成数组，对 `JSON.stringify` 的 UTF-8 结果计算 SHA-256 十六进制摘要。
 2. 在本地平台账号配置顶层添加 `hostGrantTargets`，每项包含 `serverId` 和 `issuerRef`。Product A 的当前连接标识为 `product-a-mcp`，`issuerRef` 为上一步的摘要。宿主配置中参与摘要计算的字段变化时，须同步更新映射。
@@ -222,34 +204,23 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 发布后验证：MCP 停止时平台仍能启动；恢复后新请求可连接；页面配置修改后容器不重启而新 Run 使用新配置；
 旧审批在配置变化后不能执行；来源详情仍按当前身份鉴权。使用只读业务请求，不重试历史失败写入。
 
-## 6. 本目录文件
+## 6. Compose 配置
 
-| 文件 / 目录 | 用途与保留原因 |
+| 文件 | 用途 |
 | --- | --- |
-| `initialize-local.ps1` | 首次初始化及补齐配置，保留已有数据库密码和模型加密主密钥 |
-| `local-compose.ps1` | 平台 start / stop / status / logs；start 自动调用初始化脚本 |
-| `pack-local.mjs` / `pack.mjs` | 本地打包入口与通用发行打包实现，分别由 pack:local / pack:deploy 引用 |
-| `verify-local.mjs` / `backup-local.mjs` | 平台健康检查 / 数据库备份 |
-| 三个 `docker-compose*.yml` | 基础应用、PostgreSQL、本地覆盖，启动器组合使用 |
-| `docker-compose.macos.json` | macOS / 旧 Compose 的完整兼容配置 |
-| `docker/` | 镜像、Nginx、依赖链接修复与测试数据库初始化配置 |
-| `build-info.mjs` / `build-info.d.mts` | 前端构建引用的版本信息及类型声明 |
-| 身份、附件与 MCP JSON | 身份接口配置、附件策略、MCP 配置示例 |
-| `env/` | 其他部署模式的环境变量示例，历史验收报告仍有引用 |
-| `.env.local` / `mcp/servers.json` | 不提交的本地秘密配置 / 首次 MCP 配置迁移输入 |
-| `out/` | 当前发行产物；旧 local-mcp-approval.json 仅用于一次性迁移 |
-| `backups/` | 数据库恢复文件，按备份保留策略单独管理，不作为无用文件删除 |
+| [docker-compose.yml](compose/docker-compose.yml) | Agent Server、独立 Web 和 Embed 的基础定义 |
+| [docker-compose.postgres.yml](compose/docker-compose.postgres.yml) | 本机 PostgreSQL |
+| [docker-compose.local.yml](compose/docker-compose.local.yml) | Windows 本机端口、集成网络和挂载覆盖 |
+| [docker-compose.accounts.yml](compose/docker-compose.accounts.yml) | 平台账号配置挂载 |
+| [docker-compose.ocr.yml](compose/docker-compose.ocr.yml) | 文档解析器及内部网络 |
+| [docker-compose.silo.yml](compose/docker-compose.silo.yml) | 本机 Silo 对象存储 |
+| [docker-compose.macos.json](compose/docker-compose.macos.json) | macOS 和旧 Compose 的完整本机配置 |
 
-已删除旧 `full-stack-local.ps1`：它写死其他仓库路径、同步跨仓密钥并串联业务/MCP/平台部署，
-不适用于当前独立部署方式。业务与 MCP 应在各自工程发布，平台按本说明操作。
-`.pack-tmp/` 是打包暂存目录，旧的已跟踪残留已清理，并加入 Git 忽略规则；不是部署输入。
+Windows 启动器依次加载 PostgreSQL、基础和本机配置，再按当前设置追加账号、OCR、Silo。手动运行 Compose 时，在主仓根目录指定 `--project-directory deploy`，并使用 `-f deploy/compose/<文件名>`。构建上下文与相对挂载由此从 `deploy/` 解析。
 
-各系统均在最终 out 下按选中的服务组装，Windows 避免移动 pnpm 绝对 junction；依赖未变时保留第三方虚拟存储，只刷新经过目录验证的 workspace dist。旧 Linux 整体暂存/替换方案已由单服务更新取代。
-不要在打包中并行构建镜像，不移动或逐项合并 node_modules；打包失败时保留运行中的旧镜像。
+打包输出在 `out/`，临时文件在 `.pack-tmp/`。旧的 `out/local-mcp-approval.json` 仅用于一次性迁移。分别构建和打包所选服务。打包失败时保留运行中的旧镜像。
 
-依据：[MCP 官方架构](https://modelcontextprotocol.io/docs/learn/architecture)、
-[LangChain MCP 接入](https://docs.langchain.com/oss/javascript/langchain/mcp)。
-沿用锁定的官方 SDK 和 Deep Agents，不因文档新版本示例升级依赖或重写 Agent Loop。
+服务异常见[故障排查](../docs/07、部署运维/02、故障排查.md)。
 
 ## 模型配置与后续更新
 
@@ -271,7 +242,7 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 ## 会话附件第一阶段
 
-附件配置统一在 attachments.example.json，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
+附件配置示例位于 [config/attachments.example.json](config/attachments.example.json)，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
 
 涉及附件的变更按实际影响运行构建、类型、Lint 和附件专项。PostgreSQL 用例仅使用 TEST_DATABASE_URL 所指的专用 _test 库。自行创建的嵌入 iframe 如需下载历史附件，应允许 allow-downloads，平台 Loader 已包含该设置。实现和验证范围见[附件专题](../docs/04、详细设计/01、模块设计/09、附件与文档解析/04、专题与验收/01、附件存储、解析与验收.md)，开放项见[当前工作](../docs/当前工作.md#待验收)。
 
@@ -281,7 +252,7 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 ## macOS / 旧 Docker Compose
 
-本机已初始化配置时，可在主仓根目录使用 `docker compose --env-file deploy/.env.local -f deploy/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/07、部署运维/01、部署与更新.md)。
+本机已初始化配置时，可在主仓根目录使用 `docker compose --project-directory deploy --env-file deploy/.env.local -f deploy/compose/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/07、部署运维/01、部署与更新.md)。
 ### 运行追踪正文配置
 
 运行追踪元数据默认采集；正文需配置独立 `RUN_TRACE_ENCRYPTION_KEY`（32 字节随机值的 64 位十六进制表示），基础 Compose 已传入。本地初始化脚本只在该键不存在时生成，不输出或替换已有值。数据库与所需密钥版本必须一起备份，不能直接覆盖旧密钥；版本化轮换见下文。
@@ -308,7 +279,7 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 
 ## 可选：平台独立账号登录
 
-通过 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用平台账号登录。平台管理员负责创建和管理平台账号。业务宿主仍通过可信业务身份接续，个人业务工具调用使用有效的本人业务授权。批准的纯说明类静态 Skills 按管理通道规则加载。初始化、账号登录与业务绑定见[身份与业务授权设计](../docs/04、详细设计/01、模块设计/01、身份与业务授权/02、功能设计.md)。
+通过 `PLATFORM_ACCOUNTS_CONFIG_FILE` 和 `compose/docker-compose.accounts.yml` 显式启用平台账号登录。平台管理员负责创建和管理平台账号。业务宿主仍通过可信业务身份接续，个人业务工具调用使用有效的本人业务授权。批准的纯说明类静态 Skills 按管理通道规则加载。初始化、账号登录与业务绑定见[身份与业务授权设计](../docs/04、详细设计/01、模块设计/01、身份与业务授权/02、功能设计.md)。
 
 ## 可选 Python OCR 服务
 
@@ -318,7 +289,7 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 
 在原私有环境文件或秘密管理系统设置 `DOCUMENT_PARSER_TOKEN`（至少 32 个可见 ASCII 字符），两端共用；不要提交实际值。原平台账号、模型和数据库密钥保持。
 
-Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参数；账号模式仍需原账号覆盖配置。直接 Compose 部署时，在原文件列表最后追加 `-f deploy/docker-compose.ocr.yml`，保留当前项目名、环境文件与其他覆盖文件。macOS 的 docker-compose.macos.json 也可叠加该文件。首次启动应完成适用的门禁和打包。具体环境的已执行验证见对应部署记录。
+Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参数；账号模式仍需原账号覆盖配置。直接使用 Compose 时，指定 `--project-directory deploy`，并在文件列表最后追加 `-f deploy/compose/docker-compose.ocr.yml`，保留当前项目名、环境文件与其他覆盖文件。macOS 的 `compose/docker-compose.macos.json` 也可叠加该文件。首次启动应完成适用的门禁和打包。具体环境的已执行验证见对应部署记录。
 
 增加 `pnpm test:document-parser`：构建独立测试镜像，在无外网、无宿主端口、只读根文件系统的临时容器运行 Python 边界测试及真实 OCR 合成样本测试。若设置 `OCR_TEST_CHINESE_FONT` 为 Docker 可读取的本地中文字体文件，则包含中文真实识别；未设置会明确跳过中文项，不得宣称中文验收通过。字体不进入发行包。
 

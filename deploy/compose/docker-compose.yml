@@ -27,7 +27,7 @@ services:
       - trace-archive-data:/var/lib/assistant/trace-archives
       - ./trace-keys:/opt/assistant/trace-keys:ro
       - attachment-data:/var/lib/assistant/attachments
-      - ./attachments.example.json:/opt/assistant/attachments.json:ro
+      - ./config/attachments.example.json:/opt/assistant/attachments.json:ro
     init: true
     restart: unless-stopped
 

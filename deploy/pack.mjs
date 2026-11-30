@@ -1,5 +1,5 @@
 /** 只组装已构建产物；按服务更新并复用未变的后端依赖。仅由用户调用。 */
-import { DOCUMENT_PARSER_FILES, stageDocumentParser } from "./document-parser-artifacts.mjs";
+import { DOCUMENT_PARSER_FILES, stageDocumentParser } from "./scripts/document-parser-artifacts.mjs";
 import {
     containedPath,
     dependencyFingerprint,
@@ -7,7 +7,7 @@ import {
     serverPackages,
     supportsDistRefresh,
     workspaceTargets,
-} from "./pack-cache.mjs";
+} from "./scripts/pack-cache.mjs";
 import { spawnSync } from "node:child_process";
 import {
     cpSync,

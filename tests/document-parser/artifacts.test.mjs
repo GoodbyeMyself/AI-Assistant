@@ -8,7 +8,7 @@ import { join } from "node:path";
 import {
     DOCUMENT_PARSER_FILES,
     stageDocumentParser,
-} from "../../deploy/document-parser-artifacts.mjs";
+} from "../../deploy/scripts/document-parser-artifacts.mjs";
 
 test("OCR release staging includes exactly the approved build inputs", async (t) => {
     const root = await mkdtemp(join(tmpdir(), "assistant-ocr-release-"));

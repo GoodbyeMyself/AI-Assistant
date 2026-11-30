@@ -16,15 +16,17 @@ function run(command, args) {
 }
 run(process.execPath, ["--test", "tests/document-parser/artifacts.test.mjs"]);
 // Inspect only synthetic configuration; never log the expanded Compose environment.
-for (const base of ["deploy/docker-compose.yml", "deploy/docker-compose.macos.json"]) {
+for (const base of ["deploy/compose/docker-compose.yml", "deploy/compose/docker-compose.macos.json"]) {
     const result = spawnSync(
         "docker",
         [
             "compose",
+            "--project-directory",
+            "deploy",
             "-f",
             base,
             "-f",
-            "deploy/docker-compose.ocr.yml",
+            "deploy/compose/docker-compose.ocr.yml",
             "config",
             "--format",
             "json",
@@ -51,10 +53,12 @@ for (const base of ["deploy/docker-compose.yml", "deploy/docker-compose.macos.js
     assert.ok(Object.hasOwn(config.services["agent-server"].networks, "document-processing"));
     if (base.endsWith("macos.json"))
         assert.ok(Object.hasOwn(config.services["agent-server"].networks, "integration"));
-    assert.ok(
-        config.services["agent-server"].volumes
-            .find((volume) => volume.target === "/opt/assistant/attachments.json")
-            .source.endsWith("attachments.ocr.example.json"),
+    const attachmentConfig = config.services["agent-server"].volumes.find(
+        (volume) => volume.target === "/opt/assistant/attachments.json",
+    );
+    assert.equal(
+        resolve(attachmentConfig.source),
+        resolve(root, "deploy/config/attachments.ocr.example.json"),
     );
     assert.equal(config.services["document-parser"].ports, undefined);
 }

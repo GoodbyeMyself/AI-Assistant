@@ -5,4 +5,8 @@
 backups
 .git
 .pack-tmp
+.pack.lock
 mcp
+platform-accounts
+trace-keys/*.json
+*.log

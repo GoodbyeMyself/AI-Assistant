@@ -29,12 +29,15 @@ if ($Action -eq 'start') {
         }
     }
 }
-$arguments = @('compose', '--project-name', 'assistant-agents', '--env-file', (Join-Path $PSScriptRoot '.env.local'))
+$composeDir = Join-Path $PSScriptRoot 'compose'
+# 保持构建上下文和相对挂载路径以 deploy 为基准。
+$arguments = @('compose', '--project-name', 'assistant-agents', '--project-directory', $PSScriptRoot,
+    '--env-file', (Join-Path $PSScriptRoot '.env.local'))
 if (Test-Path -LiteralPath (Join-Path $root '.env')) { $arguments += @('--env-file', (Join-Path $root '.env')) }
-$arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.postgres.yml'), '-f', (Join-Path $PSScriptRoot 'docker-compose.yml'), '-f', (Join-Path $PSScriptRoot 'docker-compose.local.yml'))
+$arguments += @('-f', (Join-Path $composeDir 'docker-compose.postgres.yml'), '-f', (Join-Path $composeDir 'docker-compose.yml'), '-f', (Join-Path $composeDir 'docker-compose.local.yml'))
 # Preserve configured account and OCR modes on both full and targeted updates.
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'platform-accounts/config.json')) {
-    $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.accounts.yml'))
+    $arguments += @('-f', (Join-Path $composeDir 'docker-compose.accounts.yml'))
 }
 $parserConfigured = $false
 foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root '.env'))) {
@@ -44,7 +47,7 @@ foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root 
 }
 if ($Service -eq 'parser') { $Ocr = $true }
 # Use the same switch for start/status/logs/stop so the optional service stays in scope.
-if ($Ocr -or $parserConfigured) { $arguments += @('-f', (Join-Path $PSScriptRoot 'docker-compose.ocr.yml')) }
+if ($Ocr -or $parserConfigured) { $arguments += @('-f', (Join-Path $composeDir 'docker-compose.ocr.yml')) }
 # Attach the server to Silo only when the effective local endpoint selects it.
 $attachmentEndpoint = $null
 foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root '.env'))) {
@@ -57,7 +60,7 @@ foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root 
 if (Test-Path Env:ATTACHMENTS_S3_ENDPOINT) { $attachmentEndpoint = $env:ATTACHMENTS_S3_ENDPOINT }
 if ($attachmentEndpoint -eq 'http://minio:9000') {
     $arguments += @('--env-file', (Join-Path $PSScriptRoot '.env.silo.local'),
-        '-f', (Join-Path $PSScriptRoot 'docker-compose.silo.yml'))
+        '-f', (Join-Path $composeDir 'docker-compose.silo.yml'))
 }
 switch ($Action) {
     'start' {
