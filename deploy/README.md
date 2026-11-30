@@ -6,7 +6,7 @@
 本机于 2026-11-04 启用文档解析器后，后续更新必须继续追加 `docker-compose.ocr.yml`，并保留 `docker-compose.accounts.yml`。只使用默认四服务配置会遗漏解析器及后端 OCR 接入。DOCUMENT_PARSER_TOKEN 保存在本地环境文件，双方共用，禁止显示或提交；不重新生成已有令牌。脚本入口使用 `-Ocr`，账号模式仍须追加账号 overlay。
 业务系统与 MCP 分别部署。平台构建、启动和健康检查不要求 MCP 在线，也不读取其他仓库。
 适用环境：Windows PowerShell、Docker Desktop Linux containers、Node 22+、项目声明的 pnpm。
-按仓库执行约束，pnpm 命令由用户执行，每步成功后再继续。
+实施方按[仓库执行约束](../AGENTS.md)运行适用的 pnpm 门禁、构建和打包。
 
 ## 目录结构
 
@@ -75,7 +75,7 @@ cd E:\Deep-Agents-AI-Assistant
 
 ## 2. 构建和启动平台
 
-### 构建、打包与单服务更新（2026-11-05，待用户验证）
+### 构建、打包与单服务更新
 
 `pack:local` / `pack:deploy` 现在只组装已有 dist，不再隐式构建。先构建再打包；`pnpm typecheck` 已包含全量构建，执行成功后可直接打包。打包不检查源码是否比 dist 更新，不要跳过对应构建。
 
@@ -95,7 +95,7 @@ cd E:\Deep-Agents-AI-Assistant
 
 `release.json` 增加 updatedServices 和各服务打包时间；单服务打包不冒充其他服务已更新，未选中产物保持不动。失败后不保留成功标记。打包锁 `deploy/.pack.lock` 防止并发写；如果进程被强制结束，确认没有打包进程后再手动删除该锁。打包期间不要同时构建或更新同一输出目录。
 
-启动器自动沿用本地已配置的账号文件和 OCR 令牌所对应的 overlay；不创建备份、不修改已有密钥或数据卷。回归命令 `pnpm test:deploy-pack` 使用临时文件验证缓存失效、workspace 刷新、目录逃逸拒绝和 Web 独立打包，不调用 pnpm 或 Docker；本次尚未执行。
+启动器自动沿用本地已配置的账号文件和 OCR 令牌所对应的 overlay；不创建备份、不修改已有密钥或数据卷。回归命令 `pnpm test:deploy-pack` 使用临时文件验证缓存失效、workspace 刷新、目录逃逸拒绝和 Web 独立打包，用例本身不调用 pnpm 或 Docker。
 
 首次安装先执行 `pnpm install`，依赖未变时更新可省略。
 
@@ -228,7 +228,7 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 | --- | --- |
 | `initialize-local.ps1` | 首次初始化及补齐配置，保留已有数据库密码和模型加密主密钥 |
 | `local-compose.ps1` | 平台 start / stop / status / logs；start 自动调用初始化脚本 |
-| `pack-local.mjs` / `pack.mjs` | 用户执行的本地打包入口与通用发行打包实现，分别由 pack:local / pack:deploy 引用 |
+| `pack-local.mjs` / `pack.mjs` | 本地打包入口与通用发行打包实现，分别由 pack:local / pack:deploy 引用 |
 | `verify-local.mjs` / `backup-local.mjs` | 平台健康检查 / 数据库备份 |
 | 三个 `docker-compose*.yml` | 基础应用、PostgreSQL、本地覆盖，启动器组合使用 |
 | `docker-compose.macos.json` | macOS / 旧 Compose 的完整兼容配置 |
@@ -263,9 +263,9 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 ## Token 用量统计
 
-更新平台发行包并启动后，访问 http://127.0.0.1:8080/token-usage。菜单入口为“Token 用量”。模型调用自动记录到平台 PostgreSQL，无需修改 MCP、业务工程或另配统计服务。更新前先按本说明备份数据库，正常打包和启动步骤不变；启动增加 token_usage 表及索引，不重建旧表或数据卷。
+更新平台发行包并启动后，访问 http://127.0.0.1:8080/token-usage。菜单入口为“Token 用量”。模型调用自动记录到平台 PostgreSQL，无需修改 MCP、业务工程或另配统计服务。按本页开头的开发部署约束执行更新。服务启动时初始化所需用量表及索引。
 
-管理员查看当前租户所有用户；普通用户只看本人。支持日期范围、日/周/月、模型、用户和调用来源组合筛选。默认近 30 天，单次最多 366 天，北京时间且周一为周起点。总览和分组展示已知输入/输出/总 Token、缓存命中、调用次数和未知调用，明细包含会话与 Run、模型配置版本及调用结果。模型连接测试也会产生真实用量，可通过来源筛选排除。
+平台管理员可查看部署级用量元数据，普通用户只看本人。支持日期范围、日/周/月、模型、用户和调用来源组合筛选。默认近 30 天，单次最多 366 天，北京时间且周一为周起点。总览和分组展示已知输入/输出/总 Token、缓存命中、调用次数和未知调用，明细包含会话与 Run、模型配置版本及调用结果。模型连接测试也会产生真实用量，可通过来源筛选排除。
 
 只统计本功能上线后采集的实际用量，不补造旧记录。流式中断、供应商错误或网络失败可能导致用量未知，不能据此认为没有费用；供应商账单仍是费用依据。本页不估算费用。缓存与推理 Token 不重复加入总量。服务异常重启后，未完成的记录标记为结果未知，真实已返回用量正常保留。
 
@@ -273,11 +273,11 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 附件配置统一在 attachments.example.json，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
 
-新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。2026-10-27 部署记录已确认本地附件卷、迁移和基础健康/匿名拒绝访问检查；真实模型与登录后双端附件验收仍需单独确认，见 [附件部署记录](../docs/08、测试与验收/03、历史验证基线.md#验证依据与覆盖范围)。历史通过不替代本次变更验证。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已支持。
+涉及附件的变更按实际影响运行构建、类型、Lint 和附件专项。PostgreSQL 用例仅使用 TEST_DATABASE_URL 所指的专用 _test 库。自行创建的嵌入 iframe 如需下载历史附件，应允许 allow-downloads，平台 Loader 已包含该设置。实现和验证范围见[附件专题](../docs/04、详细设计/01、模块设计/09、附件与文档解析/04、专题与验收/01、附件存储、解析与验收.md)，开放项见[当前工作](../docs/当前工作.md#待验收)。
 
 上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
 
-首期支持 TXT/MD/CSV/文本型 PDF/DOCX；扫描件、图片理解、XLSX/PPTX 暂不支持。无病毒扫描引擎，若部署方强制杀毒，须先接入扫描能力。详细边界及验收见 [会话附件上传与文档问答](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
+基础解析和可选 OCR 按部署配置提供。支持类型、解析范围和文件处理限制见[附件与文档解析设计](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
 
 ## macOS / 旧 Docker Compose
 
@@ -286,39 +286,39 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 运行追踪元数据默认采集；正文需配置独立 `RUN_TRACE_ENCRYPTION_KEY`（32 字节随机值的 64 位十六进制表示），基础 Compose 已传入。本地初始化脚本只在该键不存在时生成，不输出或替换已有值。数据库与所需密钥版本必须一起备份，不能直接覆盖旧密钥；版本化轮换见下文。
 
-运行追踪页面仅管理员可见元数据；正文额外需要可信 `platform:trace-content`。HTTP Profile 身份配置的 `traceContentRoles` 必须由部署方显式设置为批准的上游角色，并同时属于 `adminRoles`。默认空数组，不因管理员身份自动开放历史业务正文。此配置是独立历史审计授权，不能从 Prompt 或客户端角色传入，也不替代 Evidence 当前业务鉴权。详见 [运行追踪与审计](../docs/04、详细设计/01、模块设计/12、运行追踪与审计/02、功能设计.md)。本轮不修改本地实际凭证和角色配置，不执行部署。
+普通用户仅访问归属范围内的运行元数据。追踪正文、导出、保留期清理及运维入口按平台管理员和资源边界校验。HTTP Profile 负责验证上游身份，旧的业务角色映射字段会被严格配置拒绝。Evidence 来源重查继续按当前业务权限处理。详见[安全与权限](../docs/03、架构设计/04、安全与权限.md)和[运行追踪与审计](../docs/04、详细设计/01、模块设计/12、运行追踪与审计/02、功能设计.md)。
 
 `RUN_TRACE_PAYLOAD_RETENTION_DAYS` 控制已结束运行的追踪正文保留天数（默认 30，范围 1～3650）；基础 Compose 已传入，非法值拒绝启动。正文到期即停止读取和导出；管理员可在运行追踪页面预览并确认清理，每批最多 100 步骤，保留元数据、消息及审计。暂停和执行中的 Run 不清理，不在后台自动删除。
 
-导出和清理分别需要 `platform:trace-export`、`platform:trace-retention`，身份配置通过 `traceExportRoles`、`traceRetentionRoles` 与 `adminRoles` 的交集显式授予，默认均为空。含正文导出还需 `traceContentRoles`。清理确认绑定原操作人和预览，超时、策略或记录变化时重新预览；网络中断可重试同一确认，不能扩大范围。JSON 下载的 SHA-256 仅用于核对内容，服务器不持久保存明文导出文件。
+清理确认绑定原操作人和预览。超时、策略或记录变化时重新预览。网络中断可重试同一确认，操作范围沿用原预览。JSON 下载的 SHA-256 用于核对内容，服务器不持久保存明文导出文件。
 
-追踪专项命令为 `pnpm test:run-traces`，由用户执行；可选 PostgreSQL 用例只允许专用 `*_test` 数据库，三个测试文件按顺序运行。清理不会清除 PostgreSQL 旧页面、WAL、备份或已下载副本，部署方须另行维护这些存储的保留与归档制度。
+追踪专项命令为 `pnpm test:run-traces`；可选 PostgreSQL 用例只允许专用 `*_test` 数据库，三个测试文件按顺序运行。清理不会清除 PostgreSQL 旧页面、WAL、备份或已下载副本，部署方须另行维护这些存储的保留与归档制度。
 
-### 审计运维第四阶段（待验证，未部署）
+### 审计运维配置
 
-管理入口为 `/trace-operations`，包含性能、告警、归档和密钥。新权限由身份配置 `traceArchiveRoles`、`traceAlertRoles`、`traceKeyRoles` 显式映射，默认空且必须同时是管理员；归档创建/下载还需导出权限，含正文另需正文权限。
+管理入口为 `/trace-operations`，包含性能、告警、归档和密钥。由平台管理员在服务端校验通过后操作，具体行为还受租户、资源状态、留存和密钥约束。
 
 Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂载。`RUN_TRACE_OPERATIONS` 配置归档根目录、保留和告警阈值，默认归档 365 天。归档独立于源会话软删除及在线正文过期；到期停止读取，管理员明确确认移除。备份脚本只备份数据库，完整恢复点须暂停写入，同时保存数据库、附件卷、新归档卷和所有所需密钥版本；回滚保留新表与卷。
 
 新记录带密钥版本。使用多版本时在私有目录配置 keyring JSON，并在部署环境设置 `RUN_TRACE_KEYRING_FILE=/opt/assistant/trace-keys/keyring.json`，结构见 [私有密钥说明](trace-keys/README.md)。文件优先于单密钥环境变量；加入新密钥时保留旧版本，切换活动版本后重启，再通过页面预览/确认在线密文轮换、逐归档轮换。API 不收发密钥材料，也不自动删除密钥；退役提示不覆盖备份或 WAL，不能据此销毁恢复所需密钥。
 
-按本次开发要求不兼容旧数据：没有 keyId 的旧密文不猜测解密或回填，会拒绝读取/轮换并阻止安全退役。上线前须接受这个数据边界；本阶段未动实际密钥、旧数据、角色或容器。告警仅平台内通知，本地归档不提供云容灾或 WORM。
+缺少 keyId 的旧密文按现有数据约束处理，读取或轮换会被拒绝，并影响安全退役判断。告警使用平台内通知，本地归档的部署边界见审计运维设计。
 
-先由用户执行 `pnpm typecheck`、`pnpm lint`、`pnpm test:run-traces`、`pnpm test:identity-http` 和 `pnpm test`。专项内 PostgreSQL 分支需专用测试库；未配置时跳过，不视为数据库通过。本次不能使用旧发行包部署新功能，门禁后需重新打包。详细参数、接口与边界见 [审计运维设计](../docs/04、详细设计/01、模块设计/12、运行追踪与审计/02、功能设计.md)。
+选择适用的类型检查、Lint、追踪专项和身份验证。可选 PostgreSQL 分支使用专用测试库，结果单独记录。详细参数、接口和已有验证依据见[审计运维设计](../docs/04、详细设计/01、模块设计/12、运行追踪与审计/02、功能设计.md)。
 
-## 可选：平台独立账号登录（待用户验证，未部署）
+## 可选：平台独立账号登录
 
-通过可选 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用。管理员创建平台账号，独立 Web 不再依赖 Product A 登录；旧业务嵌入身份保留，不自动合并历史账号。平台账号通过“我的 MCP 连接”逐个绑定业务身份后，才加载对应的已批准工具/Skills，见 [业务账号绑定](../docs/04、详细设计/01、模块设计/01、身份与业务授权/02、功能设计.md)。检查、初始化及启用步骤见 [平台独立账号](../docs/04、详细设计/01、模块设计/01、身份与业务授权/02、功能设计.md)，不要在未验证时直接切换现有部署。
+通过 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用平台账号登录。平台管理员负责创建和管理平台账号。业务宿主仍通过可信业务身份接续，个人业务工具调用使用有效的本人业务授权。批准的纯说明类静态 Skills 按管理通道规则加载。初始化、账号登录与业务绑定见[身份与业务授权设计](../docs/04、详细设计/01、模块设计/01、身份与业务授权/02、功能设计.md)。
 
-## 可选 Python OCR 服务（ADR-090）
+## 可选 Python OCR 服务
 
-编码已完成，平台 pnpm 门禁、真实双端和模型验收待用户统一执行。开启后支持中英文 PNG/JPG/JPEG、扫描 PDF 与混合 PDF；保留原附件鉴权和来源链路。首版空白或低质量页面使整份解析失败，详细限制见 [Python OCR 说明](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
+开启 OCR 后，解析器支持 PNG/JPG/JPEG、扫描 PDF 与混合 PDF，中文和英文识别依配置及环境校验。文件继续沿用附件鉴权和来源链路。详细边界见[附件与文档解析设计](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
 
-用户执行 `pnpm pack:deploy` / `pnpm pack:local` 会将已批准的 Python 构建输入复制到 `out/document-parser`。不要直接运行 pack 脚本绕过用户 pnpm 执行要求。Compose OCR 覆盖文件构建该目录，运行时单独使用内部网络，不发布解析端口。
+`pnpm pack:deploy` 或 `pnpm pack:local` 将批准的 Python 构建输入复制到 `out/document-parser`。Compose OCR 覆盖文件从该目录构建镜像，运行时单独使用内部网络，解析端口仅供内部服务访问。
 
 在原私有环境文件或秘密管理系统设置 `DOCUMENT_PARSER_TOKEN`（至少 32 个可见 ASCII 字符），两端共用；不要提交实际值。原平台账号、模型和数据库密钥保持。
 
-Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参数；账号模式仍需原账号覆盖配置。直接 Compose 部署时，在原文件列表最后追加 `-f deploy/docker-compose.ocr.yml`，保留当前项目名、环境文件与其他覆盖文件。macOS 的 docker-compose.macos.json 也可叠加该文件。第一次启动前先完成用户门禁和打包；本轮没有部署。
+Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参数；账号模式仍需原账号覆盖配置。直接 Compose 部署时，在原文件列表最后追加 `-f deploy/docker-compose.ocr.yml`，保留当前项目名、环境文件与其他覆盖文件。macOS 的 docker-compose.macos.json 也可叠加该文件。首次启动应完成适用的门禁和打包。具体环境的已执行验证见对应部署记录。
 
 增加 `pnpm test:document-parser`：构建独立测试镜像，在无外网、无宿主端口、只读根文件系统的临时容器运行 Python 边界测试及真实 OCR 合成样本测试。若设置 `OCR_TEST_CHINESE_FONT` 为 Docker 可读取的本地中文字体文件，则包含中文真实识别；未设置会明确跳过中文项，不得宣称中文验收通过。字体不进入发行包。
 
