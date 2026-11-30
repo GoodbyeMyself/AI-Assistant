@@ -52,8 +52,8 @@ uv run ruff format --check src tests
 uv run pytest
 ```
 
-当前结果：三项全部通过（22 项测试）。另有 3 个静态 Skills（`skills/`）经 MCP Resources 发布；真实票证冒烟见仓根 `pnpm verify:hqd`。未调用真实业务网关，未验证 CSRF 与字段白名单。
+源码包含 12 项静态 Skills。历史 Ruff、pytest、真实票证和 CSRF 验证范围见[专题记录](../../docs/04、详细设计/01、模块设计/02、HighQualityDatasets/04、专题与验收/平台发现兼容/02、实施与验收.md)。
 
 ## 打包与部署
 
-仓根执行 `node scripts/pack-hqd.mjs`（或 `pnpm pack:hqd`）生成 `deploy/out/high-quality-datasets`，包含源码、工具、锁文件与 `tools-digest.json`；随后由 `deploy/high-quality-datasets.Dockerfile` 构建镜像，依赖在构建阶段按锁文件同步。Compose 服务名 `high-quality-datasets`，无数据卷，配置项见 [部署与更新](../../docs/05、部署运维/01、部署与更新.md)。
+仓根执行 `node scripts/high-quality-datasets/pack-hqd.mjs`（或 `pnpm pack:hqd`）生成 `deploy/out/high-quality-datasets`，包含源码、工具、锁文件与 `tools-digest.json`；随后由 `deploy/services/high-quality-datasets/Dockerfile` 构建镜像，依赖在构建阶段按锁文件同步。Compose 服务名 `high-quality-datasets`，无数据卷，配置项见 [部署与更新](../../docs/07、部署运维/01、部署与更新.md)。
