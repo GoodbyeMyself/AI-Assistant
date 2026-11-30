@@ -53,7 +53,7 @@ agent-server/
 | `src/modules/model/` / `usage/` | 加密模型配置、连接测试与 Token 用量 |
 | `src/modules/attachments/` | 私有文件、元数据、Worker 文本解析与鉴权访问 |
 | `src/modules/security/` / `preferences/` | 平台预算、防护配置与本人表达偏好 |
-| `src/modules/session/evaluation-*.ts` | 用例集、实验存储与串行派发；验收边界见[变更计划](../../docs/04、详细设计/01、模块设计/04、会话与运行/01、反馈与评测/03、离线批量评测需求与设计.md#施工计划) |
+| `src/modules/session/evaluation-*.ts` | 用例集、实验存储与串行派发；验收边界见[变更计划](../../docs/04、详细设计/01、模块设计/04、会话与运行/01、专题与验收/01、反馈与评测/03、离线批量评测需求与设计.md#施工计划) |
 
 `migrations/` 中的旧 SQL 为参考；运行时平台表初始化/版本迁移由 Store 与各 Repository 执行，官方 Checkpoint 由 PostgresSaver setup 管理。不要将旧 SQL 当作完整当前数据库结构。
 
