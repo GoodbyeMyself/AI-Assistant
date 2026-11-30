@@ -48,7 +48,7 @@ copilotkit-shell-spike/
 | `src/main.tsx` | Vite 入口 |
 | `vite.config.ts` | 开发端口 `5176`，`/api` 代理到 `127.0.0.1:3000` |
 | `tests/http-agent.test.mjs` | Node 专项：直接 `@ag-ui/client` `HttpAgent` 与受治理端点、Session/Snapshot 绑定 |
-| `tests/browser-fixture-server.mjs` | 浏览器验收用 Fixture（见 [退役与验证记录](../../docs/04、详细设计/01、模块设计/04、会话与运行/01、专题与验收/04、工程调整/06、退役CopilotKit实验壳.md)） |
+| `tests/browser-fixture-server.mjs` | 浏览器验收用 Fixture（见 [退役与验证记录](../../docs/04、详细设计/01、模块设计/04、会话与运行/04、专题与验收/04、工程调整/06、退役CopilotKit实验壳.md)） |
 
 ## 刻意不包含（Spike 边界）
 

@@ -18,4 +18,4 @@ Accepted。平台 V2.2 架构约束。
 
 ## 影响
 
-部署需批准实际 MCP 及其工具、Schema 和风险。工具命名、输出与业务口径需要回到所属 MCP 查证。参阅[总体架构](../03、架构设计/01、总体架构.md)、[连接治理](../04、详细设计/01、模块设计/02、MCP连接与工具治理/03、功能设计.md)和[MCP 装配](../../apps/agent-server/src/composition/mcp-bootstrap.ts)。
+部署需批准实际 MCP 及其工具、Schema 和风险。工具命名、输出与业务口径需要回到所属 MCP 查证。参阅[总体架构](../03、架构设计/01、总体架构.md)、[连接治理](../04、详细设计/01、模块设计/02、MCP连接与工具治理/02、功能设计.md)和[MCP 装配](../../apps/agent-server/src/composition/mcp-bootstrap.ts)。

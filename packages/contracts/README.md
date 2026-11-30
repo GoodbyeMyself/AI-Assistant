@@ -19,7 +19,7 @@
 | AG-UI | `projectAssistantEventToAgUi`、`agUiEventSchema` | 官方 AG-UI 校验 + 企业扩展 + 投影 |
 | 文档 | `openApiDocument` | M3 API 路径索引（非完整 OpenAPI） |
 
-平台敏感数据分层说明见仓库根目录 [安全与预算设计](../../docs/04、详细设计/01、模块设计/08、安全与预算/03、功能设计.md)。
+平台敏感数据分层说明见仓库根目录 [安全与预算设计](../../docs/04、详细设计/01、模块设计/08、安全与预算/02、功能设计.md)。
 
 ## 源码布局
 
@@ -107,7 +107,7 @@ index.ts
 - 新增 `assistantEventType` 或 View `viewType`：保持 `schemaVersion: "1"` 兼容策略，并同步 agent-server、UI store 与契约测试。
 - 调整 AG-UI 投影：必须保持对同一 `AssistantEvent` 序列的**确定性**；游标格式变更需兼容 `decodeAgUiEventCursor`。
 - 调整 A2UI 表单 catalog 或 `a2uiFormSchema` 约束：同步 MCP Schema 批准流、`tests/a2ui/forms.test.mjs` 与 ADR。
-- 调整平台敏感规则：递增或更换 `SENSITIVE_POLICY_VERSION`，更新 `tests/privacy/sensitive-data.test.mjs`、`docs/04、详细设计/01、模块设计/08、安全与预算/03、功能设计.md` 与 ADR；旧 Evidence 不自动迁移。
+- 调整平台敏感规则：递增或更换 `SENSITIVE_POLICY_VERSION`，更新 `tests/privacy/sensitive-data.test.mjs`、`docs/04、详细设计/01、模块设计/08、安全与预算/02、功能设计.md` 与 ADR；旧 Evidence 不自动迁移。
 - 不在此包增加业务 Capability ID、MCP Tool 业务 schema 或产品专用字段。
 
 ## 边界

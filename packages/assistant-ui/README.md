@@ -145,6 +145,6 @@ pnpm test:attachments
 
 命令由用户在主仓根目录执行。build 同时编译 TypeScript 与 Tailwind；src/styles.css 按顺序导入生成的 dist/ai-elements.css、styles/scrollbars.css 与 styles/workspace.css，首次开发或 SDK 消费前需先构建。修改组件类名时运行 `pnpm --filter @assistant/assistant-ui dev:styles`；dev-host 已自动监听。来源/执行过程专项主要使用逻辑或 Mock，不代替真实双端浏览器验收。
 
-左侧会话列表使用服务端游标分页：首次 20 条、滚动后每次 10 条，保留已加载及选中会话。合并逻辑位于 chat/sessions/session-items.ts；详见 [分页说明](../../docs/04、详细设计/01、模块设计/04、会话与运行/03、功能设计.md)。
+左侧会话列表使用服务端游标分页：首次 20 条、滚动后每次 10 条，保留已加载及选中会话。合并逻辑位于 chat/sessions/session-items.ts；详见 [分页说明](../../docs/04、详细设计/01、模块设计/04、会话与运行/02、功能设计.md)。
 
-会话正文左侧的刻度导航位于 chat/messages/conversation-map/，由当前已加载的公开消息驱动，提供预览、阅读位置高亮和消息跳转，不依赖额外对话 Runtime。详见 [消息导航说明](../../docs/04、详细设计/01、模块设计/04、会话与运行/03、功能设计.md)。
+会话正文左侧的刻度导航位于 chat/messages/conversation-map/，由当前已加载的公开消息驱动，提供预览、阅读位置高亮和消息跳转，不依赖额外对话 Runtime。详见 [消息导航说明](../../docs/04、详细设计/01、模块设计/04、会话与运行/02、功能设计.md)。

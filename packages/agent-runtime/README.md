@@ -25,7 +25,7 @@ const agent = createAgentRuntime({
 
 主要导出为 `createAgentRuntime`、`AgentRuntimeOptions`、`runContextSchema`、运行策略 API 和
 `sanitizeDiagnostic`。Deep Agents 版本与已验证 API 见
-[智能体运行治理设计](../../docs/04、详细设计/01、模块设计/05、智能体运行治理/03、功能设计.md)。
+[智能体运行治理设计](../../docs/04、详细设计/01、模块设计/05、智能体运行治理/02、功能设计.md)。
 
 验证命令须由用户执行：
 
