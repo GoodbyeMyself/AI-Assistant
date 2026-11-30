@@ -48,7 +48,7 @@ copilotkit-shell-spike/
 | `src/main.tsx` | Vite 入口 |
 | `vite.config.ts` | 开发端口 `5176`，`/api` 代理到 `127.0.0.1:3000` |
 | `tests/http-agent.test.mjs` | Node 专项：直接 `@ag-ui/client` `HttpAgent` 与受治理端点、Session/Snapshot 绑定 |
-| `tests/browser-fixture-server.mjs` | 浏览器验收用 Fixture（见 [退役与验证记录](../../docs/03、功能设计/04、会话与运行/13、退役CopilotKit实验壳.md)） |
+| `tests/browser-fixture-server.mjs` | 浏览器验收用 Fixture（见 [退役与验证记录](../../docs/04、详细设计/01、模块设计/04、会话与运行/13、退役CopilotKit实验壳.md)） |
 
 ## 刻意不包含（Spike 边界）
 
@@ -91,5 +91,5 @@ UI 上的停止会调用 `HttpAgent.abortRun()`，主要中止浏览器侧请求
 
 ## 相关文档
 
-- ADR 与实施记录：`docs/02、架构设计/05、架构决策.md`（CopilotKit 可选 Shell Spike）
+- ADR 与实施记录：`docs/09、技术决策/01、架构决策.md`（CopilotKit 可选 Shell Spike）
 - 实现状态摘要：[当前进度](../../docs/01、当前进度.md)

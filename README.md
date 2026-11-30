@@ -12,7 +12,7 @@
 
 业务 MCP 位于独立工程 `E:\Deep-Agents-AI-Assistant-MCP`，产品宿主演示位于 `E:\Deep-Agents-AI-Assistant-Demo`。各工程独立安装、构建和部署，不使用跨仓 workspace、相对路径或 `file:` 依赖。
 
-当前基线见 [V2.2 一系统一 MCP](docs/02、架构设计/01、总体架构.md)，文档入口见 [工程文档](docs/README.md)，实际验证与未完成项见 [当前状态](docs/01、当前进度.md)。
+当前基线见 [V2.2 一系统一 MCP](docs/03、架构设计/01、总体架构.md)，文档入口见 [文档导航](docs/文档导航.md)，实际验证与未完成项见 [当前状态](docs/01、当前进度.md)。
 
 ## 目录
 
@@ -71,7 +71,7 @@ Deep-Agents-AI-Assistant/
 | [core](core/README.md) | Context 与 Evidence 的平台类型和纯规则 |
 | [extensions](extensions/README.md) | 经部署批准的宿主导航、平台彩蛋扩展 |
 | [deploy](deploy/README.md) | 平台打包、Docker 配置、初始化、启停、健康检查和备份 |
-| [docs](docs/README.md) | 按功能整理的需求、设计、施工计划、验收及当前状态 |
+| [docs](docs/文档导航.md) | 按功能整理的需求、设计、施工计划、验收及当前状态 |
 | [验证状态](docs/01、当前进度.md#验证依据与覆盖范围) | 当前自动化、真实业务和部署验证范围 |
 | `tests/` | 平台协议、安全、MCP、模型、附件等专项测试 |
 | [skills](skills/README.md) | 根目录 Skill 编写、显式批准、启动挂载与真实模型验收 |
@@ -137,4 +137,4 @@ pnpm test
 
 `typecheck` 已先执行 build。真实 PostgreSQL、外部 stdio MCP、身份专项与 dev-host 测试有独立入口，不能用根 `test` 推断全部环境测试已完成；具体脚本见 `package.json`。
 
-阅读入口：[架构索引](docs/02、架构设计/01、总体架构.md)、[实施纪律](AGENTS.md)、[平台扩展](docs/03、功能设计/13、平台扩展/02、功能设计.md)、[附件规范](docs/03、功能设计/09、附件与文档解析/02、功能设计.md)。不提交模型 Key、长期 Token、数据库备份或敏感业务样本。
+阅读入口：[架构索引](docs/03、架构设计/01、总体架构.md)、[实施纪律](AGENTS.md)、[平台扩展](docs/04、详细设计/01、模块设计/13、平台扩展/02、功能设计.md)、[附件规范](docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。不提交模型 Key、长期 Token、数据库备份或敏感业务样本。

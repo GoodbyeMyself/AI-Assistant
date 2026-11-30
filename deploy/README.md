@@ -273,20 +273,20 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 
 附件配置统一在 attachments.example.json，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
 
-新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。2026-10-27 部署记录已确认本地附件卷、迁移和基础健康/匿名拒绝访问检查；真实模型与登录后双端附件验收仍需单独确认，见 [附件部署记录](../docs/04、验证状态.md)。历史通过不替代本次变更验证。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已支持。
+新增依赖后需由用户执行 pnpm install、pnpm typecheck（先构建并刷新跨包声明）、pnpm lint、pnpm build、pnpm test:attachments、pnpm test:attachments:postgres 和 pnpm test；PostgreSQL 用例仅使用 TEST_DATABASE_URL 指定的专用 _test 库。2026-10-27 部署记录已确认本地附件卷、迁移和基础健康/匿名拒绝访问检查；真实模型与登录后双端附件验收仍需单独确认，见 [附件部署记录](../docs/01、当前进度.md#验证依据与覆盖范围)。历史通过不替代本次变更验证。自行创建的嵌入 iframe 如需下载历史附件，需允许 allow-downloads；平台 Loader 已支持。
 
 上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
 
-首期支持 TXT/MD/CSV/文本型 PDF/DOCX；扫描件、图片理解、XLSX/PPTX 暂不支持。无病毒扫描引擎，若部署方强制杀毒，须先接入扫描能力。详细边界及验收见 [会话附件上传与文档问答](../docs/03、功能设计/09、附件与文档解析/02、功能设计.md)。
+首期支持 TXT/MD/CSV/文本型 PDF/DOCX；扫描件、图片理解、XLSX/PPTX 暂不支持。无病毒扫描引擎，若部署方强制杀毒，须先接入扫描能力。详细边界及验收见 [会话附件上传与文档问答](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
 
 ## macOS / 旧 Docker Compose
 
-本机已初始化配置时，可在主仓根目录使用 `docker compose --env-file deploy/.env.local -f deploy/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/05、部署运维/01、部署与更新.md)。
+本机已初始化配置时，可在主仓根目录使用 `docker compose --env-file deploy/.env.local -f deploy/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/07、部署运维/01、部署与更新.md)。
 ### 运行追踪正文配置
 
 运行追踪元数据默认采集；正文需配置独立 `RUN_TRACE_ENCRYPTION_KEY`（32 字节随机值的 64 位十六进制表示），基础 Compose 已传入。本地初始化脚本只在该键不存在时生成，不输出或替换已有值。数据库与所需密钥版本必须一起备份，不能直接覆盖旧密钥；版本化轮换见下文。
 
-运行追踪页面仅管理员可见元数据；正文额外需要可信 `platform:trace-content`。HTTP Profile 身份配置的 `traceContentRoles` 必须由部署方显式设置为批准的上游角色，并同时属于 `adminRoles`。默认空数组，不因管理员身份自动开放历史业务正文。此配置是独立历史审计授权，不能从 Prompt 或客户端角色传入，也不替代 Evidence 当前业务鉴权。详见 [运行追踪与审计](../docs/03、功能设计/12、运行追踪与审计/02、功能设计.md)。本轮不修改本地实际凭证和角色配置，不执行部署。
+运行追踪页面仅管理员可见元数据；正文额外需要可信 `platform:trace-content`。HTTP Profile 身份配置的 `traceContentRoles` 必须由部署方显式设置为批准的上游角色，并同时属于 `adminRoles`。默认空数组，不因管理员身份自动开放历史业务正文。此配置是独立历史审计授权，不能从 Prompt 或客户端角色传入，也不替代 Evidence 当前业务鉴权。详见 [运行追踪与审计](../docs/04、详细设计/01、模块设计/12、运行追踪与审计/02、功能设计.md)。本轮不修改本地实际凭证和角色配置，不执行部署。
 
 `RUN_TRACE_PAYLOAD_RETENTION_DAYS` 控制已结束运行的追踪正文保留天数（默认 30，范围 1～3650）；基础 Compose 已传入，非法值拒绝启动。正文到期即停止读取和导出；管理员可在运行追踪页面预览并确认清理，每批最多 100 步骤，保留元数据、消息及审计。暂停和执行中的 Run 不清理，不在后台自动删除。
 
@@ -304,15 +304,15 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 
 按本次开发要求不兼容旧数据：没有 keyId 的旧密文不猜测解密或回填，会拒绝读取/轮换并阻止安全退役。上线前须接受这个数据边界；本阶段未动实际密钥、旧数据、角色或容器。告警仅平台内通知，本地归档不提供云容灾或 WORM。
 
-先由用户执行 `pnpm typecheck`、`pnpm lint`、`pnpm test:run-traces`、`pnpm test:identity-http` 和 `pnpm test`。专项内 PostgreSQL 分支需专用测试库；未配置时跳过，不视为数据库通过。本次不能使用旧发行包部署新功能，门禁后需重新打包。详细参数、接口与边界见 [审计运维设计](../docs/03、功能设计/12、运行追踪与审计/02、功能设计.md)。
+先由用户执行 `pnpm typecheck`、`pnpm lint`、`pnpm test:run-traces`、`pnpm test:identity-http` 和 `pnpm test`。专项内 PostgreSQL 分支需专用测试库；未配置时跳过，不视为数据库通过。本次不能使用旧发行包部署新功能，门禁后需重新打包。详细参数、接口与边界见 [审计运维设计](../docs/04、详细设计/01、模块设计/12、运行追踪与审计/02、功能设计.md)。
 
 ## 可选：平台独立账号登录（待用户验证，未部署）
 
-通过可选 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用。管理员创建平台账号，独立 Web 不再依赖 Product A 登录；旧业务嵌入身份保留，不自动合并历史账号。平台账号通过“我的 MCP 连接”逐个绑定业务身份后，才加载对应的已批准工具/Skills，见 [业务账号绑定](../docs/03、功能设计/01、身份与业务授权/02、功能设计.md)。检查、初始化及启用步骤见 [平台独立账号](../docs/03、功能设计/01、身份与业务授权/02、功能设计.md)，不要在未验证时直接切换现有部署。
+通过可选 PLATFORM_ACCOUNTS_CONFIG_FILE 和 docker-compose.accounts.yml 显式启用。管理员创建平台账号，独立 Web 不再依赖 Product A 登录；旧业务嵌入身份保留，不自动合并历史账号。平台账号通过“我的 MCP 连接”逐个绑定业务身份后，才加载对应的已批准工具/Skills，见 [业务账号绑定](../docs/04、详细设计/01、模块设计/01、身份与业务授权/02、功能设计.md)。检查、初始化及启用步骤见 [平台独立账号](../docs/04、详细设计/01、模块设计/01、身份与业务授权/02、功能设计.md)，不要在未验证时直接切换现有部署。
 
 ## 可选 Python OCR 服务（ADR-090）
 
-编码已完成，平台 pnpm 门禁、真实双端和模型验收待用户统一执行。开启后支持中英文 PNG/JPG/JPEG、扫描 PDF 与混合 PDF；保留原附件鉴权和来源链路。首版空白或低质量页面使整份解析失败，详细限制见 [Python OCR 说明](../docs/03、功能设计/09、附件与文档解析/02、功能设计.md)。
+编码已完成，平台 pnpm 门禁、真实双端和模型验收待用户统一执行。开启后支持中英文 PNG/JPG/JPEG、扫描 PDF 与混合 PDF；保留原附件鉴权和来源链路。首版空白或低质量页面使整份解析失败，详细限制见 [Python OCR 说明](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
 
 用户执行 `pnpm pack:deploy` / `pnpm pack:local` 会将已批准的 Python 构建输入复制到 `out/document-parser`。不要直接运行 pack 脚本绕过用户 pnpm 执行要求。Compose OCR 覆盖文件构建该目录，运行时单独使用内部网络，不发布解析端口。
 
