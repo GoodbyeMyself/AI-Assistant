@@ -67,7 +67,7 @@ deploy/
 
 单服务更新使用 `--no-deps`，适用于依赖服务已运行的环境；首次部署使用完整启动。Shared Chat Core/UI/Transport/Contracts 修改可能同时影响多个产物，必须构建并打包所有受影响的消费者，不能只更新一个 Shell。主仓、Demo、MCP 仍独立发布。
 
-后端打包需要运行 Linux 容器的 Docker。首次由 Node 22 Linux 容器执行 `pnpm deploy --prod --legacy`，输出 `deploy/out/server.tar.gz`。Dockerfile 直接解包，依赖的相对链接全程保留为 Linux 链接。缓存根据锁文件、生产 workspace 清单、包管理配置、补丁和 Linux Node/系统/架构判断是否复用。命中时刷新后端及工作区 `dist`（含 peer 副本），验证链接和发行模块可加载。缓存异常时重新组装，打包完成后替换上一份归档。
+后端打包需要运行 Linux 容器的 Docker。首次由 Node 22 Linux 容器执行 `pnpm deploy --prod --legacy`，输出 `deploy/out/server.tar.gz`。Dockerfile 直接解包，依赖的相对链接全程保留为 Linux 链接。缓存根据锁文件、生产 workspace 清单、包管理配置、补丁和 Linux Node/系统/架构判断是否复用。命中时刷新后端及工作区 `dist` 和包清单声明的 `skills` 目录（含 peer 副本），验证发行文件、链接和模块可加载。缓存异常时重新组装，打包完成后替换上一份归档。
 
 需要强制重组依赖时执行 `pnpm pack:server -- --refresh-deps`。缓存随 `server.tar.gz` 保存。缺少归档时自动重新组装依赖。
 

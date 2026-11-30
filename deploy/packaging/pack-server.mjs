@@ -17,9 +17,10 @@ import { pathToFileURL } from "node:url";
 import {
     containedPath,
     dependencyFingerprint,
-    refreshWorkspaceDist,
+    refreshWorkspaceArtifacts,
     serverPackages,
     supportsDistRefresh,
+    workspaceArtifactDirectories,
     workspaceTargets,
 } from "./pack-cache.mjs";
 
@@ -45,8 +46,16 @@ function validateLinks(directory) {
 }
 
 /** 用独立进程验证产物可以加载，避免复用 Node 模块缓存。 */
-function validateServer() {
+function validateServer(packages) {
     validateLinks(server);
+    for (const [name, targets] of workspaceTargets(server, packages)) {
+        for (const target of targets) {
+            for (const directory of workspaceArtifactDirectories(packages.get(name).manifest)) {
+                if (!existsSync(join(target, directory)))
+                    throw new Error(`Missing packaged workspace artifact: ${name}/${directory}`);
+            }
+        }
+    }
     for (const path of [
         "dist/server-main.js",
         "node_modules/@assistant/mcp-client-runtime/dist/query-evidence.js",
@@ -75,8 +84,8 @@ function reuseServer(packages, fingerprint) {
         if (cached.fingerprint !== fingerprint) return false;
         mkdirSync(server);
         execFileSync("tar", ["-xzf", previous, "-C", server], { stdio: "inherit" });
-        refreshWorkspaceDist(server, packages, workspaceTargets(server, packages));
-        validateServer();
+        refreshWorkspaceArtifacts(server, packages, workspaceTargets(server, packages));
+        validateServer(packages);
         console.log("Reused Linux server dependencies and refreshed workspace dist outputs.");
         return true;
     } catch {
@@ -112,7 +121,7 @@ try {
                 stdio: "inherit",
             },
         );
-        validateServer();
+        validateServer(packages);
     }
     writeFileSync(
         join(server, marker),

@@ -17,7 +17,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
     dependencyFingerprint,
-    refreshWorkspaceDist,
+    refreshWorkspaceArtifacts,
     serverPackages,
     workspaceTargets,
 } from "../../deploy/packaging/pack-cache.mjs";
@@ -46,9 +46,11 @@ function fixture(t) {
     write(join(root, "packages/contracts/package.json"), {
         name: "@assistant/contracts",
         exports: "./dist/index.js",
+        files: ["dist", "skills"],
     });
     write(join(root, "apps/agent-server/dist/server-main.js"), "// latest server\n");
     write(join(root, "packages/contracts/dist/index.js"), "// latest contract\n");
+    write(join(root, "packages/contracts/skills/intro/SKILL.md"), "current Skill");
     return root;
 }
 
@@ -70,7 +72,7 @@ test("dependency fingerprint ignores dist edits but invalidates on lockfile, man
     assert.notEqual(dependencyFingerprint(root, serverPackages(root)), patched);
 });
 
-test("cache refresh replaces every workspace peer copy and removes obsolete dist without touching vendor files", (t) => {
+test("cache refresh replaces dist and declared Skills in every workspace peer copy", (t) => {
     const root = fixture(t);
     const server = join(root, "deploy/out/server");
     write(join(server, "package.json"), { name: "@assistant/agent-server" });
@@ -80,14 +82,17 @@ test("cache refresh replaces every workspace peer copy and removes obsolete dist
     for (const target of targets) {
         write(join(target, "package.json"), { name: "@assistant/contracts" });
         write(join(target, "dist/obsolete.js"), "old");
+        write(join(target, "skills/obsolete/SKILL.md"), "old Skill");
     }
     const vendor = join(server, "node_modules/.pnpm/vendor/node_modules/vendor/index.js");
     write(vendor, "vendor untouched");
     const packages = serverPackages(root);
-    refreshWorkspaceDist(server, packages, workspaceTargets(server, packages));
+    refreshWorkspaceArtifacts(server, packages, workspaceTargets(server, packages));
     for (const target of targets) {
         assert.equal(readFileSync(join(target, "dist/index.js"), "utf8"), "// latest contract\n");
         assert.equal(existsSync(join(target, "dist/obsolete.js")), false);
+        assert.equal(readFileSync(join(target, "skills/intro/SKILL.md"), "utf8"), "current Skill");
+        assert.equal(existsSync(join(target, "skills/obsolete/SKILL.md")), false);
     }
     assert.equal(readFileSync(vendor, "utf8"), "vendor untouched");
     rmSync(targets[0], { recursive: true });

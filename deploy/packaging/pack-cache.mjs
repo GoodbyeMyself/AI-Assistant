@@ -99,7 +99,12 @@ export function dependencyFingerprint(root, packages) {
     return hash.digest("hex");
 }
 
-/** 当前缓存只复用以 dist 为运行时入口的包；新增其他资源结构时退回完整 deploy。 */
+/** 返回构建产物及包清单明确声明的 Skills 发行目录。 */
+export function workspaceArtifactDirectories(manifest) {
+    return manifest.files?.includes("skills") ? ["dist", "skills"] : ["dist"];
+}
+
+/** 缓存支持 dist 运行时入口和显式声明的 Skills 目录。 */
 export function supportsDistRefresh(packages) {
     /** 检查条件导出中的运行时路径。 */
     function supported(value) {
@@ -116,7 +121,9 @@ export function supportsDistRefresh(packages) {
         ({ manifest }) =>
             [manifest.exports, manifest.main, manifest.module, manifest.bin].every(supported) &&
             (!manifest.files ||
-                manifest.files.every((item) => item === "dist" || item.startsWith("dist/"))),
+                manifest.files.every(
+                    (item) => item === "skills" || item === "dist" || item.startsWith("dist/"),
+                )),
     );
 }
 
@@ -145,16 +152,18 @@ export function workspaceTargets(server, packages) {
     return locations;
 }
 
-/** 缓存命中仍重置每个 workspace dist，避免残留已删除的编译文件。 */
-export function refreshWorkspaceDist(server, packages, targets) {
-    for (const [name, { folder }] of packages) {
-        const source = join(folder, "dist");
-        if (!existsSync(source) || !statSync(source).isDirectory())
-            throw new Error(`Build first: ${name}`);
-        for (const target of targets.get(name)) {
-            const output = containedPath(realpathSync(server), join(target, "dist"));
-            rmSync(output, { recursive: true, force: true });
-            cpSync(source, output, { recursive: true });
+/** 刷新每个 workspace 副本的发行目录，避免残留已删除的文件。 */
+export function refreshWorkspaceArtifacts(server, packages, targets) {
+    for (const [name, { folder, manifest }] of packages) {
+        for (const directory of workspaceArtifactDirectories(manifest)) {
+            const source = join(folder, directory);
+            if (!existsSync(source) || !statSync(source).isDirectory())
+                throw new Error(`Missing workspace artifact: ${name}/${directory}`);
+            for (const target of targets.get(name)) {
+                const output = containedPath(realpathSync(server), join(target, directory));
+                rmSync(output, { recursive: true, force: true });
+                cpSync(source, output, { recursive: true });
+            }
         }
     }
 }

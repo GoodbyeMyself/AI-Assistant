@@ -10,7 +10,7 @@ import {
     rmSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { containedPath, dependencyInputs } from "./pack-cache.mjs";
+import { containedPath, dependencyInputs, workspaceArtifactDirectories } from "./pack-cache.mjs";
 
 export const serverArtifact = "server.tar.gz";
 
@@ -25,7 +25,7 @@ export function stageServer(root, output, packages, refresh) {
     const exchange = join(directory, "exchange");
     const artifact = join(exchange, serverArtifact);
 
-    /** 只传入生产清单、预构建产物与包管理配置。 */
+    /** 传入生产清单、发行文件和包管理配置。 */
     function stage(path) {
         const source = join(root, path);
         const target = containedPath(input, join(input, path));
@@ -37,9 +37,11 @@ export function stageServer(root, output, packages, refresh) {
         for (const path of [...dependencyInputs, "patches"]) {
             if (existsSync(join(root, path))) stage(path);
         }
-        for (const { folder } of packages.values()) {
+        for (const { folder, manifest } of packages.values()) {
             stage(relative(root, join(folder, "package.json")));
-            stage(relative(root, join(folder, "dist")));
+            for (const artifactDirectory of workspaceArtifactDirectories(manifest)) {
+                stage(relative(root, join(folder, artifactDirectory)));
+            }
         }
         mkdirSync(exchange);
         const mounts = [
