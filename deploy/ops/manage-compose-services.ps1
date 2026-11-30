@@ -8,6 +8,16 @@ param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status'
 $ErrorActionPreference = 'Stop'
 $deployDir = Split-Path $PSScriptRoot -Parent
 $root = Split-Path $deployDir -Parent
+$hostIdentityDir = Join-Path $deployDir 'host-identity'
+$hostComposeFile = Join-Path $hostIdentityDir 'compose.yml'
+
+# 显式启用时先检查宿主配置，避免缺文件后仍开始部署。
+if ($HostIdentity -and (
+    -not (Test-Path -LiteralPath $hostComposeFile -PathType Leaf) -or
+    -not (Test-Path -LiteralPath (Join-Path $hostIdentityDir 'identity.json') -PathType Leaf)
+)) {
+    throw 'Host identity requires deploy/host-identity/compose.yml and identity.json.'
+}
 
 # Invoke CheckedDocker.
 function Invoke-CheckedDocker([string[]]$Arguments) {
@@ -38,7 +48,7 @@ $arguments = @('compose', '--project-name', 'assistant-agents', '--project-direc
 if (Test-Path -LiteralPath (Join-Path $root '.env')) { $arguments += @('--env-file', (Join-Path $root '.env')) }
 $arguments += @('-f', (Join-Path $composeDir 'docker-compose.postgres.yml'), '-f', (Join-Path $composeDir 'docker-compose.yml'), '-f', (Join-Path $composeDir 'docker-compose.integration.yml'))
 if ($HostIdentity) {
-    $arguments += @('-f', (Join-Path $composeDir 'docker-compose.host-identity.yml'))
+    $arguments += @('-f', $hostComposeFile)
 }
 # Preserve configured account and OCR modes on both full and targeted updates.
 if (Test-Path -LiteralPath (Join-Path $deployDir 'platform-accounts/config.json')) {

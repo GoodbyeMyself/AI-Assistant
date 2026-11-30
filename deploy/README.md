@@ -100,13 +100,32 @@ pnpm pack:local
 
 ### 按需接入业务宿主身份
 
-需要从原业务系统自动接续用户身份与本人票证时，由部署方准备一份私有 JSON，按[身份配置定义](../apps/agent-server/src/modules/identity/business-profile-config.ts)填写可信接口、允许的来源及响应字段。显式追加 `-f deploy/compose/docker-compose.host-identity.yml`。使用 PowerShell 运维入口时，传入 `-HostIdentity`。
+需要从原业务系统自动接续用户身份与本人票证时，由部署方将下面两个私有文件放在 `deploy/host-identity/`。Windows 和 macOS 都可以追加 `-f deploy/host-identity/compose.yml`，项目目录使用 `--project-directory deploy`。使用 PowerShell 运维入口时，传入 `-HostIdentity`。
 
-| 部署变量 | 用途 |
+| 文件 | 内容 |
 | --- | --- |
-| `ASSISTANT_HOST_IDENTITY_FILE` | Docker 宿主机上的身份 JSON 路径。相对路径从 `deploy/` 解析。迁移已有实例时可显式指向原部署机器上的 `./identity-http.local.json`。 |
-| `ASSISTANT_HOST_ORIGIN` | 业务宿主页面的浏览器 Origin。 |
-| `FRAME_ANCESTORS` | 可选的 iframe 嵌入来源，默认使用 `ASSISTANT_HOST_ORIGIN`。 |
+| `identity.json` | 按[身份配置定义](../apps/agent-server/src/modules/identity/business-profile-config.ts)填写可信接口、允许的来源和用户字段映射。已有实例可复制原身份 JSON。 |
+| `compose.yml` | 挂载同目录的身份 JSON，并填写浏览器访问业务宿主的 Origin。 |
+
+```yaml
+services:
+  agent-server:
+    environment:
+      IDENTITY_HTTP_CONFIG_FILE: /opt/assistant/host-identity.json
+    volumes:
+      - type: bind
+        source: ./host-identity/identity.json
+        target: /opt/assistant/host-identity.json
+        read_only: true
+        bind:
+          create_host_path: false
+  assistant-embed:
+    environment:
+      ASSISTANT_HOST_ORIGIN: "https://business.example.test"
+      FRAME_ANCESTORS: "https://business.example.test"
+```
+
+将示例中的域名换成业务页面的实际 Origin。宿主配置目录由目标部署保管。
 
 宿主身份接续时，原业务系统核验业务票证。平台账号登录与 MCP 管理由平台提供。
 
@@ -114,7 +133,7 @@ pnpm pack:local
 
 账号模式部署须加载 `compose/docker-compose.accounts.yml`。该 overlay 将 `deploy/platform-accounts/config.json` 只读挂载到后端。通过业务助手打开独立 Web 时，后端只为配置了 `hostGrantTargets` 映射的已启用 `current-user` MCP 连接保存本人票证。缺少映射时，用户仍可能进入 Web，但「我的业务票证」会显示「未保存本人票证」。
 
-1. 核对 `ASSISTANT_HOST_IDENTITY_FILE` 指定的宿主身份配置。按 `endpoint`、`allowedOrigin`、`tenantId`、`idPath` 的顺序组成数组，对 `JSON.stringify` 的 UTF-8 结果计算 SHA-256 十六进制摘要。
+1. 核对 `deploy/host-identity/identity.json` 的宿主身份配置。按 `endpoint`、`allowedOrigin`、`tenantId`、`idPath` 的顺序组成数组，对 `JSON.stringify` 的 UTF-8 结果计算 SHA-256 十六进制摘要。
 2. 在平台账号配置顶层添加 `hostGrantTargets`，每项包含管理页中的实际 MCP `serverId` 和上一步的摘要 `issuerRef`。参与摘要计算的字段变化时，同步更新映射。
 3. 重启 `agent-server`，检查健康状态。由用户从业务助手重新打开独立 Web 并完成身份交接，再到「我的业务票证」确认状态。已有 Web 会话刷新页面不会触发新的宿主交接。
 
@@ -210,7 +229,6 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 | [docker-compose.yml](compose/docker-compose.yml) | Agent Server、独立 Web 和 Embed 的基础定义 |
 | [docker-compose.postgres.yml](compose/docker-compose.postgres.yml) | PostgreSQL、持久卷及后端数据库连接 |
 | [docker-compose.integration.yml](compose/docker-compose.integration.yml) | 集成部署的网络、端口与 MCP 治理环境 |
-| [docker-compose.host-identity.yml](compose/docker-compose.host-identity.yml) | 显式挂载部署方的业务身份 JSON，并设置宿主浏览器来源 |
 | [docker-compose.accounts.yml](compose/docker-compose.accounts.yml) | 平台账号配置挂载 |
 | [docker-compose.ocr.yml](compose/docker-compose.ocr.yml) | 文档解析器及内部网络 |
 | [docker-compose.silo.yml](compose/docker-compose.silo.yml) | 本机 Silo 对象存储 |
