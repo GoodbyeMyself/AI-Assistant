@@ -91,5 +91,5 @@ UI 上的停止会调用 `HttpAgent.abortRun()`，主要中止浏览器侧请求
 
 ## 相关文档
 
-- ADR 与实施记录：`docs/09、技术决策/01、架构决策.md`（CopilotKit 可选 Shell Spike）
+- ADR 与实施记录：`docs/09、技术决策/01、决策索引.md`（CopilotKit 可选 Shell Spike）
 - 实现状态摘要：[历史验证基线](../../docs/08、测试与验收/03、历史验证基线.md#eng-01-工程职责整理2026-11-09)
