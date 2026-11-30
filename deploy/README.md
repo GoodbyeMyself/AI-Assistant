@@ -24,7 +24,7 @@
 deploy/
 ├── build/      # 前端构建元数据及类型声明
 ├── compose/    # Compose 基础配置、覆盖文件和 macOS 兼容配置
-├── config/     # 附件、OCR 配置示例和 Silo 附件策略
+├── config/     # 普通附件、OCR 附件配置和 Silo 附件策略
 ├── docker/     # Dockerfile、Nginx 模板和测试数据库初始化
 ├── env/        # 其他部署模式的环境变量示例
 ├── local/      # 本机初始化、服务管理、健康检查、Silo 初始化和备份
@@ -239,7 +239,7 @@ Windows 启动器依次加载 PostgreSQL、基础和本机配置，再按当前�
 
 ## 会话附件第一阶段
 
-附件配置示例位于 [config/attachments.example.json](config/attachments.example.json)，通过 ATTACHMENTS_CONFIG_FILE 由 Agent Server 启动读取，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
+基础 Compose 使用 [普通附件配置](config/attachments.json)，启用 OCR 后使用 [OCR 附件配置](config/attachments.ocr.json)。Agent Server 启动时通过 `ATTACHMENTS_CONFIG_FILE` 读取配置，前端从 policy API 获取限制。Docker Compose 增加 attachment-data 私有持久卷；不要将其映射到 Nginx 静态目录。开发未设置配置路径时使用进程工作目录 .data/attachments，Windows 自定义配置需使用有效本机路径。修改后重启服务并刷新前端。
 
 涉及附件的变更按实际影响运行构建、类型、Lint 和附件专项。PostgreSQL 用例仅使用 TEST_DATABASE_URL 所指的专用 _test 库。自行创建的嵌入 iframe 如需下载历史附件，应允许 allow-downloads，平台 Loader 已包含该设置。实现和验证范围见[附件专题](../docs/04、详细设计/01、模块设计/09、附件与文档解析/04、专题与验收/01、附件存储、解析与验收.md)，开放项见[当前工作](../docs/当前工作.md#待验收)。
 

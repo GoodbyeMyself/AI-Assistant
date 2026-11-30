@@ -5,7 +5,7 @@ services:
     environment:
       DOCUMENT_PARSER_TOKEN: ${DOCUMENT_PARSER_TOKEN:?Set a dedicated random service token}
     volumes:
-      - ./config/attachments.ocr.example.json:/opt/assistant/attachments.json:ro
+      - ./config/attachments.ocr.json:/opt/assistant/attachments.json:ro
     depends_on:
       document-parser:
         condition: service_healthy

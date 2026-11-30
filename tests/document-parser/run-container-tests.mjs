@@ -58,7 +58,7 @@ for (const base of ["deploy/compose/docker-compose.yml", "deploy/compose/docker-
     );
     assert.equal(
         resolve(attachmentConfig.source),
-        resolve(root, "deploy/config/attachments.ocr.example.json"),
+        resolve(root, "deploy/config/attachments.ocr.json"),
     );
     assert.equal(config.services["document-parser"].ports, undefined);
 }
