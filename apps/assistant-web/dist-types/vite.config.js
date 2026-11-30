@@ -2,7 +2,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { fileURLToPath } from "node:url";
-import { createBuildInfo } from "../../deploy/build-info.mjs";
+import { createBuildInfo } from "../../deploy/build/build-info.mjs";
 /** 开发服务器启动时在控制台打印页面 origin 与 API 代理目标，便于对齐 Docker/本机端口。 */
 function logApiProxyTarget(apiTarget, devOrigin) {
     return {

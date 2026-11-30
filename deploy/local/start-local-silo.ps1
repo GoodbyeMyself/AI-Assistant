@@ -4,13 +4,14 @@ param()
 
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'initialize-local.ps1')
-$credentialsPath = Join-Path $PSScriptRoot '.env.silo.local'
-$platformPath = Join-Path $PSScriptRoot '.env.local'
+$deployDir = Split-Path $PSScriptRoot -Parent
+$credentialsPath = Join-Path $deployDir '.env.silo.local'
+$platformPath = Join-Path $deployDir '.env.local'
 $endpoint = 'http://minio:9000'
 $platformLines = [IO.File]::ReadAllLines($platformPath)
 
 # Protect external or higher-precedence configuration from being shadowed.
-$overridePath = Join-Path (Split-Path $PSScriptRoot) '.env'
+$overridePath = Join-Path (Split-Path $deployDir -Parent) '.env'
 $connectionPattern = '^ATTACHMENTS_S3_(ENDPOINT|BUCKET|ACCESS_KEY|SECRET_KEY)='
 if ((Test-Path -LiteralPath $overridePath) -and
     ([IO.File]::ReadAllLines($overridePath) | Where-Object { $_ -match $connectionPattern })) {
@@ -59,11 +60,11 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the MinIO data volume.' }
 }
 
-$composeDir = Join-Path $PSScriptRoot 'compose'
+$composeDir = Join-Path $deployDir 'compose'
 # 与平台启动器使用相同的相对挂载路径基准。
-$composeArgs = @('compose', '--project-name', 'assistant-agents', '--project-directory', $PSScriptRoot,
+$composeArgs = @('compose', '--project-name', 'assistant-agents', '--project-directory', $deployDir,
     '--env-file', $credentialsPath, '--env-file', $platformPath)
-$rootEnv = Join-Path (Split-Path $PSScriptRoot) '.env'
+$rootEnv = Join-Path (Split-Path $deployDir -Parent) '.env'
 if (Test-Path -LiteralPath $rootEnv) { $composeArgs += @('--env-file', $rootEnv) }
 foreach ($file in @('docker-compose.postgres.yml', 'docker-compose.yml',
         'docker-compose.local.yml', 'docker-compose.silo.yml')) {

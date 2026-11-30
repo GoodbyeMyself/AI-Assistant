@@ -1,5 +1,5 @@
 /** 只组装已构建产物；按服务更新并复用未变的后端依赖。仅由用户调用。 */
-import { DOCUMENT_PARSER_FILES, stageDocumentParser } from "./scripts/document-parser-artifacts.mjs";
+import { DOCUMENT_PARSER_FILES, stageDocumentParser } from "./document-parser-artifacts.mjs";
 import {
     containedPath,
     dependencyFingerprint,
@@ -7,7 +7,7 @@ import {
     serverPackages,
     supportsDistRefresh,
     workspaceTargets,
-} from "./scripts/pack-cache.mjs";
+} from "./pack-cache.mjs";
 import { spawnSync } from "node:child_process";
 import {
     cpSync,
@@ -23,7 +23,7 @@ import {
 import { relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const output = resolve(root, "deploy/out");
 const argv = process.argv.slice(2).filter((arg) => arg !== "--");
 let selection = "all";

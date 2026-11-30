@@ -5,7 +5,7 @@
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
-import { createBuildInfo } from "../../deploy/build-info.mjs";
+import { createBuildInfo } from "../../deploy/build/build-info.mjs";
 
 /** 将相对主仓的路径解析为绝对文件路径，供 alias 与 loadEnv 使用。 */
 const repoPath = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));

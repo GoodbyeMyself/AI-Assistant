@@ -5,7 +5,8 @@ param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status'
       [ValidateSet('all', 'server', 'web', 'embed', 'parser')][string]$Service = 'all',
       [switch]$Ocr)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
+$deployDir = Split-Path $PSScriptRoot -Parent
+$root = Split-Path $deployDir -Parent
 
 # Invoke CheckedDocker.
 function Invoke-CheckedDocker([string[]]$Arguments) {
@@ -24,23 +25,23 @@ if ($Action -eq 'start') {
     }
     $requiredArtifacts = if ($Service -eq 'all') { @($serviceArtifacts.server, $serviceArtifacts.web, $serviceArtifacts.embed) } else { @($serviceArtifacts[$Service]) }
     foreach ($artifact in $requiredArtifacts) {
-        if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $artifact))) {
+        if (-not (Test-Path -LiteralPath (Join-Path $deployDir $artifact))) {
             throw 'Platform artifacts are missing. Run pnpm pack:local first.'
         }
     }
 }
-$composeDir = Join-Path $PSScriptRoot 'compose'
+$composeDir = Join-Path $deployDir 'compose'
 # 保持构建上下文和相对挂载路径以 deploy 为基准。
-$arguments = @('compose', '--project-name', 'assistant-agents', '--project-directory', $PSScriptRoot,
-    '--env-file', (Join-Path $PSScriptRoot '.env.local'))
+$arguments = @('compose', '--project-name', 'assistant-agents', '--project-directory', $deployDir,
+    '--env-file', (Join-Path $deployDir '.env.local'))
 if (Test-Path -LiteralPath (Join-Path $root '.env')) { $arguments += @('--env-file', (Join-Path $root '.env')) }
 $arguments += @('-f', (Join-Path $composeDir 'docker-compose.postgres.yml'), '-f', (Join-Path $composeDir 'docker-compose.yml'), '-f', (Join-Path $composeDir 'docker-compose.local.yml'))
 # Preserve configured account and OCR modes on both full and targeted updates.
-if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'platform-accounts/config.json')) {
+if (Test-Path -LiteralPath (Join-Path $deployDir 'platform-accounts/config.json')) {
     $arguments += @('-f', (Join-Path $composeDir 'docker-compose.accounts.yml'))
 }
 $parserConfigured = $false
-foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root '.env'))) {
+foreach ($envPath in @((Join-Path $deployDir '.env.local'), (Join-Path $root '.env'))) {
     if (Test-Path -LiteralPath $envPath) {
         $parserConfigured = $parserConfigured -or [bool](Select-String -LiteralPath $envPath -Pattern '^DOCUMENT_PARSER_TOKEN=.+$' -Quiet)
     }
@@ -50,7 +51,7 @@ if ($Service -eq 'parser') { $Ocr = $true }
 if ($Ocr -or $parserConfigured) { $arguments += @('-f', (Join-Path $composeDir 'docker-compose.ocr.yml')) }
 # Attach the server to Silo only when the effective local endpoint selects it.
 $attachmentEndpoint = $null
-foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root '.env'))) {
+foreach ($envPath in @((Join-Path $deployDir '.env.local'), (Join-Path $root '.env'))) {
     if (Test-Path -LiteralPath $envPath) {
         foreach ($line in [IO.File]::ReadAllLines($envPath)) {
             if ($line -match '^ATTACHMENTS_S3_ENDPOINT=(.*)$') { $attachmentEndpoint = $Matches[1] }
@@ -59,7 +60,7 @@ foreach ($envPath in @((Join-Path $PSScriptRoot '.env.local'), (Join-Path $root 
 }
 if (Test-Path Env:ATTACHMENTS_S3_ENDPOINT) { $attachmentEndpoint = $env:ATTACHMENTS_S3_ENDPOINT }
 if ($attachmentEndpoint -eq 'http://minio:9000') {
-    $arguments += @('--env-file', (Join-Path $PSScriptRoot '.env.silo.local'),
+    $arguments += @('--env-file', (Join-Path $deployDir '.env.silo.local'),
         '-f', (Join-Path $composeDir 'docker-compose.silo.yml'))
 }
 switch ($Action) {

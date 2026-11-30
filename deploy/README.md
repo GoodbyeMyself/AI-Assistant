@@ -14,23 +14,25 @@
 
 | 操作 | 入口 |
 | --- | --- |
-| 初始化本机配置 | `./deploy/initialize-local.ps1` |
+| 初始化本机配置 | `./deploy/local/initialize-local.ps1` |
 | 打包已构建的产物 | `pnpm pack:local` |
-| 启动、停止、查看状态或日志 | `./deploy/local-compose.ps1 start`，按需改用 `stop`、`status` 或 `logs` |
-| 检查本机平台服务 | `node deploy/verify-local.mjs` |
-| 初始化本机 Silo | `./deploy/start-local-silo.ps1` |
+| 启动、停止、查看状态或日志 | `./deploy/local/local-compose.ps1 start`，按需改用 `stop`、`status` 或 `logs` |
+| 检查本机平台服务 | `node deploy/local/verify-local.mjs` |
+| 初始化本机 Silo | `./deploy/local/start-local-silo.ps1` |
 
 ```text
 deploy/
+├── build/      # 前端构建元数据及类型声明
 ├── compose/    # Compose 基础配置、覆盖文件和 macOS 兼容配置
 ├── config/     # 附件、OCR、MCP 配置示例和 Silo 附件策略
 ├── docker/     # Dockerfile、Nginx 模板和测试数据库初始化
 ├── env/        # 其他部署模式的环境变量示例
-├── scripts/    # 打包入口使用的内部模块
+├── local/      # 本机初始化、服务管理、健康检查、Silo 初始化和备份
+├── packaging/  # 发行打包入口和辅助模块
 └── trace-keys/ # 私有追踪密钥挂载目录及使用说明
 ```
 
-日常入口、发行打包脚本 `pack.mjs` 和前端构建引用的 `build-info.*` 位于 `deploy/` 根目录。本机配置和数据继续使用原路径，包括 `.env.local`、`.env.silo.local`、`identity-http.local.json`、`mcp/servers.json`、`platform-accounts/config.json`、`out/` 和 `backups/`。数据库备份由本机单独保管，Git 忽略 `backups/`。
+`pnpm pack:*` 命令从仓库根目录调用 `packaging/`。本机配置和数据路径以 `deploy/` 为基准，包括 `.env.local`、`.env.silo.local`、`identity-http.local.json`、`mcp/servers.json`、`platform-accounts/config.json`、`out/` 和 `backups/`。数据库备份由本机单独保管，Git 忽略 `backups/`。
 
 ## 1. 初始化配置
 
@@ -38,7 +40,7 @@ deploy/
 
 ```powershell
 cd E:\Deep-Agents-AI-Assistant
-./deploy/initialize-local.ps1
+./deploy/local/initialize-local.ps1
 ```
 
 | 位置 | 用途 |
@@ -63,11 +65,11 @@ cd E:\Deep-Agents-AI-Assistant
 
 | 场景 | 构建 | 打包 | 更新已运行的部署 |
 | --- | --- | --- | --- |
-| 全部平台服务 | `pnpm build:deploy` | `pnpm pack:local` | `./deploy/local-compose.ps1 start` |
-| 仅独立 Web | `pnpm build:web` | `pnpm pack:web` | `./deploy/local-compose.ps1 start -Service web` |
-| 仅嵌入助手 | `pnpm build:embed` | `pnpm pack:embed` | `./deploy/local-compose.ps1 start -Service embed` |
-| 仅后端 | `pnpm build:server` | `pnpm pack:server` | `./deploy/local-compose.ps1 start -Service server` |
-| Python 文档解析器 | 无 TypeScript 构建 | `pnpm pack:parser` | `./deploy/local-compose.ps1 start -Service parser` |
+| 全部平台服务 | `pnpm build:deploy` | `pnpm pack:local` | `./deploy/local/local-compose.ps1 start` |
+| 仅独立 Web | `pnpm build:web` | `pnpm pack:web` | `./deploy/local/local-compose.ps1 start -Service web` |
+| 仅嵌入助手 | `pnpm build:embed` | `pnpm pack:embed` | `./deploy/local/local-compose.ps1 start -Service embed` |
+| 仅后端 | `pnpm build:server` | `pnpm pack:server` | `./deploy/local/local-compose.ps1 start -Service server` |
+| Python 文档解析器 | 无 TypeScript 构建 | `pnpm pack:parser` | `./deploy/local/local-compose.ps1 start -Service parser` |
 
 单服务更新使用 `--no-deps`，适用于依赖服务已运行的环境；首次部署使用完整启动。Shared Chat Core/UI/Transport/Contracts 修改可能同时影响多个产物，必须构建并打包所有受影响的消费者，不能只更新一个 Shell。主仓、Demo、MCP 仍独立发布。
 
@@ -87,9 +89,9 @@ pnpm lint
 pnpm test:identity-http
 pnpm test
 pnpm pack:local
-./deploy/local-compose.ps1 start
-./deploy/local-compose.ps1 status
-node deploy/verify-local.mjs
+./deploy/local/local-compose.ps1 start
+./deploy/local/local-compose.ps1 status
+node deploy/local/verify-local.mjs
 ```
 
 `pack:local` 只生成平台的 `deploy/out/server`、`web`、`embed` 和发布信息，不生成或刷新 MCP 批准。
@@ -185,7 +187,7 @@ MCP 实现变化：只发布 MCP；Tool/Schema/风险变化时，在管理页面
 模型环境变量修改后需重建容器，前端构建变量修改后需重新打包。身份配置变化需重启 Agent Server。
 普通更新不删除平台数据卷，也不修改 MCP 回执卷。
 
-平台数据库备份执行 `node deploy/backup-local.mjs`；业务数据和 MCP 回执由各自工程备份。
+平台数据库备份执行 `node deploy/local/backup-local.mjs`；业务数据和 MCP 回执由各自工程备份。
 部署更新不需要保留旧镜像，不创建旧镜像备份标签。回退需要时使用对应源码或发行包重新构建；连接配置、环境文件和数据仍按要求备份，不通过放宽批准或关闭确认回退。
 应用回退不会自动回退数据库结构，配置变化后旧审批仍需重新发起。
 回退到旧的文件配置版本前，必须从数据库当前批准状态准备匹配配置，不能直接使用过时迁移文件恢复已撤销的工具。
@@ -194,9 +196,9 @@ MCP 实现变化：只发布 MCP；Tool/Schema/风险变化时，在管理页面
 ## 5. 状态与验收
 
 ```powershell
-./deploy/local-compose.ps1 status
-./deploy/local-compose.ps1 logs
-./deploy/local-compose.ps1 stop
+./deploy/local/local-compose.ps1 status
+./deploy/local/local-compose.ps1 logs
+./deploy/local/local-compose.ps1 stop
 ```
 
 stop 只停止平台四个服务，保留数据卷。verify-local 只检查平台四服务、页面/API 和未登录 401，
@@ -296,7 +298,7 @@ Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参�
 ## 独立附件对象存储
 ### 本机 MinIO 服务（PGSTY Silo）
 
-运行 `./deploy/start-local-silo.ps1` 初始化私有桶和桶级应用凭据，再运行 `./deploy/local-compose.ps1 start -Service server` 让后端加载对象存储配置。Silo 使用固定版本及镜像摘要，在 Docker Desktop 中属于 `assistant-agents` 分组，容器名是 `minio`。S3 API 通过内部网络提供给 Agent Server，数据存于独立持久卷。初始化脚本可重复执行，并保留已生成的本机凭据。
+运行 `./deploy/local/start-local-silo.ps1` 初始化私有桶和桶级应用凭据，再运行 `./deploy/local/local-compose.ps1 start -Service server` 让后端加载对象存储配置。Silo 使用固定版本及镜像摘要，在 Docker Desktop 中属于 `assistant-agents` 分组，容器名是 `minio`。S3 API 通过内部网络提供给 Agent Server，数据存于独立持久卷。初始化脚本可重复执行，并保留已生成的本机凭据。
 
 下述独立主机配置适用于需要物理分离的部署。
 

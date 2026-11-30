@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
-$environmentPath = Join-Path $PSScriptRoot '.env.local'
+$deployDir = Split-Path $PSScriptRoot -Parent
+$environmentPath = Join-Path $deployDir '.env.local'
 
 # New LocalSecret.
 function New-LocalSecret {
@@ -32,11 +33,11 @@ if (-not ($lines | Where-Object { $_ -match '^PLATFORM_EXTENSIONS=' })) {
 if (-not ($lines | Where-Object { $_ -match '^DEEPSEEK_API_KEY=' })) { $lines.Add('DEEPSEEK_API_KEY=') }
 if (-not ($lines | Where-Object { $_ -match '^MODEL_NAME=' })) { $lines.Add('MODEL_NAME=deepseek-chat') }
 [IO.File]::WriteAllLines($environmentPath, $lines, [Text.UTF8Encoding]::new($false))
-$mcpDirectory = Join-Path $PSScriptRoot 'mcp'
+$mcpDirectory = Join-Path $deployDir 'mcp'
 New-Item -ItemType Directory -Path $mcpDirectory -Force | Out-Null
 $mcpConfiguration = Join-Path $mcpDirectory 'servers.json'
 if (-not (Test-Path -LiteralPath $mcpConfiguration)) {
-    $legacyApproval = Join-Path $PSScriptRoot 'out/local-mcp-approval.json'
+    $legacyApproval = Join-Path $deployDir 'out/local-mcp-approval.json'
     $initial = if (Test-Path -LiteralPath $legacyApproval) { [IO.File]::ReadAllText($legacyApproval) } else { '[]' }
     [IO.File]::WriteAllText($mcpConfiguration, $initial, [Text.UTF8Encoding]::new($false))
 }

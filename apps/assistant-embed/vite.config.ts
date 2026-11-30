@@ -6,7 +6,7 @@
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { createBuildInfo } from "../../deploy/build-info.mjs";
+import { createBuildInfo } from "../../deploy/build/build-info.mjs";
 
 /**
  * 开发服务器将 /assistant-loader.js 重写到 host-loader 源码，

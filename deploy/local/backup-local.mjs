@@ -5,7 +5,7 @@ import { createWriteStream, existsSync, mkdirSync, renameSync, unlinkSync } from
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const backups = resolve(root, "deploy/backups");
 mkdirSync(backups, { recursive: true });
 const filename = resolve(

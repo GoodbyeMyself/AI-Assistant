@@ -6,7 +6,7 @@
             "environment": {
                 "POSTGRES_DB": "assistant",
                 "POSTGRES_USER": "assistant",
-                "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:?Run deploy/initialize-local.ps1 first}"
+                "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:?Run deploy/local/initialize-local.ps1 first}"
             },
             "ports": ["127.0.0.1:${POSTGRES_LOCAL_PORT:-55432}:5432"],
             "volumes": [
