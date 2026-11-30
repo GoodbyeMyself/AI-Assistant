@@ -1,4 +1,4 @@
-/** backup本地模块，负责 deploy 下的实现。 */
+/** 从平台 PostgreSQL 容器导出数据库备份到 deploy/backups。 */
 
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, renameSync, unlinkSync } from "node:fs";

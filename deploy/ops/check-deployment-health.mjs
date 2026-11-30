@@ -1,4 +1,4 @@
-// Read-only deployment health checks; never uses Mock identities or model keys.
+/** 只读检查平台 Docker 服务、HTTP 端点和匿名访问拒绝。 */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 

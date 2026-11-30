@@ -17,8 +17,10 @@
 | 准备部署环境 | [部署配置](#1-初始化配置) |
 | 打包已构建的产物 | `pnpm pack:local` |
 | 启动、停止、查看状态或日志 | [Docker Compose 命令](#6-compose-配置) |
-| 检查本机平台服务 | `node deploy/local/verify-local.mjs` |
-| 初始化本机 Silo | `./deploy/local/start-local-silo.ps1` |
+| PowerShell 管理集成部署的容器 | `./deploy/ops/manage-compose-services.ps1 -Action status` |
+| 检查本机平台服务 | `node deploy/ops/check-deployment-health.mjs` |
+| 初始化本机 Silo | `./deploy/ops/initialize-silo-storage.ps1` |
+| 手动备份平台 PostgreSQL | `node deploy/ops/backup-postgres.mjs` |
 
 ```text
 deploy/
@@ -26,7 +28,7 @@ deploy/
 ├── compose/    # 跨平台 Compose 基础配置与覆盖文件
 ├── config/     # 普通附件、OCR 附件配置和 Silo 附件策略
 ├── docker/     # Dockerfile、Nginx 模板和测试数据库初始化
-├── local/      # 本机初始化、服务管理、健康检查、Silo 初始化和备份
+├── ops/        # Docker 服务管理、部署初始化、健康检查和数据库备份
 ├── packaging/  # 发行打包入口和辅助模块
 └── trace-keys/ # 私有追踪密钥挂载目录及使用说明
 ```
@@ -37,7 +39,7 @@ deploy/
 
 集成覆盖文件将主仓 `skills/` 只读挂载到 `/opt/assistant/skills`，并设置 PLATFORM_SKILLS_DIR。新增或修改 Skill 后须先审核并由用户执行 `pnpm skills:approve`，然后重新创建后端加载快照。详见 [Skills 编写与验收](../skills/README.md)。
 
-在目标 Docker 环境中准备私有环境文件。全新部署至少设置 `POSTGRES_PASSWORD` 和 `MODEL_ENCRYPTION_KEY`。沿用已有部署时使用与现有数据库匹配的密码和主密钥。Windows 的 `deploy/local/initialize-local.ps1` 可辅助生成缺失的环境变量。
+在目标 Docker 环境中准备私有环境文件。全新部署至少设置 `POSTGRES_PASSWORD` 和 `MODEL_ENCRYPTION_KEY`。沿用已有部署时使用与现有数据库匹配的密码和主密钥。Windows 的 `deploy/ops/initialize-deployment-env.ps1` 可辅助生成缺失的环境变量。
 
 | 位置 | 用途 |
 | --- | --- |
@@ -174,7 +176,7 @@ MCP 实现变化：只发布 MCP；Tool/Schema/风险变化时，在管理页面
 模型环境变量修改后需重建容器，前端构建变量修改后需重新打包。身份配置变化需重启 Agent Server。
 普通更新不删除平台数据卷，也不修改 MCP 回执卷。
 
-平台数据库备份执行 `node deploy/local/backup-local.mjs`；业务数据和 MCP 回执由各自工程备份。
+平台数据库备份执行 `node deploy/ops/backup-postgres.mjs`；业务数据和 MCP 回执由各自工程备份。
 部署更新不需要保留旧镜像，不创建旧镜像备份标签。回退需要时使用对应源码或发行包重新构建；连接配置、环境文件和数据仍按要求备份，不通过放宽批准或关闭确认回退。
 应用回退不会自动回退数据库结构，配置变化后旧审批仍需重新发起。
 回退到旧的文件配置版本前，必须从数据库当前批准状态准备匹配配置，不能直接使用过时迁移文件恢复已撤销的工具。
@@ -183,9 +185,9 @@ MCP 实现变化：只发布 MCP；Tool/Schema/风险变化时，在管理页面
 ## 5. 状态与验收
 
 ```powershell
-./deploy/local/local-compose.ps1 status
-./deploy/local/local-compose.ps1 logs
-./deploy/local/local-compose.ps1 stop
+./deploy/ops/manage-compose-services.ps1 status
+./deploy/ops/manage-compose-services.ps1 logs
+./deploy/ops/manage-compose-services.ps1 stop
 ```
 
 stop 只停止平台四个服务，保留数据卷。verify-local 只检查平台四服务、页面/API 和未登录 401，
@@ -226,7 +228,7 @@ docker compose --project-directory deploy --env-file deploy/.env.local -f deploy
 
 保存后可点击“测试连接”，测试会发送固定短内容检查连接与工具调用，可能产生少量费用，不执行业务工具。设置一个已启用模型为默认。独立对话和业务系统嵌入助手的会话顶部都可选择模型，选择保存在当前会话；新会话使用默认值。模型配置保存后即时用于后续请求，无需重新构建容器。运行中或等待二次确认时先完成/取消操作，再切换模型或编辑其配置。停用不会删除历史会话。
 
-部署必须提供 MODEL_ENCRYPTION_KEY：32 个随机字节编码成 64 位十六进制。initialize-local.ps1 会在 deploy/.env.local 中首次生成并保留，禁止每次发布重新生成。该值仅用于加密，模型 API Key 在页面配置并加密存入 PostgreSQL。数据库和主密钥应分开安全备份；恢复时必须使用与数据库匹配的主密钥，否则服务拒绝解密启动。
+部署必须提供 MODEL_ENCRYPTION_KEY：32 个随机字节编码成 64 位十六进制。initialize-deployment-env.ps1 会在 deploy/.env.local 中首次生成并保留，禁止每次发布重新生成。该值仅用于加密，模型 API Key 在页面配置并加密存入 PostgreSQL。数据库和主密钥应分开安全备份；恢复时必须使用与数据库匹配的主密钥，否则服务拒绝解密启动。
 
 升级会增建 assistant.model_configuration 表，不删除旧表和业务数据。首次初始化可导入已有 DEEPSEEK_API_KEY、MODEL_NAME 与官方 DEEPSEEK_BASE_URL；注册表建立后不再使用这些环境变量更新模型。确认导入成功后可移除部署环境中旧模型 Key，常规更新只需页面操作。没有模型配置时平台仍能启动，用户发送请求前需配置模型。不要提交密钥或数据库备份文件。
 
@@ -244,7 +246,7 @@ docker compose --project-directory deploy --env-file deploy/.env.local -f deploy
 
 涉及附件的变更按实际影响运行构建、类型、Lint 和附件专项。PostgreSQL 用例仅使用 TEST_DATABASE_URL 所指的专用 _test 库。自行创建的嵌入 iframe 如需下载历史附件，应允许 allow-downloads，平台 Loader 已包含该设置。实现和验证范围见[附件专题](../docs/04、详细设计/01、模块设计/09、附件与文档解析/04、专题与验收/01、附件存储、解析与验收.md)，开放项见[当前工作](../docs/当前工作.md#待验收)。
 
-上传引入新的私有数据卷，backup-local.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
+上传引入新的私有数据卷，backup-postgres.mjs 当前仅做数据库备份。完整一致性备份需暂停 Agent Server 写入，同时备份 PostgreSQL、attachment-data、配置和既有模型主密钥，然后恢复服务；禁止只恢复数据库而忽略附件卷。回滚保留新增附件表及文件卷，旧版本不展示新附件，不执行删表或删卷。会话软删除后附件不可访问，但已引用文件及 checkpoint 继续保留，硬删除需另行实施。
 
 基础解析和可选 OCR 按部署配置提供。支持类型、解析范围和文件处理限制见[附件与文档解析设计](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
 
@@ -291,7 +293,7 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 ## 独立附件对象存储
 ### 本机 MinIO 服务（PGSTY Silo）
 
-运行 `./deploy/local/start-local-silo.ps1` 初始化私有桶和桶级应用凭据，再运行 `./deploy/local/local-compose.ps1 start -Service server` 让后端加载对象存储配置。Silo 使用固定版本及镜像摘要，在 Docker Desktop 中属于 `assistant-agents` 分组，容器名是 `minio`。S3 API 通过内部网络提供给 Agent Server，数据存于独立持久卷。初始化脚本可重复执行，并保留已生成的本机凭据。
+运行 `./deploy/ops/initialize-silo-storage.ps1` 初始化私有桶和桶级应用凭据，再运行 `./deploy/ops/manage-compose-services.ps1 start -Service server` 让后端加载对象存储配置。Silo 使用固定版本及镜像摘要，在 Docker Desktop 中属于 `assistant-agents` 分组，容器名是 `minio`。S3 API 通过内部网络提供给 Agent Server，数据存于独立持久卷。初始化脚本可重复执行，并保留已生成的本机凭据。
 
 下述独立主机配置适用于需要物理分离的部署。
 

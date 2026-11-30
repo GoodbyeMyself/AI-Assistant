@@ -1,4 +1,4 @@
-# Generates local credentials without logging them or overwriting an existing environment.
+# 为 deploy/.env.local 补齐部署所需的配置和密钥，保留已有值。
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'

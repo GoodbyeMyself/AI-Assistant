@@ -1,4 +1,4 @@
-# Platform Docker lifecycle only. External business/MCP repositories are never inspected or started.
+# 管理当前 Docker Compose 项目中的平台服务。
 [CmdletBinding()]
 param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status',
       [ValidateSet('agents')][string]$Group = 'agents',
@@ -14,7 +14,7 @@ function Invoke-CheckedDocker([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Docker operation failed: $($Arguments[0])" }
 }
 if ($Action -eq 'start') {
-    & (Join-Path $PSScriptRoot 'initialize-local.ps1')
+    & (Join-Path $PSScriptRoot 'initialize-deployment-env.ps1')
     & docker network inspect assistant-integration *> $null
     if ($LASTEXITCODE -ne 0) { Invoke-CheckedDocker -Arguments @('network', 'create', 'assistant-integration') }
     $serviceArtifacts = @{

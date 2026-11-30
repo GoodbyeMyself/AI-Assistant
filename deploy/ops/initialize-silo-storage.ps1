@@ -1,9 +1,9 @@
-# Initialize the private local Silo bucket and configure the platform client.
+# 初始化 Silo 容器、附件桶和应用账号，并写入平台的存储连接配置。
 [CmdletBinding()]
 param()
 
 $ErrorActionPreference = 'Stop'
-& (Join-Path $PSScriptRoot 'initialize-local.ps1')
+& (Join-Path $PSScriptRoot 'initialize-deployment-env.ps1')
 $deployDir = Split-Path $PSScriptRoot -Parent
 $credentialsPath = Join-Path $deployDir '.env.silo.local'
 $platformPath = Join-Path $deployDir '.env.local'
