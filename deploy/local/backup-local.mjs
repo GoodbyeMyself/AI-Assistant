@@ -25,6 +25,8 @@ const child = spawn(
         "deploy/.env.local",
         "-f",
         "deploy/compose/docker-compose.postgres.yml",
+        "-f",
+        "deploy/compose/docker-compose.yml",
         "exec",
         "-T",
         "postgres",

@@ -35,7 +35,7 @@ $composeDir = Join-Path $deployDir 'compose'
 $arguments = @('compose', '--project-name', 'assistant-agents', '--project-directory', $deployDir,
     '--env-file', (Join-Path $deployDir '.env.local'))
 if (Test-Path -LiteralPath (Join-Path $root '.env')) { $arguments += @('--env-file', (Join-Path $root '.env')) }
-$arguments += @('-f', (Join-Path $composeDir 'docker-compose.postgres.yml'), '-f', (Join-Path $composeDir 'docker-compose.yml'), '-f', (Join-Path $composeDir 'docker-compose.local.yml'))
+$arguments += @('-f', (Join-Path $composeDir 'docker-compose.postgres.yml'), '-f', (Join-Path $composeDir 'docker-compose.yml'), '-f', (Join-Path $composeDir 'docker-compose.integration.yml'))
 # Preserve configured account and OCR modes on both full and targeted updates.
 if (Test-Path -LiteralPath (Join-Path $deployDir 'platform-accounts/config.json')) {
     $arguments += @('-f', (Join-Path $composeDir 'docker-compose.accounts.yml'))

@@ -114,7 +114,7 @@ pnpm dev:web
 
 ## 部署与当前能力
 
-先初始化本机配置，完成质量门禁和 `pnpm pack:local`，再用 `deploy/local/local-compose.ps1 start` 启动平台。业务与 MCP 分别发布。完整步骤见[本机部署指南](deploy/README.md)。
+准备部署配置，完成质量门禁和 `pnpm pack:local`，再通过 Docker Compose 启动平台。Windows 与 macOS 共用配置，业务与 MCP 分别发布。 [Docker 部署指南](deploy/README.md#6-compose-配置)
 
 - MCP：已实现 Streamable HTTP、目标/SSRF 校验、连接管理、Schema 摘要审批和按 Run 动态快照；stdio 仅用于显式开启的本地开发，不能与 HTTP 配置混用。
 - 持久化：PostgreSQL 保存会话、Run、事件、配置、审计及官方 Checkpoint，单实例 Runner 租约；未配置数据库的开发模式不持久。

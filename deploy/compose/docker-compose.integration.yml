@@ -1,10 +1,10 @@
+# 现有业务宿主集成部署的网络、端口和认证配置。
 name: assistant-agents
 services:
   postgres:
     networks: [default]
   agent-server:
     environment:
-      DATABASE_URL: postgresql://assistant:${POSTGRES_PASSWORD:?Initialize the local environment first}@postgres:5432/assistant
       ASSISTANT_LOCAL_DEMO: "true"
       MCP_DELEGATION_SECRET: ${MCP_DELEGATION_SECRET:-}
       MCP_DISCOVERY_TOKEN: ${MCP_DISCOVERY_TOKEN:-}
@@ -20,9 +20,6 @@ services:
     volumes:
       - ../skills:/opt/assistant/skills:ro
       - ./identity-http.local.json:/opt/assistant/identity-http.json:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
     networks: [default, integration]
     stop_grace_period: 40s
     ports:

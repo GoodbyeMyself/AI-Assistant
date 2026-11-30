@@ -5,7 +5,7 @@
 本目录只负责 `assistant-agents`：`postgres`、`agent-server`、`assistant-web`、`assistant-embed`。
 本机于 2026-11-04 启用文档解析器后，后续更新必须继续追加 `compose/docker-compose.ocr.yml`，并保留 `compose/docker-compose.accounts.yml`。只使用默认四服务配置会遗漏解析器及后端 OCR 接入。DOCUMENT_PARSER_TOKEN 保存在本地环境文件，双方共用，禁止显示或提交；不重新生成已有令牌。脚本入口使用 `-Ocr`，账号模式仍须追加账号 overlay。
 业务系统与 MCP 分别部署。平台构建、启动和健康检查不要求 MCP 在线，也不读取其他仓库。
-适用环境：Windows PowerShell、Docker Desktop Linux containers、Node 22+、项目声明的 pnpm。
+部署使用 Docker Compose 和 Linux 容器，Windows 与 macOS 共用配置。构建与打包使用 Node 22+ 和项目声明的 pnpm。
 实施方按[仓库执行约束](../AGENTS.md)运行适用的 pnpm 门禁、构建和打包。
 
 ## 目录与入口
@@ -14,16 +14,16 @@
 
 | 操作 | 入口 |
 | --- | --- |
-| 初始化本机配置 | `./deploy/local/initialize-local.ps1` |
+| 准备部署环境 | [部署配置](#1-初始化配置) |
 | 打包已构建的产物 | `pnpm pack:local` |
-| 启动、停止、查看状态或日志 | `./deploy/local/local-compose.ps1 start`，按需改用 `stop`、`status` 或 `logs` |
+| 启动、停止、查看状态或日志 | [Docker Compose 命令](#6-compose-配置) |
 | 检查本机平台服务 | `node deploy/local/verify-local.mjs` |
 | 初始化本机 Silo | `./deploy/local/start-local-silo.ps1` |
 
 ```text
 deploy/
 ├── build/      # 前端构建元数据及类型声明
-├── compose/    # Compose 基础配置、覆盖文件和 macOS 兼容配置
+├── compose/    # 跨平台 Compose 基础配置与覆盖文件
 ├── config/     # 普通附件、OCR 附件配置和 Silo 附件策略
 ├── docker/     # Dockerfile、Nginx 模板和测试数据库初始化
 ├── local/      # 本机初始化、服务管理、健康检查、Silo 初始化和备份
@@ -35,19 +35,16 @@ deploy/
 
 ## 1. 初始化配置
 
-本地 Compose 与 macOS 配置会将主仓 `skills/` 只读挂载到 `/opt/assistant/skills`，并设置 PLATFORM_SKILLS_DIR。新增或修改 Skill 后须先审核并由用户执行 `pnpm skills:approve`，然后重新创建后端加载快照；挂载目录不是热更新。新功能首次部署需先完成门禁、打包和镜像更新。详见 [Skills 编写与验收](../skills/README.md)。其他部署默认不启用，须自行配置可信目录与只读挂载。
+集成覆盖文件将主仓 `skills/` 只读挂载到 `/opt/assistant/skills`，并设置 PLATFORM_SKILLS_DIR。新增或修改 Skill 后须先审核并由用户执行 `pnpm skills:approve`，然后重新创建后端加载快照。详见 [Skills 编写与验收](../skills/README.md)。
 
-```powershell
-cd E:\Deep-Agents-AI-Assistant
-./deploy/local/initialize-local.ps1
-```
+在目标 Docker 环境中准备私有环境文件。全新部署至少设置 `POSTGRES_PASSWORD` 和 `MODEL_ENCRYPTION_KEY`。沿用已有部署时使用与现有数据库匹配的密码和主密钥。Windows 的 `deploy/local/initialize-local.ps1` 可辅助生成缺失的环境变量。
 
 | 位置 | 用途 |
 | --- | --- |
 | `deploy/.env.local` | 数据库密码、模型配置、本地演示的发现/写入证明密钥 |
 | `deploy/identity-http.local.json` | 当前部署的业务身份接口、字段映射和浏览器 Origin |
 
-初始化只补缺失的本机环境变量。平台启动后由管理员[在页面配置 MCP 连接](#3-页面配置-mcp)。
+平台启动后由管理员[在页面配置 MCP 连接](#3-页面配置-mcp)。
 
 模型 Key、MODEL_NAME 和模型地址使用现有 `.env` 或 `deploy/.env.local`，不要提交秘密文件。
 启动器先加载 `deploy/.env.local`、再加载根目录 `.env`，同名插值项以后者为准。
@@ -59,13 +56,13 @@ cd E:\Deep-Agents-AI-Assistant
 
 `pack:local` / `pack:deploy` 现在只组装已有 dist，不再隐式构建。先构建再打包；`pnpm typecheck` 已包含全量构建，执行成功后可直接打包。打包不检查源码是否比 dist 更新，不要跳过对应构建。
 
-| 场景 | 构建 | 打包 | 更新已运行的部署 |
+| 场景 | 构建 | 打包 | Compose 服务 |
 | --- | --- | --- | --- |
-| 全部平台服务 | `pnpm build:deploy` | `pnpm pack:local` | `./deploy/local/local-compose.ps1 start` |
-| 仅独立 Web | `pnpm build:web` | `pnpm pack:web` | `./deploy/local/local-compose.ps1 start -Service web` |
-| 仅嵌入助手 | `pnpm build:embed` | `pnpm pack:embed` | `./deploy/local/local-compose.ps1 start -Service embed` |
-| 仅后端 | `pnpm build:server` | `pnpm pack:server` | `./deploy/local/local-compose.ps1 start -Service server` |
-| Python 文档解析器 | 无 TypeScript 构建 | `pnpm pack:parser` | `./deploy/local/local-compose.ps1 start -Service parser` |
+| 全部平台服务 | `pnpm build:deploy` | `pnpm pack:local` | 使用完整配置启动 |
+| 仅独立 Web | `pnpm build:web` | `pnpm pack:web` | `assistant-web` |
+| 仅嵌入助手 | `pnpm build:embed` | `pnpm pack:embed` | `assistant-embed` |
+| 仅后端 | `pnpm build:server` | `pnpm pack:server` | `agent-server` |
+| Python 文档解析器 | 无 TypeScript 构建 | `pnpm pack:parser` | `document-parser` |
 
 单服务更新使用 `--no-deps`，适用于依赖服务已运行的环境；首次部署使用完整启动。Shared Chat Core/UI/Transport/Contracts 修改可能同时影响多个产物，必须构建并打包所有受影响的消费者，不能只更新一个 Shell。主仓、Demo、MCP 仍独立发布。
 
@@ -85,15 +82,11 @@ pnpm lint
 pnpm test:identity-http
 pnpm test
 pnpm pack:local
-./deploy/local/local-compose.ps1 start
-./deploy/local/local-compose.ps1 status
-node deploy/local/verify-local.mjs
 ```
 
 `pack:local` 生成 `deploy/out/server.tar.gz`、`web`、`embed`、`document-parser` 和平台发布信息。
 新增或修改跨包导出后，先执行 typecheck（该命令先构建并刷新 dist 类型声明），再执行带类型信息的 lint；否则 ESLint 可能读取旧声明并产生大量类型无法解析的连带错误。
-启动器只管理平台四个服务，保留 `-Group agents` 兼容旧命令，其他 Group 不再提供。
-平台自行创建本地集成网络，不需要先启动业务或 MCP 容器来创建网络。
+打包完成后，使用[统一 Compose 入口](#6-compose-配置)启动。下面的地址适用于现有宿主集成部署。
 
 | 入口 | 地址 |
 | --- | --- |
@@ -157,7 +150,7 @@ JSON 仅保存环境变量名称；实际 REPORTING_MCP_TOKEN 必须显式注入
 
 本机 HQD 使用 `http://hqd-mcp:3102/mcp`，在 `MCP_AUTH_PROFILES` 保留现有配置并追加 Origin 为 `http://hqd-mcp:3102`、`authentication` 为 `current-user`、`localDemoHttp` 为 `true`、`discoveryTokenEnv` 为 `HQD_MCP_DISCOVERY_TOKEN` 的配置。发现凭证通过私有环境变量注入，本地 Compose 已透传。容器加载后，在平台管理页面登记 `hqd-mcp`，审阅工具及静态 Skills 后启用，实际调用使用本人 HQD 业务票证。
 
-脱敏审计页面需额外提供 `MCP_AUDIT_SERVER_ID`（已启用 MCP 的 Server ID）和 `MCP_AUDIT_SHARED_SECRET`（至少 64 字符，且与 `MCP_DELEGATION_SECRET` 不同）；对应 MCP 的独立部署需提供同一个审计 Server ID 和审计密钥。通过各自环境文件或密钥管理配置，不在脚本中读取另一个仓库，不提交或输出密钥。未配置时审计页面提示不可用，业务工具仍按原配置运行；页面仅能查询新 SQLite 审计记录，旧 JSON 需由 MCP 容器管理员单独查询。
+脱敏审计由平台按已配置的来源读取并入库。当前用户连接可使用独立的管理发现凭据识别审计来源，也可通过部署的 `MCP_AUDIT_SOURCES` 声明显式来源。 [运行追踪与审计设计](../docs/04、详细设计/01、模块设计/12、运行追踪与审计/02、功能设计.md)
 认证方式支持 current-user、bearer、none 和兼容本地演示的 local-delegation。
 current-user 沿用当前用户业务凭证；bearer 是服务账号，不代表逐用户授权。
 发现专用凭证可使用 discoveryTokenEnv。localDemoHttp 仅用于部署方明确批准的本地例外，需要本地演示开关。
@@ -205,14 +198,23 @@ stop 只停止平台四个服务，保留数据卷。verify-local 只检查平�
 | 文件 | 用途 |
 | --- | --- |
 | [docker-compose.yml](compose/docker-compose.yml) | Agent Server、独立 Web 和 Embed 的基础定义 |
-| [docker-compose.postgres.yml](compose/docker-compose.postgres.yml) | 本机 PostgreSQL |
-| [docker-compose.local.yml](compose/docker-compose.local.yml) | Windows 本机端口、集成网络和挂载覆盖 |
+| [docker-compose.postgres.yml](compose/docker-compose.postgres.yml) | PostgreSQL、持久卷及后端数据库连接 |
+| [docker-compose.integration.yml](compose/docker-compose.integration.yml) | 现有业务宿主集成部署的网络、端口及身份配置 |
 | [docker-compose.accounts.yml](compose/docker-compose.accounts.yml) | 平台账号配置挂载 |
 | [docker-compose.ocr.yml](compose/docker-compose.ocr.yml) | 文档解析器及内部网络 |
 | [docker-compose.silo.yml](compose/docker-compose.silo.yml) | 本机 Silo 对象存储 |
-| [docker-compose.macos.json](compose/docker-compose.macos.json) | macOS 和旧 Compose 的完整本机配置 |
 
-Windows 启动器依次加载 PostgreSQL、基础和本机配置，再按当前设置追加账号、OCR、Silo。手动运行 Compose 时，在主仓根目录指定 `--project-directory deploy`，并使用 `-f deploy/compose/<文件名>`。构建上下文与相对挂载由此从 `deploy/` 解析。
+从仓库根目录使用 Docker Compose v2。集成覆盖需要 Compose 支持 `!override`。以下命令适用于 Windows 和 macOS，并使用已有部署的私有环境文件。
+
+```text
+docker compose --project-directory deploy --env-file deploy/.env.local -f deploy/compose/docker-compose.postgres.yml -f deploy/compose/docker-compose.yml up -d --build --wait
+```
+
+现有部署更新时，沿用原项目名和环境文件顺序。若根目录 `.env` 用于覆盖配置，在 `deploy/.env.local` 之后传入 `--env-file .env`。针对使用宿主集成的 `assistant-agents` 实例，在 `up` 前加上 `--project-name assistant-agents -f deploy/compose/docker-compose.integration.yml`。首次使用该覆盖文件时，先准备外部 Docker 网络 `assistant-integration`。标准配置的 Web 与 Embed 默认端口分别为 `8080`、`8081`，集成配置将 Embed 端口替换为 `5511`。
+
+按部署已启用的功能追加 `docker-compose.accounts.yml`、`docker-compose.ocr.yml` 或 `docker-compose.silo.yml`。使用 Silo 时传入对应的私有环境文件。查看状态、日志或停止服务时，复用同一组参数，把 `up -d --build --wait` 分别换成 `ps`、`logs --tail 80` 或 `stop`。已运行实例定向更新可用 `up -d --build --wait --no-deps <服务名>`。
+
+后端发行包包含按 Docker 构建平台组装的依赖。为 Apple Silicon 打包时，在目标架构的 Docker 环境执行 `pnpm pack:server`。
 
 打包输出在 `out/`，临时文件在 `.pack-tmp/`。分别构建和打包所选服务。打包失败时保留运行中的旧镜像。
 
@@ -246,9 +248,6 @@ Windows 启动器依次加载 PostgreSQL、基础和本机配置，再按当前�
 
 基础解析和可选 OCR 按部署配置提供。支持类型、解析范围和文件处理限制见[附件与文档解析设计](../docs/04、详细设计/01、模块设计/09、附件与文档解析/02、功能设计.md)。
 
-## macOS / 旧 Docker Compose
-
-本机已初始化配置时，可在主仓根目录使用 `docker compose --project-directory deploy --env-file deploy/.env.local -f deploy/compose/docker-compose.macos.json up -d --build --wait`。该完整本地配置不含新 Compose 的 `!override`，与原三个 Compose 的服务、网络及挂载保持一致；后续修改需同步维护。秘密配置仍由本部署独占，不能覆盖已有主密钥或数据库密码。详见 [2026-10-29 部署记录](../docs/07、部署运维/01、部署与更新.md)。
 ### 运行追踪正文配置
 
 运行追踪元数据默认采集；正文需配置独立 `RUN_TRACE_ENCRYPTION_KEY`（32 字节随机值的 64 位十六进制表示），基础 Compose 已传入。本地初始化脚本只在该键不存在时生成，不输出或替换已有值。数据库与所需密钥版本必须一起备份，不能直接覆盖旧密钥；版本化轮换见下文。
@@ -285,7 +284,7 @@ Compose 新增 `trace-archive-data` 私有卷和只读 `deploy/trace-keys` 挂�
 
 在原私有环境文件或秘密管理系统设置 `DOCUMENT_PARSER_TOKEN`（至少 32 个可见 ASCII 字符），两端共用；不要提交实际值。原平台账号、模型和数据库密钥保持。
 
-Windows 启动器增加 `-Ocr`，启用后对 status/logs/stop 使用相同参数；账号模式仍需原账号覆盖配置。直接使用 Compose 时，指定 `--project-directory deploy`，并在文件列表最后追加 `-f deploy/compose/docker-compose.ocr.yml`，保留当前项目名、环境文件与其他覆盖文件。macOS 的 `compose/docker-compose.macos.json` 也可叠加该文件。首次启动应完成适用的门禁和打包。具体环境的已执行验证见对应部署记录。
+启用 OCR 时追加 `-f deploy/compose/docker-compose.ocr.yml`，并沿用当前项目名、环境文件与其他覆盖配置。启动、查看状态、日志和停止都使用同一组 Compose 参数。首次启动应完成适用的门禁和打包。
 
 增加 `pnpm test:document-parser`：构建独立测试镜像，在无外网、无宿主端口、只读根文件系统的临时容器运行 Python 边界测试及真实 OCR 合成样本测试。若设置 `OCR_TEST_CHINESE_FONT` 为 Docker 可读取的本地中文字体文件，则包含中文真实识别；未设置会明确跳过中文项，不得宣称中文验收通过。字体不进入发行包。
 

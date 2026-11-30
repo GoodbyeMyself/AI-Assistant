@@ -67,7 +67,7 @@ $composeArgs = @('compose', '--project-name', 'assistant-agents', '--project-dir
 $rootEnv = Join-Path (Split-Path $deployDir -Parent) '.env'
 if (Test-Path -LiteralPath $rootEnv) { $composeArgs += @('--env-file', $rootEnv) }
 foreach ($file in @('docker-compose.postgres.yml', 'docker-compose.yml',
-        'docker-compose.local.yml', 'docker-compose.silo.yml')) {
+        'docker-compose.integration.yml', 'docker-compose.silo.yml')) {
     $composeArgs += @('-f', (Join-Path $composeDir $file))
 }
 & docker @composeArgs up -d --wait --wait-timeout 90 minio

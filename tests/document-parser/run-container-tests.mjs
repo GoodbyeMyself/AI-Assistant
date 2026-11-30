@@ -16,7 +16,7 @@ function run(command, args) {
 }
 run(process.execPath, ["--test", "tests/document-parser/artifacts.test.mjs"]);
 // Inspect only synthetic configuration; never log the expanded Compose environment.
-for (const base of ["deploy/compose/docker-compose.yml", "deploy/compose/docker-compose.macos.json"]) {
+for (const integration of [false, true]) {
     const result = spawnSync(
         "docker",
         [
@@ -24,7 +24,10 @@ for (const base of ["deploy/compose/docker-compose.yml", "deploy/compose/docker-
             "--project-directory",
             "deploy",
             "-f",
-            base,
+            "deploy/compose/docker-compose.postgres.yml",
+            "-f",
+            "deploy/compose/docker-compose.yml",
+            ...(integration ? ["-f", "deploy/compose/docker-compose.integration.yml"] : []),
             "-f",
             "deploy/compose/docker-compose.ocr.yml",
             "config",
@@ -40,6 +43,7 @@ for (const base of ["deploy/compose/docker-compose.yml", "deploy/compose/docker-
                 DOCUMENT_PARSER_TOKEN: "test-only-ocr-token-12345678901234567890",
                 POSTGRES_PASSWORD: "test-only-compose-password",
                 PLATFORM_EXTENSIONS: "[]",
+                EMBED_PORT: "8081",
             },
         },
     );
@@ -51,8 +55,12 @@ for (const base of ["deploy/compose/docker-compose.yml", "deploy/compose/docker-
     ]);
     assert.ok(Object.hasOwn(config.services["agent-server"].networks, "default"));
     assert.ok(Object.hasOwn(config.services["agent-server"].networks, "document-processing"));
-    if (base.endsWith("macos.json"))
-        assert.ok(Object.hasOwn(config.services["agent-server"].networks, "integration"));
+    assert.equal(Object.hasOwn(config.services["agent-server"].networks, "integration"), integration);
+    assert.equal(config.services["agent-server"].depends_on.postgres.condition, "service_healthy");
+    assert.deepEqual(
+        config.services["assistant-embed"].ports.map((port) => port.published),
+        [integration ? "5511" : "8081"],
+    );
     const attachmentConfig = config.services["agent-server"].volumes.find(
         (volume) => volume.target === "/opt/assistant/attachments.json",
     );
@@ -63,7 +71,7 @@ for (const base of ["deploy/compose/docker-compose.yml", "deploy/compose/docker-
     assert.equal(config.services["document-parser"].ports, undefined);
 }
 console.log(
-    "Standard/macOS Compose OCR overlays preserve platform networks and isolate the parser.",
+    "Standard and integration Compose OCR overlays preserve platform networks and isolate the parser.",
 );
 run("docker", ["build", "-t", image, "services/document-parser"]);
 const common = [

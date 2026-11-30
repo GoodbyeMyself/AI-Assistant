@@ -1,12 +1,19 @@
 name: assistant-${DEPLOYMENT_ID:-local}
 
 services:
+  agent-server:
+    environment:
+      DATABASE_URL: postgresql://assistant:${POSTGRES_PASSWORD:?Configure the deployment PostgreSQL password}@postgres:5432/assistant
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   postgres:
     image: postgres:17-bookworm
     environment:
       POSTGRES_DB: assistant
       POSTGRES_USER: assistant
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run deploy/local/initialize-local.ps1 first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure the deployment PostgreSQL password}
     ports:
       - "127.0.0.1:${POSTGRES_LOCAL_PORT:-55432}:5432"
     volumes:
