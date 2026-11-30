@@ -4,7 +4,7 @@
 
 隔离的 **AG-UI / CopilotKit 兼容性实验应用**，用 CopilotKit v2 `CopilotChat` 作为可选对话 Shell，验证「Shell 可替换、服务端契约不变」：仍经企业 REST 创建 Session 与 ContextSnapshot，再由 `HttpAgent` 调用同一 `POST /api/v1/ag-ui`。
 
-**不是**默认生产 Shell，**不**进入 `assistant-ui` 依赖，**不**替换 Ant Design X 主 Shell。结论与验收见 [当前进度](../../docs/01、当前进度.md)。
+**不是**默认生产 Shell，**不**进入 `assistant-ui` 依赖，**不**替换 Ant Design X 主 Shell。结论与验收见 [历史验证基线](../../docs/08、测试与验收/03、历史验证基线.md#eng-01-工程职责整理2026-11-09)。
 
 ## 协议链路
 
@@ -92,4 +92,4 @@ UI 上的停止会调用 `HttpAgent.abortRun()`，主要中止浏览器侧请求
 ## 相关文档
 
 - ADR 与实施记录：`docs/09、技术决策/01、架构决策.md`（CopilotKit 可选 Shell Spike）
-- 实现状态摘要：[当前进度](../../docs/01、当前进度.md)
+- 实现状态摘要：[历史验证基线](../../docs/08、测试与验收/03、历史验证基线.md#eng-01-工程职责整理2026-11-09)
