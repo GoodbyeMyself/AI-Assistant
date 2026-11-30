@@ -5,6 +5,14 @@
     color: var(--ant-color-text-secondary, #7a8393) !important;
     font-size: 12px;
 }
+
+/* 让说明图标按行盒居中，避免按文字基线落在半像素位置。 */
+.models-help-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 20px;
+}
 .models-help .ant-collapse-content-box {
     padding: 8px 0 !important;
 }

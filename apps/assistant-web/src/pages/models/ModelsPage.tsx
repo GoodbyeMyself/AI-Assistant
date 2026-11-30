@@ -383,10 +383,10 @@ function ModelManager({
                             {
                                 key: "configuration-help",
                                 label: (
-                                    <Space size={6}>
+                                    <span className="models-help-label">
                                         <InfoCircleOutlined aria-hidden="true" />
                                         配置使用说明
-                                    </Space>
+                                    </span>
                                 ),
                                 children: (
                                     <ul>
