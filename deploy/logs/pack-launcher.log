@@ -1,0 +1,284 @@
+
+> enterprise-ai-assistant@0.0.0 pack:local E:\Deep-Agents-AI-Assistant
+> node deploy/pack-local.mjs
+
+
+> enterprise-ai-assistant@0.0.0 pack:deploy E:\Deep-Agents-AI-Assistant
+> node deploy/pack.mjs
+
+Scope: 15 of 18 workspace projects
+packages/contracts build$ tsc -p tsconfig.build.json
+core/context build$ tsc -p tsconfig.build.json
+core/evidence build$ tsc -p tsconfig.build.json
+packages/platform-extension-runtime build$ tsc -p tsconfig.build.json
+core/context build: Done
+core/evidence build: Done
+packages/platform-extension-runtime build: Done
+packages/contracts build: Done
+packages/agent-runtime build$ tsc -p tsconfig.build.json
+packages/mcp-client-runtime build$ tsc -p tsconfig.build.json
+extensions/platform-easter-egg build$ tsc -p tsconfig.build.json
+extensions/host-navigation build$ tsc -p tsconfig.build.json
+extensions/platform-easter-egg build: Done
+packages/assistant-transport build$ tsc -p tsconfig.build.json
+extensions/host-navigation build: Done
+packages/iframe-bridge build$ tsc -p tsconfig.build.json
+packages/mcp-client-runtime build: Done
+packages/agent-runtime build: Done
+packages/assistant-transport build: Done
+packages/iframe-bridge build: Done
+apps/agent-server build$ tsc -p tsconfig.build.json
+packages/assistant-ui build$ tsc -p tsconfig.build.json && tailwindcss -i ./src/ai-elements.css -o ./dist/ai-elements.css --minify
+apps/agent-server build: Done
+packages/assistant-ui build: ≈ tailwindcss v4.3.3
+packages/assistant-ui build: Done in 134ms
+packages/assistant-ui build: Done
+apps/assistant-web build$ tsc -p tsconfig.build.json && vite build
+packages/assistant-sdk build$ tsc -p tsconfig.build.json
+packages/assistant-sdk build: Done
+apps/assistant-web build: vite v8.3.4 building client environment for production...
+apps/assistant-web build: transforming...
+apps/assistant-web build: ✓ 10398 modules transformed.
+apps/assistant-web build: rendering chunks...
+apps/assistant-web build: computing gzip size...
+apps/assistant-web build: dist/index.html                             0.55 kB │ gzip:   0.37 kB
+apps/assistant-web build: dist/assets/index-BZio_Yf7.css            180.08 kB │ gzip:  29.81 kB
+apps/assistant-web build: dist/assets/echarts-engine-C2uHbIvG.js    552.00 kB │ gzip: 187.22 kB │ map: 3,254.34 kB
+apps/assistant-web build: dist/assets/index-BQtDluWl.js           2,189.55 kB │ gzip: 698.59 kB │ map: 9,849.39 kB
+apps/assistant-web build: [plugin builtin:vite-reporter] 
+apps/assistant-web build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/assistant-web build: - Using dynamic import() to code-split the application
+apps/assistant-web build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+apps/assistant-web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/assistant-web build: ✓ built in 2.44s
+apps/assistant-web build: Done
+apps/assistant-embed build$ tsc -p tsconfig.build.json && vite build
+apps/assistant-embed build: vite v8.3.4 building client environment for production...
+apps/assistant-embed build: transforming...
+apps/assistant-embed build: ✓ 9035 modules transformed.
+apps/assistant-embed build: rendering chunks...
+apps/assistant-embed build: computing gzip size...
+apps/assistant-embed build: dist/index.html                             0.48 kB │ gzip:   0.33 kB
+apps/assistant-embed build: dist/assets/main-CMrYH6gU.css             135.02 kB │ gzip:  22.54 kB
+apps/assistant-embed build: dist/assistant-loader.js                    1.90 kB │ gzip:   0.96 kB │ map:     5.02 kB
+apps/assistant-embed build: dist/assets/src-CUe9NsJR.js               124.65 kB │ gzip:  33.55 kB │ map:   582.08 kB
+apps/assistant-embed build: dist/assets/echarts-engine-BAf6z4JG.js    552.00 kB │ gzip: 187.22 kB │ map: 3,254.34 kB
+apps/assistant-embed build: dist/assets/main-C3HISDIV.js            1,756.81 kB │ gzip: 564.61 kB │ map: 7,822.72 kB
+apps/assistant-embed build: [plugin builtin:vite-reporter] 
+apps/assistant-embed build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/assistant-embed build: - Using dynamic import() to code-split the application
+apps/assistant-embed build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+apps/assistant-embed build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/assistant-embed build: ✓ built in 1.84s
+apps/assistant-embed build: Done
+ WARN  Shared workspace lockfile detected but configuration forces legacy deploy implementation.
+Packages are copied from the content-addressable store to the virtual store.
+  Content-addressable store is at: E:\.pnpm-store\v10
+  Virtual store is at:             deploy/out/server/node_modules/.pnpm
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 12, reused 0, downloaded 0, added 0
+Progress: resolved 13, reused 0, downloaded 0, added 0
+Progress: resolved 14, reused 0, downloaded 0, added 0
+Progress: resolved 15, reused 0, downloaded 0, added 0
+Progress: resolved 16, reused 0, downloaded 0, added 0
+Progress: resolved 18, reused 0, downloaded 0, added 0
+Progress: resolved 19, reused 0, downloaded 0, added 0
+Progress: resolved 20, reused 0, downloaded 0, added 0
+Progress: resolved 21, reused 0, downloaded 0, added 0
+Progress: resolved 22, reused 0, downloaded 0, added 0
+Progress: resolved 23, reused 0, downloaded 0, added 0
+Progress: resolved 24, reused 0, downloaded 0, added 0
+Progress: resolved 25, reused 0, downloaded 0, added 0
+Progress: resolved 26, reused 0, downloaded 0, added 0
+Progress: resolved 27, reused 0, downloaded 0, added 0
+Progress: resolved 28, reused 0, downloaded 0, added 0
+Progress: resolved 29, reused 0, downloaded 0, added 0
+Progress: resolved 30, reused 0, downloaded 0, added 0
+Progress: resolved 31, reused 0, downloaded 0, added 0
+Progress: resolved 32, reused 0, downloaded 0, added 0
+Progress: resolved 33, reused 0, downloaded 0, added 0
+Progress: resolved 35, reused 0, downloaded 0, added 0
+Progress: resolved 37, reused 0, downloaded 0, added 0
+Progress: resolved 40, reused 0, downloaded 0, added 0
+Progress: resolved 41, reused 0, downloaded 0, added 0
+Progress: resolved 43, reused 0, downloaded 0, added 0
+Progress: resolved 44, reused 0, downloaded 0, added 0
+Progress: resolved 45, reused 0, downloaded 0, added 0
+Progress: resolved 46, reused 0, downloaded 0, added 0
+Progress: resolved 47, reused 0, downloaded 0, added 0
+Progress: resolved 48, reused 0, downloaded 0, added 0
+Progress: resolved 49, reused 0, downloaded 0, added 0
+Progress: resolved 50, reused 0, downloaded 0, added 0
+Progress: resolved 51, reused 0, downloaded 0, added 0
+Progress: resolved 52, reused 0, downloaded 0, added 0
+Progress: resolved 53, reused 0, downloaded 0, added 0
+Progress: resolved 54, reused 0, downloaded 0, added 0
+Progress: resolved 55, reused 0, downloaded 0, added 0
+Progress: resolved 58, reused 0, downloaded 0, added 0
+Progress: resolved 59, reused 0, downloaded 0, added 0
+Progress: resolved 60, reused 0, downloaded 0, added 0
+Progress: resolved 61, reused 0, downloaded 0, added 0
+Progress: resolved 62, reused 0, downloaded 0, added 0
+Progress: resolved 63, reused 0, downloaded 0, added 0
+Progress: resolved 64, reused 0, downloaded 0, added 0
+Progress: resolved 65, reused 0, downloaded 0, added 0
+Progress: resolved 86, reused 0, downloaded 0, added 0
+Progress: resolved 96, reused 0, downloaded 0, added 0
+Progress: resolved 99, reused 0, downloaded 0, added 0
+Progress: resolved 100, reused 0, downloaded 0, added 0
+Progress: resolved 102, reused 0, downloaded 0, added 0
+Progress: resolved 103, reused 0, downloaded 0, added 0
+Progress: resolved 129, reused 0, downloaded 0, added 0
+Progress: resolved 131, reused 0, downloaded 0, added 0
+Progress: resolved 132, reused 0, downloaded 0, added 0
+Progress: resolved 137, reused 0, downloaded 0, added 0
+Progress: resolved 143, reused 0, downloaded 0, added 0
+Progress: resolved 149, reused 0, downloaded 0, added 0
+Progress: resolved 154, reused 0, downloaded 0, added 0
+Progress: resolved 157, reused 0, downloaded 0, added 0
+Progress: resolved 159, reused 0, downloaded 0, added 0
+Progress: resolved 161, reused 0, downloaded 0, added 0
+Progress: resolved 162, reused 0, downloaded 0, added 0
+Progress: resolved 167, reused 0, downloaded 0, added 0
+Progress: resolved 170, reused 0, downloaded 0, added 0
+Progress: resolved 171, reused 0, downloaded 0, added 0
+Progress: resolved 173, reused 0, downloaded 0, added 0
+Progress: resolved 176, reused 0, downloaded 0, added 0
+Progress: resolved 183, reused 0, downloaded 0, added 0
+Progress: resolved 192, reused 0, downloaded 0, added 0
+Progress: resolved 193, reused 0, downloaded 0, added 0
+Progress: resolved 195, reused 0, downloaded 0, added 0
+Progress: resolved 197, reused 0, downloaded 0, added 0
+Progress: resolved 198, reused 0, downloaded 0, added 0
+Progress: resolved 200, reused 0, downloaded 0, added 0
+Progress: resolved 201, reused 0, downloaded 0, added 0
+Progress: resolved 203, reused 0, downloaded 0, added 0
+Progress: resolved 206, reused 0, downloaded 0, added 0
+Progress: resolved 207, reused 0, downloaded 0, added 0
+Progress: resolved 213, reused 0, downloaded 0, added 0
+Progress: resolved 237, reused 0, downloaded 0, added 0
+Progress: resolved 244, reused 0, downloaded 0, added 0
+Progress: resolved 245, reused 0, downloaded 0, added 0
+Progress: resolved 248, reused 0, downloaded 0, added 0
+Progress: resolved 249, reused 0, downloaded 0, added 0
+Progress: resolved 250, reused 0, downloaded 0, added 0
+Progress: resolved 251, reused 0, downloaded 0, added 0
+Progress: resolved 252, reused 0, downloaded 0, added 0
+Progress: resolved 253, reused 0, downloaded 0, added 0
+Progress: resolved 254, reused 0, downloaded 0, added 0
+Progress: resolved 256, reused 0, downloaded 0, added 0
+Progress: resolved 257, reused 0, downloaded 0, added 0
+Progress: resolved 258, reused 0, downloaded 0, added 0
+Progress: resolved 259, reused 0, downloaded 0, added 0
+Progress: resolved 260, reused 0, downloaded 0, added 0
+Progress: resolved 261, reused 0, downloaded 0, added 0
+Progress: resolved 262, reused 0, downloaded 0, added 0
+Progress: resolved 263, reused 0, downloaded 0, added 0
+Progress: resolved 264, reused 0, downloaded 0, added 0
+Progress: resolved 266, reused 0, downloaded 0, added 0
+Progress: resolved 267, reused 0, downloaded 0, added 0
+Progress: resolved 269, reused 0, downloaded 0, added 0
+Progress: resolved 271, reused 0, downloaded 0, added 0
+Progress: resolved 272, reused 0, downloaded 0, added 0
+Progress: resolved 274, reused 0, downloaded 0, added 0
+Progress: resolved 277, reused 0, downloaded 0, added 0
+Progress: resolved 280, reused 0, downloaded 0, added 0
+Progress: resolved 281, reused 0, downloaded 0, added 0
+Progress: resolved 282, reused 0, downloaded 0, added 0
+Progress: resolved 286, reused 0, downloaded 0, added 0
+Progress: resolved 287, reused 0, downloaded 0, added 0
+Progress: resolved 288, reused 0, downloaded 0, added 0
+Progress: resolved 293, reused 0, downloaded 0, added 0
+Progress: resolved 294, reused 0, downloaded 0, added 0
+Progress: resolved 297, reused 0, downloaded 0, added 0
+Progress: resolved 306, reused 0, downloaded 0, added 0
+Progress: resolved 311, reused 0, downloaded 0, added 0
+Progress: resolved 312, reused 0, downloaded 0, added 0
+Progress: resolved 314, reused 0, downloaded 0, added 0
+Progress: resolved 317, reused 0, downloaded 0, added 0
+Progress: resolved 321, reused 0, downloaded 0, added 0
+Progress: resolved 327, reused 0, downloaded 0, added 0
+Progress: resolved 340, reused 0, downloaded 0, added 0
+Progress: resolved 353, reused 0, downloaded 0, added 0
+Progress: resolved 364, reused 0, downloaded 0, added 0
+Progress: resolved 368, reused 0, downloaded 0, added 0
+Progress: resolved 369, reused 0, downloaded 0, added 0
+Progress: resolved 373, reused 0, downloaded 0, added 0
+Progress: resolved 374, reused 0, downloaded 0, added 0
+Progress: resolved 403, reused 0, downloaded 0, added 0
+Progress: resolved 408, reused 0, downloaded 0, added 0
+Progress: resolved 421, reused 0, downloaded 0, added 0
+Progress: resolved 435, reused 0, downloaded 0, added 0
+Progress: resolved 441, reused 0, downloaded 0, added 0
+Progress: resolved 445, reused 0, downloaded 0, added 0
+Progress: resolved 453, reused 0, downloaded 0, added 0
+Progress: resolved 465, reused 0, downloaded 0, added 0
+Progress: resolved 476, reused 0, downloaded 0, added 0
+Progress: resolved 483, reused 0, downloaded 0, added 0
+Progress: resolved 491, reused 0, downloaded 0, added 0
+Progress: resolved 494, reused 0, downloaded 0, added 0
+Progress: resolved 500, reused 0, downloaded 0, added 0
+Progress: resolved 501, reused 0, downloaded 0, added 0
+Progress: resolved 507, reused 0, downloaded 0, added 0
+Progress: resolved 510, reused 0, downloaded 0, added 0
+Progress: resolved 512, reused 0, downloaded 0, added 0
+Progress: resolved 518, reused 0, downloaded 0, added 0
+Progress: resolved 526, reused 0, downloaded 0, added 0
+Progress: resolved 532, reused 0, downloaded 0, added 0
+Progress: resolved 541, reused 0, downloaded 0, added 0
+Progress: resolved 551, reused 0, downloaded 0, added 0
+Progress: resolved 556, reused 0, downloaded 0, added 0
+Progress: resolved 558, reused 0, downloaded 0, added 0
+Progress: resolved 565, reused 0, downloaded 0, added 0
+Progress: resolved 566, reused 0, downloaded 0, added 0
+Progress: resolved 568, reused 0, downloaded 0, added 0
+Progress: resolved 570, reused 0, downloaded 0, added 0
+Progress: resolved 576, reused 0, downloaded 0, added 0
+Progress: resolved 583, reused 0, downloaded 0, added 0
+Progress: resolved 609, reused 0, downloaded 0, added 0
+Progress: resolved 615, reused 0, downloaded 0, added 0
+Progress: resolved 626, reused 0, downloaded 0, added 0
+Progress: resolved 645, reused 0, downloaded 0, added 0
+Progress: resolved 661, reused 0, downloaded 0, added 0
+Progress: resolved 681, reused 0, downloaded 0, added 0
+Progress: resolved 697, reused 0, downloaded 0, added 0
+Progress: resolved 705, reused 0, downloaded 0, added 0
+Progress: resolved 714, reused 0, downloaded 0, added 0
+Progress: resolved 719, reused 0, downloaded 0, added 0
+Progress: resolved 720, reused 0, downloaded 0, added 0
+Progress: resolved 723, reused 0, downloaded 0, added 0
+Progress: resolved 725, reused 0, downloaded 0, added 0
+Progress: resolved 727, reused 0, downloaded 0, added 0
+Progress: resolved 739, reused 0, downloaded 0, added 0
+Progress: resolved 750, reused 0, downloaded 0, added 0
+Progress: resolved 760, reused 0, downloaded 0, added 0
+Progress: resolved 770, reused 0, downloaded 0, added 0
+Progress: resolved 781, reused 0, downloaded 0, added 0
+Progress: resolved 793, reused 0, downloaded 0, added 0
+Progress: resolved 809, reused 0, downloaded 0, added 0
+Progress: resolved 843, reused 0, downloaded 0, added 0
+Progress: resolved 860, reused 0, downloaded 0, added 0
+Progress: resolved 873, reused 0, downloaded 0, added 0
+Progress: resolved 890, reused 0, downloaded 0, added 0
+Progress: resolved 913, reused 0, downloaded 0, added 0
+Progress: resolved 929, reused 0, downloaded 0, added 0
+Progress: resolved 942, reused 0, downloaded 0, added 0
+Progress: resolved 954, reused 0, downloaded 0, added 0
+Progress: resolved 962, reused 0, downloaded 0, added 0
+Progress: resolved 982, reused 0, downloaded 0, added 0
+Progress: resolved 998, reused 0, downloaded 0, added 0
+Progress: resolved 1002, reused 0, downloaded 0, added 0
+Progress: resolved 1006, reused 0, downloaded 0, added 0
+Progress: resolved 1007, reused 0, downloaded 0, added 0
+Progress: resolved 1008, reused 0, downloaded 0, added 0
+Progress: resolved 1016, reused 0, downloaded 0, added 0
+Progress: resolved 1018, reused 0, downloaded 0, added 0
+Progress: resolved 1019, reused 0, downloaded 0, added 0
+Progress: resolved 1030, reused 0, downloaded 0, added 0
+Progress: resolved 1034, reused 0, downloaded 0, added 0
+ WARN  1 deprecated subdependencies found: hast@1.0.0
+Progress: resolved 1035, reused 0, downloaded 0, added 0, done
+.                                        | +136 ++++++++++++++
+Validated 346 portable deployment links.
+Platform deploy bundle ready at E:\Deep-Agents-AI-Assistant\deploy\out
+Platform artifacts ready. External MCP configuration and repositories are not build inputs.
