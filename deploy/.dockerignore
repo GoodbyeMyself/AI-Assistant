@@ -10,3 +10,4 @@ mcp
 platform-accounts
 trace-keys/*.json
 *.log
+logs
