@@ -63,6 +63,7 @@ export type {
     ModelInput,
     ModelConfigurationDto,
     ModelProviderDto,
+    ModelProviderRecommendationDto,
     ModelProvidersDto,
     ModelProviderChange,
 } from "./http/model-management.js";

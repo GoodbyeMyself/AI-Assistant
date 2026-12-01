@@ -7,7 +7,7 @@ import type { VerifiedPrincipal } from "@assistant/context";
 import type { ModelConfigurationDto, ModelDto } from "@assistant/contracts";
 import { z } from "zod";
 import { ModelProviderRegistry } from "./provider-registry.js";
-import { providerIdSchema } from "./provider-package.js";
+import { providerIdSchema, providerModelIdSchema } from "./provider-package.js";
 import { ServiceError } from "../../shared/errors.js";
 import {
     modelConflict,
@@ -22,10 +22,7 @@ const schema = z
         id: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/),
         name: z.string().trim().min(1).max(80),
         provider: providerIdSchema,
-        model: z
-            .string()
-            .trim()
-            .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/),
+        model: providerModelIdSchema,
         region: providerIdSchema,
         apiKey: z
             .string()

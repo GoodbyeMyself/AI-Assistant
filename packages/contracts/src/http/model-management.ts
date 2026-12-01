@@ -21,12 +21,20 @@ export interface ModelConfigurationDto {
     items: ModelDto[];
 }
 
+export interface ModelProviderRecommendationDto {
+    id: string;
+    label: string;
+    regionIds: string[];
+    capabilities: Array<"chat" | "tool-calling">;
+}
+
 export interface ModelProviderDto {
     id: string;
     version: string;
     name: string;
     digest: string;
     iconPng?: string;
+    models?: ModelProviderRecommendationDto[];
     regions: Array<{ id: string; label: string; baseURL: string }>;
 }
 

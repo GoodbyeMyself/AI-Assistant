@@ -4,7 +4,19 @@ import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { PageContainer } from "@ant-design/pro-components";
-import { Alert, Collapse, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
+import {
+    Alert,
+    AutoComplete,
+    Collapse,
+    Form,
+    Input,
+    InputNumber,
+    Modal,
+    Select,
+    Space,
+    Switch,
+    Tag,
+} from "antd";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
@@ -107,6 +119,17 @@ function ModelManager({
     const [form] = Form.useForm<ModelInput>();
     const providerId = Form.useWatch("provider", form);
     const provider = providers?.installed.find(({ id }) => id === providerId);
+    const regionId = Form.useWatch("region", form);
+    const modelOptions = (provider?.models ?? [])
+        .filter(({ regionIds }) => regionId !== undefined && regionIds.includes(regionId))
+        .map(({ id, label, capabilities }) => ({
+            value: id,
+            label: [
+                label,
+                id,
+                ...capabilities.map((item) => (item === "chat" ? "对话" : "工具调用")),
+            ].join(" · "),
+        }));
     useEffect(() => {
         let disposed = false;
         void Promise.all([transport.getModelConfiguration(scope), transport.getModelProviders()])
@@ -505,9 +528,27 @@ function ModelManager({
                             name="model"
                             label="模型名称"
                             rules={[{ required: true }]}
-                            extra="填写账号有权调用、支持工具调用的模型名称。"
+                            extra={
+                                modelOptions.length
+                                    ? "可选择推荐模型或手动填写。实际可用性以账号权限和连接测试为准。"
+                                    : "填写账号有权调用、支持工具调用的模型名称。"
+                            }
                         >
-                            <Input maxLength={128} placeholder="填写供应商的模型名称" />
+                            {modelOptions.length ? (
+                                <AutoComplete
+                                    options={modelOptions}
+                                    showSearch={{
+                                        filterOption: (input, option) =>
+                                            option?.label
+                                                .toLowerCase()
+                                                .includes(input.trim().toLowerCase()) ?? false,
+                                    }}
+                                >
+                                    <Input maxLength={128} placeholder="选择推荐模型或手动填写" />
+                                </AutoComplete>
+                            ) : (
+                                <Input maxLength={128} placeholder="填写供应商的模型名称" />
+                            )}
                         </Form.Item>
                         <Form.Item
                             name="apiKey"

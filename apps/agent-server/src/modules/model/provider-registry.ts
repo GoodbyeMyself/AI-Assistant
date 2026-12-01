@@ -51,8 +51,16 @@ function requireAdmin(principal: VerifiedPrincipal) {
 
 /** 将验证后的清单投影为安全元数据。 */
 function describe(pkg: VerifiedPackage): ModelProviderDto {
-    const { id, version, name, regions, iconPng } = pkg.manifest;
-    return { id, version, name, regions, digest: pkg.digest, ...(iconPng ? { iconPng } : {}) };
+    const { id, version, name, regions, iconPng, models } = pkg.manifest;
+    return {
+        id,
+        version,
+        name,
+        regions,
+        digest: pkg.digest,
+        ...(iconPng ? { iconPng } : {}),
+        ...(models ? { models } : {}),
+    };
 }
 
 export class ModelProviderRegistry {

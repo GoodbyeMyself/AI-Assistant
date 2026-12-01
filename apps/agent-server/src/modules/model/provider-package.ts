@@ -5,6 +5,10 @@ import { join } from "node:path";
 import { z } from "zod";
 
 export const providerIdSchema = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
+export const providerModelIdSchema = z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/);
 const versionSchema = z.string().regex(/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/);
 const maxBytes = 256 * 1024;
 const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
@@ -37,6 +41,20 @@ const manifestSchema = z.strictObject({
         )
         .min(1)
         .max(20),
+    models: z
+        .array(
+            z.strictObject({
+                id: providerModelIdSchema,
+                label: z.string().trim().min(1).max(80),
+                regionIds: z.array(providerIdSchema).min(1).max(20),
+                capabilities: z
+                    .array(z.enum(["chat", "tool-calling"]))
+                    .min(1)
+                    .max(2),
+            }),
+        )
+        .max(100)
+        .optional(),
     // 协议 1 只允许兼容调用器明确支持的扩展参数，避免覆盖认证、工具或运行上限。
     parameters: z.strictObject({
         thinking: z.strictObject({ type: z.literal("disabled") }).optional(),
@@ -89,8 +107,20 @@ export function verifyProviderPackage(bytes: Buffer, trust: ProviderTrust) {
         )
             throw new Error("模型包包含未经批准的端点。");
     }
-    if (new Set(manifest.regions.map(({ id }) => id)).size !== manifest.regions.length)
-        throw new Error("模型包存在重复地域。");
+    const regionIds = new Set(manifest.regions.map(({ id }) => id));
+    if (regionIds.size !== manifest.regions.length) throw new Error("模型包存在重复地域。");
+    const modelIds = new Set<string>();
+    for (const model of manifest.models ?? []) {
+        // 推荐条目必须引用同一个签名包声明的地域，且在目录里唯一。
+        if (
+            modelIds.has(model.id) ||
+            new Set(model.regionIds).size !== model.regionIds.length ||
+            new Set(model.capabilities).size !== model.capabilities.length ||
+            !model.regionIds.every((id) => regionIds.has(id))
+        )
+            throw new Error("模型包推荐目录包含重复模型、重复标签或无效地域。");
+        modelIds.add(model.id);
+    }
     return {
         manifest,
         digest: createHash("sha256").update(bytes).digest("hex"),
