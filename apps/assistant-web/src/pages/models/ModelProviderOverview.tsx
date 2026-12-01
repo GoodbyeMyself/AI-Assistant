@@ -1,6 +1,7 @@
 /** 按供应商组织模型配置与本地制品生命周期操作。 */
-import { ApiOutlined, DownloadOutlined, EditOutlined } from "@ant-design/icons";
-import { Button, Collapse, Empty, Space, Spin, Tag } from "antd";
+import { ApiOutlined, DownloadOutlined, EditOutlined, RightOutlined } from "@ant-design/icons";
+import { Button, Collapse, Empty, Space, Spin, Switch, Tag } from "antd";
+import { useState } from "react";
 import type {
     ModelDto,
     ModelProviderChange,
@@ -24,6 +25,8 @@ export function ModelProviderOverview({
     personal,
     loading,
     busy,
+    togglingId,
+    onToggleEnabled,
     onRefresh,
     onAdd,
     onEdit,
@@ -35,6 +38,8 @@ export function ModelProviderOverview({
     personal: boolean;
     loading: boolean;
     busy: boolean;
+    togglingId: string | undefined;
+    onToggleEnabled: (model: ModelDto, enabled: boolean) => void;
     onRefresh: () => void;
     onAdd: (provider: ModelProviderDto) => void;
     onEdit: (model: ModelDto) => void;
@@ -42,6 +47,8 @@ export function ModelProviderOverview({
     onChange: (action: Lifecycle, provider: ModelProviderDto) => void;
 }) {
     const installed = providers?.installed ?? [];
+    const [catalogExpanded, setCatalogExpanded] = useState<boolean>();
+    const catalogOpen = catalogExpanded ?? installed.length === 0;
     // 服务端按版本降序返回制品，单个供应商卡片展示最新可用版本。
     const newest = new Map<string, ModelProviderDto>();
     for (const provider of providers?.available ?? []) {
@@ -109,6 +116,25 @@ export function ModelProviderOverview({
                         </Space>
                     ),
                 },
+                ...(provider
+                    ? [
+                          {
+                              title: "启用",
+                              width: 76,
+                              align: "center" as const,
+                              render: (_: unknown, row: ModelDto) => (
+                                  <Switch
+                                      size="small"
+                                      aria-label={`启用模型 ${row.name}`}
+                                      checked={row.enabled}
+                                      loading={togglingId === row.id}
+                                      disabled={busy}
+                                      onChange={(enabled) => onToggleEnabled(row, enabled)}
+                                  />
+                              ),
+                          },
+                      ]
+                    : []),
             ]}
         />
     );
@@ -233,50 +259,67 @@ export function ModelProviderOverview({
                 </section>
                 {!personal && (
                     <section aria-labelledby="available-model-providers">
-                        <div className="model-provider-section-heading">
-                            <h2 id="available-model-providers">可安装供应商</h2>
-                        </div>
-                        <div className="model-provider-catalog">
-                            {newProviders.map((provider) => (
-                                <article
-                                    className="model-provider-card model-provider-package"
-                                    key={provider.digest}
-                                >
-                                    <div>
-                                        <div className="model-provider-identity">
-                                            <ModelProviderIcon provider={provider} />
-                                            <div>
-                                                <h3>{provider.name}</h3>
-                                                <Tag>{provider.version}</Tag>
-                                            </div>
-                                        </div>
-                                        <p>
-                                            {provider.regions.map(({ label }) => label).join("、")}
-                                        </p>
-                                    </div>
-                                    <Button
-                                        type="primary"
-                                        icon={<DownloadOutlined />}
-                                        disabled={busy}
-                                        onClick={() =>
-                                            onChange(
-                                                {
-                                                    action: "install",
-                                                    id: provider.id,
-                                                    digest: provider.digest,
-                                                },
-                                                provider,
-                                            )
-                                        }
+                        <h2
+                            id="available-model-providers"
+                            className="model-provider-catalog-heading"
+                        >
+                            <button
+                                type="button"
+                                aria-expanded={catalogOpen}
+                                aria-controls="available-model-provider-catalog"
+                                onClick={() => setCatalogExpanded(!catalogOpen)}
+                            >
+                                <RightOutlined aria-hidden="true" />
+                                可安装供应商
+                            </button>
+                        </h2>
+                        <div id="available-model-provider-catalog" hidden={!catalogOpen}>
+                            <div className="model-provider-catalog">
+                                {newProviders.map((provider) => (
+                                    <article
+                                        className="model-provider-card model-provider-package"
+                                        key={provider.digest}
                                     >
-                                        安装插件
-                                    </Button>
-                                </article>
-                            ))}
+                                        <div>
+                                            <div className="model-provider-identity">
+                                                <ModelProviderIcon provider={provider} />
+                                                <div>
+                                                    <h3>{provider.name}</h3>
+                                                    <Tag>{provider.version}</Tag>
+                                                </div>
+                                            </div>
+                                            <p>
+                                                {provider.regions
+                                                    .map(({ label }) => label)
+                                                    .join("、")}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            type="primary"
+                                            icon={<DownloadOutlined />}
+                                            disabled={busy}
+                                            onClick={() =>
+                                                onChange(
+                                                    {
+                                                        action: "install",
+                                                        id: provider.id,
+                                                        digest: provider.digest,
+                                                    },
+                                                    provider,
+                                                )
+                                            }
+                                        >
+                                            安装插件
+                                        </Button>
+                                    </article>
+                                ))}
+                            </div>
+                            {newProviders.length === 0 && (
+                                <p className="model-provider-empty">
+                                    当前目录没有新的可安装供应商。
+                                </p>
+                            )}
                         </div>
-                        {newProviders.length === 0 && (
-                            <p className="model-provider-empty">当前目录没有新的可安装供应商。</p>
-                        )}
                     </section>
                 )}
             </div>

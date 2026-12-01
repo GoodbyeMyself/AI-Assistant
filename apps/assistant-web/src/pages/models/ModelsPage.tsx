@@ -3,7 +3,7 @@
 import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
-import { PageContainer, ProCard } from "@ant-design/pro-components";
+import { PageContainer } from "@ant-design/pro-components";
 import { Alert, Collapse, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
@@ -14,7 +14,6 @@ import type {
     ModelProviderChange,
     ModelProviderDto,
     ModelProvidersDto,
-    SecurityConfiguration,
 } from "@assistant/contracts";
 
 import { ModelProviderIcon } from "./ModelProviderIcon.js";
@@ -83,75 +82,6 @@ function SharedModels({ transport }: { transport: AssistantApiTransport }) {
     );
 }
 
-/** 管理员在模型列表上方保存全平台调用状态。 */
-function PlatformModelCalls({ transport }: { transport: AssistantApiTransport }) {
-    const [configuration, setConfiguration] = useState<SecurityConfiguration>();
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<string>();
-    const [setNotice, noticeContext] = useOperationMessage();
-
-    useEffect(() => {
-        let active = true;
-        void transport
-            .getSecurityConfiguration()
-            .then((config) => {
-                if (!active) return;
-                setConfiguration(config);
-            })
-            .catch((cause: unknown) => {
-                if (active) setError(errorMessage(cause));
-            });
-        return () => {
-            active = false;
-        };
-    }, [transport]);
-
-    const save = async (paused: boolean) => {
-        if (!configuration || busy) return;
-        setBusy(true);
-        setError(undefined);
-        setNotice(undefined);
-        try {
-            // 以最新策略为基线只修改暂停字段，保存时仍由服务端检查 revision。
-            const current = await transport.getSecurityConfiguration();
-            const saved = await transport.saveSecurityConfiguration({
-                revision: current.revision,
-                policy: { ...current.policy, paused },
-            });
-            setConfiguration(saved);
-            setNotice(saved.policy.paused ? "全平台模型调用已暂停。" : "全平台模型调用已恢复。");
-        } catch (cause) {
-            setError(errorMessage(cause));
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    return (
-        <ProCard>
-            {noticeContext}
-            <OperationFeedback content={error} />
-            <section className="platform-model-calls" aria-label="平台模型调用">
-                <div>
-                    <h3>平台模型调用</h3>
-                    <p>
-                        暂停后停止发起平台共享模型请求。已发出的请求可继续，用户仍可查看历史或取消运行。
-                    </p>
-                </div>
-                <Switch
-                    checked={configuration !== undefined && !configuration.policy.paused}
-                    disabled={!configuration || busy}
-                    loading={busy}
-                    onChange={(allowed) => void save(!allowed)}
-                    aria-label="允许平台模型调用"
-                    checkedChildren="允许调用"
-                    unCheckedChildren={configuration ? "已暂停" : "状态未知"}
-                />
-            </section>
-        </ProCard>
-    );
-}
-
 /** 编辑指定 scope 的模型列表：拉配置、弹窗表单、保存 revision 与连通性测试。 */
 function ModelManager({
     transport,
@@ -171,6 +101,8 @@ function ModelManager({
     const [error, setError] = useState<string>();
     const [setNotice, noticeContext] = useOperationMessage();
     const [busy, setBusy] = useState(false);
+    const [togglingId, setTogglingId] = useState<string>();
+    const [pendingDisable, setPendingDisable] = useState<ModelDto>();
     const [editing, setEditing] = useState<ModelDto | "new">();
     const [form] = Form.useForm<ModelInput>();
     const providerId = Form.useWatch("provider", form);
@@ -272,6 +204,53 @@ function ModelManager({
         }
     };
 
+    /** 沿用模型编辑契约，仅改变启用状态及停用时的默认标记。 */
+    const updateEnabled = async (model: ModelDto, enabled: boolean) => {
+        if (!configuration || busy) return;
+        const { id, name, provider, region, maxTokens, temperature, autoCompactTokenLimit } = model;
+        setBusy(true);
+        setTogglingId(id);
+        setError(undefined);
+        setModalError(undefined);
+        setNotice(undefined);
+        try {
+            // 显式构造写入字段，省略 API Key 以保留现有密钥。
+            const input: ModelInput = {
+                revision: configuration.revision,
+                id,
+                name,
+                provider,
+                region,
+                maxTokens,
+                temperature,
+                autoCompactTokenLimit,
+                model: model.model,
+                enabled,
+                isDefault: enabled && model.isDefault,
+            };
+            setConfiguration(await transport.saveModel(input, true, scope));
+            setPendingDisable(undefined);
+            setNotice({ ok: true, message: enabled ? "模型已启用。" : "模型已停用。" });
+        } catch (cause) {
+            if (pendingDisable) setModalError(errorMessage(cause));
+            else setError(errorMessage(cause));
+        } finally {
+            setTogglingId(undefined);
+            setBusy(false);
+        }
+    };
+
+    /** 停用默认模型前确认取消默认标记。 */
+    const requestEnabled = (model: ModelDto, enabled: boolean) => {
+        if (busy) return;
+        if (!enabled && model.isDefault) {
+            setModalError(undefined);
+            setPendingDisable(model);
+        } else {
+            void updateEnabled(model, enabled);
+        }
+    };
+
     /** 用当前 configuration revision 向服务端探测模型与工具调用能力。 */
     const test = async (model: ModelDto) => {
         if (!configuration) return;
@@ -299,13 +278,14 @@ function ModelManager({
             <main id="main-content">
                 <OperationFeedback content={error} />
                 <Space vertical size="middle" style={{ width: "100%" }}>
-                    {!personal && <PlatformModelCalls transport={transport} />}
                     <ModelProviderOverview
                         items={configuration?.items ?? []}
                         providers={providers}
                         personal={personal}
                         loading={!configuration && !error}
                         busy={busy}
+                        togglingId={togglingId}
+                        onToggleEnabled={requestEnabled}
                         onRefresh={() => void refresh()}
                         onAdd={(selected) => open("new", selected)}
                         onEdit={open}
@@ -335,7 +315,7 @@ function ModelManager({
                                 children: (
                                     <ul>
                                         <li>
-                                            同一供应商可添加多个模型；在编辑中启用、停用或设为默认，停用不删除历史会话。
+                                            同一供应商可添加多个模型。在模型列表中启停，在编辑中设置默认模型。历史会话可继续查看。
                                         </li>
                                         <li>
                                             测试连接会发送少量测试内容并检查工具调用能力，可能产生少量费用。
@@ -347,6 +327,34 @@ function ModelManager({
                         ]}
                     />
                 </Space>
+                <Modal
+                    title="停用默认模型"
+                    open={pendingDisable !== undefined}
+                    centered
+                    okText="停用模型"
+                    cancelText="取消"
+                    confirmLoading={busy}
+                    cancelButtonProps={{ disabled: busy }}
+                    onOk={() => {
+                        if (pendingDisable) void updateEnabled(pendingDisable, false);
+                    }}
+                    onCancel={() => {
+                        if (!busy) setPendingDisable(undefined);
+                    }}
+                >
+                    {modalError && pendingDisable && (
+                        <Alert
+                            type="error"
+                            showIcon
+                            title={modalError}
+                            className="model-dialog-error"
+                        />
+                    )}
+                    <p>
+                        停用「{pendingDisable?.name}
+                        」后，该模型将取消默认设置。你可以在编辑中指定新的默认模型。
+                    </p>
+                </Modal>
                 <Modal
                     title={
                         pendingChange &&
