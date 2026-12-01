@@ -32,6 +32,17 @@ test("qwen 独立打包", async () => {
             Buffer.from(manifest.iconPng, "base64"),
             await readFile(new URL("./assets/icon.png", import.meta.url)),
         );
+        assert.deepEqual(
+            manifest.models.map(({ id }) => id),
+            ["qwen3.8-flash", "qwen3.8-max", "qwen3.7-plus", "qwen3.5-plus"],
+        );
+        assert.ok(
+            manifest.models.every(
+                ({ regionIds, capabilities }) =>
+                    regionIds.every((region) => manifest.regions.some(({ id }) => id === region)) &&
+                    capabilities.includes("tool-calling"),
+            ),
+        );
         assert.equal(manifest.id, "qwen");
         assert.deepEqual(
             manifest.regions.map(({ id }) => id),

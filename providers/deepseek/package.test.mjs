@@ -32,6 +32,17 @@ test("deepseek 独立打包", async () => {
             Buffer.from(manifest.iconPng, "base64"),
             await readFile(new URL("./assets/icon.png", import.meta.url)),
         );
+        assert.deepEqual(
+            manifest.models.map(({ id }) => id),
+            ["deepseek-flash", "deepseek-v4-pro"],
+        );
+        assert.ok(
+            manifest.models.every(
+                ({ regionIds, capabilities }) =>
+                    regionIds.every((region) => manifest.regions.some(({ id }) => id === region)) &&
+                    capabilities.includes("tool-calling"),
+            ),
+        );
         assert.equal(manifest.id, "deepseek");
         assert.deepEqual(
             manifest.regions.map(({ id }) => id),
