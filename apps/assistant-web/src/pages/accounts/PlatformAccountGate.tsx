@@ -1,6 +1,6 @@
 /** 平台账号门禁：legacy Cookie 身份、宿主交接与表单登录的统一入口。 */
 
-import { OperationFeedback } from "@assistant/assistant-ui";
+import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Form, Popconfirm, Space, Spin } from "antd";
@@ -10,7 +10,6 @@ import {
     EyeOutlined,
     LoadingOutlined,
     DisconnectOutlined,
-    ReloadOutlined,
 } from "@ant-design/icons";
 import {
     AssistantBrandIcon,
@@ -370,7 +369,7 @@ export function PlatformAccountGate({
                                 disabled={busy}
                                 onClick={() => window.location.reload()}
                             >
-                                <ReloadOutlined aria-hidden="true" />
+                                <IconFont name="refresh" />
                                 重新连接
                             </AssistantButton>
                             <AssistantButton

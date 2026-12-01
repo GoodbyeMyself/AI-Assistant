@@ -1,7 +1,7 @@
 /** 平台安全防护策略表单：频率、额度、单次运行上限与告警阈值。 */
 
 import { CreateButton } from "../../components/CreateButton.js";
-import { FloatingNotice } from "@assistant/assistant-ui";
+import { IconFont, FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
@@ -19,7 +19,7 @@ import {
     Tabs,
     Tooltip,
 } from "antd";
-import { SaveOutlined, DeleteOutlined, InfoCircleOutlined } from "@ant-design/icons";
+import { SaveOutlined, DeleteOutlined } from "@ant-design/icons";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import {
     securityPolicySchema,
@@ -297,7 +297,7 @@ function SecurityManager({ transport }: { transport: AssistantApiTransport }) {
                             size="small"
                             className="security-scope-help"
                             aria-label="查看配置生效范围"
-                            icon={<InfoCircleOutlined />}
+                            icon={<IconFont name="tip" />}
                         >
                             部署级配置
                         </Button>

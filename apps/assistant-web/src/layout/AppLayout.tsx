@@ -6,8 +6,7 @@ import { RailSubmenu } from "./RailSubmenu.js";
 import { SecurityAlertBanner } from "../pages/security/SecurityAlertBanner.js";
 import { TraceAlertBanner } from "../pages/run-traces/TraceAlertBanner.js";
 import { AssistantApiTransport } from "@assistant/assistant-transport";
-import { AssistantBrandIcon } from "@assistant/assistant-ui";
-import { UserOutlined } from "@ant-design/icons";
+import { IconFont, AssistantBrandIcon } from "@assistant/assistant-ui";
 import { Button, Popover, Tooltip } from "antd";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
@@ -172,39 +171,7 @@ export function AppLayout({
                             className="assistant-desktop-rail-link assistant-usage-entry"
                             aria-label={usageNavigation.name}
                         >
-                            <svg
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                aria-hidden="true"
-                            >
-                                <circle
-                                    cx="12"
-                                    cy="12"
-                                    r="9"
-                                    stroke="currentColor"
-                                    strokeOpacity="0.18"
-                                    strokeWidth="1.6"
-                                />
-                                <path
-                                    d="M5.1 6.2A9 9 0 0 0 12 21"
-                                    stroke="currentColor"
-                                    strokeWidth="1.6"
-                                    strokeLinecap="round"
-                                />
-                                <path
-                                    d="m12 7 4 5-4 5-4-5 4-5Z"
-                                    fill="currentColor"
-                                    fillOpacity="0.3"
-                                />
-                                <circle
-                                    cx="7.4"
-                                    cy="4.3"
-                                    r="1.2"
-                                    fill="var(--assistant-brand, #1677ff)"
-                                />
-                            </svg>
+                            <IconFont name="quota" />
                         </Link>
                     </Tooltip>
                 )}
@@ -233,7 +200,7 @@ export function AppLayout({
                         type="text"
                         aria-label="当前用户"
                         aria-expanded={accountMenuOpen}
-                        icon={<UserOutlined />}
+                        icon={<IconFont name="user" />}
                     />
                 </Popover>
             </nav>

@@ -125,10 +125,8 @@
     font-size: 11px;
     line-height: 1.6;
 }
-.assistant-panel-start-safety svg {
-    flex: none;
-    width: 13px;
-    height: 13px;
+.assistant-panel-start-safety .assistant-iconfont {
+    font-size: 13px;
 }
 @container (max-width: 340px) {
     .assistant-panel-start-action {

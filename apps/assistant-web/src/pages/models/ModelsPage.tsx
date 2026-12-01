@@ -1,7 +1,7 @@
 /** 个人与平台模型配置的列表、编辑、连通性测试与默认模型设置。 */
 
 import { CreateButton } from "../../components/CreateButton.js";
-import { OperationFeedback } from "@assistant/assistant-ui";
+import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
@@ -21,7 +21,7 @@ import {
     Tag,
     Tooltip,
 } from "antd";
-import { ApiOutlined, EditOutlined, InfoCircleOutlined } from "@ant-design/icons";
+import { ApiOutlined, EditOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
@@ -384,7 +384,7 @@ function ModelManager({
                                 key: "configuration-help",
                                 label: (
                                     <span className="models-help-label">
-                                        <InfoCircleOutlined aria-hidden="true" />
+                                        <IconFont name="tip" />
                                         配置使用说明
                                     </span>
                                 ),

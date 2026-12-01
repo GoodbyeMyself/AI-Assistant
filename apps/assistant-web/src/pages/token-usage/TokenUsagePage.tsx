@@ -1,9 +1,8 @@
 /** Token 用量报表：趋势图、分组统计与单次调用明细（管理员可看全平台）。 */
 
-import { OperationFeedback } from "@assistant/assistant-ui";
+import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { PAGE_SIZE } from "../../config/pagination.js";
 import type { ReactNode } from "react";
-import { InfoCircleOutlined } from "@ant-design/icons";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Button, Form, Input, Select, Skeleton, Space, Tag, Typography, Tooltip } from "antd";
 import type { AssistantApiTransport } from "@assistant/assistant-transport";
@@ -89,7 +88,7 @@ export function TokenUsageStatistics({
                                     <Button
                                         type="text"
                                         size="small"
-                                        icon={<InfoCircleOutlined />}
+                                        icon={<IconFont name="tip" />}
                                         aria-label="统计口径说明"
                                     />
                                 </Tooltip>

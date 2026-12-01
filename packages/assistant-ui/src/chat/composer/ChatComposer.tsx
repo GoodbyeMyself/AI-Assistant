@@ -9,8 +9,8 @@ import {
     LineChartOutlined,
     PaperClipOutlined,
     SafetyCertificateOutlined,
-    WarningOutlined,
 } from "@ant-design/icons";
+import { IconFont } from "../../components/IconFont.js";
 import {
     Attachments,
     Sender,
@@ -89,7 +89,7 @@ const analysisModes: Record<AnalysisModeKey, AnalysisMode> = {
         ],
     },
     anomaly: {
-        icon: <WarningOutlined />,
+        icon: <IconFont name="warning" />,
         label: "异常检测",
         skill: {
             value: "anomaly",

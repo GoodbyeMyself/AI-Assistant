@@ -1,6 +1,6 @@
 /** 双端共享的本人表达偏好设置，保存前由用户明确确认。 */
 import { Button, Flex, Modal, Select, Tooltip, message } from "antd";
-import { SettingOutlined } from "@ant-design/icons";
+import { IconFont } from "../components/IconFont.js";
 import { useEffect, useId, useState } from "react";
 import { expressionPreferencesSchema, type ExpressionPreferences } from "@assistant/contracts";
 
@@ -141,7 +141,7 @@ export function ExpressionPreferencesSettings({
             <Tooltip title="表达偏好">
                 <Button
                     type="text"
-                    icon={<SettingOutlined />}
+                    icon={<IconFont name="settings" />}
                     aria-label="表达偏好"
                     disabled={busy}
                     onClick={() => void execute()}

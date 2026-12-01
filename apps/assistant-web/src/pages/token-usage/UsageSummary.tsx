@@ -1,13 +1,12 @@
 /** 用量汇总指标和输入输出构成。 */
 import type { ReactNode } from "react";
 import {
-    InfoCircleOutlined,
     ArrowDownOutlined,
     ArrowUpOutlined,
     ThunderboltOutlined,
     ApiOutlined,
-    QuestionCircleOutlined,
 } from "@ant-design/icons";
+import { IconFont } from "@assistant/assistant-ui";
 import { ProCard } from "@ant-design/pro-components";
 import { Button, Col, Row, Space, Statistic, Tooltip } from "antd";
 import type { TokenUsageReport } from "@assistant/contracts";
@@ -18,7 +17,7 @@ const metricIcons: Record<string, ReactNode> = {
     "输出 Token": <ArrowUpOutlined />,
     "缓存命中 Token": <ThunderboltOutlined />,
     模型调用次数: <ApiOutlined />,
-    用量未知调用: <QuestionCircleOutlined />,
+    用量未知调用: <IconFont name="help" />,
 };
 
 /** 渲染当前报表的汇总指标。 */
@@ -104,7 +103,7 @@ export function UsageSummary({
                                             <Button
                                                 type="text"
                                                 size="small"
-                                                icon={<InfoCircleOutlined />}
+                                                icon={<IconFont name="tip" />}
                                                 aria-label="未知用量说明"
                                             />
                                         </Tooltip>

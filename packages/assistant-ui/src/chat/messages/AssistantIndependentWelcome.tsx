@@ -1,6 +1,7 @@
 /** 空会话欢迎页与示例 Prompt。 */
 import { AssistantBrandIcon } from "../../components/AssistantBrandIcon.js";
-import { ChevronRight, PencilLine, Search, ShieldCheck } from "lucide-react";
+import { IconFont } from "../../components/IconFont.js";
+import { ChevronRight, PencilLine, Search } from "lucide-react";
 
 export function AssistantIndependentWelcome({
     title,
@@ -61,7 +62,7 @@ export function AssistantIndependentWelcome({
                     </button>
                 </div>
                 <p className="assistant-panel-start-safety">
-                    <ShieldCheck aria-hidden="true" />
+                    <IconFont name="security" />
                     <span>涉及数据修改时，会先请你确认</span>
                 </p>
             </section>

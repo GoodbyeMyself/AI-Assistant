@@ -1,6 +1,7 @@
 /** 工作区三种头部布局；接收状态和插槽，不持有生命周期或业务状态。 */
 import type { ReactNode } from "react";
-import { FolderOutlined, InboxOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
+import { FolderOutlined, InboxOutlined, PlusOutlined } from "@ant-design/icons";
+import { IconFont } from "../../components/IconFont.js";
 import { Button, Divider, Dropdown } from "antd";
 import { AssistantBrandIcon } from "../../components/AssistantBrandIcon.js";
 import type { SessionAction } from "../sessions/SessionActionDialog.js";
@@ -104,7 +105,7 @@ export function WorkspaceHeader({
                         >
                             <Button
                                 type="text"
-                                icon={<MoreOutlined />}
+                                icon={<IconFont name="more" />}
                                 aria-label="更多操作"
                                 disabled={
                                     !activeSessionMenu || sessionBusy || sessionAction !== undefined

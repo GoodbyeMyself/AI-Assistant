@@ -1,12 +1,12 @@
 /** 平台/个人 MCP 连接目录、连接测试与工具/Skill 批准管理页。 */
 
 import { CreateButton } from "../../components/CreateButton.js";
-import { FloatingNotice } from "@assistant/assistant-ui";
+import { IconFont, FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { ApiOutlined, InfoCircleOutlined, KeyOutlined, MoreOutlined } from "@ant-design/icons";
+import { ApiOutlined, KeyOutlined } from "@ant-design/icons";
 import {
     Alert,
     Button,
@@ -398,7 +398,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                         >
                                             <Button
                                                 type="text"
-                                                icon={<MoreOutlined />}
+                                                icon={<IconFont name="more" />}
                                                 aria-label={`更多操作 ${row.name}`}
                                                 disabled={!!working}
                                             />
@@ -721,7 +721,7 @@ function McpManager({ transport }: { transport: AssistantApiTransport }) {
                                                         aria-label={help}
                                                         onClick={(event) => event.preventDefault()}
                                                     >
-                                                        <InfoCircleOutlined aria-hidden="true" />
+                                                        <IconFont name="tip" />
                                                     </span>
                                                 </Tooltip>
                                             </span>

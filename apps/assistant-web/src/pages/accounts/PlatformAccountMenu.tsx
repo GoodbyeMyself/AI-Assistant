@@ -1,15 +1,13 @@
 /** 壳层账户菜单：MCP 入口、改密（本地账号）与退出，并处理会话失效事件。 */
 
-import { OperationFeedback } from "@assistant/assistant-ui";
+import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Form, Input, Modal, Typography } from "antd";
 import {
     ApiOutlined,
-    SettingOutlined,
     TeamOutlined,
     LockOutlined,
-    LogoutOutlined,
     LoadingOutlined,
     RightOutlined,
 } from "@ant-design/icons";
@@ -56,7 +54,7 @@ export function PlatformAccountMenu({
                         to="/models?tab=preferences"
                         onClick={onAction}
                     >
-                        <SettingOutlined />
+                        <IconFont name="settings" />
                         <span>表达偏好</span>
                         <RightOutlined className="platform-account-menu-chevron" />
                     </Link>
@@ -116,7 +114,7 @@ export function PlatformAccountMenu({
                             .finally(() => setBusy(false));
                     }}
                 >
-                    {busy ? <LoadingOutlined /> : <LogoutOutlined />}
+                    {busy ? <LoadingOutlined /> : <IconFont name="logout" />}
                     <span>{busy ? "正在退出…" : "退出登录"}</span>
                 </button>
                 <OperationFeedback content={error} />

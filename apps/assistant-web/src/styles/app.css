@@ -451,12 +451,17 @@ select {
     flex-shrink: 0;
     border-radius: 8px;
     color: #737373;
+    text-decoration: none;
     font-size: 18px;
     line-height: 1;
 }
 .assistant-desktop-rail-link .anticon,
 .assistant-desktop-rail-link .anticon svg {
     display: block;
+}
+
+.assistant-usage-entry .assistant-iconfont {
+    font-size: 24px;
 }
 .assistant-desktop-rail-link:hover {
     color: #262626;

@@ -5,6 +5,7 @@
 
 export { AssistantViewRenderer } from "./view/AssistantViewRenderer.js";
 export { AssistantBrandIcon } from "./components/AssistantBrandIcon.js";
+export { IconFont } from "./components/IconFont.js";
 
 // shadcn 包装；Assistant 前缀便于与宿主 Design System 共存。
 export { Button as AssistantButton } from "./components/ui/button.js";

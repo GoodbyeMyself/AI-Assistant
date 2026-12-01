@@ -1,12 +1,7 @@
 /** legacy / Bearer 模式下身份未就绪时的全屏等待与失败引导页。 */
 
-import { AssistantBrandIcon } from "@assistant/assistant-ui";
-import {
-    ArrowRightOutlined,
-    LockOutlined,
-    ReloadOutlined,
-    SafetyCertificateOutlined,
-} from "@ant-design/icons";
+import { IconFont, AssistantBrandIcon } from "@assistant/assistant-ui";
+import { ArrowRightOutlined, LockOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { Button, Spin } from "antd";
 
 import { assistantAppName } from "../config/brand.js";
@@ -50,7 +45,7 @@ export function IdentityGate({ failed }: { failed: boolean }) {
                                 前往业务系统登录 <ArrowRightOutlined />
                             </Button>
                             <Button
-                                icon={<ReloadOutlined />}
+                                icon={<IconFont name="refresh" />}
                                 onClick={() => window.location.reload()}
                             >
                                 已登录，重新验证

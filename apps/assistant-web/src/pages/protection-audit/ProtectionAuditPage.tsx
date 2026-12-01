@@ -1,6 +1,6 @@
 /** 脱敏审计入口与按 MCP 来源分页查询保护处理记录。 */
 
-import { FloatingNotice } from "@assistant/assistant-ui";
+import { IconFont, FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
 import { ListPagination } from "../../components/ListPagination.js";
@@ -18,7 +18,6 @@ import {
     Typography,
 } from "antd";
 import { SearchInput } from "../../components/SearchInput.js";
-import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 import {
     AssistantApiError,
@@ -411,7 +410,7 @@ function AuditRecords({ transport }: { transport: AssistantApiTransport }) {
                                                     <Button
                                                         type="text"
                                                         size="small"
-                                                        icon={<InfoCircleOutlined />}
+                                                        icon={<IconFont name="tip" />}
                                                         aria-label="查看字段与范围说明"
                                                     />
                                                 </Tooltip>

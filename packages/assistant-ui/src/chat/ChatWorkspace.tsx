@@ -3,6 +3,7 @@
  * 消息态由 chatReducer 驱动；Run/SSE、审批恢复与会话 CRUD 均经 ChatAgentPort。
  */
 
+import { IconFont } from "../components/IconFont.js";
 import { OperationFeedback } from "../components/OperationFeedback.js";
 import type { ChatAgentPort, SessionDto } from "@assistant/assistant-transport";
 import type {
@@ -12,7 +13,7 @@ import type {
     ModelDto,
 } from "@assistant/contracts";
 import type { RawHostContext } from "@assistant/context";
-import { PlusOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@ant-design/icons";
 import { Conversations } from "@ant-design/x";
 import { Button, Drawer, Popover, Spin } from "antd";
 import {
@@ -478,7 +479,7 @@ export function ChatWorkspace({
         <Button
             type="text"
             className="assistant-header-icon"
-            icon={<UnorderedListOutlined />}
+            icon={<IconFont name="history" />}
             aria-label="会话列表"
             title="会话列表"
             aria-expanded={sessionListOpen}

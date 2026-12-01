@@ -1,10 +1,9 @@
 /** 连接详情内 Skill 发现、批准与撤销（需 current-user 认证）。 */
 
 import { SearchInput } from "../../components/SearchInput.js";
-import { FloatingNotice } from "@assistant/assistant-ui";
+import { IconFont, FloatingNotice } from "@assistant/assistant-ui";
 
 import { OperationFeedback } from "@assistant/assistant-ui";
-import { InfoCircleOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Collapse, Drawer, Empty, Popover, Tag, Tooltip, Typography } from "antd";
 import type {
@@ -192,7 +191,7 @@ export function McpSkillsPanel({
                                 size="small"
                                 className="mcp-skills-help"
                                 aria-label="Skills 审批说明"
-                                icon={<InfoCircleOutlined aria-hidden="true" />}
+                                icon={<IconFont name="tip" />}
                             />
                         </Tooltip>
                         {review ? (

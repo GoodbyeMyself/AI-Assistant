@@ -1,6 +1,7 @@
 /** 会话操作菜单与分页页脚；只生成展示与操作回调，不持有状态。 */
 import type { SessionDto } from "@assistant/assistant-transport";
-import { DeleteOutlined, EditOutlined, InboxOutlined, MoreOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, InboxOutlined } from "@ant-design/icons";
+import { IconFont } from "../../components/IconFont.js";
 import { Button, Spin } from "antd";
 import type { SessionAction } from "./SessionActionDialog.js";
 import type { SessionPageState } from "./session-pages.js";
@@ -33,7 +34,7 @@ export function createSessionMenu({
             <Button
                 type="text"
                 size="small"
-                icon={<MoreOutlined />}
+                icon={<IconFont name="more" />}
                 aria-label={`会话操作：${sessions.find((session) => session.id === conversation.key)?.title ?? "会话"}`}
             />
         ),

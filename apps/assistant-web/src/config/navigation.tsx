@@ -1,19 +1,8 @@
 /** 侧边栏路由常量、完整菜单树，以及按管理员/平台账号裁剪可见项。 */
 
 import type { ReactNode } from "react";
-import {
-    AppstoreOutlined,
-    SettingOutlined,
-    BarChartOutlined,
-    DashboardOutlined,
-    EllipsisOutlined,
-    FileDoneOutlined,
-    HistoryOutlined,
-    MessageOutlined,
-    SafetyOutlined,
-    SecurityScanOutlined,
-    PieChartOutlined,
-} from "@ant-design/icons";
+import { BarChartOutlined } from "@ant-design/icons";
+import { IconFont } from "@assistant/assistant-ui";
 
 export const PAGE_PATHS = [
     "/my-connections",
@@ -49,57 +38,42 @@ export interface SidebarItem extends SidebarSubmenuItem {
     children?: SidebarSubmenuItem[];
 }
 
-/** 双脚插头轮廓，沿用侧栏的尺寸与颜色。 */
-function PlugOutline() {
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            width="1em"
-            height="1em"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            <path d="M9 3v6m6-6v6M7 9h10v3a5 5 0 0 1-10 0zm5 8v4" />
-        </svg>
-    );
-}
-
 export const shellRoute: { path: string; routes: SidebarItem[] } = {
     path: "/",
     routes: [
-        { path: "/assistant", name: "智能对话", icon: <MessageOutlined /> },
-        { path: "/run-traces", name: "会话管理", icon: <HistoryOutlined /> },
-        { path: "/run-feedback", name: "反馈与评测", icon: <FileDoneOutlined /> },
+        { path: "/assistant", name: "智能对话", icon: <IconFont name="chat" /> },
+        { path: "/run-traces", name: "会话管理", icon: <IconFont name="history" /> },
+        { path: "/run-feedback", name: "反馈与评测", icon: <IconFont name="feedback" /> },
         {
             path: "/mcp",
             name: "MCP 管理",
-            icon: (
-                <span className="anticon" aria-hidden="true">
-                    <PlugOutline />
-                </span>
-            ),
+            icon: <IconFont name="mcp" />,
         },
         { path: "/token-usage", name: "Token 用量", icon: <BarChartOutlined /> },
-        { path: "/security/overview", name: "额度概览", icon: <PieChartOutlined /> },
+        { path: "/security/overview", name: "额度概览", icon: <IconFont name="overview" /> },
         {
             path: "/more",
             name: "更多",
-            icon: <EllipsisOutlined />,
+            icon: <IconFont name="more" />,
             children: [
-                { path: "/protection-audit", name: "脱敏审计", icon: <SecurityScanOutlined /> },
-                { path: "/trace-operations", name: "运维管理", icon: <DashboardOutlined /> },
-                { path: "/security/rules", name: "安全防护", icon: <SafetyOutlined /> },
+                {
+                    path: "/protection-audit",
+                    name: "脱敏审计",
+                    icon: <IconFont name="redaction" />,
+                },
+                {
+                    path: "/trace-operations",
+                    name: "运维管理",
+                    icon: <IconFont name="operations" />,
+                },
+                { path: "/security/rules", name: "安全防护", icon: <IconFont name="security" /> },
             ],
         },
-        { path: "/platform-extensions", name: "平台扩展", icon: <AppstoreOutlined /> },
+        { path: "/platform-extensions", name: "平台扩展", icon: <IconFont name="extensions" /> },
         {
             path: "/models",
             name: "系统配置",
-            icon: <SettingOutlined />,
+            icon: <IconFont name="settings" />,
         },
     ],
 };
