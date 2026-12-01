@@ -1,0 +1,12 @@
+{
+    "name": "deep-agents-ai-assistant-model",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "test": "node --test providers/*/*.test.mjs",
+        "pack:provider": "node scripts/pack-provider.mjs"
+    }
+}

@@ -1,0 +1,26 @@
+{
+    "protocolVersion": 1,
+    "id": "qwen",
+    "version": "1.0.0",
+    "name": "阿里通义千问（百炼）",
+    "regions": [
+        {
+            "id": "cn",
+            "label": "中国内地（北京）",
+            "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        },
+        {
+            "id": "intl",
+            "label": "国际（新加坡）",
+            "baseURL": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+        },
+        {
+            "id": "us",
+            "label": "美国（弗吉尼亚）",
+            "baseURL": "https://dashscope-us.aliyuncs.com/compatible-mode/v1"
+        }
+    ],
+    "parameters": {
+        "enable_thinking": false
+    }
+}

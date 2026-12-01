@@ -1,0 +1,18 @@
+{
+    "protocolVersion": 1,
+    "id": "deepseek",
+    "version": "1.0.0",
+    "name": "DeepSeek",
+    "regions": [
+        {
+            "id": "cn",
+            "label": "官方服务",
+            "baseURL": "https://api.deepseek.com"
+        }
+    ],
+    "parameters": {
+        "thinking": {
+            "type": "disabled"
+        }
+    }
+}
