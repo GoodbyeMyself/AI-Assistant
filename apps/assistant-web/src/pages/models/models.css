@@ -94,3 +94,110 @@
     font-size: 12px;
     line-height: 1.6;
 }
+
+.model-provider-overview {
+    display: grid;
+    gap: 24px;
+}
+
+.model-provider-section-heading,
+.model-provider-card-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.model-provider-section-heading {
+    min-height: 38px;
+    margin-bottom: 10px;
+}
+
+.model-provider-section-heading h2,
+.model-provider-card h3 {
+    margin: 0;
+}
+
+.model-provider-section-heading h2 {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.model-provider-card {
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    border: 1px solid var(--ant-color-border-secondary, #e9edf3);
+    border-radius: 12px;
+    background: var(--ant-color-bg-container, #fff);
+}
+
+.model-provider-card h3 {
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.model-provider-card-heading .ant-tag {
+    margin-inline-end: 0;
+}
+
+.model-provider-card p,
+.model-provider-empty,
+.model-package-confirmation li {
+    margin: 8px 0 0;
+    color: var(--ant-color-text-secondary, #596577);
+    overflow-wrap: anywhere;
+}
+
+.model-provider-catalog {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 12px;
+}
+
+.model-provider-package {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.model-dialog-error {
+    margin-bottom: 12px;
+}
+
+.model-api-dialog .ant-modal-body {
+    max-height: calc(100dvh - 180px);
+    overflow: auto;
+    padding: 4px;
+}
+
+.model-api-dialog h3 {
+    margin: 8px 0 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ant-color-border-secondary, #e9edf3);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.model-api-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+}
+
+.model-api-grid .ant-input-number {
+    width: 100%;
+}
+
+@media (max-width: 600px) {
+    .model-api-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .model-provider-card {
+        padding-inline: 12px;
+    }
+}

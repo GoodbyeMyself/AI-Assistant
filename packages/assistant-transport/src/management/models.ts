@@ -1,6 +1,12 @@
 /** 平台与个人模型配置的 REST 客户端。 */
 
-import type { ModelDto, ModelInput, ModelConfigurationDto } from "@assistant/contracts";
+import type {
+    ModelDto,
+    ModelInput,
+    ModelConfigurationDto,
+    ModelProvidersDto,
+    ModelProviderChange,
+} from "@assistant/contracts";
 
 import type { HttpClient } from "../client/http-client.js";
 
@@ -10,6 +16,19 @@ export function createModelsClient(http: HttpClient) {
         /** 列出平台模型目录（供 Shell 与管理台选型）。 */
         listModels(): Promise<{ items: ModelDto[] }> {
             return http.request("/models");
+        },
+
+        /** 读取供应商制品目录和当前激活状态。 */
+        getModelProviders(): Promise<ModelProvidersDto> {
+            return http.request("/models/providers");
+        },
+
+        /** 执行一次带修订号的供应商生命周期操作。 */
+        changeModelProvider(input: ModelProviderChange): Promise<void> {
+            return http.request("/models/providers", {
+                method: "POST",
+                body: JSON.stringify(input),
+            });
         },
 
         /** 读取 platform 或 personal 维度的模型配置集合。 */

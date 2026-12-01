@@ -1,5 +1,10 @@
 /** 验证 model-management 的行为与边界。 */
 
+import {
+    createProviderFixture,
+    installTestProviders,
+    testProviders,
+} from "../helpers/model-provider-packages.mjs";
 import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -42,7 +47,7 @@ const input = (revision = 0, id = "deepseek-main") => ({
 async function fixture(probe = async () => {}) {
     const repository = new MemoryModelRepository(),
         env = environment(),
-        service = new ModelService(repository, env, probe);
+        service = new ModelService(repository, env, probe, undefined, await testProviders());
     await service.initialize();
     return { service, repository, env };
 }
@@ -56,9 +61,15 @@ test("keys are authenticated encrypted, never returned; restart ignores old envi
         throw Error("must not reseed");
     });
     assert.equal(JSON.stringify(stored).includes("test-only-api-key"), false);
-    const restarted = new ModelService(repository, { ...env, DEEPSEEK_API_KEY: "must-not-import" });
+    const restarted = new ModelService(
+        repository,
+        { ...env, DEEPSEEK_API_KEY: "must-not-import" },
+        undefined,
+        undefined,
+        service.providers,
+    );
     await restarted.initialize();
-    assert.equal(restarted.version(), "deepseek-main@1");
+    assert.equal(restarted.version(), "deepseek-main@1~1");
     await assert.rejects(new ModelService(repository, environment()).initialize(), {
         code: "MODEL_CREDENTIAL_UNAVAILABLE",
     });
@@ -89,7 +100,7 @@ test("model selection, defaults, immutable run versions and disabled models fail
     assert.equal(service.list(user).items.filter((m) => m.isDefault).length, 1);
     assert.equal(client.model, "test-model");
     await service.save({ ...input(2), enabled: false, isDefault: false }, admin, "deepseek-main");
-    assert.throws(() => service.modelForVersion("deepseek-main@1"), {
+    assert.throws(() => service.modelForVersion("deepseek-main@1~1"), {
         code: "MODEL_CONFIGURATION_CHANGED",
     });
     assert.equal(service.list(user).items.length, 1);
@@ -104,7 +115,7 @@ test("key preservation and provider changes require a new credential", async () 
     const value = input(1);
     delete value.apiKey;
     await service.save({ ...value, name: "新名称" }, admin, "deepseek-main");
-    assert.equal(service.version(), "deepseek-main@2");
+    assert.equal(service.version(), "deepseek-main@2~1");
     await assert.rejects(
         service.save({ ...value, revision: 2, provider: "qwen" }, admin, "deepseek-main"),
         { code: "MODEL_CONFIGURATION_INVALID" },
@@ -167,11 +178,25 @@ test("empty registry platform starts; authenticated model management routes are 
     }
 });
 
+/** 应用测试沿生产入口安装签名包，测试结束自动清理目录。 */
+async function applicationWithProviders(identity) {
+    const signed = await createProviderFixture();
+    try {
+        const app = await createAgentApplication({
+            identity,
+            managedModels: {
+                environment: { ...environment(), ...signed.environment },
+            },
+        });
+        await installTestProviders(app.models.providers, admin);
+        return app;
+    } finally {
+        await signed.close();
+    }
+}
+
 test("session switch persists and active runs cannot change model; run records retain exact version", async () => {
-    const app = await createAgentApplication({
-        identity: new MockIdentityProvider(),
-        managedModels: { environment: environment() },
-    });
+    const app = await applicationWithProviders(new MockIdentityProvider());
     try {
         await app.models.save(input(), admin);
         await app.models.save(
@@ -206,7 +231,21 @@ test("session switch persists and active runs cannot change model; run records r
             { message: "hello", contextSnapshotId: snapshotId, clientRequestId: "one" },
             user,
         );
-        assert.equal(run.modelConfigVersion, "qwen-main@1");
+        assert.equal(run.modelConfigVersion, "qwen-main@1~2");
+        const registry = app.models.providers;
+        const { provider } = registry.resolve("qwen", "cn");
+        const uninstall = () =>
+            registry.change(
+                {
+                    action: "uninstall",
+                    id: "qwen",
+                    revision: 2,
+                    digest: provider.digest,
+                },
+                admin,
+                (id) => app.models.providerInUse(id),
+            );
+        await assert.rejects(uninstall(), { code: "MODEL_PROVIDER_IN_USE" });
         await assert.rejects(
             Promise.resolve().then(() =>
                 app.service.patchSession(session.id, { modelId: "deepseek-main" }, user),
@@ -225,6 +264,7 @@ test("session switch persists and active runs cannot change model; run records r
             { id: "pending", reason: "approval", message: "confirm" },
         ]);
         app.store.setRunStatus(run.id, "interrupted");
+        await assert.rejects(uninstall(), { code: "MODEL_PROVIDER_IN_USE" });
         await assert.rejects(
             Promise.resolve().then(() =>
                 app.service.patchSession(session.id, { modelId: "deepseek-main" }, user),
@@ -239,17 +279,15 @@ test("session switch persists and active runs cannot change model; run records r
         app.store.setRunStatus(resumed.run.id, "cancelled");
         app.store.setRunStatus(run.id, "completed");
         await app.service.patchSession(session.id, { modelId: "deepseek-main" }, user);
-        assert.equal(app.store.requireRun(run.id, user).modelConfigVersion, "qwen-main@1");
+        await uninstall();
+        assert.equal(app.store.requireRun(run.id, user).modelConfigVersion, "qwen-main@1~2");
     } finally {
         await app.dispose();
     }
 });
 
 test("official Deep Agents uses the selected model per run and keeps the same conversation thread (Mock providers)", async () => {
-    const app = await createAgentApplication({
-        identity: new MockIdentityProvider(),
-        managedModels: { environment: environment() },
-    });
+    const app = await applicationWithProviders(new MockIdentityProvider());
     try {
         await app.models.save(input(), admin);
         await app.models.save(
@@ -294,7 +332,7 @@ test("official Deep Agents uses the selected model per run and keeps the same co
         );
         await app.runner.wait(second.id);
         assert.equal(app.store.requireRun(second.id, user).status, "completed");
-        assert.deepEqual(selected, ["deepseek-main@1", "qwen-main@1"]);
+        assert.deepEqual(selected, ["deepseek-main@1~1", "qwen-main@1~2"]);
         assert.equal(app.store.requireSession(session.id, user).threadId, session.threadId);
         assert.equal(app.store.listMessages(session.id, user).length, 4);
     } finally {
@@ -304,10 +342,7 @@ test("official Deep Agents uses the selected model per run and keeps the same co
 
 test("session context usage counts checkpoint messages against the selected model limit", async () => {
     const identity = new MockIdentityProvider();
-    const app = await createAgentApplication({
-        identity,
-        managedModels: { environment: environment() },
-    });
+    const app = await applicationWithProviders(identity);
     try {
         await app.models.save({ ...input(), autoCompactTokenLimit: 2048 }, admin);
         const owner = await identity.authenticate("Bearer mock-token-user-a");

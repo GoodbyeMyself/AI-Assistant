@@ -357,6 +357,16 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 对指定 revision 做连通性验证。 */
+    getModelProviders() {
+        return this.#models.getModelProviders();
+    }
+
+    changeModelProvider(
+        input: Parameters<ReturnType<typeof createModelsClient>["changeModelProvider"]>[0],
+    ) {
+        return this.#models.changeModelProvider(input);
+    }
+
     testModel(
         id: string,
         revision: number,

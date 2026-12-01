@@ -42,6 +42,8 @@
 | 方法与资源 | 主要输入与成功结果 |
 | --- | --- |
 | GET `/models`、GET/POST `/models/configuration`、PUT `/models/configuration/{id}`、POST `/models/configuration/{id}/test` | 可用模型、平台配置、更新及连通性测试 |
+| GET `/models/providers` | 获取已安装供应商，平台管理员额外获取可安装与升级制品及修订号 |
+| POST `/models/providers` | 平台管理员提交 `action`、`id`、`digest`、`revision`，成功 204，在用或版本冲突 409 |
 | GET/POST `/models/personal/configuration`、PUT `/models/personal/configuration/{id}`、POST `/models/personal/configuration/{id}/test` | 本人模型配置、更新及测试 |
 | GET `/usage/tokens` | 按请求作用域和过滤条件返回用量汇总 |
 | GET/PUT `/security/configuration`、GET `/security/status` | 平台安全与预算配置及当前状态 |

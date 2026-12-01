@@ -413,6 +413,8 @@ test("PostgreSQL model registry encrypts credentials, persists without environme
     };
     const env = { MODEL_ENCRYPTION_KEY: randomBytes(32).toString("hex") };
     const storage = await createPostgresStorage(databaseUrl, "test@1");
+    const { testProviders } = await import("../helpers/model-provider-packages.mjs");
+    const providers = await testProviders();
     let original;
     try {
         const exists = await storage.store.pool.query(
@@ -433,6 +435,8 @@ test("PostgreSQL model registry encrypts credentials, persists without environme
             new PostgresModelRepository(storage.store.pool),
             env,
             async () => {},
+            undefined,
+            providers,
         );
         await service.initialize();
         const value = {
@@ -457,13 +461,17 @@ test("PostgreSQL model registry encrypts credentials, persists without environme
             new PostgresModelRepository(storage.store.pool),
             env,
             async () => {},
+            undefined,
+            providers,
         );
         await service.initialize();
-        assert.equal(service.version(), "postgres-model@1");
+        assert.equal(service.version(), "postgres-model@1~2");
         const stale = new ModelService(
             new PostgresModelRepository(storage.store.pool),
             env,
             async () => {},
+            undefined,
+            providers,
         );
         await stale.initialize();
         await service.save(

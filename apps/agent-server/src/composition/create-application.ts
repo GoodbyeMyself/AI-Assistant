@@ -52,6 +52,7 @@ import {
 } from "../modules/usage/usage-repository.js";
 import { ChatOpenAI } from "@langchain/openai";
 import { ModelService } from "../modules/model/model-service.js";
+import { ModelProviderRegistry } from "../modules/model/provider-registry.js";
 import { ScopedModelService } from "../modules/model/scoped-model-service.js";
 import {
     MemoryModelRepository,
@@ -239,6 +240,10 @@ export async function createAgentApplication(options: {
                 after: (id, total) => security.settle(id, total),
             };
         };
+        const providers = options.managedModels
+            ? new ModelProviderRegistry(options.managedModels.environment, storage?.store.pool)
+            : undefined;
+        await providers?.initialize();
         const models = options.managedModels
             ? new ScopedModelService(
                   new ModelService(
@@ -246,6 +251,9 @@ export async function createAgentApplication(options: {
                           ? new PostgresModelRepository(storage.store.pool)
                           : new MemoryModelRepository(),
                       options.managedModels.environment,
+                      undefined,
+                      undefined,
+                      providers,
                   ),
                   options.managedModels.environment,
                   storage?.store.pool,
@@ -615,11 +623,24 @@ export async function createAgentApplication(options: {
         };
         service.admission = async (principal, modelVersion) => {
             // 从已校验归属的模型版本解析范围，个人模型只使用平台频率和并发准入。
-            const isPersonal =
-                modelVersion !== undefined &&
-                models?.describeVersion(modelVersion, principal).scope === "personal";
-            const lease = await security.acquire(principal, isPersonal ? "personal" : "platform");
-            if (isPersonal) return { started: () => undefined, release: lease.release };
+            const model =
+                modelVersion !== undefined
+                    ? models?.describeVersion(modelVersion, principal)
+                    : undefined;
+            const releaseProvider = model && providers?.acquire(model.provider);
+            const isPersonal = model?.scope === "personal";
+            const lease = await security
+                .acquire(principal, isPersonal ? "personal" : "platform")
+                .catch((error: unknown) => {
+                    releaseProvider?.();
+                    throw error;
+                });
+            /** 运行结束或启动失败时同时释放安全准入和供应商。 */
+            const release = () => {
+                releaseProvider?.();
+                lease.release();
+            };
+            if (isPersonal) return { started: () => undefined, release };
 
             let runId: string | undefined;
             return {
@@ -650,7 +671,7 @@ export async function createAgentApplication(options: {
                 },
                 release: () => {
                     if (runId) runPolicies.delete(runId);
-                    lease.release();
+                    release();
                 },
             };
         };

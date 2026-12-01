@@ -30,7 +30,7 @@ if (-not ($lines | Where-Object { $_ -match '^MODEL_ENCRYPTION_KEY=' })) {
 if (-not ($lines | Where-Object { $_ -match '^PLATFORM_EXTENSIONS=' })) {
     $lines.Add('PLATFORM_EXTENSIONS=[{"moduleSpecifier":"@assistant/platform-host-navigation-extension","approval":{"id":"host-navigation","version":"1.0.0","manifestDigest":"0c8645da7bb1745266ad75c45b0136df9e9048b6785b4a224dc9097da5447377"}}]')
 }
-if (-not ($lines | Where-Object { $_ -match '^DEEPSEEK_API_KEY=' })) { $lines.Add('DEEPSEEK_API_KEY=') }
-if (-not ($lines | Where-Object { $_ -match '^MODEL_NAME=' })) { $lines.Add('MODEL_NAME=deepseek-chat') }
+if (-not ($lines | Where-Object { $_ -match '^MODEL_PROVIDER_CATALOG_HOST_DIR=' })) { $lines.Add('MODEL_PROVIDER_CATALOG_HOST_DIR=./model-providers') }
+if (-not ($lines | Where-Object { $_ -match '^MODEL_PROVIDER_TRUST=' })) { $lines.Add('MODEL_PROVIDER_TRUST=') }
 [IO.File]::WriteAllLines($environmentPath, $lines, [Text.UTF8Encoding]::new($false))
 Write-Host 'Platform environment initialized; existing credentials preserved.'

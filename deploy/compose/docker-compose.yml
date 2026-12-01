@@ -19,15 +19,17 @@ services:
       RUN_TRACE_KEYRING_FILE: ${RUN_TRACE_KEYRING_FILE:-}
       RUN_TRACE_ENCRYPTION_KEY: ${RUN_TRACE_ENCRYPTION_KEY:-}
       MODEL_ENCRYPTION_KEY: ${MODEL_ENCRYPTION_KEY:?Configure a persistent model encryption master key}
-      MODEL_NAME: ${MODEL_NAME:-deepseek-chat}
-      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MODEL_PROVIDER_CATALOG_DIR: /opt/assistant/model-providers
+      MODEL_PROVIDER_TRUST: ${MODEL_PROVIDER_TRUST:-}
     volumes:
       - trace-archive-data:/var/lib/assistant/trace-archives
       - ./trace-keys:/opt/assistant/trace-keys:ro
       - attachment-data:/var/lib/assistant/attachments
       - ./config/attachments.json:/opt/assistant/attachments.json:ro
+      - type: bind
+        source: ${MODEL_PROVIDER_CATALOG_HOST_DIR:-./model-providers}
+        target: /opt/assistant/model-providers
+        read_only: true
     init: true
     restart: unless-stopped
 

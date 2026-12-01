@@ -3,9 +3,10 @@ export interface ModelDto {
     scope?: "platform" | "personal";
     id: string;
     name: string;
-    provider: "deepseek" | "qwen";
+    provider: string;
+    providerAvailable?: boolean;
     model: string;
-    region: "cn" | "intl" | "us";
+    region: string;
     enabled: boolean;
     isDefault: boolean;
     version: number;
@@ -18,6 +19,27 @@ export interface ModelDto {
 export interface ModelConfigurationDto {
     revision: number;
     items: ModelDto[];
+}
+
+export interface ModelProviderDto {
+    id: string;
+    version: string;
+    name: string;
+    digest: string;
+    regions: Array<{ id: string; label: string; baseURL: string }>;
+}
+
+export interface ModelProvidersDto {
+    revision: number;
+    installed: ModelProviderDto[];
+    available: ModelProviderDto[];
+}
+
+export interface ModelProviderChange {
+    action: "install" | "upgrade" | "uninstall";
+    id: string;
+    revision: number;
+    digest: string;
 }
 
 /** 当前会话检查点的估算用量与实际生效的压缩阈值。 */

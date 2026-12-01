@@ -170,6 +170,7 @@ export class ScopedModelService {
                 this.environment,
                 this.probe,
                 owner,
+                this.platform.providers,
             );
             // Personal provider credentials do not consume platform admission or Token budgets.
             service.usageForTest = (model, principal) => {
@@ -252,6 +253,23 @@ export class ScopedModelService {
         };
     }
 
+    /** 平台与已载入的个人注册表共用同一已安装供应商状态。 */
+    get providers() {
+        return this.platform.providers;
+    }
+
+    /** 检查包括重启后等待确认在内的持久化 Run。 */
+    async providerInUse(provider: string) {
+        const ids = this.platform.idsForProvider(provider);
+        for (const [key, service] of this.resolved) {
+            const [tenantId, userId] = JSON.parse(key) as [string, string];
+            for (const id of service.idsForProvider(provider))
+                ids.push(prefixFor({ tenantId, userId }) + id);
+        }
+        for (const id of ids) if (await this.platform.isInUse(id)) return true;
+        return false;
+    }
+
     /** 选择当前状态。 */
     select(id?: string, principal?: VerifiedPrincipal) {
         if (!id && principal) id = this.list(principal).items.find((model) => model.isDefault)?.id;
@@ -269,7 +287,9 @@ export class ScopedModelService {
     /** 返回带 scope 前缀的 model 版本字符串。 */
     version(id?: string, principal?: VerifiedPrincipal) {
         const record = this.select(id, principal);
-        return `${record.id}@${record.version}`;
+        const target = this.target(record.id, principal);
+        const version = target.service.version(target.id, principal);
+        return record.id + version.slice(version.lastIndexOf("@"));
     }
 
     /** 解析 id@version 并标注 platform/personal scope。 */

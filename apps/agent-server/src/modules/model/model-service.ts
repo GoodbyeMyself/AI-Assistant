@@ -6,6 +6,8 @@ import { ChatOpenAI } from "@langchain/openai";
 import type { VerifiedPrincipal } from "@assistant/context";
 import type { ModelConfigurationDto, ModelDto } from "@assistant/contracts";
 import { z } from "zod";
+import { ModelProviderRegistry } from "./provider-registry.js";
+import { providerIdSchema } from "./provider-package.js";
 import { ServiceError } from "../../shared/errors.js";
 import {
     modelConflict,
@@ -19,12 +21,12 @@ const schema = z
         revision: z.number().int().nonnegative(),
         id: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/),
         name: z.string().trim().min(1).max(80),
-        provider: z.enum(["deepseek", "qwen"]),
+        provider: providerIdSchema,
         model: z
             .string()
             .trim()
             .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$/),
-        region: z.enum(["cn", "intl", "us"]),
+        region: providerIdSchema,
         apiKey: z
             .string()
             .trim()
@@ -68,7 +70,7 @@ export class ModelService {
     /** 初始化实例依赖与状态。 */
     constructor(
         private readonly repository: ModelRepository,
-        private readonly environment: NodeJS.ProcessEnv,
+        environment: NodeJS.ProcessEnv,
         private readonly probe: (
             model: ChatOpenAI,
             usage?: UsageCollector,
@@ -100,6 +102,7 @@ export class ModelService {
                 throw new Error("Tool calling unavailable");
         },
         private readonly owner?: { tenantId: string; userId: string },
+        readonly providers = new ModelProviderRegistry(environment),
     ) {
         const value = environment["MODEL_ENCRYPTION_KEY"] ?? "";
         if (!/^[a-fA-F0-9]{64}$/.test(value))
@@ -168,31 +171,7 @@ export class ModelService {
 
     /** 初始化依赖与当前状态。 */
     async initialize(): Promise<void> {
-        this.state = await this.repository.initialize(() => {
-            const apiKey = this.owner ? undefined : this.environment["DEEPSEEK_API_KEY"]?.trim();
-            if (!apiKey) return { revision: 0, items: [] };
-            const base = this.environment["DEEPSEEK_BASE_URL"]?.replace(/\/$/, "");
-            if (base && !["https://api.deepseek.com", "https://api.deepseek.com/v1"].includes(base))
-                throw invalid("旧 DeepSeek 地址不是官方地址，请通过模型管理重新配置。");
-            return {
-                revision: 0,
-                items: [
-                    {
-                        id: "default",
-                        name: "DeepSeek",
-                        provider: "deepseek",
-                        model: this.environment["MODEL_NAME"]?.trim() || "deepseek-chat",
-                        region: "cn",
-                        enabled: true,
-                        isDefault: true,
-                        version: 1,
-                        maxTokens: 2048,
-                        temperature: 0,
-                        encryptedKey: this.encrypt("default", apiKey),
-                    },
-                ],
-            };
-        });
+        this.state = await this.repository.initialize(() => ({ revision: 0, items: [] }));
         // Fail closed at boot for an incorrect master key, without contacting any model service.
         for (const item of this.state.items) this.decrypt(item);
     }
@@ -202,7 +181,13 @@ export class ModelService {
         this.authorize(principal, management);
         return {
             revision: this.state.revision,
-            items: this.state.items.filter((m) => management || m.enabled).map(safe),
+            items: this.state.items.flatMap((model) => {
+                const providerAvailable =
+                    this.providers.resolve(model.provider, model.region) !== undefined;
+                return management || (model.enabled && providerAvailable)
+                    ? [{ ...safe(model), providerAvailable }]
+                    : [];
+            }),
         };
     }
 
@@ -212,7 +197,7 @@ export class ModelService {
         const record = id
             ? this.state.items.find((m) => m.id === id)
             : this.state.items.find((m) => m.isDefault && m.enabled);
-        if (!record?.enabled)
+        if (!record?.enabled || !this.providers.resolve(record.provider, record.region))
             throw new ServiceError(
                 "MODEL_UNAVAILABLE",
                 "所选模型未启用或尚未配置，请选择可用模型。",
@@ -224,13 +209,26 @@ export class ModelService {
     /** 返回指定或默认模型的配置版本标识（id@version），供 Run 绑定与变更检测。 */
     version(id?: string, principal?: VerifiedPrincipal): string {
         const m = this.select(id, principal);
-        return `${m.id}@${m.version}`;
+        return this.versionOf(m)!;
+    }
+
+    /** 将配置版本和已激活供应商代次一起绑定；卸载后重装也会变更代次。 */
+    private versionOf(record: ModelRecord) {
+        const active = this.providers.resolve(record.provider, record.region);
+        return active ? `${record.id}@${record.version}~${active.provider.generation}` : undefined;
+    }
+
+    /** 返回当前注册表中依赖指定供应商的模型标识。 */
+    idsForProvider(provider: string) {
+        return this.state.items
+            .filter((record) => record.provider === provider)
+            .map(({ id }) => id);
     }
 
     /** 按 Run 记录的 version 字符串解析模型 DTO（不含密钥）。 */
     describeVersion(version: string, principal?: VerifiedPrincipal): ModelDto {
         this.authorize(principal);
-        const record = this.state.items.find((m) => m.id + "@" + m.version === version);
+        const record = this.state.items.find((m) => this.versionOf(m) === version);
         if (!record)
             throw new ServiceError("MODEL_CONFIGURATION_CHANGED", "模型配置版本已变化。", 409);
         return safe(record);
@@ -243,7 +241,7 @@ export class ModelService {
         beforeRequest?: () => Promise<void>,
     ): ChatOpenAI {
         this.authorize(principal);
-        const record = this.state.items.find((m) => `${m.id}@${m.version}` === version);
+        const record = this.state.items.find((m) => this.versionOf(m) === version);
         if (!record?.enabled)
             throw new ServiceError(
                 "MODEL_CONFIGURATION_CHANGED",
@@ -253,16 +251,11 @@ export class ModelService {
         return this.client(record, beforeRequest);
     }
 
-    /** 按 provider/region 选择官方兼容 baseURL，并应用输出 Token 上限与 thinking 关闭策略。 */
+    /** 用已安装清单选择端点和参数，平台保留密钥、准入与调用限制。 */
     private client(record: ModelRecord, beforeRequest?: () => Promise<void>): ChatOpenAI {
-        const baseURL =
-            record.provider === "deepseek"
-                ? "https://api.deepseek.com"
-                : record.region === "intl"
-                  ? "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
-                  : record.region === "us"
-                    ? "https://dashscope-us.aliyuncs.com/compatible-mode/v1"
-                    : "https://dashscope.aliyuncs.com/compatible-mode/v1";
+        const selected = this.providers.resolve(record.provider, record.region);
+        if (!selected)
+            throw new ServiceError("MODEL_PROVIDER_UNAVAILABLE", "模型供应商或地域未安装。", 409);
         return new ChatOpenAI({
             apiKey: this.decrypt(record),
             model: record.model,
@@ -272,7 +265,7 @@ export class ModelService {
             timeout: 30000,
             streamUsage: true,
             configuration: {
-                baseURL,
+                baseURL: selected.endpoint.baseURL,
                 fetchOptions: { redirect: "error" },
                 ...(beforeRequest
                     ? {
@@ -285,10 +278,7 @@ export class ModelService {
                       }
                     : {}),
             },
-            modelKwargs:
-                record.provider === "deepseek"
-                    ? { thinking: { type: "disabled" } }
-                    : { enable_thinking: false },
+            modelKwargs: selected.provider.manifest.parameters,
         });
     }
 
@@ -305,6 +295,29 @@ export class ModelService {
         if (this.owner && input.id.length > 37) throw invalid("个人模型标识最多 37 个字符。");
         if (revision !== this.state.revision) throw modelConflict();
         const old = this.state.items.find((m) => m.id === input.id);
+        const releases: Array<() => void> = [];
+        try {
+            // 保存过程中锁定新旧供应商，防止停用检查与配置提交交叉。
+            releases.push(this.providers.acquire(input.provider));
+            if (old && old.provider !== input.provider)
+                releases.push(this.providers.acquire(old.provider));
+            if (!this.providers.resolve(input.provider, input.region))
+                throw invalid("请选择已安装的供应商和它支持的地域。");
+            return await this.saveRecord(input, apiKey, revision, principal, editId, old);
+        } finally {
+            for (const release of releases) release();
+        }
+    }
+
+    /** 保存校验后的配置，保持原配置修订及密钥安全约束。 */
+    private async saveRecord(
+        input: Omit<z.infer<typeof schema>, "revision" | "apiKey">,
+        apiKey: string | undefined,
+        revision: number,
+        principal: VerifiedPrincipal,
+        editId: string | undefined,
+        old: ModelRecord | undefined,
+    ) {
         if (old && (await this.isInUse(input.id)))
             throw new ServiceError(
                 "MODEL_IN_USE",
@@ -352,6 +365,23 @@ export class ModelService {
         if (parsed.data.revision !== this.state.revision) throw modelConflict();
         const record = this.state.items.find((m) => m.id === id);
         if (!record) throw invalid("模型不存在。");
+        const releaseProvider = this.providers.acquire(record.provider);
+        try {
+            if (!this.providers.resolve(record.provider, record.region))
+                throw new ServiceError(
+                    "MODEL_PROVIDER_UNAVAILABLE",
+                    "模型供应商或地域未安装。",
+                    409,
+                );
+            return await this.probeRecord(record, principal);
+        } finally {
+            releaseProvider();
+        }
+    }
+
+    /** 在供应商租约内完成探测并结算用量。 */
+    private async probeRecord(record: ModelRecord, principal: VerifiedPrincipal) {
+        const { id } = record;
         if (
             !this.owner &&
             (this.testing.has(id) || Date.now() - (this.testedAt.get(id) ?? 0) < 3000)

@@ -1,5 +1,6 @@
 /** 验证 scoped-models 的行为与边界。 */
 
+import { testProviders } from "../helpers/model-provider-packages.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -37,7 +38,13 @@ const input = (revision = 0, id = "main") => ({
 /** 提供fixture。 */
 async function fixture() {
     const environment = { MODEL_ENCRYPTION_KEY: randomBytes(32).toString("hex") };
-    const shared = new ModelService(new MemoryModelRepository(), environment, async () => {});
+    const shared = new ModelService(
+        new MemoryModelRepository(),
+        environment,
+        async () => {},
+        undefined,
+        await testProviders(),
+    );
     const service = new ScopedModelService(shared, environment, undefined, async () => {});
     await service.initialize();
     return { service, shared, environment };
@@ -90,7 +97,13 @@ test("Mock: ciphertext cannot be moved to another user or tenant; personal regis
         DEEPSEEK_API_KEY: "platform-seed-must-not-copy",
     };
     const owner = { tenantId: alice.tenantId, userId: alice.id };
-    const first = new ModelService(repository, environment, async () => {}, owner);
+    const first = new ModelService(
+        repository,
+        environment,
+        async () => {},
+        owner,
+        await testProviders(),
+    );
     await first.initialize();
     assert.equal(first.list(alice).items.length, 0);
     await first.save(input(), alice);
@@ -133,7 +146,7 @@ test("Mock: personal test bypasses platform admission and output caps but record
     shared.outputTokenLimit = () => 1;
     const personal = await service.personalFor(alice);
     await personal.save(input(), alice);
-    assert.equal(personal.modelForVersion("main@1", alice).maxTokens, 1024);
+    assert.equal(personal.modelForVersion(personal.version("main", alice), alice).maxTokens, 1024);
     assert.equal((await personal.test("main", { revision: 1 }, alice)).ok, true);
     assert.equal(acquired, 0);
     assert.equal(released, 0);

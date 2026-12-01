@@ -1,36 +1,23 @@
 /** 个人与平台模型配置的列表、编辑、连通性测试与默认模型设置。 */
 
-import { CreateButton } from "../../components/CreateButton.js";
 import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
-import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
-import { RefreshButton } from "../../components/RefreshButton.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
-import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import {
-    Button,
-    Collapse,
-    Form,
-    Input,
-    InputNumber,
-    Modal,
-    Select,
-    Space,
-    Switch,
-    Tag,
-    Tooltip,
-} from "antd";
-import { ApiOutlined, EditOutlined } from "@ant-design/icons";
+import { Alert, Collapse, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
     ModelConfigurationDto,
     ModelDto,
     ModelInput,
+    ModelProviderChange,
+    ModelProviderDto,
+    ModelProvidersDto,
     SecurityConfiguration,
 } from "@assistant/contracts";
 
+import { ModelProviderOverview } from "./ModelProviderOverview.js";
 import "./models.css";
 
 /** 将 AssistantApiError 转为页面可读文案，其余错误用通用提示。 */
@@ -143,21 +130,21 @@ function PlatformModelCalls({ transport }: { transport: AssistantApiTransport })
         <ProCard>
             {noticeContext}
             <OperationFeedback content={error} />
-            <section className="platform-model-calls" aria-label="全平台模型调用">
+            <section className="platform-model-calls" aria-label="平台模型调用">
                 <div>
-                    <h3>全平台模型调用</h3>
+                    <h3>平台模型调用</h3>
                     <p>
-                        暂停后，全平台将停止发起后续模型请求。已发出的请求可继续，用户仍可查看历史或取消运行。
+                        暂停后停止发起平台共享模型请求。已发出的请求可继续，用户仍可查看历史或取消运行。
                     </p>
                 </div>
                 <Switch
-                    checked={configuration?.policy.paused ?? false}
+                    checked={configuration !== undefined && !configuration.policy.paused}
                     disabled={!configuration || busy}
                     loading={busy}
-                    onChange={(paused) => void save(paused)}
-                    aria-label="暂停全平台模型调用"
-                    checkedChildren="已暂停"
-                    unCheckedChildren="允许调用"
+                    onChange={(allowed) => void save(!allowed)}
+                    aria-label="允许平台模型调用"
+                    checkedChildren="允许调用"
+                    unCheckedChildren={configuration ? "已暂停" : "状态未知"}
                 />
             </section>
         </ProCard>
@@ -174,18 +161,26 @@ function ModelManager({
 }) {
     const scope = personal ? "personal" : "platform";
     const [configuration, setConfiguration] = useState<ModelConfigurationDto>();
+    const [providers, setProviders] = useState<ModelProvidersDto>();
+    const [pendingChange, setPendingChange] = useState<{
+        input: ModelProviderChange;
+        provider: ModelProviderDto;
+    }>();
+    const [modalError, setModalError] = useState<string>();
     const [error, setError] = useState<string>();
     const [setNotice, noticeContext] = useOperationMessage();
     const [busy, setBusy] = useState(false);
     const [editing, setEditing] = useState<ModelDto | "new">();
     const [form] = Form.useForm<ModelInput>();
-    const provider = Form.useWatch("provider", form);
+    const providerId = Form.useWatch("provider", form);
+    const provider = providers?.installed.find(({ id }) => id === providerId);
     useEffect(() => {
         let disposed = false;
-        void transport
-            .getModelConfiguration(scope)
-            .then((data) => {
-                if (!disposed) setConfiguration(data);
+        void Promise.all([transport.getModelConfiguration(scope), transport.getModelProviders()])
+            .then(([data, catalog]) => {
+                if (disposed) return;
+                setConfiguration(data);
+                setProviders(catalog);
             })
             .catch((e: unknown) => {
                 if (!disposed) setError(errorMessage(e));
@@ -200,7 +195,12 @@ function ModelManager({
         setBusy(true);
         setError(undefined);
         try {
-            setConfiguration(await transport.getModelConfiguration(scope));
+            const [data, catalog] = await Promise.all([
+                transport.getModelConfiguration(scope),
+                transport.getModelProviders(),
+            ]);
+            setConfiguration(data);
+            setProviders(catalog);
         } catch (e) {
             setError(errorMessage(e));
         } finally {
@@ -209,14 +209,16 @@ function ModelManager({
     };
 
     /** 打开编辑弹窗；新建时预填供应商默认值，并在尚无默认模型时勾选 isDefault。 */
-    const open = (model: ModelDto | "new") => {
+    const open = (model: ModelDto | "new", selected?: ModelProviderDto) => {
+        setModalError(undefined);
         setEditing(model);
         form.resetFields();
         form.setFieldsValue(
             model === "new"
                 ? {
-                      provider: "deepseek",
-                      region: "cn",
+                      ...(selected
+                          ? { provider: selected.id, region: selected.regions[0]!.id }
+                          : {}),
                       enabled: true,
                       isDefault: !configuration?.items.some((m) => m.isDefault),
                       maxTokens: 2048,
@@ -231,7 +233,7 @@ function ModelManager({
         const values = await form.validateFields();
         if (!configuration) return;
         setBusy(true);
-        setError(undefined);
+        setModalError(undefined);
         setNotice(undefined);
         try {
             const input = {
@@ -246,7 +248,24 @@ function ModelManager({
             setEditing(undefined);
             setNotice({ ok: true, message: "模型配置已保存，后续请求即时生效。" });
         } catch (e) {
-            setError(errorMessage(e));
+            setModalError(errorMessage(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    /** 提交确认过的供应商制品或卸载请求，随后从服务端重新加载。 */
+    const applyChange = async () => {
+        if (!pendingChange || busy) return;
+        setBusy(true);
+        setModalError(undefined);
+        setNotice(undefined);
+        try {
+            await transport.changeModelProvider(pendingChange.input);
+            setPendingChange(undefined);
+            await refresh();
+        } catch (cause) {
+            setModalError(errorMessage(cause));
         } finally {
             setBusy(false);
         }
@@ -280,101 +299,25 @@ function ModelManager({
                 <OperationFeedback content={error} />
                 <Space vertical size="middle" style={{ width: "100%" }}>
                     {!personal && <PlatformModelCalls transport={transport} />}
-                    <ProCard>
-                        <QueryTableToolbar
-                            actions={
-                                <>
-                                    <CreateButton
-                                        disabled={!configuration || busy}
-                                        onClick={() => open("new")}
-                                    >
-                                        新增模型
-                                    </CreateButton>
-                                    <RefreshButton
-                                        label="刷新模型列表"
-                                        loading={busy}
-                                        onClick={() => void refresh()}
-                                    />
-                                </>
-                            }
-                        />
-                        <Table<ModelDto>
-                            loading={!configuration && !error}
-                            dataSource={configuration?.items ?? []}
-                            rowKey="id"
-                            pagination={TABLE_PAGINATION}
-                            scroll={{ x: "max-content" }}
-                            locale={{ emptyText: "尚未配置模型，请新增模型并设置默认模型。" }}
-                            columns={[
-                                { title: "显示名称", dataIndex: "name" },
-                                {
-                                    title: "供应商",
-                                    render: (_, m) =>
-                                        m.provider === "deepseek" ? "DeepSeek" : "阿里通义千问",
-                                },
-                                { title: "模型名称", dataIndex: "model" },
-                                {
-                                    title: "地域",
-                                    render: (_, m) =>
-                                        m.provider === "deepseek"
-                                            ? "官方服务"
-                                            : {
-                                                  cn: "中国内地（北京）",
-                                                  intl: "国际（新加坡）",
-                                                  us: "美国（弗吉尼亚）",
-                                              }[m.region],
-                                },
-                                {
-                                    title: "状态",
-                                    render: (_, m) => (
-                                        <Space>
-                                            <Tag color={m.enabled ? "green" : "default"}>
-                                                {m.enabled ? "已启用" : "已停用"}
-                                            </Tag>
-                                            {m.isDefault && <Tag color="blue">默认</Tag>}
-                                        </Space>
-                                    ),
-                                },
-                                {
-                                    title: "密钥",
-                                    render: (_, m) => (m.keyConfigured ? "已加密配置" : "未配置"),
-                                },
-                                { title: "配置版本", dataIndex: "version" },
-                                {
-                                    title: "操作",
-                                    width: 104,
-                                    align: "center",
-                                    render: (_, m) => (
-                                        <Space size={4}>
-                                            <Tooltip title="编辑模型">
-                                                <span>
-                                                    <Button
-                                                        type="text"
-                                                        icon={<EditOutlined />}
-                                                        aria-label={`编辑模型 ${m.id}`}
-                                                        disabled={busy}
-                                                        onClick={() => open(m)}
-                                                    />
-                                                </span>
-                                            </Tooltip>
-                                            <Tooltip title="测试连接">
-                                                <span>
-                                                    <Button
-                                                        color="orange"
-                                                        variant="text"
-                                                        icon={<ApiOutlined />}
-                                                        aria-label={`测试模型 ${m.id} 连接`}
-                                                        disabled={busy}
-                                                        onClick={() => void test(m)}
-                                                    />
-                                                </span>
-                                            </Tooltip>
-                                        </Space>
-                                    ),
-                                },
-                            ]}
-                        />
-                    </ProCard>
+                    <ModelProviderOverview
+                        items={configuration?.items ?? []}
+                        providers={providers}
+                        personal={personal}
+                        loading={!configuration && !error}
+                        busy={busy}
+                        onRefresh={() => void refresh()}
+                        onAdd={(selected) => open("new", selected)}
+                        onEdit={open}
+                        onTest={(model) => void test(model)}
+                        onChange={(change, selected) => {
+                            if (!providers) return;
+                            setModalError(undefined);
+                            setPendingChange({
+                                input: { ...change, revision: providers.revision },
+                                provider: selected,
+                            });
+                        }}
+                    />
                     <Collapse
                         ghost
                         size="small"
@@ -404,7 +347,69 @@ function ModelManager({
                     />
                 </Space>
                 <Modal
-                    title={editing === "new" ? "新增模型" : "编辑模型"}
+                    title={
+                        pendingChange &&
+                        {
+                            install: "安装模型供应商",
+                            upgrade: "升级模型供应商",
+                            uninstall: "卸载模型供应商",
+                        }[pendingChange.input.action]
+                    }
+                    open={pendingChange !== undefined}
+                    centered
+                    okText={
+                        pendingChange &&
+                        {
+                            install: "确认安装",
+                            upgrade: "确认升级",
+                            uninstall: "确认卸载",
+                        }[pendingChange.input.action]
+                    }
+                    okButtonProps={{ danger: pendingChange?.input.action === "uninstall" }}
+                    cancelText="取消"
+                    confirmLoading={busy}
+                    onOk={() => void applyChange()}
+                    onCancel={() => {
+                        if (!busy) setPendingChange(undefined);
+                    }}
+                >
+                    {modalError && (
+                        <Alert
+                            type="error"
+                            showIcon
+                            title={modalError}
+                            className="model-dialog-error"
+                        />
+                    )}
+                    {pendingChange && (
+                        <div className="model-package-confirmation">
+                            <h3>
+                                {pendingChange.provider.name}{" "}
+                                <Tag>{pendingChange.provider.version}</Tag>
+                            </h3>
+                            {pendingChange.input.action === "uninstall" ? (
+                                <p>
+                                    卸载会暂停使用该供应商的模型，已保存的配置和会话历史仍可保留。
+                                </p>
+                            ) : (
+                                <ul>
+                                    {pendingChange.provider.regions.map((region) => (
+                                        <li key={region.id}>
+                                            {region.label} · {region.baseURL}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    )}
+                </Modal>
+                <Modal
+                    title={editing === "new" ? "配置模型 API" : "编辑模型 API"}
+                    centered
+                    width={640}
+                    className="model-api-dialog"
+                    okText="保存模型"
+                    cancelText="取消"
                     open={editing !== undefined}
                     onCancel={() => {
                         if (!busy) {
@@ -419,73 +424,78 @@ function ModelManager({
                     cancelButtonProps={{ disabled: busy }}
                     destroyOnHidden
                 >
-                    <Form form={form} layout="vertical" preserve={false}>
-                        <Form.Item
-                            name="id"
-                            label="模型标识"
-                            rules={[
-                                {
-                                    required: true,
-                                    max: personal ? 37 : 64,
-                                    pattern: /^[a-z0-9][a-z0-9._-]{0,63}$/,
-                                    message: "使用小写字母、数字、点、横线或下划线",
-                                },
-                            ]}
-                        >
-                            <Input
-                                disabled={editing !== "new"}
-                                maxLength={personal ? 37 : 64}
-                                placeholder="例如 deepseek-main"
-                            />
-                        </Form.Item>
-                        <Form.Item
-                            name="name"
-                            label="显示名称"
-                            rules={[{ required: true, whitespace: true }]}
-                        >
-                            <Input maxLength={80} placeholder="例如 DeepSeek 业务助手" />
-                        </Form.Item>
-                        <Form.Item name="provider" label="供应商" rules={[{ required: true }]}>
-                            <Select
-                                options={[
-                                    { value: "deepseek", label: "DeepSeek" },
-                                    { value: "qwen", label: "阿里通义千问（百炼）" },
+                    {modalError && (
+                        <Alert
+                            type="error"
+                            showIcon
+                            title={modalError}
+                            className="model-dialog-error"
+                        />
+                    )}
+                    <Form form={form} layout="vertical" preserve={false} disabled={busy}>
+                        <h3>模型信息</h3>
+                        <div className="model-api-grid">
+                            <Form.Item
+                                name="id"
+                                label="模型标识"
+                                rules={[
+                                    {
+                                        required: true,
+                                        max: personal ? 37 : 64,
+                                        pattern: /^[a-z0-9][a-z0-9._-]{0,63}$/,
+                                        message: "使用小写字母、数字、点、横线或下划线",
+                                    },
                                 ]}
-                            />
-                        </Form.Item>
-                        <Form.Item
-                            name="region"
-                            label="服务地域"
-                            rules={[{ required: true }]}
-                            extra={
-                                provider === "qwen"
-                                    ? "使用百炼按量 API Key，密钥与地域必须匹配。"
-                                    : "DeepSeek 使用官方 API 地址。"
-                            }
-                        >
-                            <Select
-                                disabled={provider === "deepseek"}
-                                options={[
-                                    { value: "cn", label: "中国内地（北京）" },
-                                    { value: "intl", label: "国际（新加坡）" },
-                                    { value: "us", label: "美国（弗吉尼亚）" },
-                                ]}
-                            />
-                        </Form.Item>
+                            >
+                                <Input
+                                    disabled={editing !== "new"}
+                                    maxLength={personal ? 37 : 64}
+                                    placeholder="例如 business-chat"
+                                />
+                            </Form.Item>
+                            <Form.Item
+                                name="name"
+                                label="显示名称"
+                                rules={[{ required: true, whitespace: true }]}
+                            >
+                                <Input maxLength={80} placeholder="例如 业务助手" />
+                            </Form.Item>
+                        </div>
+                        <h3>API 连接</h3>
+                        <div className="model-api-grid">
+                            <Form.Item name="provider" label="供应商" rules={[{ required: true }]}>
+                                <Select
+                                    disabled={editing === "new"}
+                                    options={(providers?.installed ?? []).map((item) => ({
+                                        value: item.id,
+                                        label: item.name,
+                                    }))}
+                                    onChange={(id) =>
+                                        form.setFieldValue(
+                                            "region",
+                                            providers?.installed.find((item) => item.id === id)
+                                                ?.regions[0]?.id,
+                                        )
+                                    }
+                                />
+                            </Form.Item>
+                            <Form.Item name="region" label="服务地域" rules={[{ required: true }]}>
+                                <Select
+                                    disabled={provider?.regions.length === 1}
+                                    options={(provider?.regions ?? []).map(({ id, label }) => ({
+                                        value: id,
+                                        label,
+                                    }))}
+                                />
+                            </Form.Item>
+                        </div>
                         <Form.Item
                             name="model"
                             label="模型名称"
                             rules={[{ required: true }]}
                             extra="填写账号有权调用、支持工具调用的模型名称。"
                         >
-                            <Input
-                                maxLength={128}
-                                placeholder={
-                                    provider === "qwen"
-                                        ? "例如 qwen-plus"
-                                        : "填写 DeepSeek 模型名称"
-                                }
-                            />
+                            <Input maxLength={128} placeholder="填写供应商的模型名称" />
                         </Form.Item>
                         <Form.Item
                             name="apiKey"
@@ -499,7 +509,8 @@ function ModelManager({
                         >
                             <Input.Password autoComplete="new-password" maxLength={1024} />
                         </Form.Item>
-                        <Space align="start">
+                        <h3>调用参数</h3>
+                        <div className="model-api-grid">
                             <Form.Item
                                 name="maxTokens"
                                 label="最大输出 Token"
@@ -514,14 +525,14 @@ function ModelManager({
                             >
                                 <InputNumber min={0} max={2} step={0.1} />
                             </Form.Item>
-                        </Space>
-                        <Form.Item
-                            name="autoCompactTokenLimit"
-                            label="自动压缩 Token 上限"
-                            extra="留空时按模型输入窗口自动计算。"
-                        >
-                            <InputNumber min={1024} max={10000000} precision={0} />
-                        </Form.Item>
+                            <Form.Item
+                                name="autoCompactTokenLimit"
+                                label="自动压缩 Token 上限"
+                                extra="留空时按模型输入窗口自动计算。"
+                            >
+                                <InputNumber min={1024} max={10000000} precision={0} />
+                            </Form.Item>
+                        </div>
                         <Space size="large">
                             <Form.Item name="enabled" label="启用" valuePropName="checked">
                                 <Switch />

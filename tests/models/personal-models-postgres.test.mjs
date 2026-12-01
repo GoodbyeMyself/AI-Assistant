@@ -1,5 +1,6 @@
 /** 验证 personal-models-postgres 的行为与边界。 */
 
+import { testProviders } from "../helpers/model-provider-packages.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -65,10 +66,18 @@ test(
             );
             const env = { MODEL_ENCRYPTION_KEY: randomBytes(32).toString("hex") };
 
+            const providers = await testProviders();
+
             /** 提供hub。 */
             const hub = () =>
                 new ScopedModelService(
-                    new ModelService(new PostgresModelRepository(pool), env, async () => {}),
+                    new ModelService(
+                        new PostgresModelRepository(pool),
+                        env,
+                        async () => {},
+                        undefined,
+                        providers,
+                    ),
                     env,
                     pool,
                     async () => {},

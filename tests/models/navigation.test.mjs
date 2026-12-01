@@ -20,9 +20,10 @@ test("Web navigation exposes personal models while hiding session management fro
         },
     }).outputText;
     const exports = {};
-    const require = createRequire(
-        new URL("../../apps/assistant-web/package.json", import.meta.url),
-    );
+    const load = createRequire(new URL("../../apps/assistant-web/package.json", import.meta.url));
+    // 此处只验导航权限，渲染图标由 Web 构建验证。避免 Node 加载 UI 包的样式文件。
+    const require = (id) =>
+        id === "@assistant/assistant-ui" ? { IconFont: () => null } : load(id);
     runInNewContext(output, { exports, require, Set });
     const items = exports.visibleNavigation(false, true);
     const paths = Array.from(items, (item) => item.path);
@@ -52,7 +53,10 @@ test("Web navigation exposes personal models while hiding session management fro
     const more = adminItems.find((item) => item.path === "/more");
     assert.equal(more?.name, "更多");
     const groupedPaths = ["/protection-audit", "/trace-operations", "/security/rules"];
-    assert.deepEqual(Array.from(more.children, (child) => child.path), groupedPaths);
+    assert.deepEqual(
+        Array.from(more.children, (child) => child.path),
+        groupedPaths,
+    );
     for (const path of groupedPaths) {
         assert.ok(!adminItems.some((item) => item.path === path));
         assert.ok(!paths.includes(path));

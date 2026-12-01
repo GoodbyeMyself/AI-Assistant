@@ -22,6 +22,19 @@ export async function handleModelRoutes(
             { "cache-control": "no-store" },
         );
     }
+    const scoped = options.service.models;
+    if (url.pathname === "/api/v1/models/providers" && scoped instanceof ScopedModelService) {
+        if (request.method === "GET")
+            return json(await scoped.providers.list(principal), 200, {
+                "cache-control": "no-store",
+            });
+        if (request.method === "POST") {
+            await scoped.providers.change(await body(request), principal, (provider) =>
+                scoped.providerInUse(provider),
+            );
+            return new Response(null, { status: 204 });
+        }
+    }
     const personalMatch = url.pathname.match(
         /^\/api\/v1\/models\/personal\/configuration(?:\/([a-z0-9._-]+)(?:\/(test))?)?$/,
     );
