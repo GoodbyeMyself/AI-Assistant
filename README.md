@@ -2,6 +2,12 @@
 
 本仓独立维护 DeepSeek 和通义千问的声明式模型包。平台继续负责凭据、模型请求和用量。
 
+## 图标目录
+
+- `assets/provider-icons/` 保存用户提供的品牌原始素材。
+- `providers/<id>/assets/icon.png` 保存随该供应商包发布的图标。建议使用 80 × 80 PNG，最大 16 KiB。
+- 打包命令会把图标编码为可选的 `iconPng` 字段，并与清单一起签名。
+
 ## 协议与发布
 
 - 清单字段：`protocolVersion: 1`、`id`、`version`、`name`、`regions`、`parameters`。

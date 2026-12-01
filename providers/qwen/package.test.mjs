@@ -14,16 +14,29 @@ test("qwen 独立打包", async () => {
         const { privateKey, publicKey } = generateKeyPairSync("ed25519");
         const keyPath = join(directory, "private.pem");
         await writeFile(keyPath, privateKey.export({ format: "pem", type: "pkcs8" }));
-        const output = execFileSync(process.execPath, [
-            fileURLToPath(new URL("../../scripts/pack-provider.mjs", import.meta.url)),
-            "qwen", "test", directory,
-        ], { encoding: "utf8", env: { ...process.env, MODEL_PROVIDER_SIGNING_KEY_FILE: keyPath } });
+        const output = execFileSync(
+            process.execPath,
+            [
+                fileURLToPath(new URL("../../scripts/pack-provider.mjs", import.meta.url)),
+                "qwen",
+                "test",
+                directory,
+            ],
+            { encoding: "utf8", env: { ...process.env, MODEL_PROVIDER_SIGNING_KEY_FILE: keyPath } },
+        );
         const pkg = JSON.parse(await readFile(output.trim(), "utf8"));
         const payload = Buffer.from(pkg.manifest, "base64");
         assert.equal(verify(null, payload, publicKey, Buffer.from(pkg.signature, "base64")), true);
         const manifest = JSON.parse(payload);
+        assert.deepEqual(
+            Buffer.from(manifest.iconPng, "base64"),
+            await readFile(new URL("./assets/icon.png", import.meta.url)),
+        );
         assert.equal(manifest.id, "qwen");
-        assert.deepEqual(manifest.regions.map(({ id }) => id), ["cn", "intl", "us"]);
+        assert.deepEqual(
+            manifest.regions.map(({ id }) => id),
+            ["cn", "intl", "us"],
+        );
         assert.deepEqual(manifest.parameters, { enable_thinking: false });
     } finally {
         await rm(directory, { recursive: true, force: true });
