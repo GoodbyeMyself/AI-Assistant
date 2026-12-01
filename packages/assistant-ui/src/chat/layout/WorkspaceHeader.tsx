@@ -1,6 +1,6 @@
 /** 工作区三种头部布局；接收状态和插槽，不持有生命周期或业务状态。 */
 import type { ReactNode } from "react";
-import { FolderOutlined, InboxOutlined, PlusOutlined } from "@ant-design/icons";
+import { FolderOutlined, PlusOutlined } from "@ant-design/icons";
 import { IconFont } from "../../components/IconFont.js";
 import { Button, Divider, Dropdown } from "antd";
 import { AssistantBrandIcon } from "../../components/AssistantBrandIcon.js";
@@ -77,7 +77,7 @@ export function WorkspaceHeader({
                         {showArchiveDrawer && (
                             <Button
                                 type="text"
-                                icon={<InboxOutlined />}
+                                icon={<IconFont name="archive" />}
                                 disabled={archiveBusy}
                                 onClick={() => {
                                     setArchiveLoading(true);

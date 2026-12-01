@@ -13,10 +13,11 @@ const glyphs = {
     help: "\ue600",
     tip: "\ue648",
     warning: "\ue616",
-    user: "\ue618",
+    user: "\ue64a",
     chat: "\u{100d9}",
     settings: "\ue639",
-    refresh: "\ue7ba",
+    refresh: "\ue611",
+    archive: "\ue6dd",
     quota: "\ue617",
     mcp: "\ue707",
 } as const;

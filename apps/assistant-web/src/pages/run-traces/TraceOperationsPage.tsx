@@ -3,9 +3,7 @@
 import { CheckOutlined, DeleteOutlined, DownloadOutlined, LockOutlined } from "@ant-design/icons";
 import { RowActionButton } from "../../components/RowActionButton.js";
 import { CreateButton } from "../../components/CreateButton.js";
-import { FloatingNotice } from "@assistant/assistant-ui";
-
-import { OperationFeedback } from "@assistant/assistant-ui";
+import { FloatingNotice, IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { QueryTableToolbar } from "../../components/QueryTableToolbar.js";
 import { SearchInput } from "../../components/SearchInput.js";
@@ -14,12 +12,7 @@ import { ListPagination } from "../../components/ListPagination.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import {
-    BellOutlined,
-    InboxOutlined,
-    InfoCircleOutlined,
-    LineChartOutlined,
-} from "@ant-design/icons";
+import { BellOutlined, InfoCircleOutlined, LineChartOutlined } from "@ant-design/icons";
 import {
     Tooltip,
     Button,
@@ -32,7 +25,7 @@ import {
     Tag,
     Typography,
 } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
@@ -69,13 +62,13 @@ const stateNames: Record<string, string> = {
     purged: "已移除",
 };
 
-function tabWithHelp(label: string, Icon: typeof InfoCircleOutlined, help: string) {
+function tabWithHelp(label: string, icon: ReactNode, help: string) {
     return (
         <Space size={4}>
             {label}
             <Tooltip title={help} trigger={["hover", "focus"]}>
                 <span tabIndex={0} aria-label={`${label}说明`}>
-                    <Icon aria-hidden />
+                    {icon}
                 </span>
             </Tooltip>
         </Space>
@@ -306,7 +299,7 @@ export function TraceOperationsPage({
                                 key: "metrics",
                                 label: tabWithHelp(
                                     "性能聚合",
-                                    LineChartOutlined,
+                                    <LineChartOutlined aria-hidden />,
                                     "统计模型与工具调用，不重复计算编排节点。耗时来自已结束步骤；未知和中断不计作成功，Token 仅显示供应商已报告部分。",
                                 ),
                                 children: (
@@ -369,7 +362,7 @@ export function TraceOperationsPage({
                                 key: "alerts",
                                 label: tabWithHelp(
                                     "告警中心",
-                                    BellOutlined,
+                                    <BellOutlined aria-hidden />,
                                     "自动检查最近 5 分钟的失败率和慢调用，同一问题去重。确认不等于恢复，条件消失后由评估器标记恢复。此处不发送外部消息。",
                                 ),
                                 children: (
@@ -464,7 +457,7 @@ export function TraceOperationsPage({
                                 key: "archives",
                                 label: tabWithHelp(
                                     "托管归档",
-                                    InboxOutlined,
+                                    <IconFont name="archive" />,
                                     `归档以密文保存于私有持久卷，保留 ${policy?.archiveRetentionDays ?? "—"} 天。读取权限与在线会话独立，下载仍检查正文和导出权限。`,
                                 ),
                                 disabled: !policy?.canArchive,

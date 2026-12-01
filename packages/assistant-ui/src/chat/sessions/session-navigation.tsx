@@ -1,6 +1,6 @@
 /** 会话操作菜单与分页页脚；只生成展示与操作回调，不持有状态。 */
 import type { SessionDto } from "@assistant/assistant-transport";
-import { DeleteOutlined, EditOutlined, InboxOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { IconFont } from "../../components/IconFont.js";
 import { Button, Spin } from "antd";
 import type { SessionAction } from "./SessionActionDialog.js";
@@ -43,7 +43,7 @@ export function createSessionMenu({
             {
                 key: "archive",
                 label: "归档",
-                icon: <InboxOutlined />,
+                icon: <IconFont name="archive" />,
                 disabled: sessionBusy || archiveBusy || (archiveOpen && archiveLoading),
             },
             { key: "delete", label: "删除", icon: <DeleteOutlined />, danger: true },
