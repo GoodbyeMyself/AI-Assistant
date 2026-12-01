@@ -7,11 +7,26 @@ import { z } from "zod";
 export const providerIdSchema = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 const versionSchema = z.string().regex(/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/);
 const maxBytes = 256 * 1024;
+const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
+
+/** 接受体积及尺寸受限的 PNG，供浏览器以固定 MIME 的图片方式渲染。 */
+function isPngIcon(value: string) {
+    const bytes = Buffer.from(value, "base64");
+    return (
+        bytes.length >= 33 &&
+        bytes.length <= 16 * 1024 &&
+        bytes.subarray(0, 8).equals(pngSignature) &&
+        bytes.readUInt32BE(8) === 13 &&
+        bytes.toString("ascii", 12, 16) === "IHDR" &&
+        [bytes.readUInt32BE(16), bytes.readUInt32BE(20)].every((size) => size > 0 && size <= 256)
+    );
+}
 const manifestSchema = z.strictObject({
     protocolVersion: z.literal(1),
     id: providerIdSchema,
     version: versionSchema,
     name: z.string().trim().min(1).max(80),
+    iconPng: z.base64().max(21848).refine(isPngIcon, "模型包图标须为受限的 PNG。").optional(),
     regions: z
         .array(
             z.strictObject({

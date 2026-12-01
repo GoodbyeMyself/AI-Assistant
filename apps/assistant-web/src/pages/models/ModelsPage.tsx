@@ -17,6 +17,7 @@ import type {
     SecurityConfiguration,
 } from "@assistant/contracts";
 
+import { ModelProviderIcon } from "./ModelProviderIcon.js";
 import { ModelProviderOverview } from "./ModelProviderOverview.js";
 import "./models.css";
 
@@ -383,10 +384,13 @@ function ModelManager({
                     )}
                     {pendingChange && (
                         <div className="model-package-confirmation">
-                            <h3>
-                                {pendingChange.provider.name}{" "}
-                                <Tag>{pendingChange.provider.version}</Tag>
-                            </h3>
+                            <div className="model-provider-identity">
+                                <ModelProviderIcon provider={pendingChange.provider} />
+                                <h3>
+                                    {pendingChange.provider.name}{" "}
+                                    <Tag>{pendingChange.provider.version}</Tag>
+                                </h3>
+                            </div>
                             {pendingChange.input.action === "uninstall" ? (
                                 <p>
                                     卸载会暂停使用该供应商的模型，已保存的配置和会话历史仍可保留。

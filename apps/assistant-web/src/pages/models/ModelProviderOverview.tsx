@@ -13,6 +13,8 @@ import { RefreshButton } from "../../components/RefreshButton.js";
 import { RowActionButton } from "../../components/RowActionButton.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
 
+import { ModelProviderIcon } from "./ModelProviderIcon.js";
+
 type Lifecycle = Pick<ModelProviderChange, "action" | "digest" | "id">;
 
 /** 供应商卡片保留现有模型行的状态和图标操作。 */
@@ -140,18 +142,21 @@ export function ModelProviderOverview({
                         return (
                             <article className="model-provider-card" key={provider.id}>
                                 <header className="model-provider-card-heading">
-                                    <div>
-                                        <h3>{provider.name}</h3>
-                                        <Space size={6} wrap>
-                                            <Tag>{provider.version}</Tag>
-                                            {models.length ? (
-                                                <Tag color="blue">
-                                                    已配置 · {models.length} 个模型
-                                                </Tag>
-                                            ) : (
-                                                <Tag color="gold">待配置</Tag>
-                                            )}
-                                        </Space>
+                                    <div className="model-provider-identity">
+                                        <ModelProviderIcon provider={provider} />
+                                        <div>
+                                            <h3>{provider.name}</h3>
+                                            <Space size={6} wrap>
+                                                <Tag>{provider.version}</Tag>
+                                                {models.length ? (
+                                                    <Tag color="blue">
+                                                        已配置 · {models.length} 个模型
+                                                    </Tag>
+                                                ) : (
+                                                    <Tag color="gold">待配置</Tag>
+                                                )}
+                                            </Space>
+                                        </div>
                                     </div>
                                     <Space size={8} wrap>
                                         {!personal && upgrade && (
@@ -238,8 +243,13 @@ export function ModelProviderOverview({
                                     key={provider.digest}
                                 >
                                     <div>
-                                        <h3>{provider.name}</h3>
-                                        <Tag>{provider.version}</Tag>
+                                        <div className="model-provider-identity">
+                                            <ModelProviderIcon provider={provider} />
+                                            <div>
+                                                <h3>{provider.name}</h3>
+                                                <Tag>{provider.version}</Tag>
+                                            </div>
+                                        </div>
                                         <p>
                                             {provider.regions.map(({ label }) => label).join("、")}
                                         </p>

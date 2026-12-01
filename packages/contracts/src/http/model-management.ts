@@ -26,6 +26,7 @@ export interface ModelProviderDto {
     version: string;
     name: string;
     digest: string;
+    iconPng?: string;
     regions: Array<{ id: string; label: string; baseURL: string }>;
 }
 
