@@ -141,6 +141,12 @@ export const openApiDocument = {
             get: { summary: "Administrator model configuration without credentials" },
             post: { summary: "Create encrypted model configuration" },
         },
+        "/api/v1/models/provider-credentials": {
+            post: { summary: "Save an encrypted regional provider credential as an administrator" },
+        },
+        "/api/v1/models/personal/provider-credentials": {
+            post: { summary: "Save a regional provider credential for the current user's models" },
+        },
         "/api/v1/models/configuration/{id}": { put: { summary: "Update model configuration" } },
         "/api/v1/models/configuration/{id}/test": {
             post: { summary: "Test model connectivity and tool calling" },

@@ -322,6 +322,11 @@ export class ScopedModelService {
         );
     }
 
+    /** 通过平台作用域保存供应商凭据。 */
+    saveProviderCredential(body: unknown, principal: VerifiedPrincipal) {
+        return this.platform.saveProviderCredential(body, principal);
+    }
+
     /** 保存当前状态。 */
     save(body: unknown, principal: VerifiedPrincipal, editId?: string) {
         return this.platform.save(body, principal, editId);

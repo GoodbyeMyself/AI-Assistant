@@ -6,6 +6,7 @@ import type {
     ModelConfigurationDto,
     ModelProvidersDto,
     ModelProviderChange,
+    ModelProviderCredentialInput,
 } from "@assistant/contracts";
 
 import type { HttpClient } from "../client/http-client.js";
@@ -29,6 +30,22 @@ export function createModelsClient(http: HttpClient) {
                 method: "POST",
                 body: JSON.stringify(input),
             });
+        },
+
+        /** 保存当前管理作用域中的供应商地域凭据。 */
+        saveModelProviderCredential(
+            input: ModelProviderCredentialInput,
+            scope: "platform" | "personal" = "platform",
+        ): Promise<ModelConfigurationDto> {
+            return http.request(
+                scope === "personal"
+                    ? "/models/personal/provider-credentials"
+                    : "/models/provider-credentials",
+                {
+                    method: "POST",
+                    body: JSON.stringify(input),
+                },
+            );
         },
 
         /** 读取 platform 或 personal 维度的模型配置集合。 */

@@ -35,6 +35,23 @@ export async function handleModelRoutes(
             return new Response(null, { status: 204 });
         }
     }
+    if (request.method === "POST" && scoped instanceof ScopedModelService) {
+        if (url.pathname === "/api/v1/models/provider-credentials") {
+            return json(await scoped.saveProviderCredential(await body(request), principal), 200, {
+                "cache-control": "no-store",
+            });
+        }
+        if (url.pathname === "/api/v1/models/personal/provider-credentials") {
+            const personal = await scoped.personalFor(principal);
+            return json(
+                await personal.saveProviderCredential(await body(request), principal),
+                200,
+                {
+                    "cache-control": "no-store",
+                },
+            );
+        }
+    }
     const personalMatch = url.pathname.match(
         /^\/api\/v1\/models\/personal\/configuration(?:\/([a-z0-9._-]+)(?:\/(test))?)?$/,
     );

@@ -86,12 +86,29 @@ test(
             await first.initialize();
             const a = await first.personalFor(alice),
                 b = await first.personalFor(bob);
-            await a.save(input(), alice);
+            await a.saveProviderCredential(
+                {
+                    revision: 0,
+                    provider: "deepseek",
+                    region: "cn",
+                    name: "Alice credential",
+                    apiKey: "fake-alice-provider-key",
+                },
+                alice,
+            );
+            const sharedInput = input(1);
+            delete sharedInput.apiKey;
+            await a.save(sharedInput, alice);
             await b.save({ ...input(), apiKey: "fake-bob-test-key" }, bob);
             assert.notEqual(first.list(alice).items[0].id, first.list(bob).items[0].id);
             const restarted = hub();
             await restarted.initialize();
             assert.equal(restarted.list(alice).items.length, 1);
+            assert.equal(
+                (await restarted.personalFor(alice)).list(alice, true).items[0].keySource,
+                "provider",
+            );
+            assert.equal((await restarted.personalFor(bob)).list(bob, true).credentials, undefined);
             assert.throws(
                 () =>
                     restarted.modelForVersion(
@@ -100,9 +117,13 @@ test(
                     ),
                 { code: "MODEL_UNAVAILABLE" },
             );
-            await a.save(input(1), alice, "main");
+            await a.save({ ...sharedInput, revision: 2 }, alice, "main");
             await assert.rejects(
-                (await restarted.personalFor(alice)).save(input(1), alice, "main"),
+                (await restarted.personalFor(alice)).save(
+                    { ...sharedInput, revision: 2 },
+                    alice,
+                    "main",
+                ),
                 {
                     code: "MODEL_CONFIGURATION_CONFLICT",
                 },
@@ -110,7 +131,7 @@ test(
             const rows = await pool.query(
                 "SELECT tenant_id,user_id,record FROM assistant.personal_model_configuration",
             );
-            assert.ok(!JSON.stringify(rows.rows).includes("fake-test-key"));
+            assert.ok(!JSON.stringify(rows.rows).includes("fake-alice-provider-key"));
             assert.ok(!JSON.stringify(rows.rows).includes("fake-bob-test-key"));
             const aliceRow = rows.rows.find((row) => row.user_id === alice.id);
             await pool.query(

@@ -177,16 +177,30 @@ test("HTTP Mock: personal configuration is available without admin while platfor
                 ...(body ? { body: JSON.stringify(body) } : {}),
             }),
         );
+    const credential = {
+        revision: 0,
+        provider: "deepseek",
+        region: "cn",
+        name: "Alice credential",
+        apiKey: "fake-provider-test-key",
+    };
+    assert.equal((await request("/models/provider-credentials", "POST", credential)).status, 403);
+    const saved = await request("/models/personal/provider-credentials", "POST", credential);
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).credentials[0].name, credential.name);
+    assert.equal((await service.personalFor(bob)).list(bob, true).credentials, undefined);
     assert.equal((await request("/models/configuration")).status, 403);
     assert.equal((await request("/models/personal/configuration")).status, 200);
-    assert.equal((await request("/models/personal/configuration", "POST", input())).status, 201);
+    const model = input(1);
+    delete model.apiKey;
+    assert.equal((await request("/models/personal/configuration", "POST", model)).status, 201);
     const list = await (await request("/models")).json();
     assert.equal(list.items[0].scope, "personal");
-    assert.ok(!JSON.stringify(list).includes("fake-test-key"));
+    assert.ok(!JSON.stringify(list).includes(credential.apiKey));
     assert.equal(
         (
             await request("/models/personal/configuration", "POST", {
-                ...input(1, "other"),
+                ...input(2, "other"),
                 userId: bob.id,
             })
         ).status,

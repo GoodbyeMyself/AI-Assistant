@@ -4,19 +4,7 @@ import { IconFont, OperationFeedback } from "@assistant/assistant-ui";
 import { useOperationMessage } from "../../components/useOperationMessage.js";
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { PageContainer } from "@ant-design/pro-components";
-import {
-    Alert,
-    AutoComplete,
-    Collapse,
-    Form,
-    Input,
-    InputNumber,
-    Modal,
-    Select,
-    Space,
-    Switch,
-    Tag,
-} from "antd";
+import { Alert, AutoComplete, Collapse, Form, Input, Modal, Select, Space, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
@@ -24,6 +12,7 @@ import type {
     ModelDto,
     ModelInput,
     ModelProviderChange,
+    ModelProviderCredentialInput,
     ModelProviderDto,
     ModelProvidersDto,
 } from "@assistant/contracts";
@@ -37,6 +26,50 @@ const errorMessage = (error: unknown) =>
     error instanceof AssistantApiError ? error.message : "操作失败，请刷新后重试。";
 const owners = new WeakMap<AssistantApiTransport, number>();
 let ownerId = 0;
+
+/** 将模型的可写元数据映射回原编辑契约，省略服务端保管的密钥。 */
+function editInput(model: ModelDto, revision: number): ModelInput {
+    const {
+        id,
+        name,
+        provider,
+        region,
+        enabled,
+        isDefault,
+        maxTokens,
+        temperature,
+        autoCompactTokenLimit,
+    } = model;
+    return {
+        id,
+        name,
+        provider,
+        region,
+        enabled,
+        isDefault,
+        maxTokens,
+        temperature,
+        autoCompactTokenLimit,
+        model: model.model,
+        revision,
+    };
+}
+
+/** 为新模型生成符合当前作用域要求的标识；同名模型可使用独立密钥。 */
+function nextModelId(model: string, items: ModelDto[], maxLength: number) {
+    const base =
+        model
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]+/g, "-")
+            .replace(/^[^a-z0-9]+/, "") || "model";
+    const used = new Set(items.map(({ id }) => id));
+    let id = base.slice(0, maxLength);
+    for (let index = 2; used.has(id); index += 1) {
+        const suffix = `-${index}`;
+        id = base.slice(0, maxLength - suffix.length) + suffix;
+    }
+    return id;
+}
 
 /** 按系统配置页选定的范围渲染模型内容，不再创建第二层页签。 */
 export function ModelsPage({
@@ -116,10 +149,23 @@ function ModelManager({
     const [togglingId, setTogglingId] = useState<string>();
     const [pendingDisable, setPendingDisable] = useState<ModelDto>();
     const [editing, setEditing] = useState<ModelDto | "new">();
+    const [credentialProvider, setCredentialProvider] = useState<ModelProviderDto>();
+    const [credentialForm] =
+        Form.useForm<Omit<ModelProviderCredentialInput, "provider" | "revision">>();
+    const credentialRegion = Form.useWatch("region", credentialForm);
+    const [defaultOpen, setDefaultOpen] = useState(false);
+    const [defaultId, setDefaultId] = useState<string>();
     const [form] = Form.useForm<ModelInput>();
     const providerId = Form.useWatch("provider", form);
     const provider = providers?.installed.find(({ id }) => id === providerId);
     const regionId = Form.useWatch("region", form);
+    const credentials = configuration?.credentials ?? [];
+    const credentialRegions = credentials
+        .filter((item) => item.provider === providerId)
+        .map(({ region }) => region);
+    const modelRegions =
+        provider?.regions.filter(({ id }) => editing !== "new" || credentialRegions.includes(id)) ??
+        [];
     const modelOptions = (provider?.models ?? [])
         .filter(({ regionIds }) => regionId !== undefined && regionIds.includes(regionId))
         .map(({ id, label, capabilities }) => ({
@@ -130,6 +176,10 @@ function ModelManager({
                 ...capabilities.map((item) => (item === "chat" ? "对话" : "工具调用")),
             ].join(" · "),
         }));
+    const enabledModels =
+        configuration?.items.filter((item) => item.enabled && item.providerAvailable !== false) ??
+        [];
+    const currentDefault = enabledModels.find(({ isDefault }) => isDefault);
     useEffect(() => {
         let disposed = false;
         void Promise.all([transport.getModelConfiguration(scope), transport.getModelProviders()])
@@ -164,7 +214,7 @@ function ModelManager({
         }
     };
 
-    /** 打开编辑弹窗；新建时预填供应商默认值，并在尚无默认模型时勾选 isDefault。 */
+    /** 打开密钥表单，预填当前供应商及模型参数。 */
     const open = (model: ModelDto | "new", selected?: ModelProviderDto) => {
         setModalError(undefined);
         setEditing(model);
@@ -173,38 +223,164 @@ function ModelManager({
             model === "new"
                 ? {
                       ...(selected
-                          ? { provider: selected.id, region: selected.regions[0]!.id }
+                          ? {
+                                provider: selected.id,
+                                region:
+                                    credentials.find((item) => item.provider === selected.id)
+                                        ?.region ?? selected.regions[0]!.id,
+                            }
                           : {}),
-                      enabled: true,
-                      isDefault: !configuration?.items.some((m) => m.isDefault),
-                      maxTokens: 2048,
-                      temperature: 0,
                   }
                 : { ...model },
         );
     };
 
-    /** 校验表单后带 revision 提交；空 apiKey 表示保留服务端已有密钥。 */
-    const save = async () => {
-        const values = await form.validateFields();
+    /** 将已签名清单条目或手动输入保存为同一种模型配置。 */
+    const saveNewModel = async (
+        selectedProvider: string,
+        region: string,
+        model: string,
+        name: string,
+    ) => {
         if (!configuration) return;
+        const input: ModelInput = {
+            id: nextModelId(model, configuration.items, personal ? 37 : 64),
+            name: name || model.slice(0, 80),
+            provider: selectedProvider,
+            region,
+            model,
+            enabled: true,
+            isDefault: !configuration.items.some((item) => item.isDefault),
+            maxTokens: 2048,
+            temperature: 0,
+            revision: configuration.revision,
+        };
+        setConfiguration(await transport.saveModel(input, false, scope));
+    };
+
+    /** 首次启用清单模型时，绑定当前作用域的供应商地域密钥。 */
+    const activatePreset = async (
+        selected: ModelProviderDto,
+        model: { id: string; label: string },
+        region: string,
+    ) => {
+        if (busy) return;
+        setBusy(true);
+        setTogglingId([selected.id, region, model.id].join(":"));
+        setError(undefined);
+        setNotice(undefined);
+        try {
+            await saveNewModel(selected.id, region, model.id, model.label);
+            setNotice({ ok: true, message: "模型已启用。" });
+        } catch (cause) {
+            setError(errorMessage(cause));
+        } finally {
+            setTogglingId(undefined);
+            setBusy(false);
+        }
+    };
+
+    /** 打开独立的供应商凭据编辑弹窗。 */
+    const openCredential = (selected: ModelProviderDto) => {
+        setCredentialProvider(selected);
+        setModalError(undefined);
+        credentialForm.resetFields();
+        const region = selected.regions[0]!.id;
+        credentialForm.setFieldsValue({
+            region,
+            name:
+                credentials.find((item) => item.provider === selected.id && item.region === region)
+                    ?.name ?? "",
+        });
+    };
+
+    /** 只保存凭据，更新同作用域的模型与凭据快照。 */
+    const saveCredential = async (
+        values: Omit<ModelProviderCredentialInput, "provider" | "revision">,
+    ) => {
+        if (!credentialProvider || !configuration || busy) return;
         setBusy(true);
         setModalError(undefined);
         setNotice(undefined);
         try {
-            const input = {
-                ...values,
-                revision: configuration.revision,
-                ...(values.apiKey?.trim() ? { apiKey: values.apiKey.trim() } : {}),
-            };
-            if (!values.apiKey?.trim()) delete input.apiKey;
-            if (input.autoCompactTokenLimit == null) delete input.autoCompactTokenLimit;
-            setConfiguration(await transport.saveModel(input, editing !== "new", scope));
+            setConfiguration(
+                await transport.saveModelProviderCredential(
+                    {
+                        ...values,
+                        name: values.name?.trim() ?? "",
+                        provider: credentialProvider.id,
+                        revision: configuration.revision,
+                    },
+                    scope,
+                ),
+            );
+            credentialForm.resetFields();
+            setCredentialProvider(undefined);
+            setNotice({ ok: true, message: "API 密钥已保存。" });
+        } catch (cause) {
+            setModalError(errorMessage(cause));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    /** 新增模型复用供应商密钥；编辑保留原标识、启用状态及调用参数。 */
+    const save = async (values: ModelInput) => {
+        if (!configuration || !editing || busy) return;
+        setBusy(true);
+        setModalError(undefined);
+        setNotice(undefined);
+        try {
+            const model = values.model.trim();
+            const recommendedLabel = provider?.models?.find(
+                (item) => item.id === model && item.regionIds.includes(values.region),
+            )?.label;
+            const name = values.name?.trim() || recommendedLabel || model.slice(0, 80);
+            if (editing === "new") {
+                await saveNewModel(values.provider, values.region, model, name);
+            } else {
+                const input: ModelInput = {
+                    ...editInput(editing, configuration.revision),
+                    provider: values.provider,
+                    region: values.region,
+                    name,
+                    model,
+                    ...(values.apiKey?.trim() ? { apiKey: values.apiKey.trim() } : {}),
+                };
+                setConfiguration(await transport.saveModel(input, true, scope));
+            }
             form.resetFields();
             setEditing(undefined);
-            setNotice({ ok: true, message: "模型配置已保存，后续请求即时生效。" });
-        } catch (e) {
-            setModalError(errorMessage(e));
+            setNotice({ ok: true, message: "模型配置已保存。" });
+        } catch (cause) {
+            setModalError(errorMessage(cause));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    /** 从当前作用域的启用模型中选择默认项。 */
+    const openDefault = () => {
+        if (!configuration || busy) return;
+        setModalError(undefined);
+        setDefaultId(currentDefault?.id);
+        setDefaultOpen(true);
+    };
+
+    /** 使用模型编辑的修订校验和服务端默认唯一性约束。 */
+    const saveDefault = async () => {
+        const model = enabledModels.find(({ id }) => id === defaultId);
+        if (!configuration || !model || model.isDefault || busy) return;
+        setBusy(true);
+        setModalError(undefined);
+        setNotice(undefined);
+        try {
+            const input = { ...editInput(model, configuration.revision), isDefault: true };
+            setConfiguration(await transport.saveModel(input, true, scope));
+            setDefaultOpen(false);
+            setNotice({ ok: true, message: "默认模型已更新。" });
+        } catch (cause) {
+            setModalError(errorMessage(cause));
         } finally {
             setBusy(false);
         }
@@ -230,24 +406,14 @@ function ModelManager({
     /** 沿用模型编辑契约，仅改变启用状态及停用时的默认标记。 */
     const updateEnabled = async (model: ModelDto, enabled: boolean) => {
         if (!configuration || busy) return;
-        const { id, name, provider, region, maxTokens, temperature, autoCompactTokenLimit } = model;
         setBusy(true);
-        setTogglingId(id);
+        setTogglingId(model.id);
         setError(undefined);
         setModalError(undefined);
         setNotice(undefined);
         try {
-            // 显式构造写入字段，省略 API Key 以保留现有密钥。
-            const input: ModelInput = {
-                revision: configuration.revision,
-                id,
-                name,
-                provider,
-                region,
-                maxTokens,
-                temperature,
-                autoCompactTokenLimit,
-                model: model.model,
+            const input = {
+                ...editInput(model, configuration.revision),
                 enabled,
                 isDefault: enabled && model.isDefault,
             };
@@ -304,12 +470,18 @@ function ModelManager({
                     <ModelProviderOverview
                         items={configuration?.items ?? []}
                         providers={providers}
+                        credentials={credentials}
+                        onCredential={openCredential}
+                        onActivatePreset={(selected, model, region) =>
+                            void activatePreset(selected, model, region)
+                        }
                         personal={personal}
                         loading={!configuration && !error}
                         busy={busy}
                         togglingId={togglingId}
                         onToggleEnabled={requestEnabled}
                         onRefresh={() => void refresh()}
+                        onConfigureDefault={openDefault}
                         onAdd={(selected) => open("new", selected)}
                         onEdit={open}
                         onTest={(model) => void test(model)}
@@ -338,7 +510,7 @@ function ModelManager({
                                 children: (
                                     <ul>
                                         <li>
-                                            同一供应商可添加多个模型。在模型列表中启停，在编辑中设置默认模型。历史会话可继续查看。
+                                            同一供应商可添加多个模型。在模型列表中启停，通过「默认模型设置」选择默认模型。历史会话可继续查看。
                                         </li>
                                         <li>
                                             测试连接会发送少量测试内容并检查工具调用能力，可能产生少量费用。
@@ -350,6 +522,51 @@ function ModelManager({
                         ]}
                     />
                 </Space>
+                <Modal
+                    title="默认模型设置"
+                    open={defaultOpen}
+                    centered
+                    width={460}
+                    okText="保存"
+                    cancelText="取消"
+                    confirmLoading={busy}
+                    okButtonProps={{ disabled: !defaultId || defaultId === currentDefault?.id }}
+                    onOk={() => void saveDefault()}
+                    onCancel={() => {
+                        if (!busy) setDefaultOpen(false);
+                    }}
+                >
+                    {defaultOpen && modalError && (
+                        <Alert
+                            type="error"
+                            showIcon
+                            title={modalError}
+                            className="model-dialog-error"
+                        />
+                    )}
+                    <p className="model-dialog-description">
+                        {personal ? "用于本人新会话。" : "用于未选择其他模型的新会话。"}
+                    </p>
+                    <Form layout="vertical">
+                        <Form.Item label="默认聊天模型" htmlFor="default-conversation-model">
+                            <Select
+                                id="default-conversation-model"
+                                value={defaultId}
+                                onChange={setDefaultId}
+                                disabled={busy || enabledModels.length === 0}
+                                placeholder={
+                                    enabledModels.length
+                                        ? "请选择已启用的模型"
+                                        : "请先添加并启用模型"
+                                }
+                                options={enabledModels.map(({ id, name, provider }) => ({
+                                    value: id,
+                                    label: `${name} · ${providers?.installed.find((item) => item.id === provider)?.name ?? provider}`,
+                                }))}
+                            />
+                        </Form.Item>
+                    </Form>
+                </Modal>
                 <Modal
                     title="停用默认模型"
                     open={pendingDisable !== undefined}
@@ -375,7 +592,7 @@ function ModelManager({
                     )}
                     <p>
                         停用「{pendingDisable?.name}
-                        」后，该模型将取消默认设置。你可以在编辑中指定新的默认模型。
+                        」后，该模型将取消默认设置。你可以在页面顶部选择新的默认模型。
                     </p>
                 </Modal>
                 <Modal
@@ -439,9 +656,104 @@ function ModelManager({
                     )}
                 </Modal>
                 <Modal
-                    title={editing === "new" ? "配置模型 API" : "编辑模型 API"}
+                    title="添加 API 密钥"
+                    open={credentialProvider !== undefined}
                     centered
-                    width={640}
+                    width={500}
+                    okText="保存"
+                    cancelText="取消"
+                    confirmLoading={busy}
+                    onOk={() => credentialForm.submit()}
+                    onCancel={() => {
+                        if (!busy) {
+                            credentialForm.resetFields();
+                            setCredentialProvider(undefined);
+                        }
+                    }}
+                    destroyOnHidden
+                >
+                    {credentialProvider && modalError && (
+                        <Alert
+                            type="error"
+                            showIcon
+                            title={modalError}
+                            className="model-dialog-error"
+                        />
+                    )}
+                    <p className="model-dialog-description">
+                        {credentialProvider?.name} · API Key 由服务端加密保存
+                    </p>
+                    <Form
+                        form={credentialForm}
+                        layout="vertical"
+                        disabled={busy}
+                        onFinish={(values) => void saveCredential(values)}
+                    >
+                        <Form.Item name="name" label="凭据名称">
+                            <Input maxLength={80} placeholder="可选，例如生产账号" />
+                        </Form.Item>
+                        <Form.Item
+                            name="apiKey"
+                            label="API Key"
+                            rules={[{ required: true, whitespace: true }]}
+                        >
+                            <Input.Password
+                                autoComplete="new-password"
+                                maxLength={1024}
+                                placeholder="请输入 API Key"
+                            />
+                        </Form.Item>
+                        {(credentialProvider?.regions.length ?? 0) > 1 ? (
+                            <Form.Item
+                                name="region"
+                                label="API Base URL"
+                                rules={[{ required: true }]}
+                            >
+                                <Select
+                                    options={
+                                        credentialProvider?.regions.map(
+                                            ({ id, label, baseURL }) => ({
+                                                value: id,
+                                                label: `${label} · ${baseURL}`,
+                                            }),
+                                        ) ?? []
+                                    }
+                                    onChange={(region) =>
+                                        credentialForm.setFieldValue(
+                                            "name",
+                                            credentials.find(
+                                                (item) =>
+                                                    item.provider === credentialProvider?.id &&
+                                                    item.region === region,
+                                            )?.name ?? "",
+                                        )
+                                    }
+                                />
+                            </Form.Item>
+                        ) : (
+                            <>
+                                <Form.Item name="region" hidden rules={[{ required: true }]}>
+                                    <Input />
+                                </Form.Item>
+                                <Form.Item label="API Base URL" htmlFor="model-approved-api-url">
+                                    <Input
+                                        id="model-approved-api-url"
+                                        value={
+                                            credentialProvider?.regions.find(
+                                                ({ id }) => id === credentialRegion,
+                                            )?.baseURL ?? ""
+                                        }
+                                        readOnly
+                                    />
+                                </Form.Item>
+                            </>
+                        )}
+                    </Form>
+                </Modal>
+                <Modal
+                    title={editing === "new" ? "添加模型" : "编辑模型"}
+                    centered
+                    width={500}
                     className="model-api-dialog"
                     okText="保存模型"
                     cancelText="取消"
@@ -452,9 +764,7 @@ function ModelManager({
                             setEditing(undefined);
                         }
                     }}
-                    onOk={() => {
-                        void save().catch(() => undefined);
-                    }}
+                    onOk={() => form.submit()}
                     confirmLoading={busy}
                     cancelButtonProps={{ disabled: busy }}
                     destroyOnHidden
@@ -467,72 +777,50 @@ function ModelManager({
                             className="model-dialog-error"
                         />
                     )}
-                    <Form form={form} layout="vertical" preserve={false} disabled={busy}>
-                        <h3>模型信息</h3>
-                        <div className="model-api-grid">
-                            <Form.Item
-                                name="id"
-                                label="模型标识"
-                                rules={[
-                                    {
-                                        required: true,
-                                        max: personal ? 37 : 64,
-                                        pattern: /^[a-z0-9][a-z0-9._-]{0,63}$/,
-                                        message: "使用小写字母、数字、点、横线或下划线",
-                                    },
-                                ]}
-                            >
-                                <Input
-                                    disabled={editing !== "new"}
-                                    maxLength={personal ? 37 : 64}
-                                    placeholder="例如 business-chat"
-                                />
-                            </Form.Item>
-                            <Form.Item
-                                name="name"
-                                label="显示名称"
-                                rules={[{ required: true, whitespace: true }]}
-                            >
-                                <Input maxLength={80} placeholder="例如 业务助手" />
-                            </Form.Item>
-                        </div>
-                        <h3>API 连接</h3>
-                        <div className="model-api-grid">
-                            <Form.Item name="provider" label="供应商" rules={[{ required: true }]}>
-                                <Select
-                                    disabled={editing === "new"}
-                                    options={(providers?.installed ?? []).map((item) => ({
-                                        value: item.id,
-                                        label: item.name,
-                                    }))}
-                                    onChange={(id) =>
-                                        form.setFieldValue(
-                                            "region",
-                                            providers?.installed.find((item) => item.id === id)
-                                                ?.regions[0]?.id,
-                                        )
-                                    }
-                                />
-                            </Form.Item>
-                            <Form.Item name="region" label="服务地域" rules={[{ required: true }]}>
-                                <Select
-                                    disabled={provider?.regions.length === 1}
-                                    options={(provider?.regions ?? []).map(({ id, label }) => ({
-                                        value: id,
-                                        label,
-                                    }))}
-                                />
-                            </Form.Item>
-                        </div>
+                    <p className="model-dialog-description">{provider?.name}</p>
+                    <Form
+                        form={form}
+                        layout="vertical"
+                        disabled={busy}
+                        onFinish={(values) => void save(values)}
+                    >
+                        <Form.Item
+                            name="provider"
+                            label="供应商"
+                            hidden={editing === "new"}
+                            rules={[{ required: true }]}
+                        >
+                            <Select
+                                options={(providers?.installed ?? []).map(({ id, name }) => ({
+                                    value: id,
+                                    label: name,
+                                }))}
+                                onChange={(id) =>
+                                    form.setFieldValue(
+                                        "region",
+                                        providers?.installed.find((item) => item.id === id)
+                                            ?.regions[0]?.id,
+                                    )
+                                }
+                            />
+                        </Form.Item>
+                        <Form.Item
+                            name="region"
+                            label="服务地域"
+                            hidden={modelRegions.length === 1}
+                            rules={[{ required: true }]}
+                        >
+                            <Select
+                                options={modelRegions.map(({ id, label }) => ({
+                                    value: id,
+                                    label,
+                                }))}
+                            />
+                        </Form.Item>
                         <Form.Item
                             name="model"
                             label="模型名称"
-                            rules={[{ required: true }]}
-                            extra={
-                                modelOptions.length
-                                    ? "可选择推荐模型或手动填写。实际可用性以账号权限和连接测试为准。"
-                                    : "填写账号有权调用、支持工具调用的模型名称。"
-                            }
+                            rules={[{ required: true, whitespace: true }]}
                         >
                             {modelOptions.length ? (
                                 <AutoComplete
@@ -547,53 +835,21 @@ function ModelManager({
                                     <Input maxLength={128} placeholder="选择推荐模型或手动填写" />
                                 </AutoComplete>
                             ) : (
-                                <Input maxLength={128} placeholder="填写供应商的模型名称" />
+                                <Input maxLength={128} placeholder="填写供应商的 API 模型名称" />
                             )}
                         </Form.Item>
-                        <Form.Item
-                            name="apiKey"
-                            label="API Key"
-                            extra={
-                                editing !== "new"
-                                    ? "留空保留现有密钥；更换供应商或地域时必须重新填写。"
-                                    : "密钥仅加密保存在服务端。"
-                            }
-                            rules={editing === "new" ? [{ required: true, whitespace: true }] : []}
-                        >
-                            <Input.Password autoComplete="new-password" maxLength={1024} />
+                        <Form.Item name="name" label="显示名称">
+                            <Input maxLength={80} placeholder="不填则使用模型名称" />
                         </Form.Item>
-                        <h3>调用参数</h3>
-                        <div className="model-api-grid">
+                        {editing !== "new" && editing?.keySource === "model" && (
                             <Form.Item
-                                name="maxTokens"
-                                label="最大输出 Token"
-                                rules={[{ required: true }]}
+                                name="apiKey"
+                                label="独立 API Key"
+                                extra="留空保留此模型的原密钥。"
                             >
-                                <InputNumber min={128} max={32768} />
+                                <Input.Password autoComplete="new-password" maxLength={1024} />
                             </Form.Item>
-                            <Form.Item
-                                name="temperature"
-                                label="Temperature"
-                                rules={[{ required: true }]}
-                            >
-                                <InputNumber min={0} max={2} step={0.1} />
-                            </Form.Item>
-                            <Form.Item
-                                name="autoCompactTokenLimit"
-                                label="自动压缩 Token 上限"
-                                extra="留空时按模型输入窗口自动计算。"
-                            >
-                                <InputNumber min={1024} max={10000000} precision={0} />
-                            </Form.Item>
-                        </div>
-                        <Space size="large">
-                            <Form.Item name="enabled" label="启用" valuePropName="checked">
-                                <Switch />
-                            </Form.Item>
-                            <Form.Item name="isDefault" label="默认模型" valuePropName="checked">
-                                <Switch />
-                            </Form.Item>
-                        </Space>
+                        )}
                     </Form>
                 </Modal>
             </main>

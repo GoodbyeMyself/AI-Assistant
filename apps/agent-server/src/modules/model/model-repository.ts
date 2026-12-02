@@ -3,15 +3,20 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import type { VerifiedPrincipal } from "@assistant/context";
-import type { ModelDto } from "@assistant/contracts";
+import type { ModelDto, ModelProviderCredentialDto } from "@assistant/contracts";
 import { ServiceError } from "../../shared/errors.js";
 
-export interface ModelRecord extends Omit<ModelDto, "keyConfigured"> {
+export interface ModelRecord extends Omit<ModelDto, "keyConfigured" | "keySource"> {
+    encryptedKey?: string;
+}
+
+export interface ModelProviderCredentialRecord extends ModelProviderCredentialDto {
     encryptedKey: string;
 }
 export interface ModelState {
     revision: number;
     items: ModelRecord[];
+    credentials?: ModelProviderCredentialRecord[];
 }
 export interface ModelRepository {
     initialize(seed: () => ModelState): Promise<ModelState>;

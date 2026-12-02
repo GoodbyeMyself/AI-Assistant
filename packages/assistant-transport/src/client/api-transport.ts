@@ -357,6 +357,14 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 对指定 revision 做连通性验证。 */
+    /** 保存供应商地域凭据。 */
+    saveModelProviderCredential(
+        input: Parameters<ReturnType<typeof createModelsClient>["saveModelProviderCredential"]>[0],
+        scope: "platform" | "personal" = "platform",
+    ) {
+        return this.#models.saveModelProviderCredential(input, scope);
+    }
+
     getModelProviders() {
         return this.#models.getModelProviders();
     }

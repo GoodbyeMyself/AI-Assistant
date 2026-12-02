@@ -348,6 +348,11 @@
     }
 }
 
+.model-dialog-description {
+    margin: 0 0 16px;
+    color: var(--ant-color-text-secondary, #596577);
+}
+
 .model-dialog-error {
     margin-bottom: 12px;
 }

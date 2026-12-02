@@ -7,6 +7,7 @@ import {
     KeyOutlined,
     MoreOutlined,
     RightOutlined,
+    SettingOutlined,
 } from "@ant-design/icons";
 import { Button, Dropdown, Space, Spin, Switch, Tag, type MenuProps } from "antd";
 import { useId, useState } from "react";
@@ -14,6 +15,8 @@ import type {
     ModelDto,
     ModelProviderChange,
     ModelProviderDto,
+    ModelProviderCredentialDto,
+    ModelProviderRecommendationDto,
     ModelProvidersDto,
 } from "@assistant/contracts";
 import { CreateButton } from "../../components/CreateButton.js";
@@ -23,12 +26,19 @@ import { RowActionButton } from "../../components/RowActionButton.js";
 import { PAGE_SIZE } from "../../config/pagination.js";
 import { ModelProviderIcon } from "./ModelProviderIcon.js";
 
+type PresetRow = { preset: ModelProviderRecommendationDto; region: string; canEnable: boolean };
+
 type Lifecycle = Pick<ModelProviderChange, "action" | "digest" | "id">;
 
 interface ModelRowActions {
     busy: boolean;
     togglingId: string | undefined;
     onToggleEnabled: (model: ModelDto, enabled: boolean) => void;
+    onActivatePreset: (
+        provider: ModelProviderDto,
+        model: ModelProviderRecommendationDto,
+        region: string,
+    ) => void;
     onEdit: (model: ModelDto) => void;
     onTest: (model: ModelDto) => void;
 }
@@ -36,6 +46,8 @@ interface ModelRowActions {
 interface ProviderCardProps {
     provider: ModelProviderDto;
     models: ModelDto[];
+    credentials: ModelProviderCredentialDto[];
+    onCredential: (provider: ModelProviderDto) => void;
     upgrade: ModelProviderDto | undefined;
     personal: boolean;
     actions: ModelRowActions;
@@ -46,16 +58,19 @@ interface ProviderCardProps {
 /** 用分页限制展开高度，保留模型配置、密钥状态及原操作。 */
 function ModelRows({
     models,
+    presets = [],
     provider,
     actions,
 }: {
     models: ModelDto[];
+    presets?: PresetRow[];
     provider?: ModelProviderDto;
     actions: ModelRowActions;
 }) {
     const [requestedPage, setRequestedPage] = useState(1);
-    const page = Math.min(requestedPage, Math.max(1, Math.ceil(models.length / PAGE_SIZE)));
-    const visible = models.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const rows = [...models, ...presets];
+    const page = Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
+    const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     return (
         <div className="model-provider-models">
             <ul
@@ -63,6 +78,41 @@ function ModelRows({
                 aria-label={provider ? `${provider.name} 的模型` : "不可用的模型"}
             >
                 {visible.map((model) => {
+                    if ("preset" in model) {
+                        const id = [provider?.id, model.region, model.preset.id].join(":");
+                        return (
+                            <li className="model-provider-model-row" key={id}>
+                                <div className="model-provider-model-name">
+                                    <strong>{model.preset.label}</strong>
+                                    <span>{model.preset.id}</span>
+                                </div>
+                                <div className="model-provider-model-meta">
+                                    <span>
+                                        {provider?.regions.find(({ id }) => id === model.region)
+                                            ?.label ?? model.region}
+                                    </span>
+                                    {!model.canEnable && <span>待配置 API 密钥</span>}
+                                </div>
+                                <Space className="model-provider-model-actions">
+                                    <Switch
+                                        size="small"
+                                        checked={false}
+                                        loading={actions.togglingId === id}
+                                        aria-label={`启用模型 ${model.preset.label}`}
+                                        disabled={actions.busy || !model.canEnable}
+                                        onChange={() => {
+                                            if (provider)
+                                                actions.onActivatePreset(
+                                                    provider,
+                                                    model.preset,
+                                                    model.region,
+                                                );
+                                        }}
+                                    />
+                                </Space>
+                            </li>
+                        );
+                    }
                     const region = provider?.regions.find(({ id }) => id === model.region)?.label;
                     return (
                         <li className="model-provider-model-row" key={model.id}>
@@ -110,11 +160,11 @@ function ModelRows({
                     );
                 })}
             </ul>
-            {models.length > PAGE_SIZE && (
+            {rows.length > PAGE_SIZE && (
                 <ListPagination
                     page={page}
-                    hasNext={page * PAGE_SIZE < models.length}
-                    total={models.length}
+                    hasNext={page * PAGE_SIZE < rows.length}
+                    total={rows.length}
                     loading={actions.busy}
                     onChange={setRequestedPage}
                 />
@@ -127,6 +177,8 @@ function ModelRows({
 function InstalledProviderCard({
     provider,
     models,
+    credentials,
+    onCredential,
     upgrade,
     personal,
     actions,
@@ -135,8 +187,20 @@ function InstalledProviderCard({
 }: ProviderCardProps) {
     const [expanded, setExpanded] = useState(false);
     const contentId = useId();
-    const keyCount = models.filter(({ keyConfigured }) => keyConfigured).length;
-    const configured = models.length > 0;
+    const configured = models.length > 0 || credentials.length > 0;
+    const credentialRegions = new Set(credentials.map(({ region }) => region));
+    // 已配置的 API 模型和地域替代同位置的预设，避免出现两个启停开关。
+    const presets = (provider.models ?? []).flatMap((preset) => {
+        const regions = preset.regionIds.filter((item) => credentialRegions.has(item));
+        const candidates = regions.length ? regions : preset.regionIds.slice(0, 1);
+        return candidates
+            .filter(
+                (region) =>
+                    !models.some((item) => item.model === preset.id && item.region === region),
+            )
+            .map((region) => ({ preset, region, canEnable: credentialRegions.has(region) }));
+    });
+    const rowCount = models.length + presets.length;
     const menu: MenuProps["items"] = [];
     if (upgrade) {
         menu.push({
@@ -180,52 +244,56 @@ function InstalledProviderCard({
                         <p>{provider.regions.map(({ label }) => label).join("、")}</p>
                     </div>
                 </div>
-                {configured ? (
-                    <span className="model-provider-credential">
-                        <KeyOutlined aria-hidden="true" />
-                        {keyCount} 个模型已配置密钥
-                    </span>
-                ) : (
+                <Space size={8} wrap>
+                    {credentials.length > 0 && (
+                        <span className="model-provider-credential">
+                            <KeyOutlined aria-hidden="true" />
+                            {credentials.length} 个地域已配置密钥
+                        </span>
+                    )}
                     <CreateButton
                         size="small"
                         disabled={actions.busy}
-                        onClick={() => onAdd(provider)}
+                        onClick={() => onCredential(provider)}
                     >
-                        配置 API
+                        添加 API 密钥
                     </CreateButton>
-                )}
+                </Space>
             </header>
             <div className="model-provider-card-controls">
-                {configured ? (
-                    <>
-                        <button
-                            className="model-provider-disclosure"
-                            type="button"
-                            aria-expanded={expanded}
-                            aria-controls={contentId}
-                            onClick={() => setExpanded(!expanded)}
-                        >
-                            <RightOutlined aria-hidden="true" />
-                            {models.length} 个模型
-                        </button>
-                        <CreateButton
-                            size="small"
-                            disabled={actions.busy}
-                            onClick={() => onAdd(provider)}
-                        >
-                            新增模型
-                        </CreateButton>
-                    </>
+                {rowCount > 0 ? (
+                    <button
+                        className="model-provider-disclosure"
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={contentId}
+                        onClick={() => setExpanded(!expanded)}
+                    >
+                        <RightOutlined aria-hidden="true" />
+                        {rowCount} 个模型
+                    </button>
                 ) : (
                     <span className="model-provider-configure-hint">
                         <InfoCircleOutlined aria-hidden="true" />
-                        配置 API Key 和首个模型后，即可启用。
+                        {credentials.length ? "可手动添加模型。" : "请先添加 API 密钥。"}
                     </span>
                 )}
+                <CreateButton
+                    size="small"
+                    disabled={actions.busy || credentials.length === 0}
+                    onClick={() => onAdd(provider)}
+                >
+                    添加模型
+                </CreateButton>
             </div>
-            {configured && (
+            {rowCount > 0 && (
                 <div id={contentId} hidden={!expanded}>
-                    <ModelRows models={models} provider={provider} actions={actions} />
+                    <ModelRows
+                        models={models}
+                        presets={presets}
+                        provider={provider}
+                        actions={actions}
+                    />
                 </div>
             )}
         </article>
@@ -238,7 +306,10 @@ export function ModelProviderOverview({
     providers,
     personal,
     loading,
+    credentials,
+    onCredential,
     onRefresh,
+    onConfigureDefault,
     onAdd,
     onChange,
     ...actions
@@ -247,7 +318,10 @@ export function ModelProviderOverview({
     providers: ModelProvidersDto | undefined;
     personal: boolean;
     loading: boolean;
+    credentials: ModelProviderCredentialDto[];
+    onCredential: (provider: ModelProviderDto) => void;
     onRefresh: () => void;
+    onConfigureDefault: () => void;
     onAdd: (provider: ModelProviderDto) => void;
     onChange: (action: Lifecycle, provider: ModelProviderDto) => void;
 }) {
@@ -261,23 +335,35 @@ export function ModelProviderOverview({
     }
     const installedCards = installed.map((provider) => ({
         provider,
+        providerCredentials: credentials.filter((item) => item.provider === provider.id),
         models: items.filter(
             (model) => model.provider === provider.id && model.providerAvailable !== false,
         ),
     }));
-    const configured = installedCards.filter(({ models }) => models.length > 0);
-    const pending = installedCards.filter(({ models }) => models.length === 0);
+    const configured = installedCards.filter(
+        ({ models, providerCredentials }) => models.length > 0 || providerCredentials.length > 0,
+    );
+    const pending = installedCards.filter(
+        ({ models, providerCredentials }) =>
+            models.length === 0 && providerCredentials.length === 0,
+    );
     const newProviders = [...newest.values()].filter(
         (provider) => !installed.some(({ id }) => id === provider.id),
     );
     const unavailable = items.filter((model) => model.providerAvailable === false);
 
     /** 将同一供应商的动作继续交给原管理流程。 */
-    const renderInstalled = ({ provider, models }: (typeof installedCards)[number]) => (
+    const renderInstalled = ({
+        provider,
+        models,
+        providerCredentials,
+    }: (typeof installedCards)[number]) => (
         <InstalledProviderCard
             key={provider.id}
             provider={provider}
             models={models}
+            credentials={providerCredentials}
+            onCredential={onCredential}
             upgrade={newest.get(provider.id)}
             personal={personal}
             actions={actions}
@@ -292,11 +378,20 @@ export function ModelProviderOverview({
                 <section aria-labelledby="installed-model-providers">
                     <div className="model-provider-section-heading">
                         <h2 id="installed-model-providers">已安装供应商</h2>
-                        <RefreshButton
-                            label="刷新模型与供应商"
-                            loading={actions.busy}
-                            onClick={onRefresh}
-                        />
+                        <Space size={8} wrap>
+                            <Button
+                                icon={<SettingOutlined />}
+                                disabled={loading || actions.busy}
+                                onClick={onConfigureDefault}
+                            >
+                                默认模型设置
+                            </Button>
+                            <RefreshButton
+                                label="刷新模型与供应商"
+                                loading={actions.busy}
+                                onClick={onRefresh}
+                            />
+                        </Space>
                     </div>
                     {installed.length === 0 && (
                         <p className="model-provider-empty">

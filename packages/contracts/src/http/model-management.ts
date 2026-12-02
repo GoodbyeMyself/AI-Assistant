@@ -11,6 +11,7 @@ export interface ModelDto {
     isDefault: boolean;
     version: number;
     keyConfigured: boolean;
+    keySource?: "model" | "provider";
     maxTokens: number;
     autoCompactTokenLimit?: number | undefined;
     temperature: number;
@@ -19,6 +20,18 @@ export interface ModelDto {
 export interface ModelConfigurationDto {
     revision: number;
     items: ModelDto[];
+    credentials?: ModelProviderCredentialDto[];
+}
+
+export interface ModelProviderCredentialDto {
+    provider: string;
+    region: string;
+    name: string;
+}
+
+export interface ModelProviderCredentialInput extends ModelProviderCredentialDto {
+    revision: number;
+    apiKey: string;
 }
 
 export interface ModelProviderRecommendationDto {

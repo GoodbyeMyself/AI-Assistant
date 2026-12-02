@@ -75,6 +75,54 @@ test("keys are authenticated encrypted, never returned; restart ignores old envi
     });
 });
 
+test("regional credentials can be saved without models and only update their dependent versions", async () => {
+    const { service, repository, env } = await fixture();
+    const credential = {
+        revision: 0,
+        provider: "deepseek",
+        region: "cn",
+        name: "主凭据",
+        apiKey: "test-only-provider-key",
+    };
+    await assert.rejects(service.saveProviderCredential(credential, user), { code: "FORBIDDEN" });
+    const storedCredential = await service.saveProviderCredential(credential, admin);
+    assert.deepEqual(storedCredential.items, []);
+    assert.deepEqual(storedCredential.credentials, [
+        { provider: "deepseek", region: "cn", name: "主凭据" },
+    ]);
+    assert.equal(JSON.stringify(storedCredential).includes(credential.apiKey), false);
+    const model = input(1, "shared-model");
+    delete model.apiKey;
+    await assert.rejects(service.save({ ...model, provider: "qwen" }, admin), {
+        code: "MODEL_CONFIGURATION_INVALID",
+    });
+
+    await service.save(model, admin);
+    const legacy = { ...input(2, "legacy-model"), isDefault: false };
+    const configured = await service.save(legacy, admin);
+    assert.equal(configured.items.find(({ id }) => id === model.id).keySource, "provider");
+    assert.equal(configured.items.find(({ id }) => id === legacy.id).keySource, "model");
+    const previousVersion = service.version();
+
+    service.isInUse = (id) => id === model.id;
+    const updated = { ...credential, revision: 3, apiKey: "test-only-replacement-key" };
+    await assert.rejects(service.saveProviderCredential(updated, admin), { code: "MODEL_IN_USE" });
+    assert.equal(service.version(), previousVersion);
+    service.isInUse = () => false;
+    const rotated = await service.saveProviderCredential(updated, admin);
+    assert.equal(rotated.items.find(({ id }) => id === legacy.id).version, 1);
+    assert.throws(() => service.modelForVersion(previousVersion), {
+        code: "MODEL_CONFIGURATION_CHANGED",
+    });
+    assert.equal(service.modelForVersion(service.version()).model, model.model);
+    assert.equal(JSON.stringify(await repository.initialize()).includes(updated.apiKey), false);
+
+    const restarted = new ModelService(repository, env, undefined, undefined, service.providers);
+    await restarted.initialize();
+    assert.equal(restarted.version(), service.version());
+    assert.equal(restarted.modelForVersion(restarted.version()).model, model.model);
+});
+
 test("only admins manage and test; input cannot supply arbitrary network targets", async () => {
     const { service } = await fixture();
     assert.throws(() => service.list(user, true), { code: "FORBIDDEN" });
