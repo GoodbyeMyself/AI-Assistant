@@ -56,6 +56,32 @@ interface ProviderCardProps {
     onChange: (action: Lifecycle, provider: ModelProviderDto) => void;
 }
 
+/** 保持预设模型与已配置模型的标识和能力标签一致。 */
+function ModelRowIdentity({
+    provider,
+    name,
+    id,
+    capabilities,
+}: {
+    provider: ModelProviderDto | undefined;
+    name: string;
+    id: string;
+    capabilities: ModelProviderRecommendationDto["capabilities"] | undefined;
+}) {
+    return (
+        <div className="model-provider-model-name">
+            {provider && <ModelProviderIcon provider={provider} />}
+            <strong>{name}</strong>
+            {name !== id && <span className="model-provider-model-id">{id}</span>}
+            {capabilities?.map((capability) => (
+                <span className="model-provider-model-capability" key={capability}>
+                    {capability === "chat" ? "对话" : "工具调用"}
+                </span>
+            ))}
+        </div>
+    );
+}
+
 /** 用分页限制展开高度，保留模型配置、密钥状态及原操作。 */
 function ModelRows({
     models,
@@ -83,16 +109,20 @@ function ModelRows({
                         const id = [provider?.id, model.region, model.preset.id].join(":");
                         return (
                             <li className="model-provider-model-row" key={id}>
-                                <div className="model-provider-model-name">
-                                    <strong>{model.preset.label}</strong>
-                                    <span>{model.preset.id}</span>
-                                </div>
-                                <div className="model-provider-model-meta">
-                                    <span>
-                                        {provider?.regions.find(({ id }) => id === model.region)
-                                            ?.label ?? model.region}
-                                    </span>
-                                    {!model.canEnable && <span>待配置 API 密钥</span>}
+                                <div className="model-provider-model-content">
+                                    <ModelRowIdentity
+                                        provider={provider}
+                                        name={model.preset.label}
+                                        id={model.preset.id}
+                                        capabilities={model.preset.capabilities}
+                                    />
+                                    <div className="model-provider-model-meta">
+                                        <span>
+                                            {provider?.regions.find(({ id }) => id === model.region)
+                                                ?.label ?? model.region}
+                                        </span>
+                                        {!model.canEnable && <span>待配置 API 密钥</span>}
+                                    </div>
                                 </div>
                                 <Space className="model-provider-model-actions">
                                     <Switch
@@ -115,19 +145,27 @@ function ModelRows({
                         );
                     }
                     const region = provider?.regions.find(({ id }) => id === model.region)?.label;
+                    const preset = provider?.models?.find(
+                        ({ id, regionIds }) =>
+                            id === model.model && regionIds.includes(model.region),
+                    );
                     return (
                         <li className="model-provider-model-row" key={model.id}>
-                            <div className="model-provider-model-name">
-                                <strong>{model.name}</strong>
-                                <span>{model.model}</span>
-                            </div>
-                            <div className="model-provider-model-meta">
-                                {!provider && <span>{model.provider}</span>}
-                                <span>{region ?? model.region}</span>
-                                <span>{model.keyConfigured ? "已加密配置" : "未配置密钥"}</span>
-                                <span title="配置版本">v{model.version}</span>
-                                {model.isDefault && <Tag color="blue">默认</Tag>}
-                                {!provider && <Tag color="orange">不可用</Tag>}
+                            <div className="model-provider-model-content">
+                                <ModelRowIdentity
+                                    provider={provider}
+                                    name={model.name}
+                                    id={model.model}
+                                    capabilities={preset?.capabilities}
+                                />
+                                <div className="model-provider-model-meta">
+                                    {!provider && <span>{model.provider}</span>}
+                                    <span>{region ?? model.region}</span>
+                                    <span>{model.keyConfigured ? "已加密配置" : "未配置密钥"}</span>
+                                    <span title="配置版本">v{model.version}</span>
+                                    {model.isDefault && <Tag color="blue">默认</Tag>}
+                                    {!provider && <Tag color="orange">不可用</Tag>}
+                                </div>
                             </div>
                             {provider && (
                                 <Space size={3} className="model-provider-model-actions">
@@ -276,45 +314,47 @@ function InstalledProviderCard({
                     </Button>
                 </div>
             </header>
-            <div className="model-provider-card-controls">
-                {rowCount > 0 ? (
-                    <button
-                        className="model-provider-disclosure"
-                        type="button"
-                        aria-expanded={expanded}
-                        aria-controls={contentId}
-                        onClick={() => setExpanded(!expanded)}
+            <div className={expanded && rowCount > 0 ? "model-provider-model-panel" : undefined}>
+                <div className="model-provider-card-controls">
+                    {rowCount > 0 ? (
+                        <button
+                            className="model-provider-disclosure"
+                            type="button"
+                            aria-expanded={expanded}
+                            aria-controls={contentId}
+                            onClick={() => setExpanded(!expanded)}
+                        >
+                            {rowCount} 个模型
+                            <RightOutlined aria-hidden="true" />
+                        </button>
+                    ) : (
+                        <span className="model-provider-configure-hint">
+                            <InfoCircleOutlined aria-hidden="true" />
+                            {credentials.length ? "可手动添加模型。" : "请先添加 API 密钥。"}
+                        </span>
+                    )}
+                    <Button
+                        className="model-provider-add-model"
+                        type="text"
+                        size="small"
+                        icon={<PlusCircleFilled aria-hidden="true" />}
+                        disabled={actions.busy || credentials.length === 0}
+                        onClick={() => onAdd(provider)}
                     >
-                        <RightOutlined aria-hidden="true" />
-                        {rowCount} 个模型
-                    </button>
-                ) : (
-                    <span className="model-provider-configure-hint">
-                        <InfoCircleOutlined aria-hidden="true" />
-                        {credentials.length ? "可手动添加模型。" : "请先添加 API 密钥。"}
-                    </span>
-                )}
-                <Button
-                    className="model-provider-add-model"
-                    type="text"
-                    size="small"
-                    icon={<PlusCircleFilled aria-hidden="true" />}
-                    disabled={actions.busy || credentials.length === 0}
-                    onClick={() => onAdd(provider)}
-                >
-                    添加模型
-                </Button>
-            </div>
-            {rowCount > 0 && (
-                <div id={contentId} hidden={!expanded}>
-                    <ModelRows
-                        models={models}
-                        presets={presets}
-                        provider={provider}
-                        actions={actions}
-                    />
+                        添加模型
+                    </Button>
                 </div>
-            )}
+                {rowCount > 0 && (
+                    <div id={contentId} hidden={!expanded}>
+                        <ModelRows
+                            models={models}
+                            presets={presets}
+                            provider={provider}
+                            actions={actions}
+                        />
+                    </div>
+                )}
+            </div>
         </article>
     );
 }
