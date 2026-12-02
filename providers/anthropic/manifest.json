@@ -1,0 +1,34 @@
+{
+    "protocolVersion": 1,
+    "id": "anthropic",
+    "version": "1.0.0",
+    "name": "Anthropic",
+    "regions": [
+        {
+            "id": "official",
+            "label": "官方服务",
+            "baseURL": "https://api.anthropic.com/v1"
+        }
+    ],
+    "models": [
+        {
+            "id": "claude-sonnet-4-6",
+            "label": "Claude Sonnet 4.6",
+            "regionIds": ["official"],
+            "capabilities": ["chat", "tool-calling"]
+        },
+        {
+            "id": "claude-haiku-4-5-20251001",
+            "label": "Claude Haiku 4.5",
+            "regionIds": ["official"],
+            "capabilities": ["chat", "tool-calling"]
+        },
+        {
+            "id": "claude-opus-4-6",
+            "label": "Claude Opus 4.6",
+            "regionIds": ["official"],
+            "capabilities": ["chat", "tool-calling"]
+        }
+    ],
+    "parameters": {}
+}

@@ -6,7 +6,7 @@
         "node": ">=22"
     },
     "scripts": {
-        "test": "node --test providers/*/*.test.mjs",
+        "test": "node --test providers/*/*.test.mjs scripts/*.test.mjs",
         "pack:provider": "node scripts/pack-provider.mjs"
     }
 }
