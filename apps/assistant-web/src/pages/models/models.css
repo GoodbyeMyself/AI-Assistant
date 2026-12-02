@@ -364,8 +364,37 @@
     padding: 12px 14px;
 }
 
-.model-provider-package > .ant-btn {
+.model-provider-package-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     margin-top: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .model-provider-package:not(:hover):not(:focus-within) .model-provider-package-actions {
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+.model-package-details {
+    display: grid;
+    max-height: 60dvh;
+    gap: 16px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+
+.model-package-details h3 {
+    margin: 0 0 4px;
+    font-size: 14px;
+}
+
+.model-package-details ul {
+    margin: 0;
+    padding-inline-start: 20px;
 }
 
 @media (max-width: 650px) {

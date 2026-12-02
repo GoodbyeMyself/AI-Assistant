@@ -1,7 +1,6 @@
 /** 按配置状态展示供应商、紧凑模型行与可安装制品。 */
 import {
     ApiOutlined,
-    DownloadOutlined,
     EditOutlined,
     InfoCircleOutlined,
     KeyOutlined,
@@ -12,7 +11,7 @@ import {
     SettingOutlined,
     SlidersOutlined,
 } from "@ant-design/icons";
-import { Button, Dropdown, Space, Spin, Switch, Tag, type MenuProps } from "antd";
+import { Button, Dropdown, Modal, Space, Spin, Switch, Tag, type MenuProps } from "antd";
 import { useId, useState } from "react";
 import type {
     ModelDto,
@@ -346,6 +345,7 @@ export function ModelProviderOverview({
 }) {
     const installed = providers?.installed ?? [];
     const [catalogExpanded, setCatalogExpanded] = useState<boolean>();
+    const [packageDetails, setPackageDetails] = useState<ModelProviderDto>();
     const catalogOpen = catalogExpanded ?? installed.length === 0;
     // 服务端按版本降序返回制品，单个供应商卡片展示最新可用版本。
     const newest = new Map<string, ModelProviderDto>();
@@ -473,24 +473,31 @@ export function ModelProviderOverview({
                                         <p>
                                             {provider.regions.map(({ label }) => label).join("、")}
                                         </p>
-                                        <Button
-                                            type="primary"
-                                            size="small"
-                                            icon={<DownloadOutlined />}
-                                            disabled={actions.busy}
-                                            onClick={() =>
-                                                onChange(
-                                                    {
-                                                        action: "install",
-                                                        id: provider.id,
-                                                        digest: provider.digest,
-                                                    },
-                                                    provider,
-                                                )
-                                            }
-                                        >
-                                            安装插件
-                                        </Button>
+                                        <div className="model-provider-package-actions">
+                                            <Button
+                                                type="primary"
+                                                autoInsertSpace={false}
+                                                disabled={actions.busy}
+                                                onClick={() =>
+                                                    onChange(
+                                                        {
+                                                            action: "install",
+                                                            id: provider.id,
+                                                            digest: provider.digest,
+                                                        },
+                                                        provider,
+                                                    )
+                                                }
+                                            >
+                                                安装
+                                            </Button>
+                                            <Button
+                                                autoInsertSpace={false}
+                                                onClick={() => setPackageDetails(provider)}
+                                            >
+                                                详情
+                                            </Button>
+                                        </div>
                                     </article>
                                 ))}
                             </div>
@@ -503,6 +510,45 @@ export function ModelProviderOverview({
                     </section>
                 )}
             </div>
+            <Modal
+                title="供应商详情"
+                open={packageDetails !== undefined}
+                centered
+                footer={null}
+                onCancel={() => setPackageDetails(undefined)}
+            >
+                {packageDetails && (
+                    <div className="model-package-details">
+                        <div className="model-provider-identity">
+                            <ModelProviderIcon provider={packageDetails} />
+                            <strong>{packageDetails.name}</strong>
+                            <Tag>{packageDetails.version}</Tag>
+                        </div>
+                        <section>
+                            <h3>服务地域与 API 地址</h3>
+                            <ul>
+                                {packageDetails.regions.map(({ id, label, baseURL }) => (
+                                    <li key={id}>
+                                        {label} · {baseURL}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                        {!!packageDetails.models?.length && (
+                            <section>
+                                <h3>预设模型</h3>
+                                <ul>
+                                    {packageDetails.models.map(({ id, label }) => (
+                                        <li key={id}>
+                                            {label} · <code>{id}</code>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
+                    </div>
+                )}
+            </Modal>
         </Spin>
     );
 }
