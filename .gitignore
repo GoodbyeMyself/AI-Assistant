@@ -35,10 +35,8 @@ cache
 *.tsbuildinfo
 auto-imports.d.ts
 
-/deploy/mcp/servers.json
 /.data/
 
-/deploy/trace-keys/*.json
 /deploy/backups/*.sql
 /deploy/backups/*.partial
 
