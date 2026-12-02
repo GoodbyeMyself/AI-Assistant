@@ -6,8 +6,10 @@ import {
     InfoCircleOutlined,
     KeyOutlined,
     MoreOutlined,
+    PlusOutlined,
     RightOutlined,
     SettingOutlined,
+    SlidersOutlined,
 } from "@ant-design/icons";
 import { Button, Dropdown, Space, Spin, Switch, Tag, type MenuProps } from "antd";
 import { useId, useState } from "react";
@@ -244,21 +246,36 @@ function InstalledProviderCard({
                         <p>{provider.regions.map(({ label }) => label).join("、")}</p>
                     </div>
                 </div>
-                <Space size={8} wrap>
+                <div
+                    className={
+                        configured
+                            ? "model-provider-credential-actions"
+                            : "model-provider-credential-panel"
+                    }
+                >
+                    {!configured && <span>需要配置 API Key</span>}
                     {credentials.length > 0 && (
                         <span className="model-provider-credential">
                             <KeyOutlined aria-hidden="true" />
                             {credentials.length} 个地域已配置密钥
                         </span>
                     )}
-                    <CreateButton
+                    <Button
+                        type="primary"
                         size="small"
+                        icon={
+                            configured ? (
+                                <PlusOutlined aria-hidden="true" />
+                            ) : (
+                                <SlidersOutlined aria-hidden="true" />
+                            )
+                        }
                         disabled={actions.busy}
                         onClick={() => onCredential(provider)}
                     >
                         添加 API 密钥
-                    </CreateButton>
-                </Space>
+                    </Button>
+                </div>
             </header>
             <div className="model-provider-card-controls">
                 {rowCount > 0 ? (

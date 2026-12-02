@@ -181,6 +181,35 @@
     border-top: 1px solid var(--ant-color-border-secondary, #e9edf3);
 }
 
+.model-provider-credential-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.model-provider-credential-panel {
+    display: grid;
+    gap: 2px;
+    margin-inline-start: auto;
+    padding: 4px;
+    border: 1px solid var(--ant-color-border-secondary, #e9edf3);
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+}
+
+.model-provider-credential-panel > span {
+    padding-inline: 4px;
+    color: var(--ant-color-text-secondary, #596577);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.model-provider-credential-panel .ant-btn {
+    padding-inline: 9px;
+    font-size: 12px;
+}
+
 .model-provider-credential,
 .model-provider-configure-hint {
     display: inline-flex;
