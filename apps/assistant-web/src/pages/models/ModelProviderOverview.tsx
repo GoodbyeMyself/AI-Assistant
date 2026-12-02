@@ -6,6 +6,7 @@ import {
     InfoCircleOutlined,
     KeyOutlined,
     MoreOutlined,
+    PlusCircleFilled,
     PlusOutlined,
     RightOutlined,
     SettingOutlined,
@@ -21,7 +22,6 @@ import type {
     ModelProviderRecommendationDto,
     ModelProvidersDto,
 } from "@assistant/contracts";
-import { CreateButton } from "../../components/CreateButton.js";
 import { ListPagination } from "../../components/ListPagination.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { RowActionButton } from "../../components/RowActionButton.js";
@@ -295,13 +295,15 @@ function InstalledProviderCard({
                         {credentials.length ? "可手动添加模型。" : "请先添加 API 密钥。"}
                     </span>
                 )}
-                <CreateButton
+                <Button
+                    type="text"
                     size="small"
+                    icon={<PlusCircleFilled aria-hidden="true" />}
                     disabled={actions.busy || credentials.length === 0}
                     onClick={() => onAdd(provider)}
                 >
                     添加模型
-                </CreateButton>
+                </Button>
             </div>
             {rowCount > 0 && (
                 <div id={contentId} hidden={!expanded}>
