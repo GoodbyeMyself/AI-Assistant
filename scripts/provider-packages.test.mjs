@@ -41,6 +41,12 @@ for (const { id, baseURL, modelIds } of providers) {
         const decoded = JSON.parse(payload);
         assert.equal(decoded.id, id);
         assert.equal(decoded.protocolVersion, 1);
+        assert.equal(decoded.version, "1.1.0");
+        assert.ok(decoded.description.length > 30 && decoded.description.length <= 240);
+        assert.deepEqual(
+            Buffer.from(decoded.iconPng, "base64"),
+            await readFile(new URL(`../providers/${id}/assets/icon.png`, import.meta.url)),
+        );
         assert.equal(basename(output), `${id}-${decoded.version}.modelpkg.json`);
         assert.deepEqual(decoded.regions, [{ id: "official", label: "官方服务", baseURL }]);
         assert.deepEqual(decoded.parameters, {});

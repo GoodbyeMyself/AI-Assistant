@@ -1,8 +1,9 @@
 {
     "protocolVersion": 1,
     "id": "openai",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "name": "OpenAI",
+    "description": "接入 OpenAI 官方 API，提供 GPT-5.4、GPT-5.4 mini 和 nano 预设，支持对话、流式输出与函数调用。",
     "regions": [
         {
             "id": "official",
