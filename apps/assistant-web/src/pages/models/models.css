@@ -181,6 +181,14 @@
     border-top: 1px solid var(--ant-color-border-secondary, #e9edf3);
 }
 
+.model-provider-card-controls .model-provider-add-model {
+    font-size: 12px;
+}
+
+.model-provider-card-controls .model-provider-add-model:hover {
+    background: var(--ant-color-fill-secondary, #e9edf3);
+}
+
 .model-provider-credential-actions {
     display: flex;
     flex-wrap: wrap;

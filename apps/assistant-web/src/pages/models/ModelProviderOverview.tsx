@@ -295,6 +295,7 @@ function InstalledProviderCard({
                     </span>
                 )}
                 <Button
+                    className="model-provider-add-model"
                     type="text"
                     size="small"
                     icon={<PlusCircleFilled aria-hidden="true" />}
