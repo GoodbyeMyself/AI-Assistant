@@ -96,6 +96,7 @@ function ModelRows({
     const rows = [...models, ...presets];
     const page = Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
     const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const showRegion = !provider || provider.regions.length > 1;
     return (
         <div className="model-provider-models">
             <ul
@@ -103,6 +104,10 @@ function ModelRows({
                 aria-label={provider ? `${provider.name} 的模型` : "不可用的模型"}
             >
                 {visible.map((model) => {
+                    const region = showRegion
+                        ? (provider?.regions.find(({ id }) => id === model.region)?.label ??
+                          model.region)
+                        : undefined;
                     if ("preset" in model) {
                         const id = [provider?.id, model.region, model.preset.id].join(":");
                         return (
@@ -114,13 +119,12 @@ function ModelRows({
                                         id={model.preset.id}
                                         capabilities={model.preset.capabilities}
                                     />
-                                    <div className="model-provider-model-meta">
-                                        <span>
-                                            {provider?.regions.find(({ id }) => id === model.region)
-                                                ?.label ?? model.region}
-                                        </span>
-                                        {!model.canEnable && <span>待配置 API 密钥</span>}
-                                    </div>
+                                    {(region || !model.canEnable) && (
+                                        <div className="model-provider-model-meta">
+                                            {region && <span>{region}</span>}
+                                            {!model.canEnable && <span>待配置 API 密钥</span>}
+                                        </div>
+                                    )}
                                 </div>
                                 <Space className="model-provider-model-actions">
                                     <Switch
@@ -142,7 +146,6 @@ function ModelRows({
                             </li>
                         );
                     }
-                    const region = provider?.regions.find(({ id }) => id === model.region)?.label;
                     const preset = provider?.models?.find(
                         ({ id, regionIds }) =>
                             id === model.model && regionIds.includes(model.region),
@@ -158,7 +161,7 @@ function ModelRows({
                                 />
                                 <div className="model-provider-model-meta">
                                     {!provider && <span>{model.provider}</span>}
-                                    <span>{region ?? model.region}</span>
+                                    {region && <span>{region}</span>}
                                     <span>{model.keyConfigured ? "已加密配置" : "未配置密钥"}</span>
                                     <span title="配置版本">v{model.version}</span>
                                     {model.isDefault && <Tag color="blue">默认</Tag>}
@@ -225,6 +228,10 @@ function InstalledProviderCard({
     const [expanded, setExpanded] = useState(false);
     const contentId = useId();
     const configured = models.length > 0 || credentials.length > 0;
+    const configuredCredentialLabel =
+        provider.regions.length === 1
+            ? "已配置 API 密钥"
+            : `${credentials.length} 个地域已配置密钥`;
     const credentialRegions = new Set(credentials.map(({ region }) => region));
     // 已配置的 API 模型和地域替代同位置的预设，避免出现两个启停开关。
     const presets = (provider.models ?? []).flatMap((preset) => {
@@ -284,7 +291,7 @@ function InstalledProviderCard({
                 <div className="model-provider-credential-panel">
                     <span>
                         {credentials.length > 0
-                            ? `${credentials.length} 个地域已配置密钥`
+                            ? configuredCredentialLabel
                             : models.some(({ keyConfigured }) => keyConfigured)
                               ? "使用模型独立密钥"
                               : "需要配置 API Key"}
