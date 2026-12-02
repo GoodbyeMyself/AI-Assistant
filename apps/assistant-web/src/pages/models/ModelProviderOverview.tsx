@@ -3,10 +3,8 @@ import {
     ApiOutlined,
     EditOutlined,
     InfoCircleOutlined,
-    KeyOutlined,
     MoreOutlined,
     PlusCircleFilled,
-    PlusOutlined,
     RightOutlined,
     SettingOutlined,
     SlidersOutlined,
@@ -283,30 +281,18 @@ function InstalledProviderCard({
                         <p>{provider.regions.map(({ label }) => label).join("、")}</p>
                     </div>
                 </div>
-                <div
-                    className={
-                        configured
-                            ? "model-provider-credential-actions"
-                            : "model-provider-credential-panel"
-                    }
-                >
-                    {!configured && <span>需要配置 API Key</span>}
-                    {credentials.length > 0 && (
-                        <span className="model-provider-credential">
-                            <KeyOutlined aria-hidden="true" />
-                            {credentials.length} 个地域已配置密钥
-                        </span>
-                    )}
+                <div className="model-provider-credential-panel">
+                    <span>
+                        {credentials.length > 0
+                            ? `${credentials.length} 个地域已配置密钥`
+                            : models.some(({ keyConfigured }) => keyConfigured)
+                              ? "使用模型独立密钥"
+                              : "需要配置 API Key"}
+                    </span>
                     <Button
                         type="primary"
                         size="small"
-                        icon={
-                            configured ? (
-                                <PlusOutlined aria-hidden="true" />
-                            ) : (
-                                <SlidersOutlined aria-hidden="true" />
-                            )
-                        }
+                        icon={<SlidersOutlined aria-hidden="true" />}
                         disabled={actions.busy}
                         onClick={() => onCredential(provider)}
                     >
