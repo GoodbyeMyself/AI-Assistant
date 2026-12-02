@@ -27,10 +27,11 @@ test("Web navigation exposes personal models while hiding session management fro
     runInNewContext(output, { exports, require, Set });
     const items = exports.visibleNavigation(false, true);
     const paths = Array.from(items, (item) => item.path);
-    for (const path of ["/models", "/my-connections", "/token-usage"])
+    for (const path of ["/integrations", "/settings", "/my-connections", "/token-usage"])
         assert.ok(paths.includes(path));
     for (const path of [
         "/audit",
+        "/models",
         "/platform-extensions",
         "/security",
         "/mcp",
@@ -42,7 +43,12 @@ test("Web navigation exposes personal models while hiding session management fro
         assert.ok(exports.ADMIN_PAGE_PATHS.has(path));
     assert.ok(!exports.ADMIN_PAGE_PATHS.has("/run-traces"));
     assert.ok(!exports.ADMIN_PAGE_PATHS.has("/models"));
+    assert.ok(!exports.ADMIN_PAGE_PATHS.has("/integrations"));
+    assert.ok(!exports.ADMIN_PAGE_PATHS.has("/settings"));
+    assert.ok(exports.ADMIN_PAGE_PATHS.has("/platform-extensions"));
     const adminItems = exports.visibleNavigation(true, true);
+    assert.equal(adminItems.find((item) => item.path === "/integrations")?.name, "集成");
+    assert.equal(adminItems.find((item) => item.path === "/settings")?.name, "系统配置");
     assert.equal(adminItems[1]?.path, "/run-traces");
     assert.equal(adminItems.find((item) => item.path === "/run-feedback")?.name, "反馈与评测");
     assert.ok(exports.ADMIN_PAGE_PATHS.has("/run-feedback"));

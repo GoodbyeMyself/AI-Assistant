@@ -49,11 +49,7 @@ export function PlatformAccountMenu({
                     </div>
                 </div>
                 <nav className="platform-account-menu-links" aria-label="账户选项">
-                    <Link
-                        className="platform-account-menu-item"
-                        to="/models?tab=preferences"
-                        onClick={onAction}
-                    >
+                    <Link className="platform-account-menu-item" to="/settings" onClick={onAction}>
                         <IconFont name="settings" />
                         <span>表达偏好</span>
                         <RightOutlined className="platform-account-menu-chevron" />

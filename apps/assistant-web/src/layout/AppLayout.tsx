@@ -126,7 +126,7 @@ export function AppLayout({
     const navigation = visibleNavigation(outletContext.isAdmin, Boolean(platformUser));
     const usagePath = outletContext.isAdmin ? "/security/overview" : "/token-usage";
     const usageNavigation = navigation.find((item) => item.path === usagePath);
-    const dividerPath = outletContext.isAdmin ? "/platform-extensions" : "/models";
+    const dividerPath = "/integrations";
 
     return (
         <div className="assistant-desktop-shell">

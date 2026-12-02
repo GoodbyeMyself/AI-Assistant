@@ -10,14 +10,14 @@ import { ProtectionRulesPage } from "../pages/security/ProtectionRulesPage.js";
 import { TraceOperationsPage } from "../pages/run-traces/TraceOperationsPage.js";
 import { RunFeedbackPage } from "../pages/run-traces/RunFeedbackPage.js";
 import { RunTracesPage } from "../pages/run-traces/RunTracesPage.js";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { ConfigProvider } from "antd";
 
 import { AppLayout } from "../layout/AppLayout.js";
 import { useAppOutletContext } from "../layout/outlet-context.js";
 import { AssistantChatPage } from "../pages/assistant/AssistantChatPage.js";
 import { McpPage } from "../pages/mcp/McpPage.js";
-import { PlatformExtensionsPage } from "../pages/platform-extensions/PlatformExtensionsPage.js";
+import { IntegrationsPage } from "../pages/platform-extensions/IntegrationsPage.js";
 import { TokenUsagePage } from "../pages/token-usage/TokenUsagePage.js";
 import { ProtectionAuditPage } from "../pages/protection-audit/ProtectionAuditPage.js";
 
@@ -69,20 +69,28 @@ function ProtectionAuditRoute() {
     return <ProtectionAuditPage transport={transport} isAdmin={isAdmin} />;
 }
 
-/**
- * 部署类页面：非管理员的 MCP 路径展示个人连接，
- * 其余仍走平台级 MCP 或模型/扩展配置。
- */
-function DeploymentRoute({ page }: { page: "mcp" | "extensions" }) {
+/** 按角色展示本人连接或平台 MCP 管理。 */
+function McpRoute() {
     const { transport, isAdmin, platformAccount } = useAppOutletContext();
 
-    if (page === "mcp")
-        return platformAccount && !isAdmin ? (
-            <MyMcpConnectionsPage />
-        ) : (
-            <McpPage transport={transport} isAdmin={isAdmin} />
-        );
-    return <PlatformExtensionsPage transport={transport} isAdmin={isAdmin} />;
+    return platformAccount && !isAdmin ? (
+        <MyMcpConnectionsPage />
+    ) : (
+        <McpPage transport={transport} isAdmin={isAdmin} />
+    );
+}
+
+/** 原模型页书签保留各配置区域的入口。 */
+function LegacyModelsRoute() {
+    const [params] = useSearchParams();
+    const tab = params.get("tab");
+    const to =
+        tab === "preferences"
+            ? "/settings"
+            : tab === "shared"
+              ? "/integrations?tab=shared"
+              : "/integrations";
+    return <Navigate to={to} replace />;
 }
 
 const credentialKeys = new WeakMap<() => string, number>();
@@ -162,10 +170,7 @@ function AppRoutes({
                             )
                         }
                     />
-                    <Route
-                        path="/preferences"
-                        element={<Navigate to="/models?tab=preferences" replace />}
-                    />
+                    <Route path="/preferences" element={<Navigate to="/settings" replace />} />
                     <Route path="/assistant" element={<AssistantRoute />} />
                     <Route path="/sessions" element={<Navigate to="/run-traces" replace />} />
                     <Route path="/security" element={<Navigate to="/security/rules" replace />} />
@@ -176,11 +181,13 @@ function AppRoutes({
                     <Route path="/run-traces" element={<RunTracesRoute />} />
                     <Route path="/run-feedback" element={<RunFeedbackRoute />} />
                     <Route path="/protection-audit" element={<ProtectionAuditRoute />} />
-                    <Route path="/models" element={<SystemSettingsPage />} />
-                    <Route path="/mcp" element={<DeploymentRoute page="mcp" />} />
+                    <Route path="/settings" element={<SystemSettingsPage />} />
+                    <Route path="/models" element={<LegacyModelsRoute />} />
+                    <Route path="/mcp" element={<McpRoute />} />
+                    <Route path="/integrations" element={<IntegrationsPage />} />
                     <Route
                         path="/platform-extensions"
-                        element={<DeploymentRoute page="extensions" />}
+                        element={<Navigate to="/integrations?tab=extensions" replace />}
                     />
                     <Route path="/runtime" element={<Navigate to="/mcp" replace />} />
                     <Route path="*" element={<Navigate to="/assistant" replace />} />
