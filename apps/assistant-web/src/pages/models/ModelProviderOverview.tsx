@@ -1,7 +1,15 @@
-/** 按供应商组织模型配置与本地制品生命周期操作。 */
-import { ApiOutlined, DownloadOutlined, EditOutlined, RightOutlined } from "@ant-design/icons";
-import { Button, Collapse, Empty, Space, Spin, Switch, Tag } from "antd";
-import { useState } from "react";
+/** 按配置状态展示供应商、紧凑模型行与可安装制品。 */
+import {
+    ApiOutlined,
+    DownloadOutlined,
+    EditOutlined,
+    InfoCircleOutlined,
+    KeyOutlined,
+    MoreOutlined,
+    RightOutlined,
+} from "@ant-design/icons";
+import { Button, Dropdown, Space, Spin, Switch, Tag, type MenuProps } from "antd";
+import { useId, useState } from "react";
 import type {
     ModelDto,
     ModelProviderChange,
@@ -9,41 +17,238 @@ import type {
     ModelProvidersDto,
 } from "@assistant/contracts";
 import { CreateButton } from "../../components/CreateButton.js";
-import { PaginatedTable } from "../../components/PaginatedTable.js";
+import { ListPagination } from "../../components/ListPagination.js";
 import { RefreshButton } from "../../components/RefreshButton.js";
 import { RowActionButton } from "../../components/RowActionButton.js";
-import { TABLE_PAGINATION } from "../../config/pagination.js";
-
+import { PAGE_SIZE } from "../../config/pagination.js";
 import { ModelProviderIcon } from "./ModelProviderIcon.js";
 
 type Lifecycle = Pick<ModelProviderChange, "action" | "digest" | "id">;
 
-/** 供应商卡片保留现有模型行的状态和图标操作。 */
+interface ModelRowActions {
+    busy: boolean;
+    togglingId: string | undefined;
+    onToggleEnabled: (model: ModelDto, enabled: boolean) => void;
+    onEdit: (model: ModelDto) => void;
+    onTest: (model: ModelDto) => void;
+}
+
+interface ProviderCardProps {
+    provider: ModelProviderDto;
+    models: ModelDto[];
+    upgrade: ModelProviderDto | undefined;
+    personal: boolean;
+    actions: ModelRowActions;
+    onAdd: (provider: ModelProviderDto) => void;
+    onChange: (action: Lifecycle, provider: ModelProviderDto) => void;
+}
+
+/** 用分页限制展开高度，保留模型配置、密钥状态及原操作。 */
+function ModelRows({
+    models,
+    provider,
+    actions,
+}: {
+    models: ModelDto[];
+    provider?: ModelProviderDto;
+    actions: ModelRowActions;
+}) {
+    const [requestedPage, setRequestedPage] = useState(1);
+    const page = Math.min(requestedPage, Math.max(1, Math.ceil(models.length / PAGE_SIZE)));
+    const visible = models.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    return (
+        <div className="model-provider-models">
+            <ul
+                className="model-provider-model-rows"
+                aria-label={provider ? `${provider.name} 的模型` : "不可用的模型"}
+            >
+                {visible.map((model) => {
+                    const region = provider?.regions.find(({ id }) => id === model.region)?.label;
+                    return (
+                        <li className="model-provider-model-row" key={model.id}>
+                            <div className="model-provider-model-name">
+                                <strong>{model.name}</strong>
+                                <span>{model.model}</span>
+                            </div>
+                            <div className="model-provider-model-meta">
+                                {!provider && <span>{model.provider}</span>}
+                                <span>{region ?? model.region}</span>
+                                <span>{model.keyConfigured ? "已加密配置" : "未配置密钥"}</span>
+                                <span title="配置版本">v{model.version}</span>
+                                {model.isDefault && <Tag color="blue">默认</Tag>}
+                                {!provider && <Tag color="orange">不可用</Tag>}
+                            </div>
+                            {provider && (
+                                <Space size={3} className="model-provider-model-actions">
+                                    <RowActionButton
+                                        size="small"
+                                        icon={<EditOutlined />}
+                                        label={`编辑模型 ${model.name}`}
+                                        disabled={actions.busy}
+                                        onClick={() => actions.onEdit(model)}
+                                    />
+                                    <RowActionButton
+                                        size="small"
+                                        icon={<ApiOutlined />}
+                                        label={`测试模型 ${model.name} 连接`}
+                                        disabled={actions.busy}
+                                        onClick={() => actions.onTest(model)}
+                                    />
+                                    <Switch
+                                        size="small"
+                                        aria-label={`启用模型 ${model.name}`}
+                                        checked={model.enabled}
+                                        loading={actions.togglingId === model.id}
+                                        disabled={actions.busy}
+                                        onChange={(enabled) =>
+                                            actions.onToggleEnabled(model, enabled)
+                                        }
+                                    />
+                                </Space>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            {models.length > PAGE_SIZE && (
+                <ListPagination
+                    page={page}
+                    hasNext={page * PAGE_SIZE < models.length}
+                    total={models.length}
+                    loading={actions.busy}
+                    onChange={setRequestedPage}
+                />
+            )}
+        </div>
+    );
+}
+
+/** 已安装卡片将凭据提示、插件管理与模型行分区展示。 */
+function InstalledProviderCard({
+    provider,
+    models,
+    upgrade,
+    personal,
+    actions,
+    onAdd,
+    onChange,
+}: ProviderCardProps) {
+    const [expanded, setExpanded] = useState(false);
+    const contentId = useId();
+    const keyCount = models.filter(({ keyConfigured }) => keyConfigured).length;
+    const configured = models.length > 0;
+    const menu: MenuProps["items"] = [];
+    if (upgrade) {
+        menu.push({
+            key: "upgrade",
+            label: `升级至 ${upgrade.version}`,
+            onClick: () =>
+                onChange({ action: "upgrade", id: provider.id, digest: upgrade.digest }, upgrade),
+        });
+    }
+    menu.push({
+        key: "uninstall",
+        label: "卸载",
+        danger: true,
+        onClick: () =>
+            onChange({ action: "uninstall", id: provider.id, digest: provider.digest }, provider),
+    });
+
+    return (
+        <article
+            className={`model-provider-card model-provider-installed${configured ? "" : " model-provider-pending"}`}
+        >
+            <header className="model-provider-card-heading">
+                <div className="model-provider-identity">
+                    <ModelProviderIcon provider={provider} />
+                    <div>
+                        <div className="model-provider-name">
+                            <h3>{provider.name}</h3>
+                            <Tag>{provider.version}</Tag>
+                            {!personal && (
+                                <Dropdown menu={{ items: menu }} trigger={["click"]}>
+                                    <Button
+                                        type="text"
+                                        size="small"
+                                        icon={<MoreOutlined />}
+                                        disabled={actions.busy}
+                                        aria-label={`管理供应商 ${provider.name}`}
+                                    />
+                                </Dropdown>
+                            )}
+                        </div>
+                        <p>{provider.regions.map(({ label }) => label).join("、")}</p>
+                    </div>
+                </div>
+                {configured ? (
+                    <span className="model-provider-credential">
+                        <KeyOutlined aria-hidden="true" />
+                        {keyCount} 个模型已配置密钥
+                    </span>
+                ) : (
+                    <CreateButton
+                        size="small"
+                        disabled={actions.busy}
+                        onClick={() => onAdd(provider)}
+                    >
+                        配置 API
+                    </CreateButton>
+                )}
+            </header>
+            <div className="model-provider-card-controls">
+                {configured ? (
+                    <>
+                        <button
+                            className="model-provider-disclosure"
+                            type="button"
+                            aria-expanded={expanded}
+                            aria-controls={contentId}
+                            onClick={() => setExpanded(!expanded)}
+                        >
+                            <RightOutlined aria-hidden="true" />
+                            {models.length} 个模型
+                        </button>
+                        <CreateButton
+                            size="small"
+                            disabled={actions.busy}
+                            onClick={() => onAdd(provider)}
+                        >
+                            新增模型
+                        </CreateButton>
+                    </>
+                ) : (
+                    <span className="model-provider-configure-hint">
+                        <InfoCircleOutlined aria-hidden="true" />
+                        配置 API Key 和首个模型后，即可启用。
+                    </span>
+                )}
+            </div>
+            {configured && (
+                <div id={contentId} hidden={!expanded}>
+                    <ModelRows models={models} provider={provider} actions={actions} />
+                </div>
+            )}
+        </article>
+    );
+}
+
+/** 管理页按已配置、待配置与可安装状态展示供应商。 */
 export function ModelProviderOverview({
     items,
     providers,
     personal,
     loading,
-    busy,
-    togglingId,
-    onToggleEnabled,
     onRefresh,
     onAdd,
-    onEdit,
-    onTest,
     onChange,
-}: {
+    ...actions
+}: ModelRowActions & {
     items: ModelDto[];
     providers: ModelProvidersDto | undefined;
     personal: boolean;
     loading: boolean;
-    busy: boolean;
-    togglingId: string | undefined;
-    onToggleEnabled: (model: ModelDto, enabled: boolean) => void;
     onRefresh: () => void;
     onAdd: (provider: ModelProviderDto) => void;
-    onEdit: (model: ModelDto) => void;
-    onTest: (model: ModelDto) => void;
     onChange: (action: Lifecycle, provider: ModelProviderDto) => void;
 }) {
     const installed = providers?.installed ?? [];
@@ -54,88 +259,30 @@ export function ModelProviderOverview({
     for (const provider of providers?.available ?? []) {
         if (!newest.has(provider.id)) newest.set(provider.id, provider);
     }
+    const installedCards = installed.map((provider) => ({
+        provider,
+        models: items.filter(
+            (model) => model.provider === provider.id && model.providerAvailable !== false,
+        ),
+    }));
+    const configured = installedCards.filter(({ models }) => models.length > 0);
+    const pending = installedCards.filter(({ models }) => models.length === 0);
     const newProviders = [...newest.values()].filter(
         (provider) => !installed.some(({ id }) => id === provider.id),
     );
     const unavailable = items.filter((model) => model.providerAvailable === false);
-    /** 使用清单中的名称和地域，历史配置缺少清单时显示稳定标识。 */
-    const table = (rows: ModelDto[], provider?: ModelProviderDto) => (
-        <PaginatedTable<ModelDto>
-            rowKey="id"
-            dataSource={rows}
-            pagination={rows.length > TABLE_PAGINATION.pageSize ? TABLE_PAGINATION : false}
-            scroll={{ x: "max-content" }}
-            columns={[
-                { title: "显示名称", dataIndex: "name" },
-                { title: "模型名称", dataIndex: "model" },
-                ...(!provider ? [{ title: "供应商标识", dataIndex: "provider" }] : []),
-                {
-                    title: "地域",
-                    render: (_, row) =>
-                        provider?.regions.find((region) => region.id === row.region)?.label ??
-                        row.region,
-                },
-                {
-                    title: "状态",
-                    render: (_, row) => (
-                        <Space wrap>
-                            {row.providerAvailable === false ? (
-                                <Tag color="orange">不可用</Tag>
-                            ) : (
-                                <Tag color={row.enabled ? "green" : "default"}>
-                                    {row.enabled ? "已启用" : "已停用"}
-                                </Tag>
-                            )}
-                            {row.isDefault && <Tag color="blue">默认</Tag>}
-                        </Space>
-                    ),
-                },
-                {
-                    title: "密钥",
-                    render: (_, row) => (row.keyConfigured ? "已加密配置" : "未配置"),
-                },
-                { title: "配置版本", dataIndex: "version" },
-                {
-                    title: "操作",
-                    width: 104,
-                    align: "center",
-                    render: (_, row) => (
-                        <Space size={4}>
-                            <RowActionButton
-                                icon={<EditOutlined />}
-                                label={`编辑模型 ${row.name}`}
-                                disabled={busy || row.providerAvailable === false}
-                                onClick={() => onEdit(row)}
-                            />
-                            <RowActionButton
-                                icon={<ApiOutlined />}
-                                label={`测试模型 ${row.name} 连接`}
-                                disabled={busy || row.providerAvailable === false}
-                                onClick={() => onTest(row)}
-                            />
-                        </Space>
-                    ),
-                },
-                ...(provider
-                    ? [
-                          {
-                              title: "启用",
-                              width: 76,
-                              align: "center" as const,
-                              render: (_: unknown, row: ModelDto) => (
-                                  <Switch
-                                      size="small"
-                                      aria-label={`启用模型 ${row.name}`}
-                                      checked={row.enabled}
-                                      loading={togglingId === row.id}
-                                      disabled={busy}
-                                      onChange={(enabled) => onToggleEnabled(row, enabled)}
-                                  />
-                              ),
-                          },
-                      ]
-                    : []),
-            ]}
+
+    /** 将同一供应商的动作继续交给原管理流程。 */
+    const renderInstalled = ({ provider, models }: (typeof installedCards)[number]) => (
+        <InstalledProviderCard
+            key={provider.id}
+            provider={provider}
+            models={models}
+            upgrade={newest.get(provider.id)}
+            personal={personal}
+            actions={actions}
+            onAdd={onAdd}
+            onChange={onChange}
         />
     );
 
@@ -147,113 +294,34 @@ export function ModelProviderOverview({
                         <h2 id="installed-model-providers">已安装供应商</h2>
                         <RefreshButton
                             label="刷新模型与供应商"
-                            loading={busy}
+                            loading={actions.busy}
                             onClick={onRefresh}
                         />
                     </div>
                     {installed.length === 0 && (
-                        <Empty
-                            image={Empty.PRESENTED_IMAGE_SIMPLE}
-                            description={
-                                personal ? "平台尚未安装模型供应商" : "从下方选择可安装的供应商"
-                            }
-                        />
+                        <p className="model-provider-empty">
+                            {personal ? "平台尚未安装模型供应商。" : "从下方选择可安装的供应商。"}
+                        </p>
                     )}
-                    {installed.map((provider) => {
-                        const models = items.filter(
-                            (model) =>
-                                model.provider === provider.id && model.providerAvailable !== false,
-                        );
-                        const upgrade = newest.get(provider.id);
-                        return (
-                            <article className="model-provider-card" key={provider.id}>
-                                <header className="model-provider-card-heading">
-                                    <div className="model-provider-identity">
-                                        <ModelProviderIcon provider={provider} />
-                                        <div>
-                                            <h3>{provider.name}</h3>
-                                            <Space size={6} wrap>
-                                                <Tag>{provider.version}</Tag>
-                                                {models.length ? (
-                                                    <Tag color="blue">
-                                                        已配置 · {models.length} 个模型
-                                                    </Tag>
-                                                ) : (
-                                                    <Tag color="gold">待配置</Tag>
-                                                )}
-                                            </Space>
-                                        </div>
-                                    </div>
-                                    <Space size={8} wrap>
-                                        {!personal && upgrade && (
-                                            <Button
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    onChange(
-                                                        {
-                                                            action: "upgrade",
-                                                            id: provider.id,
-                                                            digest: upgrade.digest,
-                                                        },
-                                                        upgrade,
-                                                    )
-                                                }
-                                            >
-                                                升级至 {upgrade.version}
-                                            </Button>
-                                        )}
-                                        {!personal && (
-                                            <Button
-                                                type="text"
-                                                danger
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    onChange(
-                                                        {
-                                                            action: "uninstall",
-                                                            id: provider.id,
-                                                            digest: provider.digest,
-                                                        },
-                                                        provider,
-                                                    )
-                                                }
-                                            >
-                                                卸载
-                                            </Button>
-                                        )}
-                                        <CreateButton
-                                            disabled={busy}
-                                            onClick={() => onAdd(provider)}
-                                        >
-                                            {models.length ? "新增模型" : "配置 API"}
-                                        </CreateButton>
-                                    </Space>
-                                </header>
-                                {models.length > 0 && (
-                                    <Collapse
-                                        ghost
-                                        defaultActiveKey={["models"]}
-                                        items={[
-                                            {
-                                                key: "models",
-                                                label: "模型列表",
-                                                children: table(models, provider),
-                                            },
-                                        ]}
-                                    />
-                                )}
-                            </article>
-                        );
-                    })}
+                    {configured.map(renderInstalled)}
+                    {pending.length > 0 && (
+                        <section
+                            aria-labelledby="pending-model-providers"
+                            className="model-provider-pending-group"
+                        >
+                            <h3 id="pending-model-providers">待配置</h3>
+                            {pending.map(renderInstalled)}
+                        </section>
+                    )}
                     {unavailable.length > 0 && (
-                        <article className="model-provider-card">
+                        <article className="model-provider-card model-provider-installed model-provider-pending">
                             <header className="model-provider-card-heading">
                                 <div>
                                     <h3>不可用的模型</h3>
                                     <p>安装对应的供应商和地域后可继续使用已保存的配置。</p>
                                 </div>
                             </header>
-                            {table(unavailable)}
+                            <ModelRows models={unavailable} actions={actions} />
                         </article>
                     )}
                 </section>
@@ -264,6 +332,7 @@ export function ModelProviderOverview({
                             className="model-provider-catalog-heading"
                         >
                             <button
+                                className="model-provider-disclosure"
                                 type="button"
                                 aria-expanded={catalogOpen}
                                 aria-controls="available-model-provider-catalog"
@@ -280,24 +349,21 @@ export function ModelProviderOverview({
                                         className="model-provider-card model-provider-package"
                                         key={provider.digest}
                                     >
-                                        <div>
-                                            <div className="model-provider-identity">
-                                                <ModelProviderIcon provider={provider} />
-                                                <div>
-                                                    <h3>{provider.name}</h3>
-                                                    <Tag>{provider.version}</Tag>
-                                                </div>
+                                        <div className="model-provider-identity">
+                                            <ModelProviderIcon provider={provider} />
+                                            <div className="model-provider-name">
+                                                <h3>{provider.name}</h3>
+                                                <Tag>{provider.version}</Tag>
                                             </div>
-                                            <p>
-                                                {provider.regions
-                                                    .map(({ label }) => label)
-                                                    .join("、")}
-                                            </p>
                                         </div>
+                                        <p>
+                                            {provider.regions.map(({ label }) => label).join("、")}
+                                        </p>
                                         <Button
                                             type="primary"
+                                            size="small"
                                             icon={<DownloadOutlined />}
-                                            disabled={busy}
+                                            disabled={actions.busy}
                                             onClick={() =>
                                                 onChange(
                                                     {
