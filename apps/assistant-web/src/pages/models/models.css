@@ -185,6 +185,11 @@
     font-size: 12px;
 }
 
+.model-provider-card-controls .model-provider-add-model.ant-btn:not(:disabled),
+.model-provider-card-controls .model-provider-add-model.ant-btn:not(:disabled):hover {
+    color: var(--ant-color-text-secondary, #596577);
+}
+
 .model-provider-card-controls .model-provider-add-model:hover {
     background: var(--ant-color-fill-secondary, #e9edf3);
 }
