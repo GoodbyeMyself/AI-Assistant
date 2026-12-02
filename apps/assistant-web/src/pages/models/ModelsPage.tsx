@@ -606,6 +606,9 @@ function ModelManager({
                     }
                     open={pendingChange !== undefined}
                     centered
+                    className={
+                        pendingChange?.input.action === "uninstall" ? "" : "model-package-dialog"
+                    }
                     width={pendingChange?.input.action === "uninstall" ? 520 : 640}
                     okText={
                         pendingChange &&
@@ -633,25 +636,49 @@ function ModelManager({
                     )}
                     {pendingChange && (
                         <div className="model-package-confirmation">
-                            <div className="model-provider-identity">
-                                <ModelProviderIcon provider={pendingChange.provider} />
-                                <h3>
-                                    {pendingChange.provider.name}{" "}
-                                    <Tag>{pendingChange.provider.version}</Tag>
-                                </h3>
-                            </div>
                             {pendingChange.input.action === "uninstall" ? (
-                                <p>
-                                    卸载会暂停使用该供应商的模型，已保存的配置和会话历史仍可保留。
-                                </p>
+                                <>
+                                    <div className="model-provider-identity">
+                                        <ModelProviderIcon provider={pendingChange.provider} />
+                                        <h3>
+                                            {pendingChange.provider.name}{" "}
+                                            <Tag>{pendingChange.provider.version}</Tag>
+                                        </h3>
+                                    </div>
+                                    <p>
+                                        卸载会暂停使用该供应商的模型，已保存的配置和会话历史仍可保留。
+                                    </p>
+                                </>
                             ) : (
-                                <ul>
-                                    {pendingChange.provider.regions.map((region) => (
-                                        <li key={region.id}>
-                                            {region.label} · {region.baseURL}
-                                        </li>
-                                    ))}
-                                </ul>
+                                <>
+                                    <div className="model-package-preview">
+                                        <div className="model-package-preview-card">
+                                            <div className="model-provider-identity">
+                                                <ModelProviderIcon
+                                                    provider={pendingChange.provider}
+                                                />
+                                                <div className="model-package-preview-identity">
+                                                    <div className="model-provider-name">
+                                                        <h3>{pendingChange.provider.name}</h3>
+                                                        <Tag>{pendingChange.provider.version}</Tag>
+                                                    </div>
+                                                    <span>{pendingChange.provider.id}</span>
+                                                </div>
+                                            </div>
+                                            {pendingChange.provider.description && (
+                                                <p>{pendingChange.provider.description}</p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <h4>服务地域与 API 地址</h4>
+                                    <ul>
+                                        {pendingChange.provider.regions.map((region) => (
+                                            <li key={region.id}>
+                                                {region.label} · {region.baseURL}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </>
                             )}
                         </div>
                     )}

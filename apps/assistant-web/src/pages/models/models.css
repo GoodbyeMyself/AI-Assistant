@@ -443,6 +443,58 @@
     color: var(--ant-color-text-secondary, #596577);
 }
 
+.model-package-dialog .ant-modal-container {
+    border-radius: 14px;
+}
+
+.model-package-dialog .ant-modal-footer {
+    margin-top: 24px;
+}
+
+.model-package-preview {
+    padding: 7px;
+    border-radius: 12px;
+    background: var(--ant-color-fill-tertiary, #f0f2f5);
+}
+
+.model-package-preview-card {
+    padding: 12px;
+    border: 1px solid var(--ant-color-border-secondary, #e9edf3);
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+    overflow-wrap: anywhere;
+}
+
+.model-package-preview-identity {
+    min-width: 0;
+}
+
+.model-package-preview h3,
+.model-package-dialog .model-package-confirmation h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.model-package-preview-identity > span,
+.model-package-preview-card > p {
+    color: var(--ant-color-text-secondary, #596577);
+    font-size: 12px;
+}
+
+.model-package-preview-card > p {
+    margin: 8px 0 0;
+}
+
+.model-package-dialog .model-package-confirmation h4 {
+    margin-top: 14px;
+}
+
+.model-package-dialog .model-package-confirmation ul {
+    margin: 4px 0 0;
+    padding-inline-start: 18px;
+}
+
 .model-dialog-error {
     margin-bottom: 12px;
 }
