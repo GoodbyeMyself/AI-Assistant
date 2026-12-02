@@ -606,6 +606,7 @@ function ModelManager({
                     }
                     open={pendingChange !== undefined}
                     centered
+                    width={pendingChange?.input.action === "uninstall" ? 520 : 640}
                     okText={
                         pendingChange &&
                         {
