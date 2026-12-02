@@ -372,6 +372,11 @@
     padding: 12px 14px;
 }
 
+.model-provider-package .model-provider-package-description {
+    margin: 0;
+    line-height: 1.6;
+}
+
 .model-provider-package-actions {
     display: grid;
     width: 100%;
@@ -400,8 +405,12 @@
     font-size: 14px;
 }
 
+.model-package-details p,
 .model-package-details ul {
     margin: 0;
+}
+
+.model-package-details ul {
     padding-inline-start: 20px;
 }
 

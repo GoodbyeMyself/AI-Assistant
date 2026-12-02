@@ -45,6 +45,7 @@ export interface ModelProviderDto {
     id: string;
     version: string;
     name: string;
+    description?: string;
     digest: string;
     iconPng?: string;
     models?: ModelProviderRecommendationDto[];

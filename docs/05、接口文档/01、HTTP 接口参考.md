@@ -43,7 +43,7 @@
 | --- | --- |
 | GET `/models`、GET/POST `/models/configuration`、PUT `/models/configuration/{id}`、POST `/models/configuration/{id}/test` | 可用模型、平台配置、更新及连通性测试 |
 | POST `/models/provider-credentials`、POST `/models/personal/provider-credentials` | 按供应商和地域保存平台或本人的加密 API Key。提交 `revision`、`provider`、`region`、`apiKey` 和可选 `name`。返回配置及凭据元数据，不返回 Key。在用或版本冲突返回 409 |
-| GET `/models/providers` | 获取已安装供应商，平台管理员额外获取可安装与升级制品及修订号 |
+| GET `/models/providers` | 获取已安装供应商，平台管理员额外获取可安装与升级制品及修订号。可选 `description` 为签名清单提供的纯文本说明 |
 | POST `/models/providers` | 平台管理员提交 `action`、`id`、`digest`、`revision`，成功 204，在用或版本冲突 409 |
 | GET/POST `/models/personal/configuration`、PUT `/models/personal/configuration/{id}`、POST `/models/personal/configuration/{id}/test` | 本人模型配置、更新及测试 |
 | GET `/usage/tokens` | 按请求作用域和过滤条件返回用量汇总 |

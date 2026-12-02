@@ -30,6 +30,7 @@ const manifestSchema = z.strictObject({
     id: providerIdSchema,
     version: versionSchema,
     name: z.string().trim().min(1).max(80),
+    description: z.string().trim().min(1).max(240).optional(),
     iconPng: z.base64().max(21848).refine(isPngIcon, "模型包图标须为受限的 PNG。").optional(),
     regions: z
         .array(

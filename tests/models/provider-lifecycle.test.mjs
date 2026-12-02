@@ -38,7 +38,9 @@ test("HTTP: 只展示信任制品，按摘要安装升级，卸载保留已保�
             capabilities: ["chat", "tool-calling"],
         },
     ];
-    await fixture.publish("deepseek", "1.0.0", { iconPng, models: recommended });
+    const description = "供应商官方 API，支持对话与工具调用。";
+    await fixture.publish("deepseek", "1.0.0", { description, iconPng, models: recommended });
+    await fixture.publish("deepseek", "7.0.0", { description: "字".repeat(241) });
     await fixture.publish("deepseek", "5.0.0", {
         models: [{ ...recommended[0], regionIds: ["us"] }],
     });
@@ -72,15 +74,18 @@ test("HTTP: 只展示信任制品，按摘要安装升级，卸载保留已保�
     assert.deepEqual(initial.available.map(({ id }) => id).sort(), ["deepseek", "qwen"]);
     assert.deepEqual((await (await request(user)).json()).available, []);
     const first = initial.available.find(({ id }) => id === "deepseek");
+    assert.equal(first.description, description);
     assert.equal(first.iconPng, iconPng);
     assert.deepEqual(first.models, recommended);
     assert.equal(initial.available.find(({ id }) => id === "qwen").iconPng, undefined);
+    assert.equal(initial.available.find(({ id }) => id === "qwen").description, undefined);
     assert.equal(initial.available.find(({ id }) => id === "qwen").models, undefined);
     const install = { action: "install", id: first.id, digest: first.digest, revision: 0 };
     assert.equal((await request(user, install)).status, 403);
     assert.equal((await request(admin, { ...install, digest: "f".repeat(64) })).status, 409);
     assert.equal((await request(admin, install)).status, 204);
     const visible = (await (await request(user)).json()).installed[0];
+    assert.equal(visible.description, description);
     assert.equal(visible.iconPng, iconPng);
     assert.deepEqual(visible.models, recommended);
     assert.equal((await request(admin, install)).status, 409);

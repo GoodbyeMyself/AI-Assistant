@@ -471,8 +471,11 @@ export function ModelProviderOverview({
                                                 <Tag>{provider.version}</Tag>
                                             </div>
                                         </div>
-                                        <p>
-                                            {provider.regions.map(({ label }) => label).join("、")}
+                                        <p className="model-provider-package-description">
+                                            {provider.description ??
+                                                provider.regions
+                                                    .map(({ label }) => label)
+                                                    .join("、")}
                                         </p>
                                         <div className="model-provider-package-actions">
                                             <Button
@@ -525,6 +528,7 @@ export function ModelProviderOverview({
                             <strong>{packageDetails.name}</strong>
                             <Tag>{packageDetails.version}</Tag>
                         </div>
+                        {packageDetails.description && <p>{packageDetails.description}</p>}
                         <section>
                             <h3>服务地域与 API 地址</h3>
                             <ul>
