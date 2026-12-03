@@ -1,0 +1,16 @@
+{
+    "protocol": 1,
+    "kind": "extension",
+    "id": "internal-message",
+    "version": "1.1.0",
+    "name": "内网消息接入",
+    "description": "接收经过平台身份认证的内网消息，将回调正文交给指定会话。",
+    "actions": [
+        {
+            "id": "callback",
+            "name": "接收消息",
+            "description": "将回调正文转换为会话文本。"
+        }
+    ],
+    "tags": ["内网", "消息"]
+}

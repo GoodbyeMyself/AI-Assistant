@@ -1,0 +1,16 @@
+{
+    "protocol": 1,
+    "kind": "extension",
+    "id": "internal-form",
+    "version": "1.0.0",
+    "name": "内网表单接入",
+    "description": "接收内网表单的 JSON 文本，将标题与字段整理成可读的会话消息。",
+    "tags": ["内网", "表单"],
+    "actions": [
+        {
+            "id": "callback",
+            "name": "接收表单",
+            "description": "解析包含 title 和 fields 的表单正文。"
+        }
+    ]
+}

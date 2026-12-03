@@ -1,0 +1,16 @@
+{
+    "protocol": 1,
+    "kind": "extension",
+    "id": "internal-alert",
+    "version": "1.0.0",
+    "name": "内网告警接入",
+    "description": "接收内网告警文本，去除空行并添加告警标题后交给会话。",
+    "tags": ["内网", "告警"],
+    "actions": [
+        {
+            "id": "callback",
+            "name": "接收告警",
+            "description": "整理多行告警正文并加上统一标题。"
+        }
+    ]
+}
