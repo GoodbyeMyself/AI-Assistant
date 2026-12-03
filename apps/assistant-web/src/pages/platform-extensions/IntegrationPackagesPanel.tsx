@@ -25,17 +25,28 @@ function PackageCard({
     action,
     busy,
     onSelect,
+    onDetails,
 }: {
     item: IntegrationPackage;
     action: IntegrationChange["action"];
     busy: boolean;
     onSelect: () => void;
+    onDetails: () => void;
 }) {
     const label = item.kind === "tool" ? "工具" : "扩展";
+    const candidate = item.kind === "tool" && action === "install";
     const publisher = item.publisher ? `${item.publisher} / ${item.id}` : item.id;
     const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
     return (
-        <Card size="small" className="integration-package">
+        <Card
+            size="small"
+            className={
+                candidate
+                    ? "integration-package integration-package--candidate"
+                    : "integration-package"
+            }
+        >
+            {candidate && <span className="integration-package__kind">{label}</span>}
             <div className="integration-package__heading">
                 <span className="integration-package__icon" aria-hidden="true">
                     {item.iconPng ? (
@@ -49,18 +60,18 @@ function PackageCard({
                         <h4>{item.name}</h4>
                         <Tag>{item.version}</Tag>
                     </div>
-                    {item.kind === "tool" ? (
+                    {item.kind === "tool" && !candidate ? (
                         <p className="integration-package__description">{item.description}</p>
                     ) : (
                         <span className="integration-package__publisher">{publisher}</span>
                     )}
                 </div>
             </div>
-            {item.kind === "extension" && (
+            {(item.kind === "extension" || candidate) && (
                 <p className="integration-package__description">{item.description}</p>
             )}
             <div className="integration-package__footer">
-                {item.kind === "tool" && (
+                {item.kind === "tool" && !candidate && (
                     <span className="integration-package__publisher">{publisher}</span>
                 )}
                 <div className="integration-package__tags">
@@ -70,15 +81,22 @@ function PackageCard({
                         </Tag>
                     ))}
                 </div>
-                <Button
-                    size="small"
-                    autoInsertSpace={false}
-                    type={action === "install" ? "primary" : "default"}
-                    disabled={busy}
-                    onClick={onSelect}
-                >
-                    {actions[action]}
-                </Button>
+                <div className={candidate ? "integration-package__candidate-actions" : undefined}>
+                    <Button
+                        size={candidate ? "middle" : "small"}
+                        autoInsertSpace={false}
+                        type={action === "install" ? "primary" : "default"}
+                        disabled={busy}
+                        onClick={onSelect}
+                    >
+                        {actions[action]}
+                    </Button>
+                    {candidate && (
+                        <Button autoInsertSpace={false} onClick={onDetails}>
+                            详情
+                        </Button>
+                    )}
+                </div>
             </div>
         </Card>
     );
@@ -95,6 +113,7 @@ export function IntegrationPackagesPanel({
     const [catalog, setCatalog] = useState<IntegrationCatalog & { configured?: boolean }>();
     const [revision, setRevision] = useState(0);
     const [selected, select] = useState<Selection>();
+    const [details, setDetails] = useState<IntegrationPackage>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [failure, setFailure] = useState("");
@@ -165,6 +184,7 @@ export function IntegrationPackagesPanel({
                 item={item}
                 action={action}
                 busy={busy}
+                onDetails={() => setDetails(item)}
                 onSelect={() => {
                     setFailure("");
                     if (catalog) select({ item, action, revision: catalog.revision });
@@ -208,7 +228,13 @@ export function IntegrationPackagesPanel({
                                     description="暂无制品"
                                 />
                             ) : (
-                                <div className="integration-package-grid">
+                                <div
+                                    className={
+                                        kind === "tool" && action === "install"
+                                            ? "integration-package-grid integration-tools__candidates"
+                                            : "integration-package-grid"
+                                    }
+                                >
                                     {renderCards(items, action)}
                                 </div>
                             )}
@@ -234,6 +260,31 @@ export function IntegrationPackagesPanel({
                         </p>
                         <ul>
                             {selected.item.actions.map((action) => (
+                                <li key={action.id}>
+                                    {action.name} · {action.description}
+                                </li>
+                            ))}
+                        </ul>
+                    </>
+                )}
+            </Modal>
+            <Modal
+                open={!!details}
+                title={details?.name}
+                footer={null}
+                onCancel={() => setDetails(undefined)}
+            >
+                {details && (
+                    <>
+                        <p>
+                            {details.publisher
+                                ? `${details.publisher} / ${details.id}`
+                                : details.id}{" "}
+                            · {details.version}
+                        </p>
+                        <p>{details.description}</p>
+                        <ul>
+                            {details.actions.map((action) => (
                                 <li key={action.id}>
                                     {action.name} · {action.description}
                                 </li>
