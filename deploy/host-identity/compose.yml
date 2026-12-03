@@ -12,5 +12,5 @@ services:
           create_host_path: false
   assistant-embed:
     environment:
-      ASSISTANT_HOST_ORIGIN: "http://127.0.0.1:19001"
-      FRAME_ANCESTORS: "http://127.0.0.1:19001"
+      ASSISTANT_HOST_ORIGIN: &product-a-browser-origin "http://127.0.0.1:19011"
+      FRAME_ANCESTORS: *product-a-browser-origin

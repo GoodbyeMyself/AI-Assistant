@@ -9,7 +9,7 @@
   "statusPath": "data.status",
   "activeStatus": "ENABLED",
   "browserOrigins": [
-    "http://127.0.0.1:19001",
+    "http://127.0.0.1:19011",
     "http://127.0.0.1:8080",
     "http://127.0.0.1:5511",
     "http://127.0.0.1:5173"
