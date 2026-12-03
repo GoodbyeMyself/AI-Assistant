@@ -1,7 +1,8 @@
 /** 查看工具贡献的方法、调用参数和已安装独立方法的设置。 */
 import { useState } from "react";
 import { AppstoreOutlined, ArrowLeftOutlined, RightOutlined } from "@ant-design/icons";
-import { Alert, Button, Drawer, Empty, Space, Switch, Tabs, Tag } from "antd";
+import { AssistantButton } from "@assistant/assistant-ui";
+import { Alert, Divider, Drawer, Empty, Switch, Tabs, Tag } from "antd";
 
 export type ToolMethod = {
     id: string;
@@ -77,35 +78,46 @@ export function ToolDetailsDrawer({
         <Drawer
             title={method?.name ?? details.name}
             open
-            size="min(440px, 100vw)"
+            size="min(460px, 100vw)"
+            closable={{ placement: "end", "aria-label": "关闭工具详情" }}
+            classNames={{
+                root: "assistant-ai-elements tool-details",
+                wrapper: "tool-details__wrapper",
+                header: "tool-details__header",
+                body: "tool-details__body",
+            }}
             onClose={onClose}
         >
             {method && (
-                <Button
-                    type="link"
-                    icon={<ArrowLeftOutlined />}
+                <AssistantButton
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                         selectMethod(undefined);
                         setError("");
                     }}
                 >
+                    <ArrowLeftOutlined data-icon="inline-start" aria-hidden="true" />
                     返回方法列表
-                </Button>
+                </AssistantButton>
             )}
             <div className="tool-details__summary">
                 <span className="integration-package__icon" aria-hidden="true">
                     {details.icon ? <img src={details.icon} alt="" /> : <AppstoreOutlined />}
                 </span>
-                <div>
-                    <div>{details.identity}</div>
+                <div className="tool-details__summary-copy">
+                    <div className="tool-details__identity">{details.identity}</div>
                     {(method?.description ?? details.description) && (
                         <p>{method?.description ?? details.description}</p>
                     )}
                 </div>
             </div>
+            <Divider className="tool-details__divider" />
             {method ? (
                 <Tabs
                     defaultActiveKey="parameters"
+                    className="tool-details__tabs"
+                    classNames={{ header: "tool-details__tab-list", item: "tool-details__tab" }}
                     items={[
                         {
                             key: "parameters",
@@ -133,18 +145,21 @@ export function ToolDetailsDrawer({
                             key: "settings",
                             label: "设置",
                             children: onConfigure ? (
-                                <Space direction="vertical">
+                                <div className="tool-details__settings">
                                     {error && <Alert type="error" title={error} />}
-                                    <Space>
-                                        <span>启用方法</span>
+                                    <div className="tool-details__setting">
+                                        <span>
+                                            <strong>启用方法</strong>
+                                            <small>允许智能体调用此方法。</small>
+                                        </span>
                                         <Switch
                                             aria-label="启用方法"
                                             loading={busy}
                                             checked={!disabledActions?.includes(method.id)}
                                             onChange={(enabled) => void configure(enabled)}
                                         />
-                                    </Space>
-                                </Space>
+                                    </div>
+                                </div>
                             ) : (
                                 <Empty
                                     image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -156,23 +171,34 @@ export function ToolDetailsDrawer({
                 />
             ) : (
                 <>
-                    <h3>{details.methods.length} 个方法</h3>
-                    <div className="tool-details__methods">
-                        {details.methods.map((action) => (
-                            <button
-                                key={action.id}
-                                type="button"
-                                onClick={() => selectMethod(action)}
-                            >
-                                <span>
-                                    <strong>{action.name}</strong>
-                                    <small>{action.description}</small>
-                                </span>
-                                {disabledActions?.includes(action.id) && <Tag>已停用</Tag>}
-                                <RightOutlined aria-hidden="true" />
-                            </button>
-                        ))}
-                    </div>
+                    <section aria-label="方法列表">
+                        <h3 className="tool-details__group-title">
+                            包含 {details.methods.length} 个方法
+                        </h3>
+                        {details.methods.length ? (
+                            <div className="tool-details__methods">
+                                {details.methods.map((action) => (
+                                    <button
+                                        key={action.id}
+                                        type="button"
+                                        onClick={() => selectMethod(action)}
+                                    >
+                                        <span>
+                                            <strong>{action.name}</strong>
+                                            <small>{action.description}</small>
+                                        </span>
+                                        {disabledActions?.includes(action.id) && <Tag>已停用</Tag>}
+                                        <RightOutlined aria-hidden="true" />
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <Empty
+                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description="暂无可查看的方法"
+                            />
+                        )}
+                    </section>
                     {!!details.skills?.length && (
                         <>
                             <h3>Skills</h3>

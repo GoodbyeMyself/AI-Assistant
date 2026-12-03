@@ -323,54 +323,182 @@
     z-index: 2;
 }
 
+.tool-details .tool-details__wrapper {
+    max-inline-size: 100vw;
+}
+
+.tool-details .tool-details__header {
+    min-height: 58px;
+    padding: 12px 20px;
+    border-color: var(--border);
+}
+
+.tool-details .tool-details__body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 18px 20px 22px;
+}
+
+.tool-details__body > [data-slot="button"] {
+    align-self: flex-start;
+}
+
 .tool-details__summary {
     display: flex;
+    align-items: flex-start;
     gap: 12px;
-    margin-block: 8px 16px;
     overflow-wrap: anywhere;
-    color: #586579;
+}
+
+.tool-details .tool-details__divider {
+    width: calc(100% + 40px);
+    margin: 0 -20px;
+    border-color: var(--border);
+}
+
+.tool-details__summary-copy {
+    min-width: 0;
+}
+
+.tool-details__identity {
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 1.45;
 }
 
 .tool-details__summary p {
-    margin: 5px 0 0;
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.tool-details__group-title {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.tool-details__methods,
+.tool-details__parameters,
+.tool-details__setting {
+    margin: 0;
 }
 
 .tool-details__methods {
     display: grid;
-    gap: 8px;
 }
 
 .tool-details__methods button {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 10px;
-    padding: 10px 12px;
-    border: 1px solid #e5eaf1;
-    border-radius: 8px;
-    background: #fff;
+    width: 100%;
+    min-height: 54px;
+    padding: 10px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
     text-align: start;
     cursor: pointer;
 }
 
+.tool-details__methods button > :first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.tool-details__methods button + button,
+.tool-details__parameters > div + div {
+    border-top: 1px solid var(--border);
+}
+
 .tool-details__methods button:hover,
 .tool-details__methods button:focus-visible {
-    border-color: var(--assistant-brand, #1677ff);
-    background: #f6f9fd;
+    background: var(--muted);
 }
 
-.tool-details__methods small {
+.tool-details__methods button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+.tool-details__methods small,
+.tool-details__setting small {
     display: block;
     margin-top: 3px;
-    color: #586579;
+    color: var(--muted-foreground);
+    font-size: 12px;
 }
 
-.tool-details__parameters > div {
-    padding-block: 9px;
-    border-bottom: 1px solid #e5eaf1;
+.tool-details__tabs .tool-details__tab-list {
+    padding: 3px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    background: var(--muted);
+}
+
+.tool-details__tabs .tool-details__tab-list::before,
+.tool-details__tabs .ant-tabs-ink-bar {
+    display: none;
+}
+
+.tool-details__tabs .ant-tabs-nav-list {
+    flex: 1;
+    gap: 3px;
+}
+
+.tool-details__tabs .tool-details__tab {
+    flex: 1;
+    justify-content: center;
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 6px;
+}
+
+.tool-details__tabs .tool-details__tab.ant-tabs-tab-active {
+    background: var(--background);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground), transparent 90%);
+}
+
+.tool-details__tabs .ant-tabs-tab-btn:focus-visible {
+    outline-color: var(--ring);
+}
+
+.tool-details__parameters > div,
+.tool-details__setting {
+    padding-block: 11px;
+}
+
+.tool-details__parameters dt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+.tool-details__parameters .ant-tag {
+    margin-inline-end: 0;
+    font-weight: 400;
 }
 
 .tool-details__parameters dd {
     margin: 5px 0 0;
-    color: #586579;
+    color: var(--muted-foreground);
+    font-size: 13px;
+}
+
+.tool-details__settings {
+    display: grid;
+    gap: 8px;
+}
+
+.tool-details__setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
