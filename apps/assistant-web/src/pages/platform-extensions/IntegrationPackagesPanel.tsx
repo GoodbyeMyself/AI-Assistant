@@ -34,7 +34,7 @@ function PackageCard({
     onDetails: () => void;
 }) {
     const label = item.kind === "tool" ? "工具" : "扩展";
-    const candidate = item.kind === "tool" && action === "install";
+    const candidate = action === "install";
     const publisher = item.publisher ? `${item.publisher} / ${item.id}` : item.id;
     const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
     return (
@@ -46,7 +46,9 @@ function PackageCard({
                     : "integration-package"
             }
         >
-            {candidate && <span className="integration-package__kind">{label}</span>}
+            {candidate && item.kind === "tool" && (
+                <span className="integration-package__kind">{label}</span>
+            )}
             <div className="integration-package__heading">
                 <span className="integration-package__icon" aria-hidden="true">
                     {item.iconPng ? (
@@ -194,7 +196,12 @@ export function IntegrationPackagesPanel({
     }
 
     return (
-        <Space direction="vertical" size="middle" style={{ display: "flex" }}>
+        <Space
+            className="integration-catalog"
+            direction="vertical"
+            size="middle"
+            style={{ display: "flex" }}
+        >
             {kind === "tool" && (
                 <section
                     className="integration-package-grid integration-tools__available"
@@ -204,11 +211,6 @@ export function IntegrationPackagesPanel({
                     {renderCards(installed, "uninstall")}
                 </section>
             )}
-            {kind === "extension" && (
-                <Button disabled={busy} onClick={() => setRevision((previous) => previous + 1)}>
-                    刷新制品
-                </Button>
-            )}
             {error && <Alert type="error" title={error} />}
             {catalog?.configured === false && (
                 <Alert type="info" title="尚未配置独立集成运行服务。" />
@@ -217,8 +219,11 @@ export function IntegrationPackagesPanel({
             {catalog?.configured !== false &&
                 catalog &&
                 groups
-                    .filter(({ action }) => kind === "extension" || action !== "uninstall")
-                    .filter(({ action, items }) => action !== "upgrade" || items.length > 0)
+                    .filter(
+                        ({ action, items }) =>
+                            action === "install" ||
+                            (items.length > 0 && (kind === "extension" || action !== "uninstall")),
+                    )
                     .map(({ title, items, action }) => (
                         <section key={action} aria-label={title}>
                             <h3>{title}</h3>
@@ -230,8 +235,8 @@ export function IntegrationPackagesPanel({
                             ) : (
                                 <div
                                     className={
-                                        kind === "tool" && action === "install"
-                                            ? "integration-package-grid integration-tools__candidates"
+                                        action === "install"
+                                            ? `integration-package-grid integration-catalog__candidates integration-catalog__candidates--${kind}`
                                             : "integration-package-grid"
                                     }
                                 >
