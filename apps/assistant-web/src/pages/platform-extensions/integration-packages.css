@@ -383,7 +383,7 @@
 }
 
 .tool-details__group-title {
-    margin: 0 0 8px;
+    margin: 0 0 12px;
     font-size: 14px;
     font-weight: 600;
 }
@@ -396,6 +396,7 @@
 
 .tool-details__methods {
     display: grid;
+    gap: 8px;
 }
 
 .tool-details__methods button {
@@ -403,10 +404,12 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 54px;
-    padding: 10px 0;
-    border: 0;
-    background: transparent;
+    min-height: 62px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--background);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground), transparent 94%);
     color: inherit;
     text-align: start;
     cursor: pointer;
@@ -418,7 +421,6 @@
     overflow-wrap: anywhere;
 }
 
-.tool-details__methods button + button,
 .tool-details__parameters > div + div {
     border-top: 1px solid var(--border);
 }
