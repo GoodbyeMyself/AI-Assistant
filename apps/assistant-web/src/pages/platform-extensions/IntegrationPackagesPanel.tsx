@@ -1,6 +1,6 @@
 /** 显示独立制品的状态及管理员安装入口。 */
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Empty, Modal, Space, Tag } from "antd";
+import { Alert, Button, Card, Empty, Modal, Space, Spin, Tag } from "antd";
 import { FileTextOutlined, MessageOutlined, TagOutlined } from "@ant-design/icons";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
@@ -107,8 +107,15 @@ export function IntegrationPackagesPanel({
                     setError("");
                 }
             })
-            .catch(() => {
-                if (alive) setError("无法读取独立制品目录。");
+            .catch((cause: unknown) => {
+                if (!alive) return;
+
+                setCatalog(undefined);
+                setError(
+                    cause instanceof AssistantApiError && cause.code === "INTEGRATIONS_UNAVAILABLE"
+                        ? "集成运行服务暂不可用，请恢复服务后重新进入此页。"
+                        : "无法读取独立制品目录。",
+                );
             });
         return () => {
             alive = false;
@@ -159,36 +166,42 @@ export function IntegrationPackagesPanel({
             {catalog?.configured === false && (
                 <Alert type="info" title="尚未配置独立集成运行服务。" />
             )}
-            {groups
-                .filter(({ action, items }) => action !== "upgrade" || items.length > 0)
-                .map(({ title, items, action }) => (
-                    <section key={action} aria-label={title}>
-                        <h3>{title}</h3>
-                        {items.length === 0 ? (
-                            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无制品" />
-                        ) : (
-                            <div className="integration-package-grid">
-                                {items.map((item) => (
-                                    <PackageCard
-                                        key={item.digest}
-                                        item={item}
-                                        action={action}
-                                        busy={busy}
-                                        onSelect={() => {
-                                            setFailure("");
-                                            if (catalog)
-                                                select({
-                                                    item,
-                                                    action,
-                                                    revision: catalog.revision,
-                                                });
-                                        }}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                    </section>
-                ))}
+            {!catalog && !error && <Spin aria-label="正在读取制品目录" />}
+            {catalog?.configured !== false &&
+                catalog &&
+                groups
+                    .filter(({ action, items }) => action !== "upgrade" || items.length > 0)
+                    .map(({ title, items, action }) => (
+                        <section key={action} aria-label={title}>
+                            <h3>{title}</h3>
+                            {items.length === 0 ? (
+                                <Empty
+                                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                    description="暂无制品"
+                                />
+                            ) : (
+                                <div className="integration-package-grid">
+                                    {items.map((item) => (
+                                        <PackageCard
+                                            key={item.digest}
+                                            item={item}
+                                            action={action}
+                                            busy={busy}
+                                            onSelect={() => {
+                                                setFailure("");
+                                                if (catalog)
+                                                    select({
+                                                        item,
+                                                        action,
+                                                        revision: catalog.revision,
+                                                    });
+                                            }}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    ))}
             <Modal
                 open={!!selected}
                 title={selected && `确认${actions[selected.action]}`}
