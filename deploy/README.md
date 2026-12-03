@@ -88,6 +88,8 @@ services:
 
 默认端口的 `assistant-agents` 集成部署可执行 `node deploy/ops/check-deployment-health.mjs`，检查容器、HTTP 端点和匿名访问拒绝。涉及宿主身份或 MCP 的变更，另用实际账号验证登录、本人票证与只读工具调用。 [故障排查](../docs/07、部署运维/02、故障排查.md)
 
+Windows 本机存在 `.data/integrations/compose.env` 时，`deploy/ops/manage-compose-services.ps1` 在启停后端时同时管理 Runner。启动先检查本机目录，再从后端容器检查同一目录。Runner 以后台任务执行，输出保存在 `.data/integrations/runner.log` 和 `.data/integrations/runner-error.log`。配置了 Runner 的本机部署健康检查也会验证后端到 Runner 的连接。
+
 ## 6. Compose 配置
 
 从仓库根目录运行。以下命令启动 PostgreSQL、后端、Web 与 Embed，并启用平台账号登录。

@@ -1,6 +1,7 @@
 /** 只读检查平台 Docker 服务、HTTP 端点和匿名访问拒绝。 */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 
 const containers = execFileSync(
     "docker",
@@ -34,6 +35,14 @@ const unauthenticated = await fetch("http://127.0.0.1:3411/api/v1/sessions", {
     redirect: "error",
 });
 assert.equal(unauthenticated.status, 401);
+if (existsSync(new URL("../../.data/integrations/compose.env", import.meta.url))) {
+    const probe = readFileSync(new URL("./check-integration-runner.mjs", import.meta.url));
+    execFileSync(
+        "docker",
+        ["exec", "-i", "assistant-agents-agent-server-1", "node", "--input-type=module", "-"],
+        { input: probe, stdio: ["pipe", "inherit", "inherit"], timeout: 10000 },
+    );
+}
 console.log(
     "Independent platform services and unauthenticated rejection verified. External MCP availability is not a deployment gate.",
 );

@@ -79,9 +79,14 @@ if ($attachmentEndpoint -eq 'http://minio:9000') {
 }
 # 仅本机存在独立运行服务配置时加载，凭据保存在 Git 忽略目录。
 $integrationEnv = Join-Path $root '.data/integrations/compose.env'
-if (Test-Path -LiteralPath $integrationEnv -PathType Leaf) {
+$integrationConfigured = Test-Path -LiteralPath $integrationEnv -PathType Leaf
+if ($integrationConfigured) {
     $arguments += @('--env-file', $integrationEnv)
 }
+$manageRunner = $integrationConfigured -and $Service -in @('all', 'server')
+$runnerManager = Join-Path $PSScriptRoot 'manage-integration-runner.ps1'
+if ($manageRunner -and $Action -eq 'start') { & $runnerManager -Action start }
+
 switch ($Action) {
     'start' {
         $arguments += @('up', '-d', '--build', '--wait', '--wait-timeout', '300')
@@ -96,4 +101,13 @@ if ($Service -ne 'all') {
     $arguments += $serviceNames[$Service]
 }
 Invoke-CheckedDocker -Arguments $arguments
+if ($manageRunner) {
+    if ($Action -eq 'start') {
+        $probe = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'check-integration-runner.mjs') -Raw
+        $probe | docker exec -i assistant-agents-agent-server-1 node --input-type=module -
+        if ($LASTEXITCODE -ne 0) { throw 'The agent server cannot read the integration directory.' }
+    } else {
+        & $runnerManager -Action $Action
+    }
+}
 if ($Action -eq 'start') { Write-Host 'Platform ready: http://127.0.0.1:8080  Embed: http://127.0.0.1:5511' }
