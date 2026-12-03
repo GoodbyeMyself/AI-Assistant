@@ -4,7 +4,6 @@ import { Tabs } from "antd";
 import { useSearchParams } from "react-router-dom";
 import { useAppOutletContext } from "../../layout/outlet-context.js";
 import { ModelsPage } from "../models/ModelsPage.js";
-import { PlatformExtensionsPanel } from "./PlatformExtensionsPage.js";
 import { IntegrationPackagesPanel } from "./IntegrationPackagesPanel.js";
 
 /** 根据角色恢复可访问的页签，默认进入模型供应商。 */
@@ -17,8 +16,6 @@ export function IntegrationsPage() {
               label: "工具",
               children: (
                   <div key={profile} className="integration-tools">
-                      <h3>随部署提供的工具</h3>
-                      <PlatformExtensionsPanel transport={transport} />
                       <IntegrationPackagesPanel transport={transport} kind="tool" />
                   </div>
               ),

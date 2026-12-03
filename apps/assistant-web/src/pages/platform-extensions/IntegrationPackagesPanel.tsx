@@ -9,6 +9,7 @@ import type {
     IntegrationKind,
     IntegrationPackage,
 } from "@assistant/contracts";
+import { PlatformToolCards } from "./PlatformExtensionsPage.js";
 import "./integration-packages.css";
 
 type Selection = {
@@ -155,8 +156,34 @@ export function IntegrationPackagesPanel({
         { title: "待安装", items: pending, action: "install" },
         { title: "可升级", items: upgrades, action: "upgrade" },
     ] as const;
+
+    /** 共用卡片操作，并保留选择当时的目录修订号。 */
+    function renderCards(items: IntegrationPackage[], action: IntegrationChange["action"]) {
+        return items.map((item) => (
+            <PackageCard
+                key={item.digest}
+                item={item}
+                action={action}
+                busy={busy}
+                onSelect={() => {
+                    setFailure("");
+                    if (catalog) select({ item, action, revision: catalog.revision });
+                }}
+            />
+        ));
+    }
+
     return (
         <Space direction="vertical" size="middle" style={{ display: "flex" }}>
+            {kind === "tool" && (
+                <section
+                    className="integration-package-grid integration-tools__available"
+                    aria-label="可用工具"
+                >
+                    <PlatformToolCards transport={transport} />
+                    {renderCards(installed, "uninstall")}
+                </section>
+            )}
             {kind === "extension" && (
                 <Button disabled={busy} onClick={() => setRevision((previous) => previous + 1)}>
                     刷新制品
@@ -170,6 +197,7 @@ export function IntegrationPackagesPanel({
             {catalog?.configured !== false &&
                 catalog &&
                 groups
+                    .filter(({ action }) => kind === "extension" || action !== "uninstall")
                     .filter(({ action, items }) => action !== "upgrade" || items.length > 0)
                     .map(({ title, items, action }) => (
                         <section key={action} aria-label={title}>
@@ -181,23 +209,7 @@ export function IntegrationPackagesPanel({
                                 />
                             ) : (
                                 <div className="integration-package-grid">
-                                    {items.map((item) => (
-                                        <PackageCard
-                                            key={item.digest}
-                                            item={item}
-                                            action={action}
-                                            busy={busy}
-                                            onSelect={() => {
-                                                setFailure("");
-                                                if (catalog)
-                                                    select({
-                                                        item,
-                                                        action,
-                                                        revision: catalog.revision,
-                                                    });
-                                            }}
-                                        />
-                                    ))}
+                                    {renderCards(items, action)}
                                 </div>
                             )}
                         </section>

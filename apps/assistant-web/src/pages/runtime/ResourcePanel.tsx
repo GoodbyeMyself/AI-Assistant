@@ -102,6 +102,8 @@ export function ResourcePanel({
         </div>
     ) : current?.error ? (
         <OperationFeedback content={current.error} />
+    ) : bare ? (
+        children(visible?.rows ?? [])
     ) : current?.rows.length === 0 ? (
         <Empty description="当前部署未返回相关配置" />
     ) : (

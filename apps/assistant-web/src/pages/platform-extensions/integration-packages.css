@@ -84,12 +84,12 @@
     container-type: inline-size;
 }
 
-.integration-tools > main {
-    margin-bottom: 20px;
-}
-
 .integration-tools .integration-package-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.integration-tools__available > :not(.integration-package) {
+    grid-column: 1 / -1;
 }
 
 .integration-tools .integration-package {
