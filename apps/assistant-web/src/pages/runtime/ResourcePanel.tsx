@@ -21,14 +21,14 @@ function value(input: unknown): string {
 
 export function ResourcePanel({
     title,
-    hideTitle = false,
+    bare = false,
     resource,
     transport,
     allowed = true,
     children,
 }: {
     title: string;
-    hideTitle?: boolean;
+    bare?: boolean;
     resource: Resource;
     transport: AssistantApiTransport;
     allowed?: boolean;
@@ -88,9 +88,31 @@ export function ResourcePanel({
             disposed = true;
         };
     }, [allowed, resource, revision, transport]);
+    const content = !allowed ? (
+        <FloatingNotice
+            type="info"
+            showIcon
+            title="需要平台管理员权限"
+            description="当前身份不能查看此区域，请使用有权限的管理员身份。"
+        />
+    ) : loading && !visible ? (
+        <div role="status" aria-label={`正在加载${title}`}>
+            <Spin />
+            <span> 正在加载…</span>
+        </div>
+    ) : current?.error ? (
+        <OperationFeedback content={current.error} />
+    ) : current?.rows.length === 0 ? (
+        <Empty description="当前部署未返回相关配置" />
+    ) : (
+        <Spin spinning={loading}>{children(visible?.rows ?? [])}</Spin>
+    );
+
+    if (bare) return content;
+
     return (
         <ProCard
-            title={hideTitle ? undefined : title}
+            title={title}
             extra={
                 allowed ? (
                     <Space wrap>
@@ -108,25 +130,7 @@ export function ResourcePanel({
                 ) : undefined
             }
         >
-            {!allowed ? (
-                <FloatingNotice
-                    type="info"
-                    showIcon
-                    title="需要平台管理员权限"
-                    description="当前身份不能查看此区域，请使用有权限的管理员身份。"
-                />
-            ) : loading && !visible ? (
-                <div role="status" aria-label={`正在加载${title}`}>
-                    <Spin />
-                    <span> 正在加载…</span>
-                </div>
-            ) : current?.error ? (
-                <OperationFeedback content={current.error} />
-            ) : current?.rows.length === 0 ? (
-                <Empty description="当前部署未返回相关配置" />
-            ) : (
-                <Spin spinning={loading}>{children(visible?.rows ?? [])}</Spin>
-            )}
+            {content}
         </ProCard>
     );
 }

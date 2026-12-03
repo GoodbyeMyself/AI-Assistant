@@ -16,7 +16,7 @@ export function IntegrationsPage() {
               key: "extensions",
               label: "工具",
               children: (
-                  <div key={profile}>
+                  <div key={profile} className="integration-tools">
                       <h3>随部署提供的工具</h3>
                       <PlatformExtensionsPanel transport={transport} />
                       <IntegrationPackagesPanel transport={transport} kind="tool" />

@@ -36,7 +36,7 @@ export function PlatformExtensionsPanel({ transport }: { transport: AssistantApi
         <main id="main-content">
             <ResourcePanel
                 title="平台工具"
-                hideTitle
+                bare
                 resource="extensions"
                 transport={transport}
                 allowed
@@ -71,17 +71,17 @@ export function PlatformExtensionsPanel({ transport }: { transport: AssistantApi
                                                     <h4>{display?.name ?? id}</h4>
                                                     <Tag>{resourceValue(row["version"])}</Tag>
                                                 </div>
-                                                <span className="integration-package__publisher">
-                                                    {id}
-                                                </span>
+                                                {display && (
+                                                    <p className="integration-package__description">
+                                                        {display.description}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
-                                        {display && (
-                                            <p className="integration-package__description">
-                                                {display.description}
-                                            </p>
-                                        )}
                                         <div className="integration-package__footer">
+                                            <span className="integration-package__publisher">
+                                                {id}
+                                            </span>
                                             <div className="integration-package__tags">
                                                 <Tag>内置</Tag>
                                                 {display && <Tag>{display.tag}</Tag>}

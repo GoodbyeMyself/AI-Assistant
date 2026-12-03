@@ -79,3 +79,61 @@
 .integration-package .ant-tag {
     margin-inline-end: 0;
 }
+
+.integration-tools {
+    container-type: inline-size;
+}
+
+.integration-tools > main {
+    margin-bottom: 20px;
+}
+
+.integration-tools .integration-package-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.integration-tools .integration-package {
+    min-width: 0;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+    background: #f1f4f8;
+}
+
+.integration-tools .integration-package .ant-card-body {
+    gap: 0;
+    padding: 3px;
+}
+
+.integration-tools .integration-package__heading {
+    gap: 11px;
+    min-height: 64px;
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #e8edf3;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.integration-tools .integration-package__description {
+    margin-top: 2px;
+}
+
+.integration-tools .integration-package__footer {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-height: 30px;
+    padding: 4px 9px 1px;
+    border: 0;
+}
+
+.integration-tools .integration-package__footer > :first-child {
+    margin-inline-end: auto;
+    overflow-wrap: anywhere;
+}
+
+@container (max-width: 640px) {
+    .integration-tools .integration-package-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

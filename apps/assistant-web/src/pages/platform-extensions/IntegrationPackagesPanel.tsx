@@ -31,6 +31,7 @@ function PackageCard({
     onSelect: () => void;
 }) {
     const label = item.kind === "tool" ? "工具" : "扩展";
+    const publisher = item.publisher ? `${item.publisher} / ${item.id}` : item.id;
     const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
     return (
         <Card size="small" className="integration-package">
@@ -47,13 +48,20 @@ function PackageCard({
                         <h4>{item.name}</h4>
                         <Tag>{item.version}</Tag>
                     </div>
-                    <span className="integration-package__publisher">
-                        {item.publisher ? `${item.publisher} / ${item.id}` : item.id}
-                    </span>
+                    {item.kind === "tool" ? (
+                        <p className="integration-package__description">{item.description}</p>
+                    ) : (
+                        <span className="integration-package__publisher">{publisher}</span>
+                    )}
                 </div>
             </div>
-            <p className="integration-package__description">{item.description}</p>
+            {item.kind === "extension" && (
+                <p className="integration-package__description">{item.description}</p>
+            )}
             <div className="integration-package__footer">
+                {item.kind === "tool" && (
+                    <span className="integration-package__publisher">{publisher}</span>
+                )}
                 <div className="integration-package__tags">
                     {(item.tags?.length ? item.tags : [label]).map((tag) => (
                         <Tag key={tag} icon={<TagOutlined aria-hidden="true" />}>
@@ -142,9 +150,11 @@ export function IntegrationPackagesPanel({
     ] as const;
     return (
         <Space direction="vertical" size="middle" style={{ display: "flex" }}>
-            <Button disabled={busy} onClick={() => setRevision((previous) => previous + 1)}>
-                刷新制品
-            </Button>
+            {kind === "extension" && (
+                <Button disabled={busy} onClick={() => setRevision((previous) => previous + 1)}>
+                    刷新制品
+                </Button>
+            )}
             {error && <Alert type="error" title={error} />}
             {catalog?.configured === false && (
                 <Alert type="info" title="尚未配置独立集成运行服务。" />
