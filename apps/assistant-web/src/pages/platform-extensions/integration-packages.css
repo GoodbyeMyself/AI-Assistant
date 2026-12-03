@@ -324,20 +324,26 @@
 }
 
 .tool-details .tool-details__wrapper {
-    max-inline-size: 100vw;
+    inset-block: 8px;
+    inset-inline-end: 8px;
+    max-inline-size: calc(100vw - 16px);
+}
+
+.tool-details .tool-details__surface {
+    border-radius: 14px;
 }
 
 .tool-details .tool-details__header {
-    min-height: 58px;
-    padding: 12px 20px;
-    border-color: var(--border);
+    align-items: flex-start;
+    padding: 16px 20px 13px;
+    border: 0;
 }
 
 .tool-details .tool-details__body {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    padding: 18px 20px 22px;
+    padding: 0 20px 22px;
 }
 
 .tool-details__body > [data-slot="button"] {
@@ -346,7 +352,7 @@
 
 .tool-details__summary {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
     overflow-wrap: anywhere;
 }
@@ -365,10 +371,13 @@
     color: var(--muted-foreground);
     font-size: 12px;
     line-height: 1.45;
+    font-weight: 400;
 }
 
-.tool-details__summary p {
-    margin: 4px 0 0;
+.tool-details__description {
+    margin: 9px 0 0;
+    color: var(--muted-foreground);
+    font-weight: 400;
     font-size: 13px;
     line-height: 1.55;
 }

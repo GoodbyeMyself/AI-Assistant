@@ -1,5 +1,5 @@
 /** 查看工具贡献的方法、调用参数和已安装独立方法的设置。 */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AppstoreOutlined, ArrowLeftOutlined, RightOutlined } from "@ant-design/icons";
 import { AssistantButton } from "@assistant/assistant-ui";
 import { Alert, Divider, Drawer, Empty, Switch, Tabs, Tag } from "antd";
@@ -58,6 +58,7 @@ export function ToolDetailsDrawer({
     const [method, selectMethod] = useState<ToolMethod>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const titleId = useId();
 
     /** 保存成功后由更新后的目录重绘当前开关。 */
     async function configure(enabled: boolean) {
@@ -74,20 +75,41 @@ export function ToolDetailsDrawer({
     }
 
     const parameters = method ? fields(method.inputSchema) : [];
+    const description = method?.description ?? details.description;
     return (
         <Drawer
-            title={method?.name ?? details.name}
+            aria-labelledby={titleId}
+            title={
+                <>
+                    <div className="tool-details__summary">
+                        <span className="integration-package__icon" aria-hidden="true">
+                            {details.icon ? (
+                                <img src={details.icon} alt="" />
+                            ) : (
+                                <AppstoreOutlined />
+                            )}
+                        </span>
+                        <div className="tool-details__summary-copy">
+                            <span id={titleId}>{method?.name ?? details.name}</span>
+                            <div className="tool-details__identity">{details.identity}</div>
+                        </div>
+                    </div>
+                    {description && <p className="tool-details__description">{description}</p>}
+                </>
+            }
             open
-            size="min(460px, 100vw)"
+            size="min(436px, calc(100vw - 16px))"
             closable={{ placement: "end", "aria-label": "关闭工具详情" }}
             classNames={{
                 root: "assistant-ai-elements tool-details",
                 wrapper: "tool-details__wrapper",
+                section: "tool-details__surface",
                 header: "tool-details__header",
                 body: "tool-details__body",
             }}
             onClose={onClose}
         >
+            <Divider className="tool-details__divider" />
             {method && (
                 <AssistantButton
                     variant="ghost"
@@ -101,18 +123,6 @@ export function ToolDetailsDrawer({
                     返回方法列表
                 </AssistantButton>
             )}
-            <div className="tool-details__summary">
-                <span className="integration-package__icon" aria-hidden="true">
-                    {details.icon ? <img src={details.icon} alt="" /> : <AppstoreOutlined />}
-                </span>
-                <div className="tool-details__summary-copy">
-                    <div className="tool-details__identity">{details.identity}</div>
-                    {(method?.description ?? details.description) && (
-                        <p>{method?.description ?? details.description}</p>
-                    )}
-                </div>
-            </div>
-            <Divider className="tool-details__divider" />
             {method ? (
                 <Tabs
                     defaultActiveKey="parameters"
