@@ -77,6 +77,11 @@ if ($attachmentEndpoint -eq 'http://minio:9000') {
     $arguments += @('--env-file', (Join-Path $deployDir '.env.silo.local'),
         '-f', (Join-Path $composeDir 'docker-compose.silo.yml'))
 }
+# 仅本机存在独立运行服务配置时加载，凭据保存在 Git 忽略目录。
+$integrationEnv = Join-Path $root '.data/integrations/compose.env'
+if (Test-Path -LiteralPath $integrationEnv -PathType Leaf) {
+    $arguments += @('--env-file', $integrationEnv)
+}
 switch ($Action) {
     'start' {
         $arguments += @('up', '-d', '--build', '--wait', '--wait-timeout', '300')
