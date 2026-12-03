@@ -1,0 +1,21 @@
+{
+    "protocol": 1,
+    "kind": "tool",
+    "id": "text-utilities",
+    "version": "1.1.0",
+    "name": "文本工具",
+    "description": "合并多余空白并统计 Unicode 字符，适合清理复制的文本和检查字数。",
+    "actions": [
+        {
+            "id": "normalize",
+            "name": "规范空白",
+            "description": "移除首尾空白并合并相邻空白。"
+        },
+        {
+            "id": "count",
+            "name": "统计字符",
+            "description": "统计文本的 Unicode 字符数。"
+        }
+    ],
+    "tags": ["文本", "清洗"]
+}

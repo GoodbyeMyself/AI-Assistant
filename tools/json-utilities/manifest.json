@@ -1,0 +1,21 @@
+{
+    "protocol": 1,
+    "kind": "tool",
+    "id": "json-utilities",
+    "version": "1.0.0",
+    "name": "JSON 工具",
+    "description": "格式化或校验 JSON 文本，方便阅读接口样例和排查格式问题。",
+    "tags": ["数据", "JSON"],
+    "actions": [
+        {
+            "id": "format",
+            "name": "格式化 JSON",
+            "description": "解析 JSON 并使用两空格缩进输出。"
+        },
+        {
+            "id": "validate",
+            "name": "校验 JSON",
+            "description": "检查输入是否为合法 JSON。"
+        }
+    ]
+}

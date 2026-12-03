@@ -1,0 +1,21 @@
+{
+    "protocol": 1,
+    "kind": "tool",
+    "id": "line-utilities",
+    "version": "1.0.0",
+    "name": "行处理工具",
+    "description": "整理多行清单，支持去重和统计非空行。",
+    "tags": ["文本", "清单"],
+    "actions": [
+        {
+            "id": "unique",
+            "name": "去除重复行",
+            "description": "去除空行并保留每项首次出现的顺序。"
+        },
+        {
+            "id": "count-lines",
+            "name": "统计行数",
+            "description": "统计非空行。"
+        }
+    ]
+}
