@@ -118,6 +118,7 @@ export * from "./http/expression-preferences.js";
 export type {
     IntegrationCatalog,
     IntegrationChange,
+    IntegrationToolActionChange,
     IntegrationKind,
     IntegrationPackage,
 } from "./http/integrations.js";

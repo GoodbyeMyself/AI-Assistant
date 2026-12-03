@@ -12,6 +12,7 @@ export interface IntegrationPackage {
     iconPng?: string;
     tags?: string[];
     actions: { id: string; name: string; description: string }[];
+    disabledActions?: string[];
 }
 
 export interface IntegrationCatalog {
@@ -26,4 +27,14 @@ export interface IntegrationChange {
     digest: string;
     revision: number;
     action: "install" | "upgrade" | "uninstall";
+}
+
+export interface IntegrationToolActionChange {
+    kind: "tool";
+    id: string;
+    digest: string;
+    revision: number;
+    action: "configure-action";
+    actionId: string;
+    enabled: boolean;
 }

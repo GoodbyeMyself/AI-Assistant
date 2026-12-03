@@ -311,6 +311,18 @@ test(
             502,
         );
         assert.equal((await client.tools()).version, active.version);
+        const toggle = {
+            ...changeInput(toolPkg, "configure-action", 2),
+            actionId: "normalize",
+            enabled: false,
+        };
+        assert.equal((await request("/integrations", toggle, "user")).status, 403);
+        assert.equal((await request("/integrations", { ...toggle, revision: 1 })).status, 409);
+        assert.equal((await request("/integrations", toggle)).status, 200);
+        const disabled = await client.tools();
+        assert.equal(disabled.tools.length, 0);
+        assert.notEqual(disabled.version, active.version);
+        await assert.rejects(active.tools[0].invoke({ text: "blocked" }), { status: 409 });
         await rm(toolPkg.path);
         await rm(callbackPkg.path);
         await runner.close();
@@ -318,12 +330,18 @@ test(
         const restarted = new IntegrationClient(runner.endpoint, token);
         const persisted = await restarted.catalog();
         assert.equal(persisted.installed.length, 2);
-        assert.equal(persisted.revision, 2);
-        await restarted.change(changeInput(toolPkg, "uninstall", 2), "test");
+        assert.equal(persisted.revision, 3);
+        assert.deepEqual(persisted.installed.find(({ id }) => id === toolPkg.id).disabledActions, [
+            "normalize",
+        ]);
+        assert.equal((await restarted.tools()).tools.length, 0);
+        await restarted.change({ ...toggle, revision: 3, enabled: true }, "test");
+        assert.equal((await restarted.tools()).version, active.version);
+        await restarted.change(changeInput(toolPkg, "uninstall", 4), "test");
         assert.equal((await restarted.tools()).tools.length, 0);
         assert.equal(
             JSON.parse(await readFile(env.INTEGRATION_STATE_FILE, "utf8")).audit.length,
-            3,
+            5,
         );
     },
 );

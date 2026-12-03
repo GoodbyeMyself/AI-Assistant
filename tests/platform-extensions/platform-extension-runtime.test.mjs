@@ -177,6 +177,15 @@ test("approved Skills are hashed and copied into an isolated startup snapshot", 
         assert.match(runtime.workspaceRoot ?? "", /assistant-platform-extensions-/);
         assert.deepEqual(runtime.skills, ["/skills/platform-easter-egg/creator-introduction"]);
         assert.equal(runtime.statuses[0]?.status, "approved");
+        assert.deepEqual(runtime.statuses[0]?.skillIds, ["creator-introduction"]);
+        assert.deepEqual(
+            runtime.statuses[0]?.methods,
+            easterEggExtension.tools.map(({ name, description, inputSchema }) => ({
+                name,
+                description,
+                inputSchema,
+            })),
+        );
     } finally {
         await runtime.close();
     }

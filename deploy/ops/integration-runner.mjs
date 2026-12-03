@@ -236,8 +236,13 @@ try {
     state = { revision: 0, items: [], audit: [] };
 }
 let installed = new Map(
-    state.items.map(({ kind, bytes }) => {
+    state.items.map(({ kind, bytes, disabledActions }) => {
         const pkg = verifyPackage(Buffer.from(bytes, "base64"), kind);
+        if (kind === "tool" && Array.isArray(disabledActions)) {
+            pkg.item.disabledActions = pkg.item.actions
+                .map(({ id }) => id)
+                .filter((id) => disabledActions.includes(id));
+        }
         return [itemKey(pkg.item), pkg];
     }),
 );
@@ -251,7 +256,7 @@ async function change(input) {
         !kinds.includes(input.kind) ||
         !slug.test(input.id) ||
         !/^[a-f0-9]{64}$/.test(input.digest) ||
-        !["install", "upgrade", "uninstall"].includes(input.action) ||
+        !["install", "upgrade", "uninstall", "configure-action"].includes(input.action) ||
         typeof input.actor !== "string" ||
         input.actor.length > 300
     )
@@ -261,7 +266,24 @@ async function change(input) {
         const key = itemKey(input);
         const current = installed.get(key);
         const next = new Map(installed);
-        if (input.action === "uninstall") {
+        if (input.action === "configure-action") {
+            if (!current || current.item.digest !== input.digest)
+                fail(409, "Installed package changed.");
+            if (
+                input.kind !== "tool" ||
+                typeof input.enabled !== "boolean" ||
+                !current.item.actions.some(({ id }) => id === input.actionId)
+            )
+                fail(400, "Invalid tool action configuration.");
+            const disabled = new Set(current.item.disabledActions);
+            if (input.enabled) disabled.delete(input.actionId);
+            else disabled.add(input.actionId);
+            // 按签名清单顺序保存，使相同设置产生稳定的运行快照版本。
+            const disabledActions = current.item.actions
+                .map(({ id }) => id)
+                .filter((id) => disabled.has(id));
+            next.set(key, { ...current, item: { ...current.item, disabledActions } });
+        } else if (input.action === "uninstall") {
             if (!current || current.item.digest !== input.digest)
                 fail(409, "Installed package changed.");
             next.delete(key);
@@ -277,11 +299,20 @@ async function change(input) {
                 fail(409, "No eligible package for this change.");
             const health = await execute(pkg, null, {});
             if (health.ready !== true) fail(502, "Integration failed health check.");
+            if (current?.item.disabledActions?.length) {
+                pkg.item.disabledActions = pkg.item.actions
+                    .map(({ id }) => id)
+                    .filter((id) => current.item.disabledActions.includes(id));
+            }
             next.set(key, pkg);
         }
         const updated = {
             revision: state.revision + 1,
-            items: [...next.values()].map(({ item, bytes }) => ({ kind: item.kind, bytes })),
+            items: [...next.values()].map(({ item, bytes }) => ({
+                kind: item.kind,
+                bytes,
+                disabledActions: item.disabledActions,
+            })),
             audit: [...state.audit.slice(-999), { at: new Date().toISOString(), ...input }],
         };
         const temporary = stateFile + "." + randomUUID();
@@ -347,6 +378,7 @@ const server = createServer(async (request, response) => {
             if (
                 !pkg ||
                 (input.kind === "tool" && pkg.item.digest !== input.digest) ||
+                pkg.item.disabledActions?.includes(input.action) ||
                 !pkg.item.actions.some(({ id }) => id === input.action)
             )
                 fail(409, "Integration version or action is unavailable.");

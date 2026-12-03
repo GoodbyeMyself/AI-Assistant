@@ -133,6 +133,12 @@ export async function loadApprovedPlatformExtensions(
                 manifestDigest,
                 toolCount: definition.manifest.contributes.tools.length,
                 skillCount: definition.manifest.contributes.skills.length,
+                methods: definition.tools.map(({ name, description, inputSchema }) => ({
+                    name,
+                    description,
+                    inputSchema,
+                })),
+                skillIds: definition.manifest.contributes.skills.map(({ id }) => id),
                 status: "approved",
             }),
         ),

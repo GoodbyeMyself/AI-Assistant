@@ -14,6 +14,12 @@ const changeSchema = z.strictObject({
     digest: z.string().regex(/^[a-f0-9]{64}$/),
     revision: z.number().int().nonnegative(),
 });
+const actionChangeSchema = changeSchema.extend({
+    kind: z.literal("tool"),
+    action: z.literal("configure-action"),
+    actionId: slug,
+    enabled: z.boolean(),
+});
 const callbackSchema = z.strictObject({
     sessionId: z.string().uuid(),
     contextSnapshotId: z.string().uuid(),
@@ -43,8 +49,8 @@ export async function handleIntegrationRoutes(
         if (request.method !== "POST") return undefined;
         if (!client)
             throw new ServiceError("INTEGRATIONS_UNAVAILABLE", "尚未配置集成运行服务。", 503);
-        const parsed = changeSchema.safeParse(await body(request));
-        if (!parsed.success) throw new ServiceError("INVALID_INPUT", "集成安装参数无效。", 400);
+        const parsed = z.union([changeSchema, actionChangeSchema]).safeParse(await body(request));
+        if (!parsed.success) throw new ServiceError("INVALID_INPUT", "集成操作参数无效。", 400);
         return json(
             await client.change(parsed.data, JSON.stringify([principal.tenantId, principal.id])),
         );

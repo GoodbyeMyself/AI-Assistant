@@ -1,7 +1,11 @@
 /** 主服务只向部署指定的运行服务传递获准动作及文本。 */
 import { createHash } from "node:crypto";
 import { tool, type StructuredToolInterface } from "@langchain/core/tools";
-import type { IntegrationCatalog, IntegrationChange } from "@assistant/contracts";
+import type {
+    IntegrationCatalog,
+    IntegrationChange,
+    IntegrationToolActionChange,
+} from "@assistant/contracts";
 import { z } from "zod";
 import { ServiceError } from "../../shared/errors.js";
 
@@ -77,7 +81,7 @@ export class IntegrationClient {
     }
 
     /** 由已经鉴权的入口写入平台操作者标识。 */
-    change(change: IntegrationChange, actor: string) {
+    change(change: IntegrationChange | IntegrationToolActionChange, actor: string) {
         return this.request<{ revision: number }>("/change", { ...change, actor });
     }
 
@@ -102,35 +106,37 @@ export class IntegrationClient {
         const { installed } =
             await this.request<Pick<IntegrationCatalog, "installed">>("/active-tools");
         const tools: StructuredToolInterface[] = installed.flatMap((pkg) =>
-            pkg.actions.map((action) => {
-                const name =
-                    "integration_" +
-                    createHash("sha256")
-                        .update(pkg.id + "/" + action.id)
-                        .digest("hex")
-                        .slice(0, 20);
-                return tool(
-                    async ({ text }, runtime) => ({
-                        // 插件输出只作为普通结果传给模型，不能成为平台 Evidence 或宿主动作。
-                        result: await this.request(
-                            "/invoke",
-                            {
-                                id: pkg.id,
-                                kind: "tool",
-                                digest: pkg.digest,
-                                action: action.id,
-                                text,
-                            },
-                            runtime.signal instanceof AbortSignal ? runtime.signal : undefined,
-                        ),
-                    }),
-                    {
-                        name,
-                        description: `${pkg.name} / ${action.name}：${action.description}`,
-                        schema: z.object({ text: z.string().max(8000) }),
-                    },
-                );
-            }),
+            pkg.actions
+                .filter(({ id }) => !pkg.disabledActions?.includes(id))
+                .map((action) => {
+                    const name =
+                        "integration_" +
+                        createHash("sha256")
+                            .update(pkg.id + "/" + action.id)
+                            .digest("hex")
+                            .slice(0, 20);
+                    return tool(
+                        async ({ text }, runtime) => ({
+                            // 插件输出只作为普通结果传给模型，不能成为平台 Evidence 或宿主动作。
+                            result: await this.request(
+                                "/invoke",
+                                {
+                                    id: pkg.id,
+                                    kind: "tool",
+                                    digest: pkg.digest,
+                                    action: action.id,
+                                    text,
+                                },
+                                runtime.signal instanceof AbortSignal ? runtime.signal : undefined,
+                            ),
+                        }),
+                        {
+                            name,
+                            description: `${pkg.name} / ${action.name}：${action.description}`,
+                            schema: z.object({ text: z.string().max(8000) }),
+                        },
+                    );
+                }),
         );
         const version =
             installed.length === 0
@@ -138,7 +144,11 @@ export class IntegrationClient {
                 : createHash("sha256")
                       .update(
                           installed
-                              .map(({ digest }) => digest)
+                              .map(({ digest, disabledActions }) =>
+                                  disabledActions?.length
+                                      ? digest + "/" + disabledActions.join(",")
+                                      : digest,
+                              )
                               .sort()
                               .join(":"),
                       )

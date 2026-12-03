@@ -10,6 +10,7 @@ import type {
     IntegrationPackage,
 } from "@assistant/contracts";
 import { PlatformToolCards } from "./PlatformExtensionsPage.js";
+import { ToolDetailsDrawer, type ToolDetails } from "./ToolDetailsDrawer.js";
 import "./integration-packages.css";
 
 type Selection = {
@@ -43,9 +44,19 @@ function PackageCard({
             className={
                 candidate
                     ? "integration-package integration-package--candidate"
-                    : "integration-package"
+                    : item.kind === "tool" && action === "uninstall"
+                      ? "integration-package integration-package--inspectable"
+                      : "integration-package"
             }
         >
+            {item.kind === "tool" && action === "uninstall" && (
+                <button
+                    type="button"
+                    className="integration-package__open"
+                    aria-label={`查看${item.name}的方法`}
+                    onClick={onDetails}
+                />
+            )}
             {candidate && item.kind === "tool" && (
                 <span className="integration-package__kind">{label}</span>
             )}
@@ -116,6 +127,7 @@ export function IntegrationPackagesPanel({
     const [revision, setRevision] = useState(0);
     const [selected, select] = useState<Selection>();
     const [details, setDetails] = useState<IntegrationPackage>();
+    const [builtinDetails, setBuiltinDetails] = useState<ToolDetails>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [failure, setFailure] = useState("");
@@ -172,6 +184,33 @@ export function IntegrationPackagesPanel({
     const available = catalog?.available.filter((item) => item.kind === kind) ?? [];
     const pending = available.filter((item) => !installed.some(({ id }) => id === item.id));
     const upgrades = available.filter((item) => installed.some(({ id }) => id === item.id));
+    const configuredTool = details && installed.find(({ digest }) => digest === details.digest);
+
+    /** 以目录修订号提交单个方法的启用状态。 */
+    async function configureAction(actionId: string, enabled: boolean) {
+        if (!catalog || !configuredTool) return;
+        const result = await transport.changeIntegration({
+            kind: "tool",
+            id: configuredTool.id,
+            digest: configuredTool.digest,
+            revision: catalog.revision,
+            action: "configure-action",
+            actionId,
+            enabled,
+        });
+        const disabled = new Set(configuredTool.disabledActions);
+        if (enabled) disabled.delete(actionId);
+        else disabled.add(actionId);
+        setCatalog({
+            ...catalog,
+            revision: result.revision,
+            installed: catalog.installed.map((item) =>
+                item.digest === configuredTool.digest
+                    ? { ...item, disabledActions: [...disabled] }
+                    : item,
+            ),
+        });
+    }
     const groups = [
         { title: "已安装", items: installed, action: "uninstall" },
         { title: "待安装", items: pending, action: "install" },
@@ -207,7 +246,7 @@ export function IntegrationPackagesPanel({
                     className="integration-package-grid integration-tools__available"
                     aria-label="可用工具"
                 >
-                    <PlatformToolCards transport={transport} />
+                    <PlatformToolCards transport={transport} onInspect={setBuiltinDetails} />
                     {renderCards(installed, "uninstall")}
                 </section>
             )}
@@ -274,7 +313,7 @@ export function IntegrationPackagesPanel({
                 )}
             </Modal>
             <Modal
-                open={!!details}
+                open={!!details && kind === "extension"}
                 title={details?.name}
                 footer={null}
                 onCancel={() => setDetails(undefined)}
@@ -298,6 +337,41 @@ export function IntegrationPackagesPanel({
                     </>
                 )}
             </Modal>
+            {builtinDetails && (
+                <ToolDetailsDrawer
+                    details={builtinDetails}
+                    onClose={() => setBuiltinDetails(undefined)}
+                />
+            )}
+            {details && kind === "tool" && (
+                <ToolDetailsDrawer
+                    details={{
+                        name: details.name,
+                        identity: details.publisher
+                            ? `${details.publisher} / ${details.id}`
+                            : details.id,
+                        description: details.description,
+                        icon: details.iconPng
+                            ? `data:image/png;base64,${details.iconPng}`
+                            : undefined,
+                        methods: details.actions.map((action) => ({
+                            ...action,
+                            inputSchema: {
+                                required: ["text"],
+                                properties: {
+                                    text: {
+                                        type: "string",
+                                        description: "传给工具处理的文本，最多 8000 个字符。",
+                                    },
+                                },
+                            },
+                        })),
+                    }}
+                    disabledActions={configuredTool?.disabledActions}
+                    onConfigure={configuredTool ? configureAction : undefined}
+                    onClose={() => setDetails(undefined)}
+                />
+            )}
         </Space>
     );
 }

@@ -148,7 +148,10 @@ export const openApiDocument = {
             get: {
                 summary: "List signed, installed and available integrations for administrators",
             },
-            post: { summary: "Install, upgrade or uninstall an integration for administrators" },
+            post: {
+                summary:
+                    "Install, upgrade, uninstall or configure a tool action for administrators",
+            },
         },
         "/api/v1/integrations/extensions/{id}/callback": {
             post: {

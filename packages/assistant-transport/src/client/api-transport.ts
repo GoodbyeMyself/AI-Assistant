@@ -39,6 +39,7 @@ import type {
     TraceRotationPlan,
     IntegrationCatalog,
     IntegrationChange,
+    IntegrationToolActionChange,
 } from "@assistant/contracts";
 
 import type {
@@ -77,7 +78,9 @@ export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
     }
 
     /** 提交带制品摘要和目录修订的变更。 */
-    changeIntegration(input: IntegrationChange): Promise<{ revision: number }> {
+    changeIntegration(
+        input: IntegrationChange | IntegrationToolActionChange,
+    ): Promise<{ revision: number }> {
         return this.#http.request("/integrations", {
             method: "POST",
             body: JSON.stringify(input),
