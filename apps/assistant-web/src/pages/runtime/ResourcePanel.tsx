@@ -135,12 +135,6 @@ export function ResourcePanel({
     );
 }
 
-/** 已知就绪/已批准状态用绿色，其余待处理状态用金色 Tag。 */
-export function resourceStatus(input: unknown) {
-    const known = input === "ready" || input === "approved";
-    return known ? "green" : "gold";
-}
-
 /** 导出与表格列共用的单元格格式化。 */
 export function resourceValue(input: unknown): string {
     return value(input);

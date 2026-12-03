@@ -4,7 +4,7 @@ import type { AssistantApiTransport } from "@assistant/assistant-transport";
 import { AppstoreOutlined } from "@ant-design/icons";
 import { Card, Empty, Tag } from "antd";
 
-import { ResourcePanel, resourceStatus, resourceValue } from "../runtime/ResourcePanel.js";
+import { ResourcePanel, resourceValue } from "../runtime/ResourcePanel.js";
 import navigationIcon from "./assets/host-navigation.png";
 import easterEggIcon from "./assets/platform-easter-egg.png";
 import "./integration-packages.css";
@@ -16,7 +16,6 @@ const builtin = new Map([
             name: "宿主页面导航",
             description: "打开已批准的宿主页面。",
             icon: navigationIcon,
-            tag: "导航",
         },
     ],
     [
@@ -25,7 +24,6 @@ const builtin = new Map([
             name: "助手彩蛋",
             description: "提供平台内的助手介绍。",
             icon: easterEggIcon,
-            tag: "助手",
         },
     ],
 ]);
@@ -77,18 +75,12 @@ export function PlatformExtensionsPanel({ transport }: { transport: AssistantApi
                                                     </p>
                                                 )}
                                             </div>
+                                            <Tag className="integration-package__builtin">内置</Tag>
                                         </div>
                                         <div className="integration-package__footer">
                                             <span className="integration-package__publisher">
                                                 {id}
                                             </span>
-                                            <div className="integration-package__tags">
-                                                <Tag>内置</Tag>
-                                                {display && <Tag>{display.tag}</Tag>}
-                                                <Tag color={resourceStatus(row["status"])}>
-                                                    {resourceValue(row["status"])}
-                                                </Tag>
-                                            </div>
                                             <span className="integration-package__publisher">
                                                 {resourceValue(row["toolCount"])} 工具 ·{" "}
                                                 {resourceValue(row["skillCount"])} Skills

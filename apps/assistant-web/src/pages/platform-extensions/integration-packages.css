@@ -99,6 +99,18 @@
     background: #f1f4f8;
 }
 
+@media (hover: hover) {
+    .integration-tools .integration-package:hover {
+        border-color: #b7d0f4;
+        background: #e8f1fe;
+    }
+}
+
+.integration-tools .integration-package:focus-within {
+    border-color: #b7d0f4;
+    background: #e8f1fe;
+}
+
 .integration-tools .integration-package .ant-card-body {
     gap: 0;
     padding: 3px;
@@ -116,6 +128,15 @@
 
 .integration-tools .integration-package__description {
     margin-top: 2px;
+}
+
+.integration-tools .integration-package__builtin {
+    flex: none;
+    align-self: flex-start;
+    margin-inline-start: auto;
+    border-color: transparent;
+    background: #f1f4f8;
+    color: #586579;
 }
 
 .integration-tools .integration-package__footer {
