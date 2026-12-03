@@ -144,6 +144,17 @@ export const openApiDocument = {
         "/api/v1/models/provider-credentials": {
             post: { summary: "Save an encrypted regional provider credential as an administrator" },
         },
+        "/api/v1/integrations": {
+            get: {
+                summary: "List signed, installed and available integrations for administrators",
+            },
+            post: { summary: "Install, upgrade or uninstall an integration for administrators" },
+        },
+        "/api/v1/integrations/extensions/{id}/callback": {
+            post: {
+                summary: "Submit an authenticated internal extension callback to an owned session",
+            },
+        },
         "/api/v1/models/personal/provider-credentials": {
             post: { summary: "Save a regional provider credential for the current user's models" },
         },

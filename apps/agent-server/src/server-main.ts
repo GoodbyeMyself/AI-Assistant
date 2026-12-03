@@ -19,6 +19,7 @@ import { importInstalledPlatformExtension } from "./composition/platform-extensi
 import { createNodeHttpServer } from "./http/node-http.js";
 import { readAttachmentConfiguration } from "./modules/attachments/config.js";
 import { HttpProfileIdentityProvider } from "./modules/identity/http-profile-identity.js";
+import { IntegrationClient } from "./modules/integrations/client.js";
 
 /** 读取 trim 后的环境变量；空串视为未配置。 */
 function envValue(name: string): string | undefined {
@@ -77,6 +78,8 @@ const skillPermissions: readonly FilesystemPermission[] = [
     { operations: ["write"], paths: ["/**"], mode: "deny" },
 ];
 const traceKeyring = readTraceKeyring(process.env);
+const integrations = IntegrationClient.fromEnvironment(process.env);
+const integrationOptions = integrations ? { integrations } : {};
 const application = await createAgentApplication({
     ...(platformAccounts ? { platformAccounts } : {}),
     attachments: readAttachmentConfiguration(process.env),
@@ -102,6 +105,7 @@ const application = await createAgentApplication({
         ? {}
         : { resolveMcpEvidence: mcpRuntime.resolveEvidence }),
     managedModels: { environment: process.env },
+    ...integrationOptions,
     ...(envValue("DATABASE_URL") === undefined ? {} : { databaseUrl: envValue("DATABASE_URL")! }),
     ...(tools.length === 0 ? {} : { tools }),
     ...(mcpRuntime === undefined

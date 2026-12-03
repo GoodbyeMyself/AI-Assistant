@@ -1,0 +1,212 @@
+/** 显示独立制品的状态及管理员安装入口。 */
+import { useEffect, useState } from "react";
+import { Alert, Button, Card, Empty, Modal, Space, Tag } from "antd";
+import { FileTextOutlined, MessageOutlined, TagOutlined } from "@ant-design/icons";
+import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
+import type {
+    IntegrationCatalog,
+    IntegrationChange,
+    IntegrationKind,
+    IntegrationPackage,
+} from "@assistant/contracts";
+import "./integration-packages.css";
+
+type Selection = {
+    item: IntegrationPackage;
+    action: IntegrationChange["action"];
+    revision: number;
+};
+const actions = { install: "安装", upgrade: "升级", uninstall: "卸载" };
+
+/** 呈现签名清单中的身份、能力标签和生命周期入口。 */
+function PackageCard({
+    item,
+    action,
+    busy,
+    onSelect,
+}: {
+    item: IntegrationPackage;
+    action: IntegrationChange["action"];
+    busy: boolean;
+    onSelect: () => void;
+}) {
+    const label = item.kind === "tool" ? "工具" : "扩展";
+    const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
+    return (
+        <Card size="small" className="integration-package">
+            <div className="integration-package__heading">
+                <span className="integration-package__icon" aria-hidden="true">
+                    {item.iconPng ? (
+                        <img src={`data:image/png;base64,${item.iconPng}`} alt="" />
+                    ) : (
+                        <Icon />
+                    )}
+                </span>
+                <div className="integration-package__identity">
+                    <div className="integration-package__title">
+                        <h4>{item.name}</h4>
+                        <Tag>{item.version}</Tag>
+                    </div>
+                    <span className="integration-package__publisher">
+                        {item.publisher ? `${item.publisher} / ${item.id}` : item.id}
+                    </span>
+                </div>
+            </div>
+            <p className="integration-package__description">{item.description}</p>
+            <div className="integration-package__footer">
+                <div className="integration-package__tags">
+                    {(item.tags?.length ? item.tags : [label]).map((tag) => (
+                        <Tag key={tag} icon={<TagOutlined aria-hidden="true" />}>
+                            {tag}
+                        </Tag>
+                    ))}
+                </div>
+                <Button
+                    size="small"
+                    autoInsertSpace={false}
+                    type={action === "install" ? "primary" : "default"}
+                    disabled={busy}
+                    onClick={onSelect}
+                >
+                    {actions[action]}
+                </Button>
+            </div>
+        </Card>
+    );
+}
+
+/** 管理目录读取及带摘要和修订号的安装确认。 */
+export function IntegrationPackagesPanel({
+    transport,
+    kind,
+}: {
+    transport: AssistantApiTransport;
+    kind: IntegrationKind;
+}) {
+    const [catalog, setCatalog] = useState<IntegrationCatalog & { configured?: boolean }>();
+    const [revision, setRevision] = useState(0);
+    const [selected, select] = useState<Selection>();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [failure, setFailure] = useState("");
+    useEffect(() => {
+        let alive = true;
+        void transport
+            .integrationCatalog()
+            .then((value) => {
+                if (alive) {
+                    setCatalog(value);
+                    setError("");
+                }
+            })
+            .catch(() => {
+                if (alive) setError("无法读取独立制品目录。");
+            });
+        return () => {
+            alive = false;
+        };
+    }, [transport, revision]);
+
+    /** 只确认本次看到的版本，刷新后由管理员重新选择。 */
+    async function apply() {
+        if (!selected || !catalog || busy) return;
+        const { item, action, revision } = selected;
+        setBusy(true);
+        try {
+            await transport.changeIntegration({
+                kind,
+                id: item.id,
+                digest: item.digest,
+                action,
+                revision,
+            });
+            select(undefined);
+            setRevision((previous) => previous + 1);
+        } catch (cause) {
+            setFailure(
+                cause instanceof AssistantApiError ? cause.message : "操作失败，请刷新后重试。",
+            );
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const installed = catalog?.installed.filter((item) => item.kind === kind) ?? [];
+    const available = catalog?.available.filter((item) => item.kind === kind) ?? [];
+    const pending = available.filter((item) => !installed.some(({ id }) => id === item.id));
+    const upgrades = available.filter((item) => installed.some(({ id }) => id === item.id));
+    const groups = [
+        { title: "已安装", items: installed, action: "uninstall" },
+        { title: "待安装", items: pending, action: "install" },
+        { title: "可升级", items: upgrades, action: "upgrade" },
+    ] as const;
+    return (
+        <Space direction="vertical" size="middle" style={{ display: "flex" }}>
+            <Button disabled={busy} onClick={() => setRevision((previous) => previous + 1)}>
+                刷新制品
+            </Button>
+            {error && <Alert type="error" title={error} />}
+            {catalog?.configured === false && (
+                <Alert type="info" title="尚未配置独立集成运行服务。" />
+            )}
+            {groups
+                .filter(({ action, items }) => action !== "upgrade" || items.length > 0)
+                .map(({ title, items, action }) => (
+                    <section key={action} aria-label={title}>
+                        <h3>{title}</h3>
+                        {items.length === 0 ? (
+                            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无制品" />
+                        ) : (
+                            <div className="integration-package-grid">
+                                {items.map((item) => (
+                                    <PackageCard
+                                        key={item.digest}
+                                        item={item}
+                                        action={action}
+                                        busy={busy}
+                                        onSelect={() => {
+                                            setFailure("");
+                                            if (catalog)
+                                                select({
+                                                    item,
+                                                    action,
+                                                    revision: catalog.revision,
+                                                });
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                ))}
+            <Modal
+                open={!!selected}
+                title={selected && `确认${actions[selected.action]}`}
+                okText={selected && actions[selected.action]}
+                okButtonProps={{ autoInsertSpace: false }}
+                cancelText="取消"
+                confirmLoading={busy}
+                onOk={() => void apply()}
+                onCancel={() => {
+                    if (!busy) select(undefined);
+                }}
+            >
+                {failure && <Alert type="error" title={failure} />}
+                {selected && (
+                    <>
+                        <p>
+                            {selected.item.name} · {selected.item.version}
+                        </p>
+                        <ul>
+                            {selected.item.actions.map((action) => (
+                                <li key={action.id}>
+                                    {action.name} · {action.description}
+                                </li>
+                            ))}
+                        </ul>
+                    </>
+                )}
+            </Modal>
+        </Space>
+    );
+}

@@ -1,4 +1,5 @@
 /** 组装 agent-server 依赖图：身份、MCP 运行时、Session/Run、模型、追踪与 HTTP API。 */
+import type { IntegrationClient } from "../modules/integrations/client.js";
 
 import { RunFeedbackService } from "../modules/session/run-feedback.js";
 import { RunEvaluationService } from "../modules/session/run-evaluation.js";
@@ -102,6 +103,7 @@ export async function createAgentApplication(options: {
     mcpServers?: readonly Record<string, unknown>[];
     mcpTools?: readonly Record<string, unknown>[];
     platformExtensions?: readonly Record<string, unknown>[];
+    integrations?: IntegrationClient;
     modelConfig?: {
         readonly id: string;
         readonly provider: string;
@@ -448,6 +450,11 @@ export async function createAgentApplication(options: {
                 };
                 try {
                     if (grants) snapshot.version += ":" + grants.version;
+                    const integrations = run.readOnlyEvaluation
+                        ? undefined
+                        : await options.integrations?.tools();
+                    if (integrations?.version)
+                        snapshot.version += ":integrations:" + integrations.version;
                     if (run.resumedFromRunId) {
                         const previous = await store.requireRun(run.resumedFromRunId, principal);
                         if (previous.mcpConfigVersion !== snapshot.version)
@@ -460,7 +467,11 @@ export async function createAgentApplication(options: {
                     await store.setRunMcpConfigVersion(run.id, snapshot.version);
                     const tools = run.readOnlyEvaluation
                         ? [...snapshot.tools]
-                        : [...(options.tools ?? []), ...snapshot.tools];
+                        : [
+                              ...(options.tools ?? []),
+                              ...snapshot.tools,
+                              ...(integrations?.tools ?? []),
+                          ];
                     if (new Set(tools.map((tool) => tool.name)).size !== tools.length)
                         throw new Error("Configured Tool names conflict.");
                     const mcpSkills = run.readOnlyEvaluation
@@ -775,6 +786,7 @@ export async function createAgentApplication(options: {
             : undefined;
         evaluationTimer?.unref();
         const handler = createApiHandler({
+            ...(options.integrations ? { integrations: options.integrations } : {}),
             ...(managedRuntime ? { csvDraftRuntime: managedRuntime.preflightCsvDraft } : {}),
             ...(runFeedback ? { runFeedback } : {}),
             ...(runEvaluation ? { runEvaluation } : {}),

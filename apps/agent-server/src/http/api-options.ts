@@ -8,6 +8,7 @@ import type { McpAccountBindings } from "../modules/mcp/accounts/service.js";
 import type { PlatformAccountService } from "../modules/identity/accounts/service.js";
 import type { HostHandoffService } from "../modules/identity/accounts/host-handoff.js";
 import type { SecurityService } from "../modules/security/service.js";
+import type { IntegrationClient } from "../modules/integrations/client.js";
 import type { TraceOperationsService } from "../modules/traces/operations/service.js";
 import type { TraceService } from "../modules/traces/service.js";
 
@@ -20,6 +21,7 @@ import type { McpConnectionService } from "../modules/mcp/connection-service.js"
 import type { FixedWindowRateLimiter } from "./http-support.js";
 
 export interface ApiHandlerOptions {
+    integrations?: IntegrationClient;
     preferences?: ExpressionPreferencesService;
     csvDraftRuntime?: ConfiguredMcpRuntime["preflightCsvDraft"];
     traces?: TraceService;

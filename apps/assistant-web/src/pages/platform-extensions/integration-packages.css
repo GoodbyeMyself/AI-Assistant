@@ -1,0 +1,81 @@
+/* 独立集成卡片的目录网格及元数据样式。 */
+.integration-package-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr));
+    gap: 12px;
+}
+
+.integration-package .ant-card-body {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    padding: 14px;
+}
+
+.integration-package__heading,
+.integration-package__title,
+.integration-package__footer,
+.integration-package__tags {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.integration-package__icon {
+    display: grid;
+    flex: 0 0 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 10px;
+    color: #1757b2;
+    background: #eaf2ff;
+    font-size: 20px;
+}
+
+.integration-package__icon img {
+    display: block;
+    width: 38px;
+    height: 38px;
+    border-radius: inherit;
+    object-fit: contain;
+}
+
+.integration-package__identity {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.integration-package__title {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.integration-package__title h4,
+.integration-package__description {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.integration-package__publisher,
+.integration-package__description {
+    color: #586579;
+    font-size: 12px;
+}
+
+.integration-package__footer {
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 9px;
+    border-top: 1px solid #eef1f5;
+}
+
+.integration-package__tags {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.integration-package .ant-tag {
+    margin-inline-end: 0;
+}

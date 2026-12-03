@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAppOutletContext } from "../../layout/outlet-context.js";
 import { ModelsPage } from "../models/ModelsPage.js";
 import { PlatformExtensionsPanel } from "./PlatformExtensionsPage.js";
+import { IntegrationPackagesPanel } from "./IntegrationPackagesPanel.js";
 
 /** 根据角色恢复可访问的页签，默认进入模型供应商。 */
 export function IntegrationsPage() {
@@ -14,7 +15,13 @@ export function IntegrationsPage() {
         ? {
               key: "extensions",
               label: "工具",
-              children: <PlatformExtensionsPanel key={profile} transport={transport} />,
+              children: (
+                  <div key={profile}>
+                      <h3>随部署提供的工具</h3>
+                      <PlatformExtensionsPanel transport={transport} />
+                      <IntegrationPackagesPanel transport={transport} kind="tool" />
+                  </div>
+              ),
           }
         : {
               key: "shared",
@@ -35,7 +42,13 @@ export function IntegrationsPage() {
             }}
         >
             <Tabs
-                activeKey={params.get("tab") === secondary.key ? secondary.key : "models"}
+                activeKey={
+                    isAdmin && params.get("tab") === "callbacks"
+                        ? "callbacks"
+                        : params.get("tab") === secondary.key
+                          ? secondary.key
+                          : "models"
+                }
                 onChange={(tab) => setParams(tab === "models" ? {} : { tab }, { replace: true })}
                 destroyOnHidden
                 items={[
@@ -53,6 +66,21 @@ export function IntegrationsPage() {
                         ),
                     },
                     secondary,
+                    ...(isAdmin
+                        ? [
+                              {
+                                  key: "callbacks",
+                                  label: "扩展",
+                                  children: (
+                                      <IntegrationPackagesPanel
+                                          key={profile}
+                                          transport={transport}
+                                          kind="extension"
+                                      />
+                                  ),
+                              },
+                          ]
+                        : []),
                 ]}
             />
         </PageContainer>

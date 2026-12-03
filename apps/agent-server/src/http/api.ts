@@ -22,6 +22,7 @@ import { handleAttachmentRoutes } from "./attachment-routes.js";
 import { handleMcpRoutes } from "./mcp-routes.js";
 import { handleSessionCollection, handleSessionRuns } from "./session-routes.js";
 import { handleModelRoutes } from "./model-routes.js";
+import { handleIntegrationRoutes } from "./integration-routes.js";
 
 export { FixedWindowRateLimiter } from "./http-support.js";
 
@@ -189,6 +190,8 @@ export function createApiHandler(options: ApiHandlerOptions) {
                 options,
             );
             if (handleModelRoutesResponse) return handleModelRoutesResponse;
+            const integration = await handleIntegrationRoutes(request, url, principal, options);
+            if (integration) return integration;
             if (url.pathname === "/api/v1/mcp/servers" && request.method === "GET") {
                 if (!principal.permissionScopes.includes("platform:admin"))
                     throw new ServiceError("FORBIDDEN", "Access denied.", 403);

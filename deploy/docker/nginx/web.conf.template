@@ -12,6 +12,10 @@ server {
   send_timeout 30s;
   keepalive_timeout 30s;
 
+  location ~ ^/api/v1/integrations/extensions/[^/]+/callback/?$ {
+    return 404;
+  }
+
   location /api/ {
     limit_req zone=assistant_api_rate burst=30 nodelay;
     limit_req_status 429;

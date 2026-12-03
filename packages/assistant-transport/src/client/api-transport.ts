@@ -37,6 +37,8 @@ import type {
     TraceArchive,
     TraceKeyInventory,
     TraceRotationPlan,
+    IntegrationCatalog,
+    IntegrationChange,
 } from "@assistant/contracts";
 
 import type {
@@ -69,6 +71,18 @@ type JsonObject = Record<string, unknown>;
  * 除 security 等少量直连接口外，方法均转发至对应子客户端。
  */
 export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
+    /** 读取独立工具与扩展的安装目录。 */
+    integrationCatalog(): Promise<IntegrationCatalog & { configured?: boolean }> {
+        return this.#http.request("/integrations");
+    }
+
+    /** 提交带制品摘要和目录修订的变更。 */
+    changeIntegration(input: IntegrationChange): Promise<{ revision: number }> {
+        return this.#http.request("/integrations", {
+            method: "POST",
+            body: JSON.stringify(input),
+        });
+    }
     /** 批量读取会话中的本人反馈。 */
     sessionFeedback(sessionId: string): Promise<{ items: RunFeedback[] }> {
         return this.#http.request(`/sessions/${encodeURIComponent(sessionId)}/feedback`);
