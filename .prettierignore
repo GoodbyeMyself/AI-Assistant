@@ -17,7 +17,7 @@ README.md
 docs/**
 skills/**
 product-a-mcp/skills/**
-extensions/*/skills/**
+tools/*/skills/**
 **/*.yaml
 **/*.yml
 **/*.md

@@ -1,14 +1,14 @@
-# 平台扩展（extensions）
+# 平台工具（tools）
 
-`extensions/` 存放经部署审核的平台扩展。每个 Extension 必须独占一个目录和 npm 包，并独立维护
+`tools/` 存放随主仓分发的平台工具包。每个工具包独占一个目录和 npm 包，并独立维护
 版本、Manifest、Tools、Skills 与测试。
 
 ```text
-extensions/
-├── host-navigation/  # 受控导航扩展
+tools/
+├── host-navigation/  # 受控导航工具
 │   ├── src/  # 源码实现
 │   └── README.md  # 模块使用与职责说明
-├── platform-easter-egg/  # 平台彩蛋扩展
+├── platform-easter-egg/  # 平台彩蛋工具
 │   ├── skills/  # 审核后的平台帮助材料
 │   ├── src/  # 源码实现
 │   └── README.md  # 模块使用与职责说明
@@ -18,6 +18,10 @@ extensions/
 目录树为当前源码导航，省略依赖、构建产物、本地配置与运行数据。
 
 **功能总结：** 具体平台扩展层：宿主导航生成受控导航按钮，平台彩蛋通过创造者介绍 Skill 与只读 creator_profile Tool 配合回答；不接入产品业务 API。
+
+## 分发与安装
+
+主仓随部署分发宿主导航和平台彩蛋。其他平台工具可独立发布为可信 npm 包，在后端部署环境安装后，由维护者按 `PLATFORM_EXTENSIONS` 批准包名、版本及清单摘要，重启后加载。集成页展示已批准的包及其 Tool 和 Skill 数量。
 
 ## 边界
 

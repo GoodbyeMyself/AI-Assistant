@@ -59,7 +59,7 @@ packages/
 - V2.2 中，每个系统的 MCP 独立拥有自己的 Tool、Schema、权限和业务 API。主仓不保留
   `domains/*`、`adapters/*`、业务 `skills/*`、业务模板或 Plugin SDK/Runtime。
 - Platform Extension Runtime 只提供平台扩展契约和治理机制；具体 Extension 必须位于独立的
-  `extensions/<extension-id>/` 目录。即使以 Plugin 命名，也不能重新引入业务 Catalog、Adapter 或产品
+  `tools/<tool-package-id>/` 目录。即使以 Plugin 命名，也不能重新引入业务 Catalog、Adapter 或产品
   契约。业务 Tool 必须继续通过批准的系统 MCP 进入 Agent Runtime。
 
 ## 新增 Package

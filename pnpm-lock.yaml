@@ -92,13 +92,13 @@ importers:
         version: link:../../packages/mcp-client-runtime
       '@assistant/platform-easter-egg-extension':
         specifier: workspace:*
-        version: link:../../extensions/platform-easter-egg
+        version: link:../../tools/platform-easter-egg
       '@assistant/platform-extension-runtime':
         specifier: workspace:*
         version: link:../../packages/platform-extension-runtime
       '@assistant/platform-host-navigation-extension':
         specifier: workspace:*
-        version: link:../../extensions/host-navigation
+        version: link:../../tools/host-navigation
       '@langchain/core':
         specifier: 'catalog:'
         version: 1.2.14(openai@7.32.0(undici@8.11.2)(zod@4.3.6))
@@ -299,7 +299,7 @@ importers:
         specifier: 4.3.6
         version: 4.3.6
 
-  extensions/host-navigation:
+  tools/host-navigation:
     dependencies:
       '@assistant/contracts':
         specifier: workspace:*
@@ -308,7 +308,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/platform-extension-runtime
 
-  extensions/platform-easter-egg:
+  tools/platform-easter-egg:
     dependencies:
       '@assistant/platform-extension-runtime':
         specifier: workspace:*

@@ -34,7 +34,7 @@ export function containedPath(root, target) {
 /** 读取当前四类 workspace，按生产依赖递归计算后端闭包。 */
 export function serverPackages(root) {
     const packages = new Map();
-    for (const group of ["apps", "packages", "core", "extensions"]) {
+    for (const group of ["apps", "packages", "core", "tools"]) {
         const directory = join(root, group);
         if (!existsSync(directory)) continue;
         for (const entry of readdirSync(directory, { withFileTypes: true })) {

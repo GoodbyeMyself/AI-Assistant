@@ -7,7 +7,7 @@ import test from "node:test";
 import ts from "typescript";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const layers = ["apps", "packages", "core", "extensions"];
+const layers = ["apps", "packages", "core", "tools"];
 const dependencyFields = [
     "dependencies",
     "devDependencies",
@@ -45,7 +45,7 @@ function allowsDependency(source, target) {
     if (source === target) return true;
     if (target.layer === "apps") return false;
     if (source.layer === "core") return target.layer === "core";
-    if (target.layer === "extensions") return source.manifest.name === "@assistant/agent-server";
+    if (target.layer === "tools") return source.manifest.name === "@assistant/agent-server";
     return true;
 }
 

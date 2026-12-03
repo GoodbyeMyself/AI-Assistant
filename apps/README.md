@@ -43,7 +43,7 @@ apps/
 
 ## 依赖边界
 
-- `agent-server` 可以在组合根依赖 `core/*`、`packages/*` 和经部署批准的 `extensions/*`，但不得按 Product A/B/C
+- `agent-server` 可以在组合根依赖 `core/*`、`packages/*` 和经部署批准的 `tools/*`，但不得按 Product A/B/C
   编写运行时路由分支。
 - `assistant-web` 通过 `assistant-transport` 和 `assistant-ui` 装配共享聊天；`assistant-embed` 通过
   `assistant-sdk`、`assistant-transport` 与 `iframe-bridge` 接入同一聊天核心。两端不得直接访问业务数据库或产品 API。

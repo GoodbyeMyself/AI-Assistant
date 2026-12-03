@@ -1,4 +1,4 @@
-/** 管理员查看当前部署已批准的平台扩展列表（只读）。 */
+/** 管理员查看当前部署已批准的平台工具包列表（只读）。 */
 
 import { PaginatedTable as Table } from "../../components/PaginatedTable.js";
 import { TABLE_PAGINATION } from "../../config/pagination.js";
@@ -7,12 +7,12 @@ import { Tag } from "antd";
 
 import { ResourcePanel, resourceStatus, resourceValue } from "../runtime/ResourcePanel.js";
 
-/** 渲染管理员集成页签中的只读扩展列表。 */
+/** 渲染管理员集成页签中的只读工具包列表。 */
 export function PlatformExtensionsPanel({ transport }: { transport: AssistantApiTransport }) {
     return (
         <main id="main-content">
             <ResourcePanel
-                title="平台扩展"
+                title="平台工具"
                 hideTitle
                 resource="extensions"
                 transport={transport}
@@ -25,7 +25,7 @@ export function PlatformExtensionsPanel({ transport }: { transport: AssistantApi
                         pagination={TABLE_PAGINATION}
                         scroll={{ x: "max-content" }}
                         columns={[
-                            { title: "扩展名称", dataIndex: "id", render: resourceValue },
+                            { title: "工具包名称", dataIndex: "id", render: resourceValue },
                             { title: "版本", dataIndex: "version", render: resourceValue },
                             {
                                 title: "批准状态",

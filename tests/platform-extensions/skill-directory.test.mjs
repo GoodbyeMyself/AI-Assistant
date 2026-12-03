@@ -10,7 +10,7 @@ import {
     loadApprovedPlatformExtensions,
     preparePlatformSkillDirectoryApproval,
 } from "../../packages/platform-extension-runtime/dist/index.js";
-import { platformExtension as navigation } from "../../extensions/host-navigation/dist/index.js";
+import { platformExtension as navigation } from "../../tools/host-navigation/dist/index.js";
 
 /** 提供fixture。 */
 async function fixture(t) {

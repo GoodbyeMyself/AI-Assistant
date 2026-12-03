@@ -34,7 +34,7 @@ Deep-Agents-AI-Assistant/
 │   ├── 当前工作.md  # 开放事项与验收条件
 │   ├── 04、详细设计/  # 功能需求、设计、施工和验收
 │   └── 10、版本记录/  # 版本规划与已发布变更
-├── extensions/  # 具体平台扩展层
+├── tools/  # 主仓维护的平台工具包
 │   ├── host-navigation/  # 受控导航扩展
 │   └── platform-easter-egg/  # 平台彩蛋扩展
 ├── packages/  # 共享技术层
@@ -66,7 +66,7 @@ Deep-Agents-AI-Assistant/
 | [apps](apps/README.md) | Agent Server、独立 Web、Embed、dev-host 调试壳及 CopilotKit 实验壳 |
 | [packages](packages/README.md) | Agent/MCP/Extension Runtime、跨端协议、Transport、Shared Chat Core、SDK、iframe 桥 |
 | [core](core/README.md) | Context 与 Evidence 的平台类型和纯规则 |
-| [extensions](extensions/README.md) | 经部署批准的宿主导航、平台彩蛋扩展 |
+| [tools](tools/README.md) | 经部署批准的宿主导航、平台彩蛋工具 |
 | [deploy](deploy/README.md) | 平台打包、Docker 配置、初始化、启停、健康检查和备份 |
 | [docs](docs/文档导航.md) | 按功能整理的需求、设计、施工计划、验收及当前状态 |
 | [历史验证基线](docs/08、测试与验收/03、历史验证基线.md#验证依据与覆盖范围) | 历史自动化、真实业务和部署验证范围 |

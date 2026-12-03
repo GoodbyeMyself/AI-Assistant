@@ -99,7 +99,7 @@ index.ts
 | `packages/agent-runtime` | Run 前上下文与消息 `assertSensitiveInputSafe` |
 | `packages/mcp-client-runtime` | Tool 发现/执行前后敏感校验、Evidence `SENSITIVE_POLICY_VERSION` |
 | `packages/iframe-bridge` | `hostNavigationActionSchema` |
-| `extensions/host-navigation` | 动作键 allowlist 对齐 |
+| `tools/host-navigation` | 动作键 allowlist 对齐 |
 | `apps/assistant-web` | MCP/模型/Token 用量管理页 DTO 类型 |
 
 ### 变更纪律

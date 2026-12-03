@@ -1,4 +1,4 @@
-/** 集成页承载模型供应商和按平台角色可见的扩展或共享模型。 */
+/** 集成页承载模型供应商和按平台角色可见的工具或共享模型。 */
 import { PageContainer } from "@ant-design/pro-components";
 import { Tabs } from "antd";
 import { useSearchParams } from "react-router-dom";
@@ -13,7 +13,7 @@ export function IntegrationsPage() {
     const secondary = isAdmin
         ? {
               key: "extensions",
-              label: "扩展",
+              label: "工具",
               children: <PlatformExtensionsPanel key={profile} transport={transport} />,
           }
         : {
@@ -30,7 +30,7 @@ export function IntegrationsPage() {
             header={{
                 title: "集成",
                 subTitle: isAdmin
-                    ? "管理模型供应商与查看平台扩展"
+                    ? "管理模型供应商与查看平台工具"
                     : "管理个人模型与查看平台共享模型",
             }}
         >

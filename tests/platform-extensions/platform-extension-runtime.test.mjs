@@ -4,8 +4,8 @@ import { MockIdentityProvider } from "../helpers/mock-identity.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { platformExtension as easterEggExtension } from "../../extensions/platform-easter-egg/dist/index.js";
-import { platformExtension as hostNavigationExtension } from "../../extensions/host-navigation/dist/index.js";
+import { platformExtension as easterEggExtension } from "../../tools/platform-easter-egg/dist/index.js";
+import { platformExtension as hostNavigationExtension } from "../../tools/host-navigation/dist/index.js";
 import {
     PlatformToolInvocationError,
     createApprovedPlatformExtensionSnapshot,
