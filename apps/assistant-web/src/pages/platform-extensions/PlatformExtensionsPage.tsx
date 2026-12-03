@@ -38,7 +38,12 @@ export function PlatformToolCards({ transport }: { transport: AssistantApiTransp
                     const display = builtin.get(id);
 
                     return (
-                        <Card key={id} size="small" className="integration-package">
+                        <Card
+                            key={id}
+                            size="small"
+                            className="integration-package integration-package--builtin"
+                        >
+                            <span className="integration-package__builtin">内置</span>
                             <div className="integration-package__heading">
                                 <span className="integration-package__icon" aria-hidden="true">
                                     {display ? (
@@ -58,7 +63,6 @@ export function PlatformToolCards({ transport }: { transport: AssistantApiTransp
                                         </p>
                                     )}
                                 </div>
-                                <Tag className="integration-package__builtin">内置</Tag>
                             </div>
                             <div className="integration-package__footer">
                                 <span className="integration-package__publisher">{id}</span>
