@@ -36,6 +36,7 @@ function PackageCard({
 }) {
     const label = item.kind === "tool" ? "工具" : "扩展";
     const candidate = action === "install";
+    const compact = !candidate && (item.kind === "tool" || action === "uninstall");
     const publisher = item.publisher ? `${item.publisher} / ${item.id}` : item.id;
     const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
     return (
@@ -73,27 +74,25 @@ function PackageCard({
                         <h4>{item.name}</h4>
                         <Tag>{item.version}</Tag>
                     </div>
-                    {item.kind === "tool" && !candidate ? (
+                    {compact ? (
                         <p className="integration-package__description">{item.description}</p>
                     ) : (
                         <span className="integration-package__publisher">{publisher}</span>
                     )}
                 </div>
             </div>
-            {(item.kind === "extension" || candidate) && (
-                <p className="integration-package__description">{item.description}</p>
-            )}
+            {!compact && <p className="integration-package__description">{item.description}</p>}
             <div className="integration-package__footer">
-                {item.kind === "tool" && !candidate && (
-                    <span className="integration-package__publisher">{publisher}</span>
+                {compact && <span className="integration-package__publisher">{publisher}</span>}
+                {(!candidate || item.kind === "tool") && (
+                    <div className="integration-package__tags">
+                        {(item.tags?.length ? item.tags : [label]).map((tag) => (
+                            <Tag key={tag} icon={<TagOutlined aria-hidden="true" />}>
+                                {tag}
+                            </Tag>
+                        ))}
+                    </div>
                 )}
-                <div className="integration-package__tags">
-                    {(item.tags?.length ? item.tags : [label]).map((tag) => (
-                        <Tag key={tag} icon={<TagOutlined aria-hidden="true" />}>
-                            {tag}
-                        </Tag>
-                    ))}
-                </div>
                 <div className={candidate ? "integration-package__candidate-actions" : undefined}>
                     <Button
                         size={candidate ? "middle" : "small"}
@@ -263,10 +262,9 @@ export function IntegrationPackagesPanel({
                             action === "install" ||
                             (items.length > 0 && (kind === "extension" || action !== "uninstall")),
                     )
-                    .map(({ title, items, action }) => (
-                        <section key={action} aria-label={title}>
-                            <h3>{title}</h3>
-                            {items.length === 0 ? (
+                    .map(({ title, items, action }) => {
+                        const cards =
+                            items.length === 0 ? (
                                 <Empty
                                     image={Empty.PRESENTED_IMAGE_SIMPLE}
                                     description="暂无制品"
@@ -276,14 +274,33 @@ export function IntegrationPackagesPanel({
                                     className={
                                         action === "install"
                                             ? `integration-package-grid integration-catalog__candidates integration-catalog__candidates--${kind}`
-                                            : "integration-package-grid"
+                                            : action === "uninstall"
+                                              ? "integration-package-grid integration-catalog__installed"
+                                              : "integration-package-grid"
                                     }
                                 >
                                     {renderCards(items, action)}
                                 </div>
-                            )}
-                        </section>
-                    ))}
+                            );
+                        return (
+                            <section key={action} aria-label={title}>
+                                {kind === "extension" && action === "install" ? (
+                                    <details
+                                        open
+                                        className="integration-catalog__extension-directory"
+                                    >
+                                        <summary>{title}</summary>
+                                        {cards}
+                                    </details>
+                                ) : (
+                                    <>
+                                        {action !== "uninstall" && <h3>{title}</h3>}
+                                        {cards}
+                                    </>
+                                )}
+                            </section>
+                        );
+                    })}
             <Modal
                 open={!!selected}
                 title={selected && `确认${actions[selected.action]}`}
@@ -327,6 +344,9 @@ export function IntegrationPackagesPanel({
                             · {details.version}
                         </p>
                         <p>{details.description}</p>
+                        {details.tags?.map((tag) => (
+                            <Tag key={tag}>{tag}</Tag>
+                        ))}
                         <ul>
                             {details.actions.map((action) => (
                                 <li key={action.id}>
