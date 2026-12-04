@@ -1,6 +1,6 @@
 /** 查看工具贡献的方法、调用参数和已安装独立方法的设置。 */
 import { useId, useState } from "react";
-import { AppstoreOutlined, ArrowLeftOutlined, RightOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, ArrowLeftOutlined } from "@ant-design/icons";
 import { AssistantButton } from "@assistant/assistant-ui";
 import { Alert, Divider, Drawer, Empty, Switch, Tabs, Tag } from "antd";
 
@@ -198,7 +198,6 @@ export function ToolDetailsDrawer({
                                             <small>{action.description}</small>
                                         </span>
                                         {disabledActions?.includes(action.id) && <Tag>已停用</Tag>}
-                                        <RightOutlined aria-hidden="true" />
                                     </button>
                                 ))}
                             </div>
