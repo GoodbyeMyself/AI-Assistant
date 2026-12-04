@@ -13,6 +13,31 @@
 
 运维将发布仓 `dist/` 中生成的签名成品复制到对应部署目录的顶层。Runner 如果在容器内运行，运维投放到宿主机挂载源，环境变量填写 Runner 容器内的挂载路径。候选目录对 Runner 可读即可。
 
+## 配置文件与加载方式
+
+| 运行方式 | 编辑哪个文件 | 谁读取 |
+| --- | --- | --- |
+| Windows 本机 | 主仓 `.data/integrations/runner.env` | `deploy/ops/manage-integration-runner.ps1` 用 Node 的 `--env-file` 加载 |
+| 正式部署，Runner 在宿主机独立运行 | 部署方创建 Runner 专用环境文件，例如 `/etc/assistant/integration-runner.env` | Runner 启动命令通过 `--env-file` 指向该文件，或由进程管理器注入同一组变量 |
+| 正式部署，Runner 使用自建 Compose 服务 | 在部署方的 Runner 服务 Compose 文件里用 `env_file` 引用 Runner 专用环境文件，并配置两个只读目录挂载 | Compose 注入环境变量，Runner 按容器内路径扫描。主仓的标准 Compose 只配置后端如何连接 Runner |
+
+以下是宿主机部署时 `/etc/assistant/integration-runner.env` 中的目录配置示例。该文件由部署方创建，路径应与启动命令对应，另外按部署文档填写 Runner 的状态文件、签名信任和服务凭据等配置。
+
+```dotenv
+INTEGRATION_TOOL_DIR=/srv/assistant/integrations/tools
+INTEGRATION_EXTENSION_DIR=/srv/assistant/integrations/extensions
+```
+
+例如从主仓或包含 `deploy/ops` 的部署目录启动：
+
+```sh
+node --env-file=/etc/assistant/integration-runner.env deploy/ops/integration-runner.mjs
+```
+
+若 Runner 使用 Compose，上述两个值填写 Runner 容器内的挂载目标。运维应将制品复制到 Compose `volumes` 中对应的宿主机源目录。修改目录变量后，重启或重新创建 Runner 使配置生效。向已配置目录投放新包后，重新进入对应页签即可触发扫描。
+
+Windows 本机的 `.data/integrations/compose.env` 配置的是后端连接 Runner 所用的 `INTEGRATION_RUNNER_URL`、`INTEGRATION_RUNNER_TOKEN` 和 `INTEGRATION_CALLBACK_ENABLED`。正式部署由 Agent Server 使用的环境文件提供这三项。后端和 Runner 的服务凭据使用同一个值。
+
 ## 本机调试示例
 
 当前 Windows 部署读取主仓 `.data\integrations\runner.env`。
