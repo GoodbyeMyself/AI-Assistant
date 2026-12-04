@@ -348,9 +348,13 @@
         position: absolute;
         z-index: 1;
         inset: auto 0 0;
-        height: 68px;
+        height: 74px;
         border-radius: inherit;
-        background: linear-gradient(transparent, rgb(246 248 251 / 93%) 54%);
+        background: linear-gradient(
+            transparent,
+            rgb(226 234 246 / 88%) 42%,
+            rgb(237 242 249 / 96%)
+        );
         opacity: 0;
         pointer-events: none;
         content: "";
