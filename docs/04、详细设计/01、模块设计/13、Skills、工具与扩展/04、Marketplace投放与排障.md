@@ -13,6 +13,8 @@ Runner 由平台 Compose 管理。运维将签名成品复制到对应宿主目�
 | `*.toolpkg.json` | `INTEGRATION_TOOL_HOST_DIR` | `/srv/assistant/integrations/tools` | `/opt/assistant/integrations/tools` |
 | `*.extensionpkg.json` | `INTEGRATION_EXTENSION_HOST_DIR` | `/srv/assistant/integrations/extensions` | `/opt/assistant/integrations/extensions` |
 
+Docker Desktop 中打开 **Containers → 目标 Compose 项目 → integration-runner → Files** 可查看这两个目录。打开同一容器的 **Bind mounts** 查宿主机投放路径。本机容器为 `assistant-agents-integration-runner-1`。[Docker Desktop 查目录步骤](../../../07、部署运维/04、线上集成制品投放手册.md#在-docker-desktop-查看制品目录)
+
 ## 配置文件与加载方式
 
 - 本机 Windows 启动脚本从主仓 `.data/integrations/runner-compose.env` 读取配置。
@@ -43,6 +45,7 @@ Runner 从两个部署目录读取签名制品，在非 root、无网络且无�
 
 | 现象 | 核对项 |
 | --- | --- |
+| 在 Agent Server 的 Files 页找不到工具和扩展 | 返回项目容器列表，打开 `integration-runner`，展开 `/opt/assistant/integrations` |
 | 文件已复制，列表没有出现 | 检查对应目录的顶层、文件后缀、读取权限、发布者 ID、签名及清单。无效制品会被筛掉 |
 | 能看到已安装包，待安装没有同名卡片 | 已安装同版本保留在已安装区域。发布更高版本后查看「可升级」 |
 | 列表提示未配置或无法读取 | 检查后端的 Runner 地址和服务状态，核对两端的服务凭据一致，并检查 Runner 日志 |

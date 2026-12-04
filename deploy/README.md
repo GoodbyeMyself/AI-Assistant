@@ -91,6 +91,8 @@ services:
 
 配置 `.data/integrations/runner-compose.env` 后，Windows 的 `deploy/ops/manage-compose-services.ps1` 使用同一 Compose 文件管理 Runner。可用 `-Service runner` 查询或操作该服务，日志由 Compose 提供。首次迁移旧 Windows 计划任务见[线上集成制品投放手册](../docs/07、部署运维/04、线上集成制品投放手册.md#从旧-windows-runner-迁移)。
 
+Docker Desktop 的 **Files** 页中，工具和扩展看 `integration-runner`，模型供应商看 `agent-server`。通过相应容器的 **Bind mounts** 找宿主机投放目录。[Docker Desktop 查目录步骤](../docs/07、部署运维/04、线上集成制品投放手册.md#在-docker-desktop-查看制品目录)
+
 ## 6. Compose 配置
 
 从仓库根目录运行。以下命令启动 PostgreSQL、后端、Web 与 Embed，并启用平台账号登录。
