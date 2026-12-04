@@ -38,7 +38,7 @@ Runner 从两个部署目录读取签名制品，在非 root、无网络且无�
 
 主服务以 `GET /api/v1/integrations` 向平台管理员提供独立包目录。
 
-设计决策见 [ADR-107](../../../../09、技术决策/09、ADR-107独立平台集成包.md)。
+设计决策见 [ADR-107](../../../09、技术决策/09、ADR-107独立平台集成包.md)。
 
 ## 常见问题
 
@@ -56,5 +56,5 @@ Runner 从两个部署目录读取签名制品，在非 root、无网络且无�
 pwsh -File .\deploy\ops\manage-integration-runner.ps1 -Action status
 ```
 
-- [部署配置与本机运行记录](../../../../07、部署运维/01、部署与更新.md#独立工具包和扩展包)
-- [Runner 扫描与生命周期源码](../../../../../deploy/ops/integration-runner.mjs)
+- [部署配置与本机运行记录](../../../07、部署运维/01、部署与更新.md#独立工具包和扩展包)
+- [Runner 扫描与生命周期源码](../../../../deploy/ops/integration-runner.mjs)

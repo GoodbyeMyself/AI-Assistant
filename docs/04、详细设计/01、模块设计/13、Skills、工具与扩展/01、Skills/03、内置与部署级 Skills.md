@@ -31,5 +31,5 @@ Skills 为 Agent 提供平台方法。主仓工具包可以随部署贡献已声
 
 业务系统的方法与依赖由对应 MCP 发布，经平台批准后按当前身份生成 Run 私有快照。加载时拒绝重名覆盖。Skills 只提供方法，工具授权、Evidence 和写入确认由平台执行。
 
-- [本地 Skills 批准脚本](../../../../../../scripts/approve-platform-skills.mjs)
-- [MCP Skills 快照](../../../../../../apps/agent-server/src/composition/mcp-skill-snapshot.ts)
+- [本地 Skills 批准脚本](../../../../../scripts/approve-platform-skills.mjs)
+- [MCP Skills 快照](../../../../../apps/agent-server/src/composition/mcp-skill-snapshot.ts)
