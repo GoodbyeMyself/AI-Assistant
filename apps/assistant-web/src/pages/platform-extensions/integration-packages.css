@@ -270,6 +270,8 @@
 }
 
 .integration-package .integration-package__remove.ant-btn {
+    position: relative;
+    inset-block-start: 6px;
     flex: none;
     margin-inline-start: auto;
     color: #586579;
@@ -468,8 +470,6 @@
 }
 
 .integration-package--inspectable .integration-package__remove {
-    position: relative;
-    inset-block-start: 6px;
     z-index: 2;
 }
 
