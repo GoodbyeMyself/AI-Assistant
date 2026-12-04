@@ -407,6 +407,7 @@
 
 .integration-package--inspectable .integration-package__remove {
     position: relative;
+    inset-block-start: 6px;
     z-index: 2;
 }
 
