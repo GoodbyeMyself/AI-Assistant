@@ -277,7 +277,7 @@
 }
 
 @container (min-width: 1180px) {
-    .integration-catalog .integration-catalog__candidates--extension {
+    .integration-catalog .integration-catalog__candidates {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }

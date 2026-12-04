@@ -292,7 +292,7 @@ export function IntegrationPackagesPanel({
                                 <div
                                     className={
                                         action === "install"
-                                            ? `integration-package-grid integration-catalog__candidates integration-catalog__candidates--${kind}`
+                                            ? "integration-package-grid integration-catalog__candidates"
                                             : action === "uninstall"
                                               ? "integration-package-grid integration-catalog__installed"
                                               : "integration-package-grid"
