@@ -224,6 +224,37 @@
     overflow-wrap: anywhere;
 }
 
+.integration-package__source {
+    color: #586579;
+    font-size: 11px;
+    line-height: 20px;
+}
+
+.integration-catalog__installed .integration-package__remove.ant-btn {
+    flex: none;
+    margin-inline-start: auto;
+    color: #586579;
+}
+
+.integration-catalog__installed .integration-package__remove.ant-btn:hover:not(:disabled) {
+    color: var(--ant-color-error, #d92d20);
+    background: #fff1f0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .integration-catalog__installed .integration-package__remove {
+        opacity: 0;
+        pointer-events: none;
+        transition: none;
+    }
+
+    .integration-catalog__installed .integration-package:hover .integration-package__remove,
+    .integration-catalog__installed .integration-package:focus-within .integration-package__remove {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
 .integration-catalog__extension-directory {
     border-top: 1px solid #e8edf3;
 }

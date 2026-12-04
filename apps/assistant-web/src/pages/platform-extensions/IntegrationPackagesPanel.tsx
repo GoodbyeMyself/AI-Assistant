@@ -1,7 +1,7 @@
 /** 显示独立制品的状态及管理员安装入口。 */
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, Empty, Modal, Space, Spin, Tag } from "antd";
-import { FileTextOutlined, MessageOutlined, TagOutlined } from "@ant-design/icons";
+import { DeleteOutlined, FileTextOutlined, MessageOutlined, TagOutlined } from "@ant-design/icons";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
     IntegrationCatalog,
@@ -11,6 +11,7 @@ import type {
 } from "@assistant/contracts";
 import { PlatformToolCards } from "./PlatformExtensionsPage.js";
 import { ToolDetailsDrawer, type ToolDetails } from "./ToolDetailsDrawer.js";
+import { RowActionButton } from "../../components/RowActionButton.js";
 import "./integration-packages.css";
 
 type Selection = {
@@ -36,7 +37,8 @@ function PackageCard({
 }) {
     const label = item.kind === "tool" ? "工具" : "扩展";
     const candidate = action === "install";
-    const compact = !candidate && (item.kind === "tool" || action === "uninstall");
+    const installedExtension = item.kind === "extension" && action === "uninstall";
+    const compact = (!candidate && item.kind === "tool") || installedExtension;
     const publisher = item.publisher ? `${item.publisher} / ${item.id}` : item.id;
     const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
     return (
@@ -80,11 +82,21 @@ function PackageCard({
                         <span className="integration-package__publisher">{publisher}</span>
                     )}
                 </div>
+                {installedExtension && (
+                    <RowActionButton
+                        label="移除扩展"
+                        icon={<DeleteOutlined />}
+                        className="integration-package__remove"
+                        size="small"
+                        disabled={busy}
+                        onClick={onSelect}
+                    />
+                )}
             </div>
             {!compact && <p className="integration-package__description">{item.description}</p>}
             <div className="integration-package__footer">
                 {compact && <span className="integration-package__publisher">{publisher}</span>}
-                {(!candidate || item.kind === "tool") && (
+                {item.kind === "tool" || action === "upgrade" ? (
                     <div className="integration-package__tags">
                         {(item.tags?.length ? item.tags : [label]).map((tag) => (
                             <Tag key={tag} icon={<TagOutlined aria-hidden="true" />}>
@@ -92,23 +104,29 @@ function PackageCard({
                             </Tag>
                         ))}
                     </div>
-                )}
-                <div className={candidate ? "integration-package__candidate-actions" : undefined}>
-                    <Button
-                        size={candidate ? "middle" : "small"}
-                        autoInsertSpace={false}
-                        type={action === "install" ? "primary" : "default"}
-                        disabled={busy}
-                        onClick={onSelect}
+                ) : null}
+                {installedExtension ? (
+                    <span className="integration-package__source">来自本机制品库</span>
+                ) : (
+                    <div
+                        className={candidate ? "integration-package__candidate-actions" : undefined}
                     >
-                        {actions[action]}
-                    </Button>
-                    {candidate && (
-                        <Button autoInsertSpace={false} onClick={onDetails}>
-                            详情
+                        <Button
+                            size={candidate ? "middle" : "small"}
+                            autoInsertSpace={false}
+                            type={action === "install" ? "primary" : "default"}
+                            disabled={busy}
+                            onClick={onSelect}
+                        >
+                            {actions[action]}
                         </Button>
-                    )}
-                </div>
+                        {candidate && (
+                            <Button autoInsertSpace={false} onClick={onDetails}>
+                                详情
+                            </Button>
+                        )}
+                    </div>
+                )}
             </div>
         </Card>
     );
@@ -215,6 +233,7 @@ export function IntegrationPackagesPanel({
         { title: "待安装", items: pending, action: "install" },
         { title: "可升级", items: upgrades, action: "upgrade" },
     ] as const;
+    const removingExtension = kind === "extension" && selected?.action === "uninstall";
 
     /** 共用卡片操作，并保留选择当时的目录修订号。 */
     function renderCards(items: IntegrationPackage[], action: IntegrationChange["action"]) {
@@ -289,7 +308,7 @@ export function IntegrationPackagesPanel({
                                         open
                                         className="integration-catalog__extension-directory"
                                     >
-                                        <summary>{title}</summary>
+                                        <summary>从制品库安装</summary>
                                         {cards}
                                     </details>
                                 ) : (
@@ -303,9 +322,12 @@ export function IntegrationPackagesPanel({
                     })}
             <Modal
                 open={!!selected}
-                title={selected && `确认${actions[selected.action]}`}
-                okText={selected && actions[selected.action]}
-                okButtonProps={{ autoInsertSpace: false }}
+                title={
+                    selected &&
+                    (removingExtension ? "确认移除扩展" : `确认${actions[selected.action]}`)
+                }
+                okText={selected && (removingExtension ? "移除" : actions[selected.action])}
+                okButtonProps={{ autoInsertSpace: false, danger: removingExtension }}
                 cancelText="取消"
                 confirmLoading={busy}
                 onOk={() => void apply()}
