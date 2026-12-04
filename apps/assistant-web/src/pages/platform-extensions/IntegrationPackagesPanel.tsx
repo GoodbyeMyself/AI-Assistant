@@ -21,6 +21,16 @@ type Selection = {
 };
 const actions = { install: "安装", upgrade: "升级", uninstall: "卸载" };
 
+/** 目录卡片与确认预览共用制品图标及缺省样式。 */
+function PackageIcon({ item }: { item: IntegrationPackage }) {
+    const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
+    return (
+        <span className="integration-package__icon" aria-hidden="true">
+            {item.iconPng ? <img src={`data:image/png;base64,${item.iconPng}`} alt="" /> : <Icon />}
+        </span>
+    );
+}
+
 /** 呈现签名清单中的身份、能力标签和生命周期入口。 */
 function PackageCard({
     item,
@@ -40,7 +50,6 @@ function PackageCard({
     const installed = action === "uninstall";
     const compact = installed || (!candidate && item.kind === "tool");
     const publisher = item.publisher ? `${item.publisher} / ${item.id}` : item.id;
-    const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
     return (
         <Card
             size="small"
@@ -64,13 +73,7 @@ function PackageCard({
                 <span className="integration-package__kind">{label}</span>
             )}
             <div className="integration-package__heading">
-                <span className="integration-package__icon" aria-hidden="true">
-                    {item.iconPng ? (
-                        <img src={`data:image/png;base64,${item.iconPng}`} alt="" />
-                    ) : (
-                        <Icon />
-                    )}
-                </span>
+                <PackageIcon item={item} />
                 <div className="integration-package__identity">
                     <div className="integration-package__title">
                         <h4>{item.name}</h4>
@@ -234,6 +237,7 @@ export function IntegrationPackagesPanel({
         { title: "可升级", items: upgrades, action: "upgrade" },
     ] as const;
     const removingExtension = kind === "extension" && selected?.action === "uninstall";
+    const installing = selected?.action === "install";
 
     /** 共用卡片操作，并保留选择当时的目录修订号。 */
     function renderCards(items: IntegrationPackage[], action: IntegrationChange["action"]) {
@@ -323,12 +327,18 @@ export function IntegrationPackagesPanel({
             <Modal
                 open={!!selected}
                 title={
-                    selected &&
-                    (removingExtension ? "确认移除扩展" : `确认${actions[selected.action]}`)
+                    installing
+                        ? "安装集成"
+                        : selected &&
+                          (removingExtension ? "确认移除扩展" : `确认${actions[selected.action]}`)
                 }
+                centered={installing}
+                width={installing ? 560 : 520}
+                className={installing ? "integration-install-dialog" : ""}
                 okText={selected && (removingExtension ? "移除" : actions[selected.action])}
                 okButtonProps={{ autoInsertSpace: false, danger: removingExtension }}
                 cancelText="取消"
+                cancelButtonProps={installing ? { autoInsertSpace: false } : {}}
                 confirmLoading={busy}
                 onOk={() => void apply()}
                 onCancel={() => {
@@ -336,7 +346,36 @@ export function IntegrationPackagesPanel({
                 }}
             >
                 {failure && <Alert type="error" title={failure} />}
-                {selected && (
+                {selected && installing && (
+                    <>
+                        <p className="integration-install-dialog__prompt">即将安装以下集成</p>
+                        <div className="integration-install-preview">
+                            <div className="integration-install-preview__card">
+                                <span className="integration-package__kind">
+                                    {selected.item.kind === "tool" ? "工具" : "扩展"}
+                                </span>
+                                <div className="integration-package__heading">
+                                    <PackageIcon item={selected.item} />
+                                    <div className="integration-package__identity">
+                                        <div className="integration-package__title">
+                                            <h3>{selected.item.name}</h3>
+                                            <Tag>{selected.item.version}</Tag>
+                                        </div>
+                                        <span className="integration-package__publisher">
+                                            {selected.item.publisher
+                                                ? `${selected.item.publisher} / ${selected.item.id}`
+                                                : selected.item.id}
+                                        </span>
+                                    </div>
+                                </div>
+                                <p className="integration-package__description">
+                                    {selected.item.description}
+                                </p>
+                            </div>
+                        </div>
+                    </>
+                )}
+                {selected && !installing && (
                     <>
                         <p>
                             {selected.item.name} · {selected.item.version}

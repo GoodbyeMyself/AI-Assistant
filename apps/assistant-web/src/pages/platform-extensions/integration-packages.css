@@ -434,6 +434,53 @@
     z-index: 2;
 }
 
+.integration-install-dialog .ant-modal-container {
+    border-radius: 15px;
+}
+
+.integration-install-dialog__prompt {
+    margin: 18px 0 14px;
+    font-weight: 500;
+}
+
+.integration-install-preview {
+    padding: 8px;
+    border-radius: 14px;
+    background: var(--ant-color-fill-tertiary, #f1f4f8);
+}
+
+.integration-install-preview__card {
+    position: relative;
+    min-height: 106px;
+    padding: 14px 16px;
+    border: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    border-radius: 10px;
+    background: var(--ant-color-bg-container, #fff);
+    overflow-wrap: anywhere;
+}
+
+.integration-install-preview__card .integration-package__heading {
+    padding-inline-end: 32px;
+}
+
+.integration-install-preview__card h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.integration-install-preview__card .integration-package__description {
+    margin-top: 10px;
+}
+
+.integration-install-dialog .ant-modal-footer {
+    margin-top: 28px;
+}
+
+.integration-install-dialog .ant-modal-footer .ant-btn {
+    min-width: 72px;
+}
+
 .tool-details .tool-details__wrapper {
     inset-block: 8px;
     inset-inline-end: 8px;
