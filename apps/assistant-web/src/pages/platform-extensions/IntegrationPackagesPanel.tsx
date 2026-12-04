@@ -106,7 +106,7 @@ function PackageCard({
                     </div>
                 ) : null}
                 {installedExtension ? (
-                    <span className="integration-package__source">来自本机制品库</span>
+                    <span className="integration-package__source">来自 MARKETPLACE</span>
                 ) : (
                     <div
                         className={candidate ? "integration-package__candidate-actions" : undefined}
@@ -308,7 +308,7 @@ export function IntegrationPackagesPanel({
                                         open
                                         className="integration-catalog__extension-directory"
                                     >
-                                        <summary>从制品库安装</summary>
+                                        <summary>从 Marketplace 安装</summary>
                                         {cards}
                                     </details>
                                 ) : (
