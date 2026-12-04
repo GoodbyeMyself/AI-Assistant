@@ -8,6 +8,7 @@ import { ResourcePanel, resourceValue } from "../runtime/ResourcePanel.js";
 import navigationIcon from "./assets/host-navigation.png";
 import easterEggIcon from "./assets/platform-easter-egg.png";
 import type { ToolDetails, ToolMethod } from "./ToolDetailsDrawer.js";
+import { IntegrationLoading } from "./IntegrationLoading.js";
 import "./integration-packages.css";
 
 const builtin = new Map([
@@ -33,12 +34,20 @@ const builtin = new Map([
 export function PlatformToolCards({
     transport,
     onInspect,
+    showLoading,
 }: {
     transport: AssistantApiTransport;
     onInspect: (details: ToolDetails) => void;
+    showLoading: boolean;
 }) {
     return (
-        <ResourcePanel title="平台工具" bare resource="extensions" transport={transport}>
+        <ResourcePanel
+            title="平台工具"
+            bare
+            resource="extensions"
+            transport={transport}
+            loadingFallback={showLoading ? <IntegrationLoading label="正在加载平台工具" /> : null}
+        >
             {(rows) =>
                 rows.map((row) => {
                     const id = resourceValue(row["id"]);

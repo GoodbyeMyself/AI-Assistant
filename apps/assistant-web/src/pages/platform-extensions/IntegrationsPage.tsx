@@ -31,6 +31,7 @@ export function IntegrationsPage() {
           };
     return (
         <PageContainer
+            className="integrations-page"
             header={{
                 title: "集成",
                 subTitle: isAdmin
@@ -39,6 +40,7 @@ export function IntegrationsPage() {
             }}
         >
             <Tabs
+                className="integrations-tabs"
                 activeKey={
                     isAdmin && params.get("tab") === "callbacks"
                         ? "callbacks"

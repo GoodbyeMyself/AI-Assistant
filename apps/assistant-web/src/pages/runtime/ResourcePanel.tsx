@@ -25,6 +25,7 @@ export function ResourcePanel({
     resource,
     transport,
     allowed = true,
+    loadingFallback,
     children,
 }: {
     title: string;
@@ -32,6 +33,7 @@ export function ResourcePanel({
     resource: Resource;
     transport: AssistantApiTransport;
     allowed?: boolean;
+    loadingFallback?: ReactNode;
     children: (rows: Row[]) => ReactNode;
 }) {
     const [revision, setRevision] = useState(0);
@@ -96,10 +98,14 @@ export function ResourcePanel({
             description="当前身份不能查看此区域，请使用有权限的管理员身份。"
         />
     ) : loading && !visible ? (
-        <div role="status" aria-label={`正在加载${title}`}>
-            <Spin />
-            <span> 正在加载…</span>
-        </div>
+        loadingFallback !== undefined ? (
+            loadingFallback
+        ) : (
+            <div role="status" aria-label={`正在加载${title}`}>
+                <Spin />
+                <span> 正在加载…</span>
+            </div>
+        )
     ) : current?.error ? (
         <OperationFeedback content={current.error} />
     ) : bare ? (

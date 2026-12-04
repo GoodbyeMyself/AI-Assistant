@@ -19,6 +19,7 @@ import type {
 
 import { ModelProviderIcon } from "./ModelProviderIcon.js";
 import { ModelProviderOverview } from "./ModelProviderOverview.js";
+import { IntegrationLoading } from "../platform-extensions/IntegrationLoading.js";
 import "./models.css";
 
 /** 将 AssistantApiError 转为页面可读文案，其余错误用通用提示。 */
@@ -93,7 +94,7 @@ export function ModelsPage({
 
 /** 只读展示 scope 非 personal 的平台共享模型，供普通用户聊天选用。 */
 function SharedModels({ transport }: { transport: AssistantApiTransport }) {
-    const [items, setItems] = useState<ModelDto[]>([]);
+    const [items, setItems] = useState<ModelDto[]>();
     const [error, setError] = useState<string>();
     useEffect(() => {
         let active = true;
@@ -109,6 +110,11 @@ function SharedModels({ transport }: { transport: AssistantApiTransport }) {
             active = false;
         };
     }, [transport]);
+
+    if (!items && !error) {
+        return <IntegrationLoading label="正在加载平台共享模型" />;
+    }
+
     return (
         <PageContainer
             header={{ title: false, subTitle: "可在聊天中使用；配置和密钥由平台管理员维护。" }}
@@ -116,7 +122,7 @@ function SharedModels({ transport }: { transport: AssistantApiTransport }) {
             {error && <OperationFeedback content={error} />}
             <Table<ModelDto>
                 rowKey="id"
-                dataSource={items}
+                dataSource={items ?? []}
                 columns={[
                     { title: "模型", dataIndex: "name" },
                     { title: "供应商模型名称", dataIndex: "model" },
@@ -454,6 +460,10 @@ function ModelManager({
             setBusy(false);
         }
     };
+    if (!configuration && !error) {
+        return <IntegrationLoading label="正在加载模型供应商" />;
+    }
+
     return (
         <PageContainer
             header={{
@@ -476,7 +486,6 @@ function ModelManager({
                             void activatePreset(selected, model, region)
                         }
                         personal={personal}
-                        loading={!configuration && !error}
                         busy={busy}
                         togglingId={togglingId}
                         onToggleEnabled={requestEnabled}

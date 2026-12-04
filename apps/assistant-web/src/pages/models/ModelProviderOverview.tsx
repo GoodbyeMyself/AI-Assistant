@@ -9,7 +9,7 @@ import {
     SettingOutlined,
     SlidersOutlined,
 } from "@ant-design/icons";
-import { Button, Dropdown, Modal, Space, Spin, Switch, Tag, type MenuProps } from "antd";
+import { Button, Dropdown, Modal, Space, Switch, Tag, type MenuProps } from "antd";
 import { useId, useState } from "react";
 import type {
     ModelDto,
@@ -357,7 +357,6 @@ export function ModelProviderOverview({
     items,
     providers,
     personal,
-    loading,
     credentials,
     onCredential,
     onRefresh,
@@ -369,7 +368,6 @@ export function ModelProviderOverview({
     items: ModelDto[];
     providers: ModelProvidersDto | undefined;
     personal: boolean;
-    loading: boolean;
     credentials: ModelProviderCredentialDto[];
     onCredential: (provider: ModelProviderDto) => void;
     onRefresh: () => void;
@@ -426,7 +424,7 @@ export function ModelProviderOverview({
     );
 
     return (
-        <Spin spinning={loading}>
+        <>
             <div className="model-provider-overview">
                 <section aria-labelledby="installed-model-providers">
                     <div className="model-provider-section-heading">
@@ -434,7 +432,7 @@ export function ModelProviderOverview({
                         <Space size={8} wrap>
                             <Button
                                 icon={<SettingOutlined />}
-                                disabled={loading || actions.busy}
+                                disabled={actions.busy}
                                 onClick={onConfigureDefault}
                             >
                                 默认模型设置
@@ -587,6 +585,6 @@ export function ModelProviderOverview({
                     </div>
                 )}
             </Modal>
-        </Spin>
+        </>
     );
 }

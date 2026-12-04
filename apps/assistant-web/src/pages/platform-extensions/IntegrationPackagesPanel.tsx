@@ -1,6 +1,6 @@
 /** 显示独立制品的状态及管理员安装入口。 */
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Empty, Modal, Space, Spin, Tag } from "antd";
+import { Alert, Button, Card, Empty, Modal, Space, Tag } from "antd";
 import { DeleteOutlined, FileTextOutlined, MessageOutlined, TagOutlined } from "@ant-design/icons";
 import { AssistantApiError, type AssistantApiTransport } from "@assistant/assistant-transport";
 import type {
@@ -12,6 +12,7 @@ import type {
 import { PlatformToolCards } from "./PlatformExtensionsPage.js";
 import { ToolDetailsDrawer, type ToolDetails } from "./ToolDetailsDrawer.js";
 import { RowActionButton } from "../../components/RowActionButton.js";
+import { IntegrationLoading } from "./IntegrationLoading.js";
 import "./integration-packages.css";
 
 type Selection = {
@@ -238,6 +239,7 @@ export function IntegrationPackagesPanel({
     ] as const;
     const removingExtension = kind === "extension" && selected?.action === "uninstall";
     const installing = selected?.action === "install";
+    const loading = !catalog && !error;
 
     /** 共用卡片操作，并保留选择当时的目录修订号。 */
     function renderCards(items: IntegrationPackage[], action: IntegrationChange["action"]) {
@@ -268,7 +270,11 @@ export function IntegrationPackagesPanel({
                     className="integration-package-grid integration-tools__available"
                     aria-label="可用工具"
                 >
-                    <PlatformToolCards transport={transport} onInspect={setBuiltinDetails} />
+                    <PlatformToolCards
+                        transport={transport}
+                        onInspect={setBuiltinDetails}
+                        showLoading={!loading}
+                    />
                     {renderCards(installed, "uninstall")}
                 </section>
             )}
@@ -276,7 +282,7 @@ export function IntegrationPackagesPanel({
             {catalog?.configured === false && (
                 <Alert type="info" title="尚未配置独立集成运行服务。" />
             )}
-            {!catalog && !error && <Spin aria-label="正在读取制品目录" />}
+            {loading && <IntegrationLoading label="正在读取制品目录" />}
             {catalog?.configured !== false &&
                 catalog &&
                 groups
