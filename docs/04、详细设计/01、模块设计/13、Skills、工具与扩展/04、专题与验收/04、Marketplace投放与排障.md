@@ -30,6 +30,16 @@ Copy-Item -LiteralPath 'E:\Deep-Agents-AI-Assistant-Extensions\dist\internal-mes
 
 运行服务通过受控接口与 Agent Server 通信。模型供应商制品使用自己的目录和加载机制。
 
+## 共用扫描与安装机制
+
+Runner 从两个部署目录读取签名制品，在非 root、无网络且无宿主挂载的隔离容器中执行。主服务通过受控接口发现和调用已安装工具。内网回调使用平台认证和会话属主校验，经过现有 Run 准入后进入会话。
+
+签名包含清单、代码和图标。可选 PNG 最大 256 × 256 像素、32 KiB，清单最多五项标签。旧包可省略图标和标签，网页使用类型图标及默认标识。目录显示验签通过的公钥 ID。安装、升级和卸载按预期摘要及目录修订校验并持久化，失败的升级保留原版本。当前执行可结束，新调用使用已激活版本。
+
+主服务以 `GET /api/v1/integrations` 向平台管理员提供独立包目录。
+
+设计决策见 [ADR-107](../../../../09、技术决策/09、ADR-107独立平台集成包.md)。
+
 ## 常见问题
 
 | 现象 | 核对项 |
@@ -46,5 +56,5 @@ Copy-Item -LiteralPath 'E:\Deep-Agents-AI-Assistant-Extensions\dist\internal-mes
 pwsh -File .\deploy\ops\manage-integration-runner.ps1 -Action status
 ```
 
-- [部署配置与本机运行记录](../../../../../07、部署运维/01、部署与更新.md#独立工具包和扩展包)
-- [Runner 扫描与生命周期源码](../../../../../../deploy/ops/integration-runner.mjs)
+- [部署配置与本机运行记录](../../../../07、部署运维/01、部署与更新.md#独立工具包和扩展包)
+- [Runner 扫描与生命周期源码](../../../../../deploy/ops/integration-runner.mjs)
