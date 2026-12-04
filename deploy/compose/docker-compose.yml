@@ -21,9 +21,6 @@ services:
       MODEL_ENCRYPTION_KEY: ${MODEL_ENCRYPTION_KEY:?Configure a persistent model encryption master key}
       MODEL_PROVIDER_CATALOG_DIR: /opt/assistant/model-providers
       MODEL_PROVIDER_TRUST: ${MODEL_PROVIDER_TRUST:-}
-      INTEGRATION_RUNNER_URL: ${INTEGRATION_RUNNER_URL:-}
-      INTEGRATION_RUNNER_TOKEN: ${INTEGRATION_RUNNER_TOKEN:-}
-      INTEGRATION_CALLBACK_ENABLED: ${INTEGRATION_CALLBACK_ENABLED:-false}
     volumes:
       - trace-archive-data:/var/lib/assistant/trace-archives
       - ./trace-keys:/opt/assistant/trace-keys:ro

@@ -35,7 +35,14 @@ const unauthenticated = await fetch("http://127.0.0.1:3411/api/v1/sessions", {
     redirect: "error",
 });
 assert.equal(unauthenticated.status, 401);
-if (existsSync(new URL("../../.data/integrations/compose.env", import.meta.url))) {
+if (
+    containers.includes("assistant-agents|integration-runner") ||
+    existsSync(new URL("../../.data/integrations/runner-compose.env", import.meta.url))
+) {
+    assert.ok(
+        containers.includes("assistant-agents|integration-runner"),
+        "Missing running service: assistant-agents|integration-runner",
+    );
     const probe = readFileSync(new URL("./check-integration-runner.mjs", import.meta.url));
     execFileSync(
         "docker",

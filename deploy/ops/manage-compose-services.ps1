@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([ValidateSet('start', 'stop', 'status', 'logs')][string]$Action = 'status',
       [ValidateSet('agents')][string]$Group = 'agents',
-      [ValidateSet('all', 'server', 'web', 'embed', 'parser')][string]$Service = 'all',
+      [ValidateSet('all', 'server', 'web', 'embed', 'parser', 'runner')][string]$Service = 'all',
       [switch]$Ocr,
       [switch]$HostIdentity)
 $ErrorActionPreference = 'Stop'
@@ -10,6 +10,24 @@ $deployDir = Split-Path $PSScriptRoot -Parent
 $root = Split-Path $deployDir -Parent
 $hostIdentityDir = Join-Path $deployDir 'host-identity'
 $hostComposeFile = Join-Path $hostIdentityDir 'compose.yml'
+$runnerEnv = Join-Path $root '.data/integrations/runner-compose.env'
+$runnerConfigured = Test-Path -LiteralPath $runnerEnv -PathType Leaf
+$legacyRunnerEnv = Join-Path $root '.data/integrations/compose.env'
+
+if ($Service -eq 'runner' -and !$runnerConfigured) {
+    throw 'Configure .data/integrations/runner-compose.env before selecting the Runner service.'
+}
+if ($Action -eq 'start' -and $Service -in @('all', 'server', 'runner')) {
+    if (!$runnerConfigured -and (Test-Path -LiteralPath $legacyRunnerEnv -PathType Leaf)) {
+        throw 'Migrate the Windows integration Runner to Compose before starting the backend. See the deployment guide.'
+    }
+    if ($runnerConfigured -and $env:OS -eq 'Windows_NT') {
+        $legacyTask = Get-ScheduledTask -TaskName 'AssistantLocalIntegrationRunner' -ErrorAction SilentlyContinue
+        if ($legacyTask -and $legacyTask.State -ne 'Disabled') {
+            throw 'Disable the legacy integration Runner before starting Compose. See the deployment guide.'
+        }
+    }
+}
 
 # 显式启用时先检查宿主配置，避免缺文件后仍开始部署。
 if ($HostIdentity -and (
@@ -34,7 +52,7 @@ if ($Action -eq 'start') {
         embed = 'out/embed/index.html'
         parser = 'out/document-parser/server.py'
     }
-    $requiredArtifacts = if ($Service -eq 'all') { @($serviceArtifacts.server, $serviceArtifacts.web, $serviceArtifacts.embed) } else { @($serviceArtifacts[$Service]) }
+    $requiredArtifacts = if ($Service -eq 'all') { @($serviceArtifacts.server, $serviceArtifacts.web, $serviceArtifacts.embed) } elseif ($Service -ne 'runner') { @($serviceArtifacts[$Service]) }
     foreach ($artifact in $requiredArtifacts) {
         if (-not (Test-Path -LiteralPath (Join-Path $deployDir $artifact))) {
             throw 'Platform artifacts are missing. Run pnpm pack:local first.'
@@ -77,15 +95,15 @@ if ($attachmentEndpoint -eq 'http://minio:9000') {
     $arguments += @('--env-file', (Join-Path $deployDir '.env.silo.local'),
         '-f', (Join-Path $composeDir 'docker-compose.silo.yml'))
 }
-# 仅本机存在独立运行服务配置时加载，凭据保存在 Git 忽略目录。
-$integrationEnv = Join-Path $root '.data/integrations/compose.env'
-$integrationConfigured = Test-Path -LiteralPath $integrationEnv -PathType Leaf
-if ($integrationConfigured) {
-    $arguments += @('--env-file', $integrationEnv)
+# 已启用制品能力时，所有操作使用同一份 Compose 定义。
+if ($runnerConfigured) {
+    $arguments += @('--env-file', $runnerEnv, '-f', (Join-Path $composeDir 'docker-compose.runner.yml'))
 }
-$manageRunner = $integrationConfigured -and $Service -in @('all', 'server')
-$runnerManager = Join-Path $PSScriptRoot 'manage-integration-runner.ps1'
-if ($manageRunner -and $Action -eq 'start') { & $runnerManager -Action start }
+$composeArguments = $arguments
+if ($runnerConfigured -and $Service -eq 'server' -and $Action -eq 'start') {
+    # 定向更新后端时先等 Runner 就绪，保留 --no-deps 对其他依赖的隔离。
+    Invoke-CheckedDocker -Arguments ($composeArguments + @('up', '-d', '--build', '--wait', '--wait-timeout', '300', '--no-deps', 'integration-runner'))
+}
 
 switch ($Action) {
     'start' {
@@ -97,17 +115,16 @@ switch ($Action) {
     'logs' { $arguments += @('logs', '--tail', '80') }
 }
 if ($Service -ne 'all') {
-    $serviceNames = @{ server = 'agent-server'; web = 'assistant-web'; embed = 'assistant-embed'; parser = 'document-parser' }
+    $serviceNames = @{ server = 'agent-server'; web = 'assistant-web'; embed = 'assistant-embed'; parser = 'document-parser'; runner = 'integration-runner' }
     $arguments += $serviceNames[$Service]
+    if ($runnerConfigured -and $Service -eq 'server' -and $Action -ne 'start') {
+        $arguments += 'integration-runner'
+    }
 }
 Invoke-CheckedDocker -Arguments $arguments
-if ($manageRunner) {
-    if ($Action -eq 'start') {
-        $probe = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'check-integration-runner.mjs') -Raw
-        $probe | docker exec -i assistant-agents-agent-server-1 node --input-type=module -
-        if ($LASTEXITCODE -ne 0) { throw 'The agent server cannot read the integration directory.' }
-    } else {
-        & $runnerManager -Action $Action
-    }
+if ($runnerConfigured -and $Action -eq 'start' -and $Service -in @('all', 'server')) {
+    $probe = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'check-integration-runner.mjs') -Raw
+    $probe | docker @composeArguments exec -T agent-server node --input-type=module -
+    if ($LASTEXITCODE -ne 0) { throw 'The agent server cannot read the integration directory.' }
 }
 if ($Action -eq 'start') { Write-Host 'Platform ready: http://127.0.0.1:8080  Embed: http://127.0.0.1:5511' }

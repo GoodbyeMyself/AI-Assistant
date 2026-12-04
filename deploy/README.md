@@ -63,6 +63,7 @@ services:
 | 独立 Web | `pnpm build:web` | `pnpm pack:web` | `assistant-web` |
 | 嵌入助手 | `pnpm build:embed` | `pnpm pack:embed` | `assistant-embed` |
 | 文档解析器 | Python 依赖由 Docker 镜像构建 | `pnpm pack:parser` | `document-parser` |
+| 工具与扩展 Runner | Compose 根据 `docker/integration-runner.Dockerfile` 构建 | 随部署目录交付 Runner 入口、Dockerfile 和 Compose 覆盖文件 | `integration-runner` |
 
 后端归档 `deploy/out/server.tar.gz` 在 Linux Docker 容器内组装。Apple Silicon 在目标架构的 Docker 环境执行后端打包。可用 `pnpm pack:server -- --refresh-deps` 强制刷新依赖，通过 `deploy/out/release.json` 核对本次更新的服务。 [打包与发布细节](../docs/07、部署运维/01、部署与更新.md)
 
@@ -88,7 +89,7 @@ services:
 
 默认端口的 `assistant-agents` 集成部署可执行 `node deploy/ops/check-deployment-health.mjs`，检查容器、HTTP 端点和匿名访问拒绝。涉及宿主身份或 MCP 的变更，另用实际账号验证登录、本人票证与只读工具调用。 [故障排查](../docs/07、部署运维/02、故障排查.md)
 
-Windows 本机存在 `.data/integrations/compose.env` 时，`deploy/ops/manage-compose-services.ps1` 在启停后端时同时管理 Runner。启动先检查本机目录，再从后端容器检查同一目录。Runner 以后台任务执行，输出保存在 `.data/integrations/runner.log` 和 `.data/integrations/runner-error.log`。配置了 Runner 的本机部署健康检查也会验证后端到 Runner 的连接。
+配置 `.data/integrations/runner-compose.env` 后，Windows 的 `deploy/ops/manage-compose-services.ps1` 使用同一 Compose 文件管理 Runner。可用 `-Service runner` 查询或操作该服务，日志由 Compose 提供。首次迁移旧 Windows 计划任务见[线上集成制品投放手册](../docs/07、部署运维/04、线上集成制品投放手册.md#从旧-windows-runner-迁移)。
 
 ## 6. Compose 配置
 
@@ -103,6 +104,7 @@ docker compose --project-directory deploy --env-file deploy/.env.local -f deploy
 | 业务集成网络与端口 | `--project-name assistant-agents -f deploy/compose/docker-compose.integration.yml`。首次先创建外部网络 `assistant-integration`，Compose 需支持 `!override`。 |
 | 业务宿主登录 | `-f deploy/host-identity/compose.yml` |
 | OCR 文档解析 | `-f deploy/compose/docker-compose.ocr.yml`。在私有环境文件设置至少 32 个可见 ASCII 字符的共享 `DOCUMENT_PARSER_TOKEN`。 |
+| 可安装工具与扩展 | `--env-file <Runner 私有配置文件> -f deploy/compose/docker-compose.runner.yml`。设置制品与状态宿主机目录、发布者信任及服务凭据。 [配置与投放](../docs/07、部署运维/04、线上集成制品投放手册.md#3-查工具与扩展制品目录) |
 | Silo 附件存储 | `--env-file deploy/.env.silo.local -f deploy/compose/docker-compose.silo.yml`。Windows 可用 `./deploy/ops/initialize-silo-storage.ps1` 初始化附件桶和应用账号。 |
 
 现有 `assistant-agents` 部署的更新需沿用账号、OCR、Silo 和宿主身份覆盖，以及原有环境文件顺序。
