@@ -2,7 +2,18 @@
 
 平台的 Marketplace 列表来自集成运行服务配置的制品目录。发布者签发文件，运维投放文件，平台管理员在网页上安装。
 
-## 本机投放目录
+## 部署投放目录
+
+部署方在 **集成运行服务 Runner** 的环境中配置两个制品目录。Runner 启动时要求提供这两个变量，实际扫描路径以目标环境的部署配置为准。
+
+| 制品 | Runner 环境项 | Linux 部署路径示例 | 页面入口 |
+| --- | --- | --- | --- |
+| `*.toolpkg.json` | `INTEGRATION_TOOL_DIR` | `/srv/assistant/integrations/tools` | 集成 → 工具 → 待安装 |
+| `*.extensionpkg.json` | `INTEGRATION_EXTENSION_DIR` | `/srv/assistant/integrations/extensions` | 集成 → 扩展 → 从 Marketplace 安装 |
+
+运维将发布仓 `dist/` 中生成的签名成品复制到对应部署目录的顶层。Runner 如果在容器内运行，运维投放到宿主机挂载源，环境变量填写 Runner 容器内的挂载路径。候选目录对 Runner 可读即可。
+
+## 本机调试示例
 
 当前 Windows 部署读取主仓 `.data\integrations\runner.env`。
 
@@ -11,9 +22,7 @@
 | `*.toolpkg.json` | `INTEGRATION_TOOL_DIR` | `E:\Deep-Agents-AI-Assistant\.data\integrations\tools` | 集成 → 工具 → 待安装 |
 | `*.extensionpkg.json` | `INTEGRATION_EXTENSION_DIR` | `E:\Deep-Agents-AI-Assistant\.data\integrations\extensions` | 集成 → 扩展 → 从 Marketplace 安装 |
 
-其他部署以运行服务上这两项的**绝对路径**为准。若目录挂载到运行服务所在环境，环境项填写该环境内可读的路径。发布仓的 `dist/` 用来接收构建输出，签名成品应复制到上表对应目录的顶层。
-
-例如已经按各自指南签发当前版本时，在 Windows 执行：
+本机已按各自指南签发相应版本时，可在 Windows 执行：
 
 ```powershell
 Copy-Item -LiteralPath 'E:\Deep-Agents-AI-Assistant-Tools\dist\json-utilities-1.0.0.toolpkg.json' -Destination 'E:\Deep-Agents-AI-Assistant\.data\integrations\tools'
