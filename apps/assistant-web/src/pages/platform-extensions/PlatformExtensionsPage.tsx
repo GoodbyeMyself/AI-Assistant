@@ -99,10 +99,6 @@ export function PlatformToolCards({
                             </div>
                             <div className="integration-package__footer">
                                 <span className="integration-package__publisher">{id}</span>
-                                <span className="integration-package__publisher">
-                                    {resourceValue(row["toolCount"])} 工具 ·{" "}
-                                    {resourceValue(row["skillCount"])} Skills
-                                </span>
                             </div>
                         </Card>
                     );

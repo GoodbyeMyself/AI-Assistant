@@ -230,26 +230,26 @@
     line-height: 20px;
 }
 
-.integration-catalog__installed .integration-package__remove.ant-btn {
+.integration-package .integration-package__remove.ant-btn {
     flex: none;
     margin-inline-start: auto;
     color: #586579;
 }
 
-.integration-catalog__installed .integration-package__remove.ant-btn:hover:not(:disabled) {
+.integration-package .integration-package__remove.ant-btn:hover:not(:disabled) {
     color: var(--ant-color-error, #d92d20);
     background: #fff1f0;
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .integration-catalog__installed .integration-package__remove {
+    .integration-package .integration-package__remove {
         opacity: 0;
         pointer-events: none;
         transition: none;
     }
 
-    .integration-catalog__installed .integration-package:hover .integration-package__remove,
-    .integration-catalog__installed .integration-package:focus-within .integration-package__remove {
+    .integration-package:hover .integration-package__remove,
+    .integration-package:focus-within .integration-package__remove {
         opacity: 1;
         pointer-events: auto;
     }
@@ -405,7 +405,8 @@
     outline-offset: -2px;
 }
 
-.integration-package--inspectable .integration-package__footer button {
+.integration-package--inspectable .integration-package__remove {
+    position: relative;
     z-index: 2;
 }
 

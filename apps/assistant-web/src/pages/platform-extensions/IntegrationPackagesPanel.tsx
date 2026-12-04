@@ -37,8 +37,8 @@ function PackageCard({
 }) {
     const label = item.kind === "tool" ? "工具" : "扩展";
     const candidate = action === "install";
-    const installedExtension = item.kind === "extension" && action === "uninstall";
-    const compact = (!candidate && item.kind === "tool") || installedExtension;
+    const installed = action === "uninstall";
+    const compact = installed || (!candidate && item.kind === "tool");
     const publisher = item.publisher ? `${item.publisher} / ${item.id}` : item.id;
     const Icon = item.kind === "tool" ? FileTextOutlined : MessageOutlined;
     return (
@@ -47,12 +47,12 @@ function PackageCard({
             className={
                 candidate
                     ? "integration-package integration-package--candidate"
-                    : item.kind === "tool" && action === "uninstall"
+                    : item.kind === "tool" && installed
                       ? "integration-package integration-package--inspectable"
                       : "integration-package"
             }
         >
-            {item.kind === "tool" && action === "uninstall" && (
+            {item.kind === "tool" && installed && (
                 <button
                     type="button"
                     className="integration-package__open"
@@ -82,9 +82,9 @@ function PackageCard({
                         <span className="integration-package__publisher">{publisher}</span>
                     )}
                 </div>
-                {installedExtension && (
+                {installed && (
                     <RowActionButton
-                        label="移除扩展"
+                        label={item.kind === "tool" ? "卸载工具" : "移除扩展"}
                         icon={<DeleteOutlined />}
                         className="integration-package__remove"
                         size="small"
@@ -96,7 +96,7 @@ function PackageCard({
             {!compact && <p className="integration-package__description">{item.description}</p>}
             <div className="integration-package__footer">
                 {compact && <span className="integration-package__publisher">{publisher}</span>}
-                {item.kind === "tool" || action === "upgrade" ? (
+                {!installed && (item.kind === "tool" || action === "upgrade") && (
                     <div className="integration-package__tags">
                         {(item.tags?.length ? item.tags : [label]).map((tag) => (
                             <Tag key={tag} icon={<TagOutlined aria-hidden="true" />}>
@@ -104,8 +104,8 @@ function PackageCard({
                             </Tag>
                         ))}
                     </div>
-                ) : null}
-                {installedExtension ? (
+                )}
+                {installed ? (
                     <span className="integration-package__source">来自 MARKETPLACE</span>
                 ) : (
                     <div
