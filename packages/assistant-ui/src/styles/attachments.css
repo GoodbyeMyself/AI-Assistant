@@ -1,0 +1,113 @@
+.assistant-message-file-card {
+    width: 268px;
+    max-width: 100%;
+    min-width: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.assistant-message-file-card:focus-visible {
+    outline: 2px solid var(--assistant-brand, #1677ff);
+    outline-offset: 2px;
+}
+.assistant-message-file-card[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.65;
+}
+.assistant-attachment-sections {
+    max-height: 56dvh;
+    overflow-y: auto;
+    margin-top: 16px;
+    padding: 20px 24px;
+    border: 1px solid #e7ebf0;
+    border-radius: 10px;
+    background: #fafbfc;
+    scrollbar-gutter: stable;
+}
+.assistant-attachment-sections pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    margin: 10px 0 0;
+    color: #475467;
+    font-size: 14px;
+    line-height: 1.85;
+    letter-spacing: normal;
+    text-align: left;
+}
+.assistant-attachment-sections section + section {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #e7ebf0;
+}
+.assistant-attachment-sections strong {
+    color: #667085;
+    font-size: 12px;
+    font-weight: 500;
+}
+.assistant-attachment-preview-heading {
+    display: grid;
+    gap: 6px;
+    padding-right: 28px;
+}
+.assistant-attachment-preview-eyebrow {
+    color: var(--assistant-brand, #1677ff);
+    font-size: 12px;
+    font-weight: 500;
+}
+.assistant-attachment-preview-name {
+    color: #344054;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.assistant-attachment-preview-meta {
+    color: #98a2b3;
+    font-size: 12px;
+    font-weight: 400;
+}
+.assistant-attachment-preview-notice {
+    display: grid;
+    gap: 5px;
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #f0f6ff;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.7;
+}
+.assistant-attachment-preview-ocr-note {
+    color: #947448;
+}
+.assistant-attachment-preview .ant-modal-footer {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #eef0f3;
+}
+.assistant-attachment-preview-loading {
+    padding: 60px 0;
+}
+@media (max-width: 600px) {
+    .assistant-attachment-sections {
+        padding: 14px 16px;
+    }
+}
+
+.assistant-composer-footer .assistant-attachment-button--selected {
+    background: #f3f3f3;
+}
+
+.assistant-composer-footer .ant-sender-switch .ant-sender-switch-content {
+    height: 28px;
+    padding-inline: 10px;
+    gap: 6px;
+    font-size: 12px;
+    border-radius: 8px;
+}
+.assistant-composer > p {
+    margin: 7px 4px 0;
+    color: var(--assistant-muted);
+    font-size: 11px;
+    text-align: center;
+}

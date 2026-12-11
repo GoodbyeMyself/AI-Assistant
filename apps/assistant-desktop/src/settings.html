@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- 本地平台连接配置，不包含账号或业务凭据。 -->
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+        />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>配置平台连接</title>
+        <style>
+            body { font: 15px system-ui; color: #1f2937; background: #f5f8fc; margin: 0; padding: 48px 32px; }
+            main { max-width: 520px; margin: auto; background: white; padding: 28px; border-radius: 12px; }
+            h1 { font-size: 24px; margin-top: 0; }
+            p { line-height: 1.7; color: #64748b; }
+            label { display: block; margin-bottom: 10px; }
+            input[type="url"] { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+            input:focus { outline: 2px solid #1677ff; outline-offset: 2px; }
+            button { background: #1677ff; color: white; border: 0; border-radius: 6px; padding: 12px 20px; margin-top: 20px; font: inherit; cursor: pointer; }
+            button:disabled { opacity: .6; }
+            .local-option { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; font-size: 13px; line-height: 1.6; }
+            .local-option input { margin-top: 4px; accent-color: #1677ff; }
+            #feedback { min-height: 24px; }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>连接企业助手</h1>
+            <p>请输入部署方提供的可信平台地址。登录将在该平台页面中完成。</p>
+            <form>
+                <label for="origin">平台地址</label>
+                <input
+                    id="origin"
+                    type="url"
+                    placeholder="https://assistant.example.com"
+                    autocomplete="off"
+                    required
+                    maxlength="2048"
+                />
+                <label class="local-option">
+                    <input id="local-http" type="checkbox" />
+                    <span>允许本机 HTTP 调试（仅 127.0.0.1 / localhost）</span>
+                </label>
+                <button type="submit">保存并连接</button>
+                <p id="feedback" role="status" aria-live="polite"></p>
+            </form>
+        </main>
+        <script type="module" src="./settings-renderer.js"></script>
+    </body>
+</html>

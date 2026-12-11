@@ -1,0 +1,614 @@
+
+> enterprise-ai-assistant@0.0.0 typecheck E:\Deep-Agents-AI-Assistant
+> pnpm build && pnpm -r --if-present typecheck
+
+
+> enterprise-ai-assistant@0.0.0 build E:\Deep-Agents-AI-Assistant
+> pnpm -r --if-present build
+
+Scope: 17 of 18 workspace projects
+core/context build$ tsc -p tsconfig.build.json
+core/evidence build$ tsc -p tsconfig.build.json
+packages/contracts build$ tsc -p tsconfig.build.json
+packages/platform-extension-runtime build$ tsc -p tsconfig.build.json
+core/context build: Done
+core/evidence build: Done
+packages/platform-extension-runtime build: Done
+packages/contracts build: Done
+packages/agent-runtime build$ tsc -p tsconfig.build.json
+extensions/platform-easter-egg build$ tsc -p tsconfig.build.json
+extensions/host-navigation build$ tsc -p tsconfig.build.json
+packages/assistant-transport build$ tsc -p tsconfig.build.json
+extensions/platform-easter-egg build: Done
+packages/iframe-bridge build$ tsc -p tsconfig.build.json
+extensions/host-navigation build: Done
+packages/mcp-client-runtime build$ tsc -p tsconfig.build.json
+packages/assistant-transport build: Done
+packages/agent-runtime build: Done
+packages/iframe-bridge build: Done
+packages/mcp-client-runtime build: Done
+apps/agent-server build$ tsc -p tsconfig.build.json
+apps/copilotkit-shell-spike build$ tsc -p tsconfig.build.json && vite build
+packages/assistant-ui build$ tsc -p tsconfig.build.json && tailwindcss -i ./src/ai-elements.css -o ./dist/ai-elements.css --minify
+apps/copilotkit-shell-spike build: vite v8.3.4 building client environment for production...
+apps/copilotkit-shell-spike build: transforming...
+apps/copilotkit-shell-spike build: ✓ 8991 modules transformed.
+apps/copilotkit-shell-spike build: rendering chunks...
+apps/agent-server build: Done
+apps/copilotkit-shell-spike build: computing gzip size...
+apps/copilotkit-shell-spike build: dist/index.html                                           0.62 kB │ gzip:   0.34 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size3-Regular-CTq5MqoE.woff             4.42 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size4-Regular-Dl5lxZxV.woff2            4.92 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size2-Regular-Dy4dx90m.woff2            5.20 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size1-Regular-mCD8mA8B.woff2            5.46 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size4-Regular-BF-4gkZK.woff             5.98 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size2-Regular-oD1tc_U0.woff             6.18 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size1-Regular-C195tn64.woff             6.49 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Caligraphic-Regular-Di6jR-x-.woff2      6.90 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Caligraphic-Bold-Dq_IR9rO.woff2         6.91 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size3-Regular-DgpXs0kz.ttf              7.58 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Caligraphic-Regular-CTRA-rTL.woff       7.65 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Caligraphic-Bold-BEiXGLvX.woff          7.71 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Script-Regular-D3wIWfF6.woff2           9.64 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Regular-DDBCnlJ7.woff2       10.34 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size4-Regular-DWFBv043.ttf             10.36 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Script-Regular-D5yQViql.woff           10.58 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Fraktur-Regular-CTYiF6lA.woff2         11.31 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Fraktur-Bold-CL6g_b3V.woff2            11.34 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size2-Regular-B7gKUWhC.ttf             11.50 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Italic-C3H0VqGB.woff2        12.02 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Bold-D1sUS0GD.woff2          12.21 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Size1-Regular-Dbsnue_I.ttf             12.22 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Regular-CS6fqUqJ.woff        12.31 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Caligraphic-Regular-wX97UBjC.ttf       12.34 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Caligraphic-Bold-ATXxdsX0.ttf          12.36 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Fraktur-Regular-Dxdc4cR9.woff          13.20 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Fraktur-Bold-BsDP51OF.woff             13.29 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Typewriter-Regular-CO6r4hn1.woff2      13.56 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Italic-DN2j7dab.woff         14.11 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Bold-DbIhKOiC.woff           14.40 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Typewriter-Regular-C0xS9mPB.woff       16.02 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Math-BoldItalic-CZnvNsCZ.woff2         16.40 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Math-Italic-t53AETM-.woff2             16.44 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Script-Regular-C5JkGWo-.ttf            16.64 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-BoldItalic-DxDJ3AOS.woff2         16.78 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Italic-NWA7e6Wa.woff2             16.98 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Math-BoldItalic-iY-2wyZ7.woff          18.66 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Math-Italic-DA0__PXp.woff              18.74 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-BoldItalic-SpSLRI95.woff          19.41 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Regular-BNo7hRIc.ttf         19.43 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Fraktur-Regular-CB_wures.ttf           19.57 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Fraktur-Bold-BdnERNNW.ttf              19.58 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Italic-BMLOBm91.woff              19.67 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Italic-YYjJ1zSn.ttf          22.36 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_SansSerif-Bold-CFMepnvq.ttf            24.50 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Bold-Cx986IdX.woff2               25.32 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Regular-B22Nviop.woff2            26.27 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Typewriter-Regular-D3Ib7_Hf.ttf        27.55 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_AMS-Regular-BQhdFMY1.woff2             28.07 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Bold-Jm3AIy58.woff                29.91 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Regular-Dr94JaBh.woff             30.77 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Math-BoldItalic-B3XSjfu4.ttf           31.19 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Math-Italic-flOr_0UB.ttf               31.30 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-BoldItalic-DzxPMmG6.ttf           32.96 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_AMS-Regular-DMm9YOAa.woff              33.51 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Italic-3WenGoN9.ttf               33.58 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Bold-waoOVXN0.ttf                 51.33 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_Main-Regular-ypZvNtVU.ttf              53.58 kB
+apps/copilotkit-shell-spike build: dist/assets/KaTeX_AMS-Regular-DRggAlZN.ttf               63.63 kB
+apps/copilotkit-shell-spike build: dist/assets/katex-DEcVZfaU.css                           28.83 kB │ gzip:   7.92 kB
+apps/copilotkit-shell-spike build: dist/assets/index-D_FHAICL.css                          101.76 kB │ gzip:  17.65 kB
+apps/copilotkit-shell-spike build: dist/assets/mermaid-VLURNSYL-4Qeyxn6n.js                  0.04 kB │ gzip:   0.06 kB
+apps/copilotkit-shell-spike build: dist/assets/pie-WAS4IAKB-C02jYTMn.js                      0.10 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/info-A6RAGUB7-BuoQ3OAF.js                     0.10 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/radar-RG4KPBEZ-D_i1dbdY.js                    0.10 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/packet-AYTQ26CC-CST2HNwc.js                   0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/cynefin-OW5HDTMX-C47VJqtX.js                  0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/treemap-WGGIJYW6-jStCM4gi.js                  0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/wardley-WFR3VGLG-CsfZhL8i.js                  0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/gitGraph-4MIJSDKK-B8dBz0ev.js                 0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/railroad-74A4TZTK-C4CDIdCe.js                 0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/treeView-Q6P3EWNA-Dfp7UFg9.js                 0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/railroad-peg-WCYAUIDC-NbpcxU0E.js             0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/architecture-7GRP2DOG-Cy8xvJUH.js             0.11 kB │ gzip:   0.12 kB
+apps/copilotkit-shell-spike build: dist/assets/railroad-abnf-HS5TGJTU-9xXT53o1.js            0.11 kB │ gzip:   0.13 kB
+apps/copilotkit-shell-spike build: dist/assets/railroad-ebnf-LZEXJU2U-RWpUlwNN.js            0.11 kB │ gzip:   0.13 kB
+apps/copilotkit-shell-spike build: dist/assets/eventmodeling-NTZA5JFV-BYukeMxz.js            0.11 kB │ gzip:   0.13 kB
+apps/copilotkit-shell-spike build: dist/assets/array-BifhSqXX.js                             0.15 kB │ gzip:   0.15 kB │ map:     0.57 kB
+apps/copilotkit-shell-spike build: dist/assets/channel-CzvhCPAj.js                           0.15 kB │ gzip:   0.16 kB │ map:     0.55 kB
+apps/copilotkit-shell-spike build: dist/assets/init-C-OQMol4.js                              0.18 kB │ gzip:   0.16 kB │ map:     1.06 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-Y2CYZVJY-DsF7k-Jl.js                    0.20 kB │ gzip:   0.19 kB │ map:     0.79 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-2Q5K7J3B-C1jixKkw.js                    0.24 kB │ gzip:   0.21 kB │ map:     0.86 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-JWPE2WC7-DVXcaiue.js                    0.27 kB │ gzip:   0.21 kB │ map:     0.88 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-XXDRQBXY-RlzOQ08v.js                    0.31 kB │ gzip:   0.27 kB │ map:     1.11 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-5VM5RSS4-ZNzvKenW.js                    0.41 kB │ gzip:   0.31 kB │ map:     0.79 kB
+apps/copilotkit-shell-spike build: dist/assets/flowDiagram-HODETNUW-aaXUmNY1.js              0.56 kB │ gzip:   0.31 kB
+apps/copilotkit-shell-spike build: dist/assets/codeowners-C8r90Shi.js                        0.58 kB │ gzip:   0.34 kB │ map:     1.09 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-POPQ4Y6H-C5D9YrQh.js                    0.62 kB │ gzip:   0.44 kB │ map:     2.31 kB
+apps/copilotkit-shell-spike build: dist/assets/infoDiagram-27XIBGKW-CoV3teaM.js              0.71 kB │ gzip:   0.46 kB │ map:     2.26 kB
+apps/copilotkit-shell-spike build: dist/assets/shellsession-B-KBpmJs.js                      0.76 kB │ gzip:   0.46 kB │ map:     1.37 kB
+apps/copilotkit-shell-spike build: dist/assets/tsv-sltzmVWM.js                               0.77 kB │ gzip:   0.37 kB │ map:     1.38 kB
+apps/copilotkit-shell-spike build: dist/assets/classDiagram-ZZMXUADV-C2Rdi5E0.js             0.83 kB │ gzip:   0.49 kB │ map:     1.66 kB
+apps/copilotkit-shell-spike build: dist/assets/classDiagram-v2-VYDZK3BY-C2Rdi5E0.js          0.84 kB │ gzip:   0.49 kB │ map:     1.67 kB
+apps/copilotkit-shell-spike build: dist/assets/stateDiagram-v2-MP3YSRHH-Bnq261Ov.js          0.84 kB │ gzip:   0.49 kB │ map:     1.65 kB
+apps/copilotkit-shell-spike build: dist/assets/html-derivative-B3p5VrMH.js                   0.89 kB │ gzip:   0.49 kB │ map:     1.46 kB
+apps/copilotkit-shell-spike build: dist/assets/swimlanesDiagram-VR7AAH4N-DJAywRDg.js         0.89 kB │ gzip:   0.52 kB │ map:     1.61 kB
+apps/copilotkit-shell-spike build: dist/assets/sizeCapture-INFHLROL-3uHXrFqA.js              0.93 kB │ gzip:   0.56 kB │ map:     3.34 kB
+apps/copilotkit-shell-spike build: dist/assets/line-CozPu1BC.js                              0.98 kB │ gzip:   0.51 kB │ map:     3.78 kB
+apps/copilotkit-shell-spike build: dist/assets/git-rebase-C-RR1FSc.js                        1.03 kB │ gzip:   0.47 kB │ map:     1.72 kB
+apps/copilotkit-shell-spike build: dist/assets/qmldir-DCQb3MpD.js                            1.03 kB │ gzip:   0.48 kB │ map:     1.74 kB
+apps/copilotkit-shell-spike build: dist/assets/rolldown-runtime-Dd_uD5pT.js                  1.10 kB │ gzip:   0.62 kB
+apps/copilotkit-shell-spike build: dist/assets/csv-Dx-8-gkx.js                               1.17 kB │ gzip:   0.40 kB │ map:     2.00 kB
+apps/copilotkit-shell-spike build: dist/assets/ordinal-BDEzSJ7C.js                           1.21 kB │ gzip:   0.61 kB │ map:     5.10 kB
+apps/copilotkit-shell-spike build: dist/assets/git-commit-BSykSTBG.js                        1.27 kB │ gzip:   0.56 kB │ map:     2.06 kB
+apps/copilotkit-shell-spike build: dist/assets/xsl-CCLNyvR3.js                               1.40 kB │ gzip:   0.53 kB │ map:     2.21 kB
+apps/copilotkit-shell-spike build: dist/assets/dotenv-_5a1GRtc.js                            1.45 kB │ gzip:   0.56 kB │ map:     2.34 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-GVQU2GXP-CffBnI4r.js                    1.46 kB │ gzip:   0.84 kB │ map:     4.91 kB
+apps/copilotkit-shell-spike build: dist/assets/sparql-D_iOobhT.js                            1.52 kB │ gzip:   0.84 kB │ map:     2.14 kB
+apps/copilotkit-shell-spike build: dist/assets/ini-B5eOa1yu.js                               1.55 kB │ gzip:   0.52 kB │ map:     2.47 kB
+apps/copilotkit-shell-spike build: dist/assets/fortran-fixed-form-DEKoE2YW.js                1.71 kB │ gzip:   0.72 kB │ map:     2.77 kB
+apps/copilotkit-shell-spike build: dist/assets/railroadDiagram-O6MQD6OU-CjIaZiJG.js          1.72 kB │ gzip:   0.81 kB │ map:     5.09 kB
+apps/copilotkit-shell-spike build: dist/assets/docker-IyjqRm3v.js                            1.77 kB │ gzip:   0.63 kB │ map:     2.65 kB
+apps/copilotkit-shell-spike build: dist/assets/hxml-B0Qn7Nwc.js                              1.78 kB │ gzip:   0.91 kB │ map:     2.50 kB
+apps/copilotkit-shell-spike build: dist/assets/desktop-Dlh5hvp9.js                           1.87 kB │ gzip:   0.78 kB │ map:     2.76 kB
+apps/copilotkit-shell-spike build: dist/assets/abnfDiagram-VCTEODGH-DNESiKjP.js              1.90 kB │ gzip:   0.94 kB │ map:     6.29 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-P2QGCYS3-D8zlvkrO.js                    1.99 kB │ gzip:   1.00 kB │ map:     7.07 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-F27PBJKO-c_BW8PAQ.js                    2.02 kB │ gzip:   0.93 kB │ map:     7.03 kB
+apps/copilotkit-shell-spike build: dist/assets/pegDiagram-XKGWAZYB-BhnxYxm5.js               2.06 kB │ gzip:   0.98 kB │ map:     6.63 kB
+apps/copilotkit-shell-spike build: dist/assets/ebnfDiagram-PWID7BFC-B_zgFLqZ.js              2.11 kB │ gzip:   0.93 kB │ map:     6.76 kB
+apps/copilotkit-shell-spike build: dist/assets/erb-DMof5dQp.js                               2.17 kB │ gzip:   0.66 kB │ map:     3.34 kB
+apps/copilotkit-shell-spike build: dist/assets/wenyan-C8pVoKbM.js                            2.19 kB │ gzip:   1.13 kB │ map:     3.19 kB
+apps/copilotkit-shell-spike build: dist/assets/dist-B_J_HbC0.js                              2.21 kB │ gzip:   1.01 kB │ map:     7.35 kB
+apps/copilotkit-shell-spike build: dist/assets/jssm-DXw9l8Rf.js                              2.27 kB │ gzip:   0.64 kB │ map:     3.39 kB
+apps/copilotkit-shell-spike build: dist/assets/path-fybaL0A-.js                              2.32 kB │ gzip:   1.02 kB │ map:     9.68 kB
+apps/copilotkit-shell-spike build: dist/assets/edge-CA3vJMQc.js                              2.34 kB │ gzip:   0.71 kB │ map:     3.63 kB
+apps/copilotkit-shell-spike build: dist/assets/reg-CRGYupPL.js                               2.37 kB │ gzip:   0.72 kB │ map:     3.51 kB
+apps/copilotkit-shell-spike build: dist/assets/diff-woXpYk--.js                              2.60 kB │ gzip:   0.72 kB │ map:     3.86 kB
+apps/copilotkit-shell-spike build: dist/assets/gleam-CSRkHgEL.js                             2.61 kB │ gzip:   0.85 kB │ map:     3.99 kB
+apps/copilotkit-shell-spike build: dist/assets/hy-CZbG8q4J.js                                2.68 kB │ gzip:   1.21 kB │ map:     3.69 kB
+apps/copilotkit-shell-spike build: dist/assets/openscad-BUDT5pXO.js                          2.86 kB │ gzip:   1.04 kB │ map:     4.23 kB
+apps/copilotkit-shell-spike build: dist/assets/log-BNLmms1o.js                               2.88 kB │ gzip:   0.93 kB │ map:     4.35 kB
+apps/copilotkit-shell-spike build: dist/assets/json-DePJdKYk.js                              2.93 kB │ gzip:   0.86 kB │ map:     4.35 kB
+apps/copilotkit-shell-spike build: dist/assets/cairo-DLTphjLi.js                             2.97 kB │ gzip:   0.83 kB │ map:     4.56 kB
+apps/copilotkit-shell-spike build: dist/assets/berry-DKpUyyne.js                             3.04 kB │ gzip:   0.84 kB │ map:     4.85 kB
+apps/copilotkit-shell-spike build: dist/assets/jsonl-CmCQp5Yx.js                             3.04 kB │ gzip:   0.82 kB │ map:     4.51 kB
+apps/copilotkit-shell-spike build: dist/assets/jsonc-CYpm1nAK.js                             3.14 kB │ gzip:   0.82 kB │ map:     4.61 kB
+apps/copilotkit-shell-spike build: dist/assets/logo-Cluzi2Zq.js                              3.16 kB │ gzip:   1.50 kB │ map:     3.82 kB
+apps/copilotkit-shell-spike build: dist/assets/po-BiJDBrnU.js                                3.27 kB │ gzip:   0.94 kB │ map:     5.09 kB
+apps/copilotkit-shell-spike build: dist/assets/json5-BR5RXkoi.js                             3.29 kB │ gzip:   0.86 kB │ map:     4.95 kB
+apps/copilotkit-shell-spike build: dist/assets/mipsasm-BMqwQI7S.js                           3.29 kB │ gzip:   1.21 kB │ map:     4.68 kB
+apps/copilotkit-shell-spike build: dist/assets/tasl-DMoTqEGO.js                              3.32 kB │ gzip:   0.88 kB │ map:     5.13 kB
+apps/copilotkit-shell-spike build: dist/assets/genie-CV2tkWYe.js                             3.39 kB │ gzip:   1.24 kB │ map:     4.87 kB
+apps/copilotkit-shell-spike build: dist/assets/rel-BtDbiS_P.js                               3.40 kB │ gzip:   1.14 kB │ map:     4.88 kB
+apps/copilotkit-shell-spike build: dist/assets/vala-zf12oZj6.js                              3.40 kB │ gzip:   1.22 kB │ map:     4.90 kB
+apps/copilotkit-shell-spike build: dist/assets/splunk-BC2Px7Mm.js                            3.47 kB │ gzip:   1.55 kB │ map:     4.44 kB
+apps/copilotkit-shell-spike build: dist/assets/arc-DgcGdgmL.js                               3.51 kB │ gzip:   1.50 kB │ map:    16.89 kB
+apps/copilotkit-shell-spike build: dist/assets/hurl-BqZA9I9Q.js                              3.55 kB │ gzip:   1.13 kB │ map:     5.48 kB
+apps/copilotkit-shell-spike build: dist/assets/fluent-C03EYrpw.js                            3.64 kB │ gzip:   0.93 kB │ map:     5.21 kB
+apps/copilotkit-shell-spike build: dist/assets/jsonnet-CJTPZ8u_.js                           3.65 kB │ gzip:   1.07 kB │ map:     5.42 kB
+apps/copilotkit-shell-spike build: dist/assets/ssh-config-BgfXC-Er.js                        3.65 kB │ gzip:   1.63 kB │ map:     4.50 kB
+apps/copilotkit-shell-spike build: dist/assets/kdl-CsD5j6eV.js                               3.66 kB │ gzip:   1.07 kB │ map:     5.51 kB
+apps/copilotkit-shell-spike build: dist/assets/narrat-_X_XdTYD.js                            3.70 kB │ gzip:   1.13 kB │ map:     5.43 kB
+apps/copilotkit-shell-spike build: dist/assets/turtle-ByJddavk.js                            3.73 kB │ gzip:   1.00 kB │ map:     5.50 kB
+apps/copilotkit-shell-spike build: dist/assets/glsl-CyFpZtQv.js                              3.74 kB │ gzip:   1.49 kB │ map:     4.43 kB
+apps/copilotkit-shell-spike build: dist/assets/ron-VUp2lXgN.js                               3.94 kB │ gzip:   1.01 kB │ map:     6.03 kB
+apps/copilotkit-shell-spike build: dist/assets/zenscript-BnlCZFoB.js                         3.95 kB │ gzip:   1.31 kB │ map:     5.76 kB
+apps/copilotkit-shell-spike build: dist/assets/gn-ilITqXS6.js                                4.03 kB │ gzip:   1.52 kB │ map:     5.28 kB
+apps/copilotkit-shell-spike build: dist/assets/pascal-4ZHwLPI5.js                            4.18 kB │ gzip:   1.71 kB │ map:     5.54 kB
+apps/copilotkit-shell-spike build: dist/assets/diagram-Z3DM3KII-UPzxn40l.js                  4.33 kB │ gzip:   1.89 kB │ map:    13.42 kB
+apps/copilotkit-shell-spike build: dist/assets/http-c4_vT9ST.js                              4.45 kB │ gzip:   1.10 kB │ map:     6.77 kB
+apps/copilotkit-shell-spike build: dist/assets/tcl-CZd0xW_V.js                               4.46 kB │ gzip:   1.54 kB │ map:     6.48 kB
+apps/copilotkit-shell-spike build: dist/assets/nextflow-Bbiyy34d.js                          4.55 kB │ gzip:   1.19 kB │ map:     6.87 kB
+apps/copilotkit-shell-spike build: dist/assets/rosmsg-CAekHB0j.js                            4.56 kB │ gzip:   1.09 kB │ map:     6.76 kB
+apps/copilotkit-shell-spike build: dist/assets/defaultLocale-BFoDCU3G.js                     4.68 kB │ gzip:   2.16 kB │ map:    22.75 kB
+apps/copilotkit-shell-spike build: dist/assets/polar-C7UOKdEL.js                             4.70 kB │ gzip:   1.16 kB │ map:     7.26 kB
+apps/copilotkit-shell-spike build: dist/assets/sdbl-bTVj8UrX.js                              4.73 kB │ gzip:   2.04 kB │ map:     5.90 kB
+apps/copilotkit-shell-spike build: dist/assets/fennel-DQxkIbk2.js                            4.80 kB │ gzip:   1.57 kB │ map:     6.43 kB
+apps/copilotkit-shell-spike build: dist/assets/bibtex-Ci_nEsc7.js                            4.83 kB │ gzip:   0.86 kB │ map:     7.03 kB
+apps/copilotkit-shell-spike build: dist/assets/llvm-Cm23YOpf.js                              5.08 kB │ gzip:   2.04 kB │ map:     6.68 kB
+apps/copilotkit-shell-spike build: dist/assets/wgsl-BsKzXJz4.js                              5.17 kB │ gzip:   1.42 kB │ map:     7.51 kB
+apps/copilotkit-shell-spike build: dist/assets/gdresource-C0sCabJj.js                        5.33 kB │ gzip:   1.36 kB │ map:     7.80 kB
+apps/copilotkit-shell-spike build: dist/assets/zig-CMLA9XwU.js                               5.37 kB │ gzip:   1.59 kB │ map:     7.87 kB
+apps/copilotkit-shell-spike build: dist/assets/qml-g4UDed-8.js                               5.37 kB │ gzip:   1.41 kB │ map:     8.17 kB
+apps/copilotkit-shell-spike build: dist/assets/dax-BkyTk9wS.js                               5.39 kB │ gzip:   2.25 kB │ map:     6.77 kB
+apps/copilotkit-shell-spike build: dist/assets/bicep-CUHmPFLl.js                             5.41 kB │ gzip:   1.18 kB │ map:     7.92 kB
+apps/copilotkit-shell-spike build: dist/assets/xml-C01ajBW7.js                               5.49 kB │ gzip:   1.28 kB │ map:     7.90 kB
+apps/copilotkit-shell-spike build: dist/assets/awk-BWXHIvNe.js                               5.49 kB │ gzip:   1.41 kB │ map:     8.00 kB
+apps/copilotkit-shell-spike build: dist/assets/linear-DzP0d4la.js                            5.56 kB │ gzip:   2.29 kB │ map:    27.94 kB
+apps/copilotkit-shell-spike build: dist/assets/coq-BrsZFFmf.js                               5.58 kB │ gzip:   1.95 kB │ map:     7.52 kB
+apps/copilotkit-shell-spike build: dist/assets/jinja-BeFOxtqS.js                             5.67 kB │ gzip:   1.39 kB │ map:     8.57 kB
+apps/copilotkit-shell-spike build: dist/assets/lean-CewbzKMR.js                              5.81 kB │ gzip:   1.95 kB │ map:     7.88 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-PWAF6VOD-DlbwXxpR.js                    5.88 kB │ gzip:   2.73 kB │ map:    27.92 kB
+apps/copilotkit-shell-spike build: dist/assets/moonbit-CaWjb8XO.js                           5.93 kB │ gzip:   1.71 kB │ map:     8.67 kB
+apps/copilotkit-shell-spike build: dist/assets/powerquery-DNMTfnFr.js                        5.94 kB │ gzip:   1.54 kB │ map:     8.52 kB
+apps/copilotkit-shell-spike build: dist/assets/shaderlab-TOUzSsQk.js                         5.96 kB │ gzip:   2.11 kB │ map:     7.73 kB
+apps/copilotkit-shell-spike build: dist/assets/verilog-CiiDBU1e.js                           5.96 kB │ gzip:   1.93 kB │ map:     8.03 kB
+apps/copilotkit-shell-spike build: dist/assets/cypher-ClKdZ_lG.js                            5.99 kB │ gzip:   1.75 kB │ map:     8.44 kB
+apps/copilotkit-shell-spike build: dist/assets/vb-Djn5o6TS.js                                6.12 kB │ gzip:   2.37 kB │ map:     8.05 kB
+apps/copilotkit-shell-spike build: dist/assets/diagram-UQ7AKVKN-bbm1EJfm.js                  6.12 kB │ gzip:   2.61 kB │ map:    21.22 kB
+apps/copilotkit-shell-spike build: dist/assets/pieDiagram-E7YTZNPT-BcShz7pq.js               6.28 kB │ gzip:   2.64 kB │ map:    22.87 kB
+apps/copilotkit-shell-spike build: dist/assets/red-CJ3rzSJv.js                               6.30 kB │ gzip:   1.63 kB │ map:     8.89 kB
+apps/copilotkit-shell-spike build: dist/assets/min-dark-BSWPekZh.js                          6.33 kB │ gzip:   1.74 kB │ map:     8.63 kB
+apps/copilotkit-shell-spike build: dist/assets/gdshader-CBce3t8t.js                          6.36 kB │ gzip:   1.75 kB │ map:     9.20 kB
+apps/copilotkit-shell-spike build: dist/assets/prisma-BsRQq5mF.js                            6.36 kB │ gzip:   1.42 kB │ map:     9.28 kB
+apps/copilotkit-shell-spike build: dist/assets/ara-4CJ0cIlV.js                               6.39 kB │ gzip:   1.84 kB │ map:     9.26 kB
+apps/copilotkit-shell-spike build: dist/assets/clojure-DqKBuwfJ.js                           6.45 kB │ gzip:   1.45 kB │ map:     9.29 kB
+apps/copilotkit-shell-spike build: dist/assets/postcss-BXeXVLqQ.js                           6.45 kB │ gzip:   1.94 kB │ map:     9.12 kB
+apps/copilotkit-shell-spike build: dist/assets/toml-CcmNWLt0.js                              6.46 kB │ gzip:   1.31 kB │ map:     9.48 kB
+apps/copilotkit-shell-spike build: dist/assets/solarized-light-DSh2HLQt.js                   6.53 kB │ gzip:   1.75 kB │ map:     9.25 kB
+apps/copilotkit-shell-spike build: dist/assets/proto-DB4EqR-F.js                             6.58 kB │ gzip:   1.45 kB │ map:     9.91 kB
+apps/copilotkit-shell-spike build: dist/assets/smalltalk-B16xEiuN.js                         6.62 kB │ gzip:   1.65 kB │ map:     9.26 kB
+apps/copilotkit-shell-spike build: dist/assets/r-6KKCcqAj.js                                 6.64 kB │ gzip:   1.86 kB │ map:    10.16 kB
+apps/copilotkit-shell-spike build: dist/assets/talonscript-CohzipZa.js                       6.79 kB │ gzip:   1.52 kB │ map:    10.08 kB
+apps/copilotkit-shell-spike build: dist/assets/solarized-dark-DV17i1UV.js                    6.89 kB │ gzip:   1.81 kB │ map:     9.71 kB
+apps/copilotkit-shell-spike build: dist/assets/riscv-Ckw8ddFX.js                             6.95 kB │ gzip:   2.01 kB │ map:     9.60 kB
+apps/copilotkit-shell-spike build: dist/assets/soy-Bo6kOkke.js                               6.96 kB │ gzip:   1.66 kB │ map:    10.74 kB
+apps/copilotkit-shell-spike build: dist/assets/min-light-DDpmG2fV.js                         7.01 kB │ gzip:   1.92 kB │ map:     9.55 kB
+apps/copilotkit-shell-spike build: dist/assets/scheme-DQCgrYNe.js                            7.20 kB │ gzip:   2.08 kB │ map:     9.80 kB
+apps/copilotkit-shell-spike build: dist/assets/hlsl-Cvrh5tZx.js                              7.29 kB │ gzip:   2.21 kB │ map:     9.25 kB
+apps/copilotkit-shell-spike build: dist/assets/qss-Fe1Jh2GI.js                               7.50 kB │ gzip:   2.60 kB │ map:     9.41 kB
+apps/copilotkit-shell-spike build: dist/assets/dart-DkHntEIa.js                              7.84 kB │ gzip:   1.95 kB │ map:    11.53 kB
+apps/copilotkit-shell-spike build: dist/assets/systemd-BxMlprV5.js                           7.90 kB │ gzip:   2.57 kB │ map:    10.64 kB
+apps/copilotkit-shell-spike build: dist/assets/monokai-CdkpiU2Y.js                           7.92 kB │ gzip:   1.94 kB │ map:    11.12 kB
+apps/copilotkit-shell-spike build: dist/assets/regexp-I2jnduhj.js                            8.09 kB │ gzip:   1.50 kB │ map:    11.22 kB
+apps/copilotkit-shell-spike build: dist/assets/diagram-S7CK7UJ4-DEZ4YjqX.js                  8.17 kB │ gzip:   3.69 kB │ map:    28.69 kB
+apps/copilotkit-shell-spike build: dist/assets/haml-4q8AaN7U.js                              8.38 kB │ gzip:   1.89 kB │ map:    12.44 kB
+apps/copilotkit-shell-spike build: dist/assets/typst-DI99ib-x.js                             8.42 kB │ gzip:   1.70 kB │ map:    12.31 kB
+apps/copilotkit-shell-spike build: dist/assets/vue-html-BXjKVtKk.js                          8.52 kB │ gzip:   1.72 kB │ map:    12.02 kB
+apps/copilotkit-shell-spike build: dist/assets/plsql-DGHpHOYJ.js                             8.54 kB │ gzip:   3.03 kB │ map:    10.90 kB
+apps/copilotkit-shell-spike build: dist/assets/horizon-CE9ld1lL.js                           8.82 kB │ gzip:   1.98 kB │ map:    12.09 kB
+apps/copilotkit-shell-spike build: dist/assets/kotlin-DhhofPvG.js                            8.82 kB │ gzip:   2.16 kB │ map:    12.79 kB
+apps/copilotkit-shell-spike build: dist/assets/horizon-bright-Br1oVSNq.js                    8.83 kB │ gzip:   2.00 kB │ map:    12.14 kB
+apps/copilotkit-shell-spike build: dist/assets/ts-tags-DFxfPaBI.js                           8.96 kB │ gzip:   1.24 kB │ map:    14.89 kB
+apps/copilotkit-shell-spike build: dist/assets/make-Dixweg8N.js                              8.99 kB │ gzip:   1.79 kB │ map:    12.87 kB
+apps/copilotkit-shell-spike build: dist/assets/andromeeda-vGVdxbeo.js                        9.06 kB │ gzip:   2.39 kB │ map:    11.97 kB
+apps/copilotkit-shell-spike build: dist/assets/sas-QXkbaQLP.js                               9.10 kB │ gzip:   3.85 kB │ map:    11.14 kB
+apps/copilotkit-shell-spike build: dist/assets/dark-plus-Cs2F2srj.js                         9.14 kB │ gzip:   2.13 kB │ map:    12.44 kB
+apps/copilotkit-shell-spike build: dist/assets/slack-dark-DnToyrRv.js                        9.16 kB │ gzip:   1.99 kB │ map:    12.53 kB
+apps/copilotkit-shell-spike build: dist/assets/sass-DXrisJhu.js                              9.32 kB │ gzip:   2.52 kB │ map:    13.42 kB
+apps/copilotkit-shell-spike build: dist/assets/plastic-DQwYfKfQ.js                           9.33 kB │ gzip:   2.00 kB │ map:    12.50 kB
+apps/copilotkit-shell-spike build: dist/assets/slack-ochin-B2OO5cIa.js                       9.47 kB │ gzip:   2.12 kB │ map:    13.13 kB
+apps/copilotkit-shell-spike build: dist/assets/tex-Dp-_o7gQ.js                               9.71 kB │ gzip:   3.10 kB │ map:    12.44 kB
+apps/copilotkit-shell-spike build: dist/assets/jison-Ru_S5AEn.js                             9.73 kB │ gzip:   1.90 kB │ map:    14.14 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-L3NEJ4N5-CyBZlYby.js                    9.73 kB │ gzip:   2.98 kB │ map:    34.99 kB
+apps/copilotkit-shell-spike build: dist/assets/cmake-Bj61d0ZC.js                             9.89 kB │ gzip:   3.41 kB │ map:    11.27 kB
+apps/copilotkit-shell-spike build: dist/assets/light-plus-DVQuIRkW.js                        9.98 kB │ gzip:   2.31 kB │ map:    13.44 kB
+apps/copilotkit-shell-spike build: dist/assets/cynefinDiagram-5FMLGOSQ-g1VSjkNX.js          10.00 kB │ gzip:   3.55 kB │ map:    34.44 kB
+apps/copilotkit-shell-spike build: dist/assets/hcl-Dh228itO.js                              10.08 kB │ gzip:   1.96 kB │ map:    14.80 kB
+apps/copilotkit-shell-spike build: dist/assets/rst-Dw3vrK1D.js                              10.35 kB │ gzip:   2.28 kB │ map:    15.73 kB
+apps/copilotkit-shell-spike build: dist/assets/pkl-ot-7Btpt.js                              10.40 kB │ gzip:   1.41 kB │ map:    15.48 kB
+apps/copilotkit-shell-spike build: dist/assets/beancount-D-usSTwE.js                        10.41 kB │ gzip:   1.46 kB │ map:    15.05 kB
+apps/copilotkit-shell-spike build: dist/assets/nextflow-groovy-Dc_ddanL.js                  10.45 kB │ gzip:   2.15 kB │ map:    15.22 kB
+apps/copilotkit-shell-spike build: dist/assets/raku-B3gFvitq.js                             10.50 kB │ gzip:   2.97 kB │ map:    12.92 kB
+apps/copilotkit-shell-spike build: dist/assets/dream-maker-DW3nJb8Q.js                      10.51 kB │ gzip:   2.29 kB │ map:    15.12 kB
+apps/copilotkit-shell-spike build: dist/assets/yaml-BWCS3NLV.js                             10.61 kB │ gzip:   2.35 kB │ map:    14.93 kB
+apps/copilotkit-shell-spike build: dist/assets/stateDiagram-D77RDMKH-FPW3_ojx.js            10.70 kB │ gzip:   3.79 kB │ map:    36.91 kB
+apps/copilotkit-shell-spike build: dist/assets/diagram-VSXAHHWV-Duy2Nn7i.js                 10.70 kB │ gzip:   4.16 kB │ map:    38.30 kB
+apps/copilotkit-shell-spike build: dist/assets/just-BNn7QYQh.js                             10.81 kB │ gzip:   2.63 kB │ map:    15.37 kB
+apps/copilotkit-shell-spike build: dist/assets/elm-Bmx6Fs0i.js                              10.98 kB │ gzip:   2.13 kB │ map:    16.06 kB
+apps/copilotkit-shell-spike build: dist/assets/dagre-GXQ25YYZ--3-u17en.js                   11.02 kB │ gzip:   4.19 kB │ map:    40.95 kB
+apps/copilotkit-shell-spike build: dist/assets/github-light-EUqPIrTm.js                     11.23 kB │ gzip:   2.53 kB │ map:    15.44 kB
+apps/copilotkit-shell-spike build: dist/assets/websandbox-COVdaSUc.js                       11.30 kB │ gzip:   3.26 kB │ map:    31.62 kB
+apps/copilotkit-shell-spike build: dist/assets/prolog-iXnhIJG7.js                           11.39 kB │ gzip:   3.88 kB │ map:    13.31 kB
+apps/copilotkit-shell-spike build: dist/assets/terraform-DswuEJGm.js                        11.42 kB │ gzip:   2.54 kB │ map:    16.23 kB
+apps/copilotkit-shell-spike build: dist/assets/github-dark-C-LZuMrd.js                      11.45 kB │ gzip:   2.56 kB │ map:    15.70 kB
+apps/copilotkit-shell-spike build: dist/assets/puppet-CDv2pdJW.js                           11.47 kB │ gzip:   2.14 kB │ map:    16.32 kB
+apps/copilotkit-shell-spike build: dist/assets/laserwave-C_8bwKvT.js                        11.54 kB │ gzip:   2.61 kB │ map:    14.72 kB
+apps/copilotkit-shell-spike build: dist/assets/gherkin-DExj1W_8.js                          11.98 kB │ gzip:   5.08 kB │ map:    13.13 kB
+apps/copilotkit-shell-spike build: dist/assets/wasm-ByWQv1Qj.js                             12.04 kB │ gzip:   2.21 kB │ map:    16.85 kB
+apps/copilotkit-shell-spike build: dist/assets/hjson-CxZEssPk.js                            12.08 kB │ gzip:   1.67 kB │ map:    17.29 kB
+apps/copilotkit-shell-spike build: dist/assets/handlebars-CLjHtSqf.js                       12.21 kB │ gzip:   2.41 kB │ map:    17.46 kB
+apps/copilotkit-shell-spike build: dist/assets/apache-U0d_L8uA.js                           12.49 kB │ gzip:   3.74 kB │ map:    15.96 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-GMAD6QVW-CubY0I1T.js                   12.56 kB │ gzip:   5.05 kB │ map:    52.34 kB
+apps/copilotkit-shell-spike build: dist/assets/vesper-D5bVUKB1.js                           12.73 kB │ gzip:   2.02 kB │ map:    16.18 kB
+apps/copilotkit-shell-spike build: dist/assets/bat-Bo4NYOV-.js                              12.92 kB │ gzip:   3.26 kB │ map:    17.40 kB
+apps/copilotkit-shell-spike build: dist/assets/fish-BJitypiv.js                             13.07 kB │ gzip:   1.76 kB │ map:    16.86 kB
+apps/copilotkit-shell-spike build: dist/assets/v-DETTlOr0.js                                13.24 kB │ gzip:   2.76 kB │ map:    19.27 kB
+apps/copilotkit-shell-spike build: dist/assets/vitesse-light-VbXTXTou.js                    13.66 kB │ gzip:   3.06 kB │ map:    18.57 kB
+apps/copilotkit-shell-spike build: dist/assets/aurora-x-CDeNXAV0.js                         13.70 kB │ gzip:   2.32 kB │ map:    17.59 kB
+apps/copilotkit-shell-spike build: dist/assets/vitesse-black-fwtXNY1n.js                    13.72 kB │ gzip:   3.09 kB │ map:    18.65 kB
+apps/copilotkit-shell-spike build: dist/assets/vitesse-dark-BZCL-v6S.js                     13.80 kB │ gzip:   3.10 kB │ map:    18.73 kB
+apps/copilotkit-shell-spike build: dist/assets/pug-BPcX_o8k.js                              13.89 kB │ gzip:   2.61 kB │ map:    20.57 kB
+apps/copilotkit-shell-spike build: dist/assets/luau-CNKltnaQ.js                             13.99 kB │ gzip:   3.20 kB │ map:    19.63 kB
+apps/copilotkit-shell-spike build: dist/assets/synthwave-84-nFMaYfgc.js                     14.08 kB │ gzip:   2.88 kB │ map:    19.12 kB
+apps/copilotkit-shell-spike build: dist/assets/github-light-default-BXViO-2h.js             14.21 kB │ gzip:   3.05 kB │ map:    19.30 kB
+apps/copilotkit-shell-spike build: dist/assets/clarity-SemFz856.js                          14.31 kB │ gzip:   2.50 kB │ map:    19.95 kB
+apps/copilotkit-shell-spike build: dist/assets/github-light-high-contrast-B68TUdTA.js       14.33 kB │ gzip:   3.03 kB │ map:    19.48 kB
+apps/copilotkit-shell-spike build: dist/assets/github-dark-dimmed-Bx1FflLF.js               14.48 kB │ gzip:   3.15 kB │ map:    19.67 kB
+apps/copilotkit-shell-spike build: dist/assets/github-dark-default-DXG-b-1a.js              14.48 kB │ gzip:   3.15 kB │ map:    19.68 kB
+apps/copilotkit-shell-spike build: dist/assets/github-dark-high-contrast-B_tTalzw.js        14.65 kB │ gzip:   3.11 kB │ map:    19.91 kB
+apps/copilotkit-shell-spike build: dist/assets/gnuplot-7GGW24-e.js                          14.82 kB │ gzip:   3.31 kB │ map:    20.83 kB
+apps/copilotkit-shell-spike build: dist/assets/rust-Cfkwpbl8.js                             15.10 kB │ gzip:   2.75 kB │ map:    21.47 kB
+apps/copilotkit-shell-spike build: dist/assets/kusto-BUv0MjJC.js                            15.20 kB │ gzip:   3.96 kB │ map:    19.63 kB
+apps/copilotkit-shell-spike build: dist/assets/actionscript-3--17pq3dv.js                   15.25 kB │ gzip:   2.71 kB │ map:    21.47 kB
+apps/copilotkit-shell-spike build: dist/assets/nix-IvuFDN5E.js                              15.54 kB │ gzip:   2.51 kB │ map:    22.93 kB
+apps/copilotkit-shell-spike build: dist/assets/lua-Z49wBRLR.js                              15.64 kB │ gzip:   3.23 kB │ map:    22.17 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-SVP7TREG-C5cZUmeX.js                   15.69 kB │ gzip:   4.39 kB │ map:    52.14 kB
+apps/copilotkit-shell-spike build: dist/assets/diagram-VX7I27RA-DenT418D.js                 15.80 kB │ gzip:   5.57 kB │ map:    62.57 kB
+apps/copilotkit-shell-spike build: dist/assets/abap-CLvhMVsD.js                             15.88 kB │ gzip:   5.96 kB │ map:    18.85 kB
+apps/copilotkit-shell-spike build: dist/assets/solidity-CKzVLygQ.js                         16.11 kB │ gzip:   3.13 kB │ map:    23.46 kB
+apps/copilotkit-shell-spike build: dist/assets/matlab-D7qyCx1q.js                           16.12 kB │ gzip:   3.10 kB │ map:    23.37 kB
+apps/copilotkit-shell-spike build: dist/assets/cue-CE9AQfxI.js                              16.23 kB │ gzip:   2.08 kB │ map:    23.80 kB
+apps/copilotkit-shell-spike build: dist/assets/elixir-BEGKZ2an.js                           16.30 kB │ gzip:   2.80 kB │ map:    23.17 kB
+apps/copilotkit-shell-spike build: dist/assets/odin-B1RWQWA5.js                             16.54 kB │ gzip:   2.96 kB │ map:    23.80 kB
+apps/copilotkit-shell-spike build: dist/assets/mermaid-parser.core-DOBEv5n8.js              16.63 kB │ gzip:   3.96 kB │ map:    69.05 kB
+apps/copilotkit-shell-spike build: dist/assets/bird2-C2hNVINV.js                            17.00 kB │ gzip:   3.87 kB │ map:    23.24 kB
+apps/copilotkit-shell-spike build: dist/assets/kanagawa-wave-CTweb8Dz.js                    17.17 kB │ gzip:   2.94 kB │ map:    22.29 kB
+apps/copilotkit-shell-spike build: dist/assets/kanagawa-lotus-BN08jTvb.js                   17.17 kB │ gzip:   2.94 kB │ map:    22.30 kB
+apps/copilotkit-shell-spike build: dist/assets/kanagawa-dragon-CXtmUGW6.js                  17.17 kB │ gzip:   2.96 kB │ map:    22.31 kB
+apps/copilotkit-shell-spike build: dist/assets/ishikawaDiagram-5VMMS53U-ChCiMnrE.js         17.37 kB │ gzip:   6.57 kB │ map:    62.74 kB
+apps/copilotkit-shell-spike build: dist/assets/move-B1IS1UjX.js                             17.54 kB │ gzip:   3.10 kB │ map:    26.27 kB
+apps/copilotkit-shell-spike build: dist/assets/graphql-BIyAKkG2.js                          18.13 kB │ gzip:   2.57 kB │ map:    25.58 kB
+apps/copilotkit-shell-spike build: dist/assets/liquid-bMiatp3a.js                           18.14 kB │ gzip:   3.17 kB │ map:    25.31 kB
+apps/copilotkit-shell-spike build: dist/assets/svelte-B4PVQJ-7.js                           18.29 kB │ gzip:   3.17 kB │ map:    25.82 kB
+apps/copilotkit-shell-spike build: dist/assets/material-theme-Bm3Qr25_.js                   18.66 kB │ gzip:   3.14 kB │ map:    24.14 kB
+apps/copilotkit-shell-spike build: dist/assets/material-theme-ocean-CHQ94UKr.js             18.68 kB │ gzip:   3.16 kB │ map:    24.18 kB
+apps/copilotkit-shell-spike build: dist/assets/material-theme-darker-2IIEA8gg.js            18.68 kB │ gzip:   3.13 kB │ map:    24.18 kB
+apps/copilotkit-shell-spike build: dist/assets/material-theme-lighter-uhdI0v04.js           18.69 kB │ gzip:   3.14 kB │ map:    24.19 kB
+apps/copilotkit-shell-spike build: dist/assets/material-theme-palenight-B5W6OYN7.js         18.69 kB │ gzip:   3.15 kB │ map:    24.20 kB
+apps/copilotkit-shell-spike build: dist/assets/gdscript-Cp2uCuqX.js                         19.03 kB │ gzip:   3.78 kB │ map:    26.26 kB
+apps/copilotkit-shell-spike build: dist/assets/groovy-CacY0gHj.js                           19.21 kB │ gzip:   3.63 kB │ map:    27.53 kB
+apps/copilotkit-shell-spike build: dist/assets/mdc-DeN4Wli_.js                              19.58 kB │ gzip:   6.70 kB │ map:    23.16 kB
+apps/copilotkit-shell-spike build: dist/assets/ayu-dark-DluEY0Gj.js                         20.12 kB │ gzip:   3.96 kB │ map:    27.06 kB
+apps/copilotkit-shell-spike build: dist/assets/ayu-mirage-Bqwy1Gya.js                       20.13 kB │ gzip:   3.95 kB │ map:    27.07 kB
+apps/copilotkit-shell-spike build: dist/assets/glimmer-js-CL5fchz4.js                       20.13 kB │ gzip:   2.97 kB │ map:    28.69 kB
+apps/copilotkit-shell-spike build: dist/assets/glimmer-ts-D8vQYVEv.js                       20.13 kB │ gzip:   2.97 kB │ map:    28.69 kB
+apps/copilotkit-shell-spike build: dist/assets/powershell-DshXNtvi.js                       20.19 kB │ gzip:   4.09 kB │ map:    26.60 kB
+apps/copilotkit-shell-spike build: dist/assets/ayu-light-C3h-C4tm.js                        20.19 kB │ gzip:   3.93 kB │ map:    27.14 kB
+apps/copilotkit-shell-spike build: dist/assets/kanban-definition-UXKFOSKX-BzvcETBT.js       20.32 kB │ gzip:   7.20 kB │ map:    67.85 kB
+apps/copilotkit-shell-spike build: dist/assets/viml-DvXPmvsu.js                             20.40 kB │ gzip:   6.77 kB │ map:    23.51 kB
+apps/copilotkit-shell-spike build: dist/assets/nushell-DcLAeLz5.js                          20.45 kB │ gzip:   5.25 kB │ map:    27.67 kB
+apps/copilotkit-shell-spike build: dist/assets/snazzy-light-4G7pJPwS.js                     20.82 kB │ gzip:   3.84 kB │ map:    28.03 kB
+apps/copilotkit-shell-spike build: dist/assets/twig-CG94ZwIJ.js                             20.94 kB │ gzip:   3.70 kB │ map:    29.33 kB
+apps/copilotkit-shell-spike build: dist/assets/dracula-BHWKrbxM.js                          21.10 kB │ gzip:   4.03 kB │ map:    27.51 kB
+apps/copilotkit-shell-spike build: dist/assets/dracula-soft-5eyTD99u.js                     21.12 kB │ gzip:   4.06 kB │ map:    27.54 kB
+apps/copilotkit-shell-spike build: dist/assets/wit-DdvCle-K.js                              21.50 kB │ gzip:   2.91 kB │ map:    30.10 kB
+apps/copilotkit-shell-spike build: dist/assets/rose-pine-BthvhNj6.js                        21.78 kB │ gzip:   3.90 kB │ map:    28.78 kB
+apps/copilotkit-shell-spike build: dist/assets/rose-pine-moon-hon4tzzS.js                   21.80 kB │ gzip:   3.91 kB │ map:    28.81 kB
+apps/copilotkit-shell-spike build: dist/assets/rose-pine-dawn-Dg85fqjY.js                   21.80 kB │ gzip:   3.92 kB │ map:    28.81 kB
+apps/copilotkit-shell-spike build: dist/assets/nim-BDqgSjeY.js                              22.49 kB │ gzip:   3.19 kB │ map:    32.87 kB
+apps/copilotkit-shell-spike build: dist/assets/common-lisp-Cv5bFMCO.js                      22.62 kB │ gzip:   6.11 kB │ map:    26.69 kB
+apps/copilotkit-shell-spike build: dist/assets/surrealql-dFrJr534.js                        22.63 kB │ gzip:   4.34 kB │ map:    32.51 kB
+apps/copilotkit-shell-spike build: dist/assets/gruvbox-dark-hard-C820rvS2.js                22.68 kB │ gzip:   4.19 kB │ map:    30.59 kB
+apps/copilotkit-shell-spike build: dist/assets/gruvbox-dark-soft-MrdJrrXF.js                22.68 kB │ gzip:   4.19 kB │ map:    30.59 kB
+apps/copilotkit-shell-spike build: dist/assets/gruvbox-light-hard-BC_s9l72.js               22.68 kB │ gzip:   4.19 kB │ map:    30.59 kB
+apps/copilotkit-shell-spike build: dist/assets/gruvbox-light-soft-BSMLrYjP.js               22.68 kB │ gzip:   4.19 kB │ map:    30.59 kB
+apps/copilotkit-shell-spike build: dist/assets/gruvbox-dark-medium-BPjhmG05.js              22.69 kB │ gzip:   4.19 kB │ map:    30.60 kB
+apps/copilotkit-shell-spike build: dist/assets/gruvbox-light-medium-BAWPOn9u.js             22.69 kB │ gzip:   4.20 kB │ map:    30.61 kB
+apps/copilotkit-shell-spike build: dist/assets/sankeyDiagram-P5KCCOFB-q2nS5ZOM.js           22.85 kB │ gzip:   8.30 kB │ map:    88.37 kB
+apps/copilotkit-shell-spike build: dist/assets/journeyDiagram-3NMN7TZE-CGtoYmqA.js          23.21 kB │ gzip:   8.21 kB │ map:    80.11 kB
+apps/copilotkit-shell-spike build: dist/assets/mindmap-definition-YA3MSWOX-CxRMCsQQ.js      23.50 kB │ gzip:   8.07 kB │ map:    76.47 kB
+apps/copilotkit-shell-spike build: dist/assets/sql-69VAgb2g.js                              23.51 kB │ gzip:   7.53 kB │ map:    27.94 kB
+apps/copilotkit-shell-spike build: dist/assets/cadence-CQ2zXKGN.js                          23.70 kB │ gzip:   3.69 kB │ map:    33.59 kB
+apps/copilotkit-shell-spike build: dist/assets/graphlib-DS17s2tU.js                         23.95 kB │ gzip:   8.35 kB │ map:   208.86 kB
+apps/copilotkit-shell-spike build: dist/assets/typespec-B88KGewJ.js                         24.05 kB │ gzip:   2.62 kB │ map:    33.45 kB
+apps/copilotkit-shell-spike build: dist/assets/astro-DCKrGHxW.js                            24.06 kB │ gzip:   7.63 kB │ map:    29.26 kB
+apps/copilotkit-shell-spike build: dist/assets/apl-sOqNBhKb.js                              24.07 kB │ gzip:   4.20 kB │ map:    33.43 kB
+apps/copilotkit-shell-spike build: dist/assets/templ-BQDsbizH.js                            24.10 kB │ gzip:   5.44 kB │ map:    30.95 kB
+apps/copilotkit-shell-spike build: dist/assets/angular-html-Cm4-xod0.js                     24.29 kB │ gzip:   4.02 kB │ map:    35.88 kB
+apps/copilotkit-shell-spike build: dist/assets/vhdl-BroJfC0k.js                             24.29 kB │ gzip:   3.90 kB │ map:    33.38 kB
+apps/copilotkit-shell-spike build: dist/assets/vue-CEqXEh2N.js                              24.53 kB │ gzip:   2.99 kB │ map:    36.98 kB
+apps/copilotkit-shell-spike build: dist/assets/purescript-9MfHhQsQ.js                       24.72 kB │ gzip:   3.27 kB │ map:    34.90 kB
+apps/copilotkit-shell-spike build: dist/assets/wardleyDiagram-VM6X3IG4-Ce3b1ZTt.js          25.26 kB │ gzip:   6.59 kB │ map:    81.93 kB
+apps/copilotkit-shell-spike build: dist/assets/one-light-D7Lr4KcI.js                        25.34 kB │ gzip:   3.67 kB │ map:    33.81 kB
+apps/copilotkit-shell-spike build: dist/assets/fsharp-D13ZGOAj.js                           25.34 kB │ gzip:   4.16 kB │ map:    35.90 kB
+apps/copilotkit-shell-spike build: dist/assets/marko-C3klgjEa.js                            25.52 kB │ gzip:   3.62 kB │ map:    35.91 kB
+apps/copilotkit-shell-spike build: dist/assets/c3-CnJL0r0V.js                               25.66 kB │ gzip:   3.89 kB │ map:    37.19 kB
+apps/copilotkit-shell-spike build: dist/assets/night-owl-light-eJ-hLW7d.js                  25.95 kB │ gzip:   4.27 kB │ map:    35.17 kB
+apps/copilotkit-shell-spike build: dist/assets/system-verilog-DJ5XKQeo.js                   26.24 kB │ gzip:   4.86 kB │ map:    36.27 kB
+apps/copilotkit-shell-spike build: dist/assets/nord-Cb4Vim4T.js                             26.76 kB │ gzip:   4.39 kB │ map:    35.36 kB
+apps/copilotkit-shell-spike build: dist/assets/codeql-oeQT6MSM.js                           26.92 kB │ gzip:   3.83 kB │ map:    36.01 kB
+apps/copilotkit-shell-spike build: dist/assets/rough.esm-Dy-Kn_BL.js                        27.15 kB │ gzip:   8.89 kB │ map:    76.59 kB
+apps/copilotkit-shell-spike build: dist/assets/scss-0nEf0IT-.js                             27.31 kB │ gzip:   4.27 kB │ map:    38.38 kB
+apps/copilotkit-shell-spike build: dist/assets/java-D7h0NA_A.js                             27.32 kB │ gzip:   4.35 kB │ map:    38.66 kB
+apps/copilotkit-shell-spike build: dist/assets/coffee-BP03ytLP.js                           27.46 kB │ gzip:   6.38 kB │ map:    36.11 kB
+apps/copilotkit-shell-spike build: dist/assets/razor-C8auZuEu.js                            27.49 kB │ gzip:   3.58 kB │ map:    38.35 kB
+apps/copilotkit-shell-spike build: dist/assets/scala-DKOlJaKm.js                            28.92 kB │ gzip:   3.96 kB │ map:    40.11 kB
+apps/copilotkit-shell-spike build: dist/assets/night-owl-DhmEMT88.js                        28.95 kB │ gzip:   5.18 kB │ map:    39.06 kB
+apps/copilotkit-shell-spike build: dist/assets/gitGraphDiagram-WWUBYQGX-0QBWHvGw.js         29.07 kB │ gzip:   8.59 kB │ map:   117.79 kB
+apps/copilotkit-shell-spike build: dist/assets/crystal-BfsqXVWK.js                          29.45 kB │ gzip:   4.47 kB │ map:    41.29 kB
+apps/copilotkit-shell-spike build: dist/assets/mermaid-Bk4SNUv9.js                          29.54 kB │ gzip:   3.68 kB │ map:    44.12 kB
+apps/copilotkit-shell-spike build: dist/assets/applescript-CCn79oCD.js                      29.61 kB │ gzip:   5.98 kB │ map:    39.35 kB
+apps/copilotkit-shell-spike build: dist/assets/timeline-definition-24CTP7MA-qanVm3UM.js     30.43 kB │ gzip:  10.02 kB │ map:   107.84 kB
+apps/copilotkit-shell-spike build: dist/assets/erDiagram-RLTQ6QDP-DcCruZWg.js               30.74 kB │ gzip:  10.62 kB │ map:   104.65 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-75Z2AOVW-DDvQNYym.js                   30.81 kB │ gzip:   8.55 kB │ map:   132.35 kB
+apps/copilotkit-shell-spike build: dist/assets/julia-Cjp8PLl-.js                            31.04 kB │ gzip:   4.33 kB │ map:    40.64 kB
+apps/copilotkit-shell-spike build: dist/assets/requirementDiagram-BXWQKSXE-XekN6eQP.js      31.06 kB │ gzip:   9.82 kB │ map:    99.83 kB
+apps/copilotkit-shell-spike build: dist/assets/stylus-B6D30XZt.js                           31.11 kB │ gzip:   8.05 kB │ map:    38.88 kB
+apps/copilotkit-shell-spike build: dist/assets/poimandres-DRFjx7u4.js                       33.53 kB │ gzip:   5.53 kB │ map:    43.07 kB
+apps/copilotkit-shell-spike build: dist/assets/quadrantDiagram-AXDQQJYC-TSBkVWS_.js         33.57 kB │ gzip:   9.78 kB │ map:   111.75 kB
+apps/copilotkit-shell-spike build: dist/assets/one-dark-pro-CLwyXe_n.js                     33.83 kB │ gzip:   5.54 kB │ map:    44.51 kB
+apps/copilotkit-shell-spike build: dist/assets/bsl-BkkzgIyY.js                              33.90 kB │ gzip:   8.38 kB │ map:    37.63 kB
+apps/copilotkit-shell-spike build: dist/assets/haxe-OTjmBuCE.js                             35.19 kB │ gzip:   5.94 kB │ map:    49.52 kB
+apps/copilotkit-shell-spike build: dist/assets/nginx-BrbrEdla.js                            35.39 kB │ gzip:   4.49 kB │ map:    48.50 kB
+apps/copilotkit-shell-spike build: dist/assets/houston-CsvMBhTu.js                          35.46 kB │ gzip:   5.80 kB │ map:    46.40 kB
+apps/copilotkit-shell-spike build: dist/assets/tokyo-night-oM2G3aXe.js                      35.71 kB │ gzip:   6.26 kB │ map:    45.35 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-OSK3NFVY-AGf7_1dt.js                   36.52 kB │ gzip:   8.00 kB │ map:   118.61 kB
+apps/copilotkit-shell-spike build: dist/assets/dagre-D7JM2Yhv.js                            36.89 kB │ gzip:  13.27 kB │ map:   262.08 kB
+apps/copilotkit-shell-spike build: dist/assets/erlang-Cphh6RMH.js                           37.52 kB │ gzip:   4.39 kB │ map:    51.58 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-IMKFNOWR-SSIUFVna.js                   37.69 kB │ gzip:  12.32 kB │ map:   126.56 kB
+apps/copilotkit-shell-spike build: dist/assets/cobol-DX4J-9wY.js                            39.13 kB │ gzip:  10.93 kB │ map:    47.41 kB
+apps/copilotkit-shell-spike build: dist/assets/asm-Cmm7eHzH.js                              40.75 kB │ gzip:   8.20 kB │ map:    53.00 kB
+apps/copilotkit-shell-spike build: dist/assets/vennDiagram-4TSXK5OY-VGjSBEEJ.js             41.21 kB │ gzip:  15.16 kB │ map:   187.27 kB
+apps/copilotkit-shell-spike build: dist/assets/blockDiagram-I7D4REHJ-D3OnOowH.js            41.48 kB │ gzip:  13.40 kB │ map:   136.93 kB
+apps/copilotkit-shell-spike build: dist/assets/haskell-D8IpX4py.js                          41.52 kB │ gzip:   6.44 kB │ map:    57.85 kB
+apps/copilotkit-shell-spike build: dist/assets/shellscript-B51zB43X.js                      41.59 kB │ gzip:   6.17 kB │ map:    56.56 kB
+apps/copilotkit-shell-spike build: dist/assets/perl-Bbat8LJP.js                             43.18 kB │ gzip:   4.68 kB │ map:    60.84 kB
+apps/copilotkit-shell-spike build: dist/assets/d-qD-0Kul2.js                                43.82 kB │ gzip:   8.46 kB │ map:    62.69 kB
+apps/copilotkit-shell-spike build: dist/assets/xychartDiagram-S5SC5T6Z-BUVCudVV.js          44.20 kB │ gzip:  12.26 kB │ map:   147.84 kB
+apps/copilotkit-shell-spike build: dist/assets/src-BbHDS76q.js                              45.70 kB │ gzip:  16.03 kB │ map:   200.70 kB
+apps/copilotkit-shell-spike build: dist/assets/ruby-D4hi37gB.js                             45.87 kB │ gzip:   5.60 kB │ map:    65.50 kB
+apps/copilotkit-shell-spike build: dist/assets/go-BJwz_mda.js                               46.84 kB │ gzip:   5.19 kB │ map:    66.59 kB
+apps/copilotkit-shell-spike build: dist/assets/apex-CGTLDQj6.js                             47.02 kB │ gzip:   6.76 kB │ map:    65.72 kB
+apps/copilotkit-shell-spike build: dist/assets/catppuccin-mocha-DYhrFGRu.js                 47.30 kB │ gzip:   8.02 kB │ map:    62.03 kB
+apps/copilotkit-shell-spike build: dist/assets/catppuccin-latte-DwIHMF0Q.js                 47.30 kB │ gzip:   8.02 kB │ map:    62.03 kB
+apps/copilotkit-shell-spike build: dist/assets/catppuccin-frappe-3VR1Za6u.js                47.31 kB │ gzip:   8.03 kB │ map:    62.04 kB
+apps/copilotkit-shell-spike build: dist/assets/catppuccin-macchiato-DYnBP6_5.js             47.31 kB │ gzip:   8.03 kB │ map:    62.06 kB
+apps/copilotkit-shell-spike build: dist/assets/ada-C5qYipkI.js                              48.11 kB │ gzip:   6.00 kB │ map:    70.96 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-TICWLB2K-BvG14qzr.js                   48.83 kB │ gzip:  15.79 kB │ map:   152.85 kB
+apps/copilotkit-shell-spike build: dist/assets/css-vJJohHMc.js                              49.13 kB │ gzip:  11.99 kB │ map:    60.65 kB
+apps/copilotkit-shell-spike build: dist/assets/imba-DsUTQ-LC.js                             49.96 kB │ gzip:   9.51 kB │ map:    68.08 kB
+apps/copilotkit-shell-spike build: dist/assets/everforest-dark-sB-x3p7T.js                  53.79 kB │ gzip:   8.41 kB │ map:    68.28 kB
+apps/copilotkit-shell-spike build: dist/assets/everforest-light-Df2xbC6M.js                 53.79 kB │ gzip:   8.41 kB │ map:    68.29 kB
+apps/copilotkit-shell-spike build: dist/assets/wikitext-ClFFjSW2.js                         55.92 kB │ gzip:   4.85 kB │ map:    77.64 kB
+apps/copilotkit-shell-spike build: dist/assets/stata-LOZmcJVN.js                            57.03 kB │ gzip:  12.44 kB │ map:    74.20 kB
+apps/copilotkit-shell-spike build: dist/assets/html-BLkwJ0Yd.js                             57.36 kB │ gzip:  11.82 kB │ map:    73.07 kB
+apps/copilotkit-shell-spike build: dist/assets/ballerina-B7ZEbQpA.js                        58.73 kB │ gzip:   8.14 kB │ map:    81.54 kB
+apps/copilotkit-shell-spike build: dist/assets/markdown-BYOwaDjH.js                         59.37 kB │ gzip:   5.70 kB │ map:    82.33 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-SHT3W25Y-DhuzTt8n.js                   61.25 kB │ gzip:  19.87 kB │ map:   195.37 kB
+apps/copilotkit-shell-spike build: dist/assets/ocaml-O90oeIOV.js                            62.48 kB │ gzip:   5.08 kB │ map:    81.11 kB
+apps/copilotkit-shell-spike build: dist/assets/c4Diagram-7LVT6UL2-CVWYJUiK.js               64.79 kB │ gzip:  18.57 kB │ map:   193.53 kB
+apps/copilotkit-shell-spike build: dist/assets/dist-CuOfB0KZ.js                             66.99 kB │ gzip:  19.25 kB │ map:   293.05 kB
+apps/copilotkit-shell-spike build: dist/assets/ganttDiagram-EL5Y4UJY-CcP7H91Z.js            69.41 kB │ gzip:  22.79 kB │ map:   248.47 kB
+apps/copilotkit-shell-spike build: dist/assets/mojo-BgCJLMeH.js                             69.83 kB │ gzip:   9.25 kB │ map:    94.93 kB
+apps/copilotkit-shell-spike build: dist/assets/python-gzcpVVnB.js                           69.98 kB │ gzip:   9.13 kB │ map:    95.24 kB
+apps/copilotkit-shell-spike build: dist/assets/c-BNQJhXlP.js                                72.21 kB │ gzip:  10.59 kB │ map:    95.40 kB
+apps/copilotkit-shell-spike build: dist/assets/latex-CHfMKPpb.js                            72.66 kB │ gzip:   6.72 kB │ map:   100.60 kB
+apps/copilotkit-shell-spike build: dist/assets/vyper-CgoNMtux.js                            74.68 kB │ gzip:  10.73 kB │ map:   100.71 kB
+apps/copilotkit-shell-spike build: dist/assets/random-id-H3dfmY-s.js                        75.57 kB │ gzip:  20.97 kB │ map:   398.60 kB
+apps/copilotkit-shell-spike build: dist/assets/hack-DYZBqq1e.js                             80.22 kB │ gzip:  26.31 kB │ map:    97.34 kB
+apps/copilotkit-shell-spike build: dist/assets/cose-bilkent-JH36ORCC-B-PA8joy.js            81.28 kB │ gzip:  21.56 kB │ map:   302.42 kB
+apps/copilotkit-shell-spike build: dist/assets/swift-DonLKvLd.js                            86.72 kB │ gzip:  14.72 kB │ map:   114.51 kB
+apps/copilotkit-shell-spike build: dist/assets/fortran-free-form-CYNrtFtB.js                89.01 kB │ gzip:  11.23 kB │ map:   124.06 kB
+apps/copilotkit-shell-spike build: dist/assets/csharp-Ct8U2NOr.js                           89.72 kB │ gzip:  10.68 kB │ map:   125.67 kB
+apps/copilotkit-shell-spike build: dist/assets/racket-DcIDlBhZ.js                           92.42 kB │ gzip:  15.11 kB │ map:   106.19 kB
+apps/copilotkit-shell-spike build: dist/assets/mermaid.core-CHUuWJ2m.js                     94.56 kB │ gzip:  32.60 kB │ map:   355.81 kB
+apps/copilotkit-shell-spike build: dist/assets/less-DVTAwKKz.js                             97.66 kB │ gzip:  14.88 kB │ map:   131.85 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-4HAMMTFA-DKgpCiWg.js                  104.90 kB │ gzip:  25.67 kB │ map:   413.92 kB
+apps/copilotkit-shell-spike build: dist/assets/blade-Eu0AhoJj.js                           105.01 kB │ gzip:  28.34 kB │ map:   131.08 kB
+apps/copilotkit-shell-spike build: dist/assets/objective-c-D1A_Heim.js                     105.45 kB │ gzip:  23.67 kB │ map:   129.65 kB
+apps/copilotkit-shell-spike build: dist/assets/php-C7Ta4TMI.js                             111.09 kB │ gzip:  28.69 kB │ map:   139.48 kB
+apps/copilotkit-shell-spike build: dist/assets/swimlanes-42K2YHIH-kwe0GDrz.js              111.12 kB │ gzip:  38.05 kB │ map:   538.93 kB
+apps/copilotkit-shell-spike build: dist/assets/sequenceDiagram-WJ2MYXX4-LrhWP95j.js        115.80 kB │ gzip:  30.63 kB │ map:   351.67 kB
+apps/copilotkit-shell-spike build: dist/assets/asciidoc-DE70LPWp.js                        131.56 kB │ gzip:   9.35 kB │ map:   189.11 kB
+apps/copilotkit-shell-spike build: dist/assets/mdx-DQZ5AkYe.js                             136.14 kB │ gzip:  23.57 kB │ map:   176.72 kB
+apps/copilotkit-shell-spike build: dist/assets/architectureDiagram-5GKGNRK7-BISL0DHR.js    148.93 kB │ gzip:  41.14 kB │ map:   595.57 kB
+apps/copilotkit-shell-spike build: dist/assets/objective-cpp-BsSzOQcm.js                   172.01 kB │ gzip:  31.02 kB │ map:   218.54 kB
+apps/copilotkit-shell-spike build: dist/assets/javascript-DcMHgNcu.js                      174.94 kB │ gzip:  16.73 kB │ map:   236.10 kB
+apps/copilotkit-shell-spike build: dist/assets/tsx-DvWhG4dC.js                             175.64 kB │ gzip:  16.72 kB │ map:   236.76 kB
+apps/copilotkit-shell-spike build: dist/assets/jsx-BUUYi3qs.js                             177.89 kB │ gzip:  16.81 kB │ map:   239.01 kB
+apps/copilotkit-shell-spike build: dist/assets/typescript-BTGs5etX.js                      181.19 kB │ gzip:  16.33 kB │ map:   244.44 kB
+apps/copilotkit-shell-spike build: dist/assets/angular-ts-Dopuir71.js                      183.77 kB │ gzip:  16.81 kB │ map:   249.70 kB
+apps/copilotkit-shell-spike build: dist/assets/code-block-IT6T5CEO-Dzj2lrm1.js             189.98 kB │ gzip:  61.44 kB │ map:   667.73 kB
+apps/copilotkit-shell-spike build: dist/assets/vue-vine-DdvC-EE2.js                        190.10 kB │ gzip:  18.11 kB │ map:   255.26 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-DU6HZSFF-C-FR-Yom.js                  238.01 kB │ gzip:  39.16 kB │ map:   611.57 kB
+apps/copilotkit-shell-spike build: dist/assets/wolfram-DLL8P-h_.js                         262.42 kB │ gzip:  77.67 kB │ map:   279.66 kB
+apps/copilotkit-shell-spike build: dist/assets/cytoscape.esm-CHBj4VkZ.js                   434.66 kB │ gzip: 137.78 kB │ map: 1,832.78 kB
+apps/copilotkit-shell-spike build: dist/assets/wasm-BnjxR4X6.js                            622.36 kB │ gzip: 232.13 kB │ map:   622.90 kB
+apps/copilotkit-shell-spike build: dist/assets/cpp-CasgGaGT.js                             626.17 kB │ gzip:  48.13 kB │ map:   816.28 kB
+apps/copilotkit-shell-spike build: dist/assets/chunk-FOHPRMQF-DD4dKubD.js                  662.13 kB │ gzip: 143.20 kB │ map: 2,082.78 kB
+apps/copilotkit-shell-spike build: dist/assets/emacs-lisp-C9PiwqqW.js                      779.89 kB │ gzip: 197.57 kB │ map:   789.81 kB
+apps/copilotkit-shell-spike build: dist/assets/dist-DQD2Rx2Q.js                          1,099.29 kB │ gzip: 248.14 kB │ map: 2,914.17 kB
+apps/copilotkit-shell-spike build: dist/assets/index-3mCkeLtq.js                         2,056.99 kB │ gzip: 591.94 kB │ map: 8,437.93 kB
+apps/copilotkit-shell-spike build: [plugin builtin:vite-reporter] 
+apps/copilotkit-shell-spike build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/copilotkit-shell-spike build: - Using dynamic import() to code-split the application
+apps/copilotkit-shell-spike build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+apps/copilotkit-shell-spike build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/copilotkit-shell-spike build: ✓ built in 4.71s
+apps/copilotkit-shell-spike build: Done
+packages/assistant-ui build: ≈ tailwindcss v4.3.3
+packages/assistant-ui build: Done in 118ms
+packages/assistant-ui build: Done
+apps/assistant-web build$ tsc -p tsconfig.build.json && vite build
+packages/assistant-sdk build$ tsc -p tsconfig.build.json
+packages/assistant-sdk build: Done
+apps/assistant-web build: vite v8.3.4 building client environment for production...
+apps/assistant-web build: transforming...
+apps/assistant-web build: ✓ 10398 modules transformed.
+apps/assistant-web build: rendering chunks...
+apps/assistant-web build: computing gzip size...
+apps/assistant-web build: dist/index.html                             0.55 kB │ gzip:   0.37 kB
+apps/assistant-web build: dist/assets/index-BZio_Yf7.css            180.08 kB │ gzip:  29.81 kB
+apps/assistant-web build: dist/assets/echarts-engine-uUzJnz2C.js    552.00 kB │ gzip: 187.22 kB │ map: 3,254.34 kB
+apps/assistant-web build: dist/assets/index-BoG5hs2A.js           2,189.55 kB │ gzip: 698.59 kB │ map: 9,849.39 kB
+apps/assistant-web build: [plugin builtin:vite-reporter] 
+apps/assistant-web build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/assistant-web build: - Using dynamic import() to code-split the application
+apps/assistant-web build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+apps/assistant-web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/assistant-web build: ✓ built in 2.99s
+apps/assistant-web build: Done
+apps/assistant-embed build$ tsc -p tsconfig.build.json && vite build
+apps/dev-host build$ tsc -p tsconfig.json && vite build
+apps/assistant-embed build: vite v8.3.4 building client environment for production...
+apps/assistant-embed build: transforming...
+apps/dev-host build: vite v8.3.4 building client environment for production...
+apps/dev-host build: transforming...
+apps/assistant-embed build: ✓ 9035 modules transformed.
+apps/assistant-embed build: rendering chunks...
+apps/dev-host build: ✓ 10431 modules transformed.
+apps/dev-host build: rendering chunks...
+apps/assistant-embed build: computing gzip size...
+apps/assistant-embed build: dist/index.html                             0.48 kB │ gzip:   0.33 kB
+apps/assistant-embed build: dist/assets/main-CMrYH6gU.css             135.02 kB │ gzip:  22.54 kB
+apps/assistant-embed build: dist/assistant-loader.js                    1.84 kB │ gzip:   0.94 kB │ map:     4.99 kB
+apps/assistant-embed build: dist/assets/src-CUe9NsJR.js               124.65 kB │ gzip:  33.55 kB │ map:   582.08 kB
+apps/assistant-embed build: dist/assets/echarts-engine-CXLOVxHm.js    552.00 kB │ gzip: 187.22 kB │ map: 3,254.34 kB
+apps/assistant-embed build: dist/assets/main-Bw1FP8Ta.js            1,756.78 kB │ gzip: 564.59 kB │ map: 7,822.72 kB
+apps/assistant-embed build: [plugin builtin:vite-reporter] 
+apps/assistant-embed build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/assistant-embed build: - Using dynamic import() to code-split the application
+apps/assistant-embed build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+apps/assistant-embed build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/dev-host build: computing gzip size...
+apps/dev-host build: dist/index.html                               0.73 kB │ gzip:   0.37 kB
+apps/dev-host build: dist/web.html                                 0.80 kB │ gzip:   0.38 kB
+apps/dev-host build: dist/embed.html                               0.87 kB │ gzip:   0.38 kB
+apps/dev-host build: dist/assets/host-Dmh3d0Yj.css                 4.00 kB │ gzip:   1.40 kB
+apps/dev-host build: dist/assets/embed-DPbUdyTY.css                5.32 kB │ gzip:   1.50 kB
+apps/dev-host build: dist/assets/src-BcjIqe7J.css                  7.69 kB │ gzip:   1.87 kB
+apps/dev-host build: dist/assets/web-eFNSfU7v.css                 50.38 kB │ gzip:   9.02 kB
+apps/dev-host build: dist/assets/jsx-runtime-ravbULoK.css        122.00 kB │ gzip:  20.23 kB
+apps/dev-host build: dist/assets/rolldown-runtime-8BhlS34s.js      0.80 kB │ gzip:   0.47 kB
+apps/dev-host build: dist/assets/web-LYBNljdM.js                   1.01 kB │ gzip:   0.63 kB
+apps/dev-host build: dist/assets/host-DI4g2Ofk.js                  3.94 kB │ gzip:   2.28 kB
+apps/dev-host build: dist/assets/embed-BIGexut1.js                 7.56 kB │ gzip:   2.97 kB
+apps/dev-host build: dist/assets/src-Bhp04g6x.js                  23.74 kB │ gzip:   7.90 kB
+apps/dev-host build: dist/assets/jsx-runtime-DAa111fl.js         427.77 kB │ gzip: 135.24 kB
+apps/dev-host build: dist/assets/echarts-engine-YMBAmfYQ.js      551.96 kB │ gzip: 187.18 kB
+apps/dev-host build: dist/assets/src-CQRV3wfA.js               1,424.07 kB │ gzip: 457.54 kB
+apps/assistant-embed build: ✓ built in 2.12s
+apps/dev-host build: [plugin builtin:vite-reporter] 
+apps/dev-host build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/dev-host build: - Using dynamic import() to code-split the application
+apps/dev-host build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+apps/dev-host build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/dev-host build: ✓ built in 1.49s
+apps/assistant-embed build: Done
+apps/dev-host build: Done
+Scope: 17 of 18 workspace projects
+core/context typecheck$ tsc -p tsconfig.json --noEmit
+packages/contracts typecheck$ tsc -p tsconfig.json --noEmit
+core/evidence typecheck$ tsc -p tsconfig.json --noEmit
+packages/platform-extension-runtime typecheck$ tsc -p tsconfig.json --noEmit
+core/evidence typecheck: Done
+core/context typecheck: Done
+packages/platform-extension-runtime typecheck: Done
+packages/contracts typecheck: Done
+extensions/host-navigation typecheck$ tsc -p tsconfig.json --noEmit
+packages/agent-runtime typecheck$ tsc -p tsconfig.json --noEmit
+extensions/platform-easter-egg typecheck$ tsc -p tsconfig.json --noEmit
+packages/assistant-transport typecheck$ tsc -p tsconfig.json --noEmit
+extensions/platform-easter-egg typecheck: Done
+packages/iframe-bridge typecheck$ tsc -p tsconfig.json --noEmit
+extensions/host-navigation typecheck: Done
+packages/mcp-client-runtime typecheck$ tsc -p tsconfig.json --noEmit
+packages/assistant-transport typecheck: Done
+packages/agent-runtime typecheck: Done
+packages/iframe-bridge typecheck: Done
+packages/mcp-client-runtime typecheck: Done
+apps/agent-server typecheck$ tsc -p tsconfig.json --noEmit
+apps/copilotkit-shell-spike typecheck$ tsc -p tsconfig.json --noEmit
+packages/assistant-ui typecheck$ tsc -p tsconfig.json --noEmit
+apps/copilotkit-shell-spike typecheck: Done
+apps/agent-server typecheck: Done
+packages/assistant-ui typecheck: Done
+apps/assistant-web typecheck$ tsc -p tsconfig.json --noEmit
+packages/assistant-sdk typecheck$ tsc -p tsconfig.json --noEmit
+packages/assistant-sdk typecheck: Done
+apps/assistant-web typecheck: Done
+apps/assistant-embed typecheck$ tsc -p tsconfig.json --noEmit
+apps/dev-host typecheck$ tsc -p tsconfig.json --noEmit
+apps/assistant-embed typecheck: Done
+apps/dev-host typecheck: Done

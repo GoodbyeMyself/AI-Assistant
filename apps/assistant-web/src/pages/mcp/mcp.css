@@ -1,0 +1,506 @@
+/* MCP的界面样式。 */
+
+.mcp-connection-form {
+    display: grid;
+    gap: 14px;
+}
+.mcp-connection-section {
+    min-width: 0;
+    margin: 0;
+    padding: 10px 14px 14px;
+    border: 1px solid #e4e7ec;
+    border-radius: 10px;
+}
+.mcp-connection-section legend {
+    width: auto;
+    margin: 0;
+    padding: 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.mcp-connection-section .ant-form-item {
+    margin-bottom: 12px;
+}
+.mcp-connection-section > .ant-form-item:last-child {
+    margin-bottom: 0;
+}
+.mcp-connection-identity {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    column-gap: 14px;
+}
+.mcp-auth-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.mcp-auth-options .ant-radio-wrapper {
+    flex: 1 0 auto;
+    margin: 0;
+    padding: 7px 10px;
+    border: 1px solid #e4e7ec;
+    border-radius: 8px;
+}
+.mcp-auth-options .ant-radio-wrapper-checked {
+    border-color: var(--assistant-brand, #1677ff);
+    background: color-mix(in srgb, var(--assistant-brand, #1677ff) 6%, transparent);
+}
+.mcp-auth-option-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.mcp-auth-option-help {
+    color: #667085;
+    cursor: help;
+}
+
+.mcp-token-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.mcp-token-label .ant-tag {
+    margin: 0;
+    font-size: 11px;
+    line-height: 19px;
+}
+.mcp-token-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.mcp-token-control > .ant-input-affix-wrapper {
+    flex: 1;
+    min-width: 0;
+}
+.mcp-token-control > .ant-btn {
+    flex: none;
+}
+
+/* 只在 MCP 管理路由把桌面壳的滚动交给连接列表和当前页签。 */
+.assistant-web-admin-scroll:has(> .mcp-management-page),
+.mcp-management-page,
+.mcp-management-page > .ant-pro-grid-content,
+.mcp-management-page .ant-pro-grid-content-children,
+.mcp-management-page .ant-pro-page-container-children-container,
+.mcp-management-page .mcp-management-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.assistant-web-admin-scroll:has(> .mcp-management-page) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+}
+.mcp-management-page,
+.mcp-management-page > .ant-pro-grid-content,
+.mcp-management-page .ant-pro-grid-content-children,
+.mcp-management-page .ant-pro-page-container-children-container,
+.mcp-management-main,
+.mcp-management-layout {
+    flex: 1;
+}
+.mcp-management-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 20px;
+    min-height: 0;
+}
+.mcp-connection-guidance.ant-alert {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.mcp-connection-guidance.ant-alert .ant-alert-title,
+.mcp-connection-guidance.ant-alert .ant-alert-message {
+    color: #475467;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.6;
+}
+.mcp-connection-guidance.ant-alert .ant-alert-description {
+    color: #667085;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.75;
+}
+.mcp-management-layout > * {
+    min-width: 0;
+    min-height: 0;
+}
+.mcp-directory > .ant-pro-card-body,
+.mcp-content-card > .ant-pro-card-body,
+.mcp-management-tabs,
+.mcp-management-tabs > .ant-tabs-body-holder,
+.mcp-management-tabs > .ant-tabs-body-holder > .ant-tabs-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+.mcp-directory > .ant-pro-card-body > .ant-btn,
+.mcp-connection-heading,
+.mcp-management-tabs > .ant-tabs-nav {
+    flex: none;
+}
+.mcp-directory-scroll,
+.mcp-skills-panel > .assistant-table-scroll-region {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.mcp-management-tabs > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content-active,
+.mcp-management-tabs .mcp-skills-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+.mcp-skills-panel > :not(.assistant-table-scroll-region) {
+    flex: none;
+}
+.mcp-skills-panel > .assistant-list-pagination {
+    padding-inline-end: 8px;
+}
+.mcp-directory > .ant-pro-card-body > .ant-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.mcp-content-card > .ant-pro-card-body:has(> .ant-empty) {
+    align-items: center;
+    justify-content: center;
+}
+.mcp-connection-list .mcp-list-row {
+    padding: 4px;
+    margin-bottom: 8px;
+    border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+    border-radius: 8px;
+    gap: 4px;
+}
+.mcp-list-row.is-selected {
+    background: var(--ant-color-primary-bg, #e6f4ff);
+    border-color: var(--ant-color-primary-border, #91caff);
+}
+.mcp-connection-item.ant-btn {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 6px;
+    justify-content: flex-start;
+    text-align: left;
+}
+.mcp-directory-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+    color: var(--ant-color-primary, #1677ff);
+}
+.mcp-directory-entry {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+}
+.mcp-directory-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ant-color-text-secondary, #595959);
+    font-size: 11px;
+    font-weight: 400;
+}
+.mcp-directory-status::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--ant-color-text-quaternary, #bfbfbf);
+}
+.mcp-directory-status[data-enabled="true"]::before {
+    background: var(--ant-color-success, #52c41a);
+}
+.mcp-connection-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mcp-list-row.is-selected .mcp-connection-item {
+    color: var(--ant-color-primary, #1677ff);
+    font-weight: 600;
+}
+.mcp-connection-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-bottom: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+.mcp-connection-identity {
+    flex: 1 1 280px;
+}
+.mcp-connection-title-row,
+.mcp-connection-metadata {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+.mcp-connection-title-row .ant-tag {
+    margin-inline-end: 0;
+}
+.mcp-connection-title-row h4.ant-typography {
+    line-height: 28px;
+}
+.mcp-connection-title-row .mcp-connection-status {
+    /* 补偿标题与小号标签文字的视觉中心差。 */
+    position: relative;
+    inset-block-start: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding-inline-end: 3px;
+}
+.mcp-connection-status > span {
+    display: inline-flex;
+}
+.mcp-connection-status .mcp-connection-test.ant-btn {
+    width: 22px;
+    height: 22px;
+    color: inherit;
+}
+.mcp-connection-metadata {
+    margin-top: 4px;
+    font-size: 13px;
+}
+.mcp-connection-metadata > :last-child {
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--ant-color-border, #d9d9d9);
+}
+.mcp-connection-actions {
+    align-self: center;
+}
+.mcp-connection-toggle {
+    padding-inline-end: 8px;
+}
+.mcp-connection-switch.ant-switch {
+    vertical-align: middle;
+}
+.mcp-connection-switch.ant-switch:focus-visible {
+    outline-color: var(--assistant-brand, var(--ant-color-primary));
+}
+.mcp-connection-endpoint,
+.mcp-digest {
+    overflow-wrap: anywhere;
+}
+.mcp-skill-files {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
+    gap: 16px;
+}
+.mcp-skills-panel {
+    gap: 16px;
+}
+.mcp-skills-panel > .query-table-toolbar + .assistant-table-scroll-region {
+    /* 保留其他区块间距，只将工具栏与表头的距离统一。 */
+    margin-block-start: calc(var(--query-table-gap) - 16px);
+}
+.mcp-skills-panel > *,
+.mcp-skill-files > * {
+    min-width: 0;
+    max-width: 100%;
+}
+.mcp-skill-files pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 480px;
+    overflow: auto;
+    padding: 16px;
+    border: 1px solid #e8edf3;
+    border-radius: 8px;
+    background: #f7f9fc;
+}
+.mcp-approval-table .ant-table-cell {
+    vertical-align: middle;
+}
+.mcp-approval-table .mcp-skill-dependency-preview > .ant-tag {
+    display: block;
+    width: fit-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mcp-skill-dependency-list {
+    max-width: min(340px, 75vw);
+    max-height: 260px;
+    margin: 0;
+    padding-inline-start: 20px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+.mcp-approval-table .ant-tag {
+    margin-inline-end: 4px;
+    margin-block: 2px;
+}
+.mcp-approval-table .ant-table-selection-column {
+    padding-inline: 12px;
+}
+.mcp-tool-detail .mcp-tool-detail-name {
+    margin: 0 0 12px;
+    overflow-wrap: anywhere;
+}
+.mcp-tool-detail .mcp-tool-detail-description {
+    margin: 16px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.mcp-tool-detail .ant-descriptions-item-label {
+    width: 152px;
+    white-space: nowrap;
+}
+.mcp-tool-detail .ant-descriptions-view table {
+    width: 100%;
+    table-layout: fixed;
+}
+.mcp-tool-detail .mcp-tool-detail-value {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+.mcp-tool-detail-value-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mcp-tool-detail-value .ant-typography-copy {
+    flex: none;
+    margin-inline-start: 0;
+}
+.mcp-tool-detail pre {
+    margin: 0;
+}
+@media (max-width: 900px) {
+    .mcp-management-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 12px;
+    }
+    .mcp-directory {
+        max-height: min(26dvh, 220px);
+    }
+}
+
+/* Let the detail column shrink; the table owns horizontal scrolling, not the page. */
+.mcp-content-card,
+.mcp-content-card > .ant-pro-card-body,
+.mcp-content-card .ant-tabs,
+.mcp-content-card .ant-tabs-body-holder,
+.mcp-content-card .ant-tabs-body,
+.mcp-content-card .ant-tabs-content,
+.mcp-content-card .ant-table-wrapper {
+    min-width: 0;
+    max-width: 100%;
+}
+.mcp-connection-heading > * {
+    min-width: 0;
+    max-width: 100%;
+}
+.mcp-connection-heading h4 {
+    overflow-wrap: anywhere;
+}
+.mcp-approval-table .ant-tag {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.mcp-approval-table .mcp-skill-approval-status .ant-tag {
+    white-space: nowrap;
+}
+
+.mcp-skills-summary {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #e8edf3;
+    border-radius: 8px;
+    background: #fafbfc;
+}
+.mcp-skills-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+.mcp-list-search {
+    width: min(320px, 100%);
+}
+.mcp-skills-help.ant-btn {
+    flex-shrink: 0;
+    color: #8190a5;
+    width: 24px;
+    height: 24px;
+}
+.mcp-skills-help-content {
+    font-size: 12px;
+    line-height: 1.7;
+    max-width: 280px;
+}
+.mcp-skills-help-content p {
+    margin: 6px 0 0;
+}
+.mcp-skills-metadata {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    gap: 8px 16px;
+    color: #7a8698;
+    font-size: 11px;
+    line-height: 1.6;
+}
+.mcp-skills-digest,
+.mcp-skills-discovered {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+.mcp-skills-metadata .ant-typography {
+    font-size: 11px;
+    margin: 0;
+}
+.mcp-skills-digest code {
+    margin: 0;
+    border: 0;
+    padding: 2px 5px;
+    background: #eff2f6;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.mcp-skills-discovered time {
+    white-space: nowrap;
+    color: #697586;
+}
+@media (max-width: 600px) {
+    .mcp-skills-summary {
+        padding: 12px;
+    }
+    .mcp-skills-metadata {
+        gap: 8px 16px;
+    }
+}

@@ -1,0 +1,22 @@
+apps/copilotkit-shell-spike/**
+**/node_modules/**
+**/dist/**
+**/dist-types/**
+**/coverage/**
+**/test-results/**
+deepagentsjs/**
+源码 Deep agents/**
+deploy/out/**
+deploy/backups/**
+deploy/.pack-tmp/**
+.data/**
+**/.env*
+pnpm-lock.yaml
+AGENTS.md
+README.md
+docs/**
+skills/**
+tools/*/skills/**
+**/*.yaml
+**/*.yml
+**/*.md

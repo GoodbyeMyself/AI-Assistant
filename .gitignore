@@ -1,0 +1,49 @@
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.pnpm-store
+.DS_Store
+dist
+dist-ssr
+dist-types
+deploy/out
+/deploy/.pack-tmp/
+/deploy/.pack.lock
+coverage
+test-results
+package-lock.json
+
+cache
+.temp
+/源码 Deep agents/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+*.tsbuildinfo
+auto-imports.d.ts
+
+/.data/
+
+/deploy/backups/*.sql
+/deploy/backups/*.partial
+
+# Private deployment snapshots may contain database dumps and configuration.
+/deploy/backups/
+
+# Python parser local environments and caches
+__pycache__/
+*.pyc
+.venv/

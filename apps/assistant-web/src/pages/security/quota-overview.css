@@ -1,0 +1,1314 @@
+/* 额度overview的界面样式。 */
+
+.security-page.quota-overview-page {
+    --quota-chart-input: var(--assistant-brand, #1677ff);
+    --quota-chart-output: #6b8fc4;
+    --quota-chart-unknown: #b7791f;
+    --quota-chart-remainder: #edf0f3;
+    max-width: none;
+    margin: 0;
+    gap: 20px;
+    color: var(--ant-color-text, #18181b);
+}
+.quota-overview-page .security-budget-grid--self {
+    max-width: none;
+}
+.quota-overview-page .security-section-heading {
+    margin-bottom: 16px;
+}
+.quota-overview-page .security-section-heading h2 {
+    font-size: 14px;
+}
+.quota-overview-page .security-section-heading p {
+    font-size: 12px;
+}
+.quota-overview-page .security-budget-grid {
+    gap: 0;
+}
+.quota-overview-page .security-overview {
+    padding: 20px 24px;
+    border: 1px solid #e7e7ea;
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+}
+.quota-overview-page .security-section-heading {
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f0f0f2;
+}
+.quota-summary-card {
+    --quota-card-accent: var(--assistant-brand, #1677ff);
+    --quota-card-wash: #f2f7ff;
+    position: relative;
+    overflow: hidden;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.quota-summary-card:first-child {
+    padding-left: 0;
+}
+.quota-summary-card:last-child {
+    padding-right: 0;
+}
+.quota-summary-card + .quota-summary-card {
+    border-left: 1px solid #eceef1;
+}
+.quota-summary-card[data-scope="tenant"] {
+    --quota-card-accent: #4f86d3;
+    --quota-card-wash: #f4f8ff;
+    border-color: #e5ecf7;
+}
+.quota-summary-card[data-scope="user"] {
+    --quota-card-accent: #6c8fbe;
+    --quota-card-wash: #f6f8fc;
+    border-color: #e7ecf4;
+}
+.quota-summary-card .security-budget-card-heading h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #61616d;
+    font-weight: 500;
+}
+.quota-scope-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--quota-card-accent);
+}
+.quota-summary-badge {
+    font-size: 11px !important;
+    color: var(--quota-card-accent) !important;
+    background: transparent;
+    border: 0;
+    padding: 0;
+}
+.quota-summary-value {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 22px;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    margin: 14px 0 16px;
+    overflow-wrap: anywhere;
+}
+.quota-summary-value > span {
+    color: #85858f;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+.quota-summary-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    font-size: 11px;
+    color: #71717a;
+    margin-top: 6px;
+}
+.quota-charts-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(360px, 1fr);
+    gap: 20px;
+    align-items: stretch;
+}
+.quota-chart-card {
+    min-width: 0;
+    border: 1px solid #e7e7ea;
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+    padding: 20px 24px;
+    box-shadow: none;
+}
+.quota-composition-panel {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    column-gap: 20px;
+    align-content: start;
+}
+.quota-composition-panel .quota-chart-heading,
+.quota-composition-panel .quota-scope-control,
+.quota-composition-panel .quota-chart-footer,
+.quota-composition-panel .quota-over-limit {
+    grid-column: 1 / -1;
+}
+.quota-composition-panel .quota-composition-legend {
+    align-self: center;
+}
+.quota-chart-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
+.quota-chart-heading h2 {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+}
+.quota-chart-heading p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #71717a;
+}
+.quota-range-control,
+.quota-scope-control {
+    display: flex;
+    padding: 3px;
+    gap: 2px;
+    background: #f4f4f5;
+    border: 1px solid #efeff1;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+.quota-range-control button,
+.quota-scope-control button {
+    border: 0;
+    border-radius: 5px;
+    padding: 5px 10px;
+    background: transparent;
+    color: #71717a;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.quota-range-control button[aria-pressed="true"],
+.quota-scope-control button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--assistant-brand, #1677ff);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 7%);
+}
+.quota-scope-control {
+    margin-top: 16px;
+    width: fit-content;
+}
+.quota-trend-summary {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 22px 0 14px;
+}
+.quota-trend-summary > div:first-child {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.quota-trend-summary strong {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.7px;
+}
+.quota-trend-summary > div:first-child > span {
+    font-size: 12px;
+    color: #71717a;
+}
+.quota-series-legend {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: #71717a;
+}
+.quota-series-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+.quota-series-legend i,
+.quota-composition-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+.quota-series-legend .is-input {
+    background: var(--quota-chart-input);
+}
+.quota-series-legend .is-output {
+    background: var(--quota-chart-output);
+}
+.quota-trend-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 170px;
+    max-height: 240px;
+    overflow: visible;
+}
+.quota-chart-gridline {
+    stroke: #e9e9ed;
+    stroke-dasharray: 3 5;
+    stroke-width: 1;
+}
+.quota-chart-axis {
+    fill: #71717a;
+    font-size: 11px;
+}
+.quota-chart-cursor {
+    stroke: #71717a;
+    stroke-dasharray: 3 4;
+    opacity: 0;
+}
+.quota-chart-point {
+    opacity: 0;
+    stroke: #fff;
+    stroke-width: 2;
+}
+.quota-chart-day:hover .quota-chart-cursor,
+.quota-chart-day:focus .quota-chart-cursor,
+.quota-chart-day:hover .quota-chart-point,
+.quota-chart-day:focus .quota-chart-point {
+    opacity: 1;
+}
+.quota-chart-day:focus {
+    outline: none;
+}
+.quota-chart-day:focus-visible rect {
+    stroke: #71717a;
+    stroke-dasharray: 2 3;
+}
+.quota-chart-tooltip {
+    display: grid;
+    gap: 8px;
+    min-width: 165px;
+    font-size: 12px;
+}
+.quota-chart-tooltip > span {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+}
+.quota-chart-tooltip b {
+    font-variant-numeric: tabular-nums;
+}
+.quota-chart-data {
+    margin-top: 18px;
+    font-size: 12px;
+    color: #71717a;
+}
+.quota-chart-data summary {
+    cursor: pointer;
+    width: fit-content;
+}
+.quota-chart-data > div {
+    overflow-x: auto;
+    margin-top: 12px;
+}
+.quota-chart-data table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    font-size: 12px;
+}
+.quota-chart-data th,
+.quota-chart-data td {
+    border-bottom: 1px solid #efeff1;
+    text-align: right;
+    padding: 8px;
+}
+.quota-chart-data th:first-child,
+.quota-chart-data td:first-child {
+    text-align: left;
+}
+.quota-chart-data caption {
+    text-align: left;
+    padding-bottom: 8px;
+}
+.quota-chart-empty,
+.quota-chart-loading {
+    min-height: 200px;
+    display: grid;
+    align-items: center;
+}
+.quota-chart-footer {
+    border-top: 1px solid #efeff1;
+    margin-top: 12px;
+    padding-top: 10px;
+    color: #71717a;
+    font-size: 11px;
+    line-height: 1.7;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 16px;
+    justify-content: space-between;
+}
+.quota-donut {
+    position: relative;
+    width: 132px;
+    max-width: 100%;
+    margin: 20px auto;
+}
+.quota-donut svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.quota-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+}
+.quota-donut-center strong {
+    font-size: 22px;
+    letter-spacing: -1px;
+    font-weight: 650;
+}
+.quota-donut-center small {
+    font-size: 14px;
+    margin-left: 2px;
+    font-weight: 500;
+}
+.quota-donut-center > span {
+    font-size: 11px;
+    color: #71717a;
+    margin-top: 4px;
+}
+.quota-composition-legend {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 12px;
+}
+.quota-composition-legend li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+}
+.quota-composition-legend li > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #71717a;
+}
+.quota-composition-legend strong {
+    font-weight: 500;
+}
+.quota-over-limit {
+    text-align: center;
+    color: #b45309;
+    font-size: 12px;
+}
+.quota-activity-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0;
+    border: 1px solid #e7e7ea;
+    border-radius: 8px;
+    padding: 18px 0;
+    background: var(--ant-color-bg-container, #fff);
+}
+.quota-activity-grid article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 12px;
+    padding: 0 18px;
+}
+.quota-activity-grid article + article {
+    border-left: 1px solid #eceef1;
+}
+.quota-activity-grid article > span {
+    color: #71717a;
+    font-size: 12px;
+}
+.quota-activity-grid strong {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    line-height: 1;
+    font-size: 20px;
+    font-weight: 600;
+    margin-top: 0;
+}
+.quota-activity-grid small {
+    font-size: 12px;
+    color: #71717a;
+    font-weight: 400;
+    margin-left: 0;
+}
+.quota-activity-grid p {
+    grid-column: 1;
+    font-size: 11px;
+    color: #71717a;
+    margin: 6px 0 0;
+}
+@media (min-width: 1051px) {
+    .quota-composition-panel .quota-donut {
+        margin-top: 60px;
+    }
+    .quota-composition-panel .quota-composition-legend {
+        margin-top: 40px;
+    }
+}
+@media (max-width: 1050px) {
+    .quota-charts-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .quota-composition-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        column-gap: 20px;
+    }
+    .quota-composition-panel .quota-chart-heading,
+    .quota-composition-panel .quota-scope-control,
+    .quota-composition-panel .quota-chart-footer {
+        grid-column: 1 / -1;
+    }
+    .quota-composition-legend {
+        align-content: center;
+    }
+}
+@media (max-width: 600px) {
+    .quota-chart-card {
+        padding: 14px;
+    }
+    .quota-chart-heading {
+        flex-direction: column;
+        gap: 12px;
+    }
+    .quota-trend-summary {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .quota-composition-panel {
+        display: block;
+    }
+    .quota-summary-card {
+        padding: 12px 0;
+    }
+    .quota-summary-card + .quota-summary-card {
+        border-left: 0;
+        border-top: 1px solid #eceef1;
+    }
+    .quota-trend-chart svg {
+        min-height: 150px;
+    }
+    .quota-activity-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .quota-activity-grid article {
+        padding: 10px 16px;
+    }
+    .quota-activity-grid article + article {
+        border-left: 0;
+        border-top: 1px solid #eceef1;
+    }
+}
+@media (min-width: 601px) and (max-width: 800px) {
+    .quota-summary-card {
+        padding: 12px 0;
+    }
+    .quota-summary-card + .quota-summary-card {
+        border-left: 0;
+        border-top: 1px solid #eceef1;
+    }
+}
+
+@media (max-width: 600px) {
+    .quota-chart-axis {
+        font-size: 24px;
+    }
+}
+
+/* One overview: today's budget, followed by a single historical analysis area. */
+.quota-today-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 40px;
+}
+.quota-platform-budget .quota-summary-value {
+    font-size: 32px;
+    margin: 18px 0;
+}
+.quota-today-composition {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    padding-left: 32px;
+    border-left: 1px solid #eceef1;
+}
+.quota-today-composition .quota-donut {
+    margin: 0;
+}
+.quota-today-composition .quota-over-limit {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+.quota-budget-note {
+    color: var(--ant-color-text-secondary, #71717a);
+    font-size: 12px;
+    line-height: 1.7;
+    margin: 20px 0 0;
+    overflow-wrap: anywhere;
+}
+.quota-overview-page .security-overview > .quota-activity-grid {
+    border: 0;
+    border-top: 1px solid #eceef1;
+    border-radius: 0;
+    padding: 18px 0 0;
+}
+.quota-overview-page .security-overview > .quota-activity-grid article:first-child {
+    padding-left: 0;
+}
+.quota-history-heading {
+    margin: 4px 0 -6px;
+}
+.quota-history-heading h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 600;
+}
+.quota-history-heading p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #71717a);
+}
+.quota-overview-page .token-usage-page--platform {
+    padding-bottom: 0;
+}
+.token-usage-page--platform > .ant-space {
+    gap: 20px !important;
+}
+.token-usage-page--platform .ant-pro-card {
+    border: 1px solid #e7e7ea;
+    border-radius: 8px;
+    box-shadow: none;
+}
+.token-usage-page--platform .token-usage-filter-card .ant-pro-card-header {
+    padding: 12px 20px 0;
+    min-height: 0;
+}
+.token-usage-page--platform .token-usage-filter-card .ant-pro-card-body {
+    padding: 16px 20px;
+}
+.token-usage-page--platform .token-usage-filter-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+}
+.token-usage-page--platform .token-usage-filter-footer {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 12px;
+}
+.token-usage-page--platform .token-usage-metric {
+    background: transparent;
+    border: 0;
+}
+.token-usage-page--platform .token-usage-metric .ant-pro-card-body {
+    padding: 16px;
+}
+.token-usage-page--platform .token-usage-metric .ant-statistic-content {
+    font-size: 22px;
+}
+.token-usage-page--platform .ant-row:has(.token-usage-metric) {
+    margin: 0 !important;
+    padding: 4px;
+    border: 1px solid #e7e7ea;
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+}
+@media (max-width: 1100px) {
+    .quota-today-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+    }
+    .quota-today-composition {
+        border-left: 0;
+        border-top: 1px solid #eceef1;
+        padding: 20px 0 0;
+    }
+    .token-usage-page--platform .token-usage-filter-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 600px) {
+    .quota-today-composition {
+        grid-template-columns: 110px minmax(0, 1fr);
+        gap: 16px;
+    }
+    .token-usage-page--platform .token-usage-filter-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .token-usage-page--platform .token-usage-filter-footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+.quota-today-layout {
+    padding: 8px 0 24px;
+}
+.quota-today-layout > .quota-platform-budget {
+    min-width: 0;
+}
+
+/* Refine the platform overview hierarchy without changing the personal usage page. */
+.quota-overview-page .security-overview {
+    padding: 24px;
+    border-color: var(--ant-color-border-secondary, #e8edf3);
+    border-radius: 12px;
+}
+.quota-overview-page .security-section-heading {
+    margin-bottom: 24px;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+.quota-overview-page .security-section-heading h2 {
+    font-size: 15px;
+}
+.quota-today-layout {
+    align-items: stretch;
+    gap: 28px;
+    padding: 0 0 24px;
+}
+.quota-today-layout > .quota-platform-budget {
+    padding: 24px;
+    border-radius: 10px;
+    background: var(--ant-color-fill-quaternary, #f8fafc);
+}
+.quota-platform-budget .quota-summary-card {
+    padding: 0;
+}
+.quota-platform-budget .quota-summary-value {
+    font-size: clamp(30px, 2.8vw, 42px);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1px;
+    margin: 20px 0;
+}
+.quota-platform-budget .quota-summary-badge {
+    border-radius: 5px;
+    padding: 3px 7px;
+    background: var(--ant-color-primary-bg, #e6f4ff);
+}
+.quota-platform-budget .quota-summary-footer {
+    font-size: 12px;
+}
+.quota-today-composition {
+    align-content: center;
+    border-left: 0;
+    padding: 12px 8px;
+    column-gap: 28px;
+    row-gap: 18px;
+}
+.quota-composition-title {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.quota-today-composition .quota-composition-legend {
+    gap: 16px;
+}
+.quota-today-composition .quota-composition-legend strong {
+    font-variant-numeric: tabular-nums;
+}
+.quota-overview-page .security-overview > .quota-activity-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-top: 22px;
+}
+.quota-overview-page .quota-activity-grid article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+    padding: 0 24px;
+}
+.quota-overview-page .quota-activity-grid strong {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.quota-overview-page .quota-activity-grid p {
+    margin: 0;
+    line-height: 1.6;
+}
+.quota-history-heading {
+    margin-top: 12px;
+}
+.token-usage-page--platform .ant-pro-card {
+    border-radius: 12px;
+    border-color: var(--ant-color-border-secondary, #e8edf3);
+}
+.token-usage-page--platform .ant-pro-card .ant-pro-card {
+    border: 0;
+}
+.token-usage-page--platform .ant-pro-card-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+.token-usage-page--platform .token-usage-filter-card {
+    background: var(--ant-color-fill-quaternary, #f8fafc);
+}
+.token-usage-page--platform .token-usage-filter-card .ant-pro-card-body {
+    padding: 18px 24px;
+}
+.token-usage-page--platform .token-usage-filter-grid .ant-form-item-label > label {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.token-usage-page--platform .ant-row:has(.token-usage-metric) {
+    border-radius: 12px;
+    padding: 8px;
+}
+.token-usage-page--platform .token-usage-metric .ant-statistic-title {
+    margin-bottom: 8px;
+}
+.token-usage-page--platform .token-usage-metric-primary .ant-statistic-content {
+    color: var(--assistant-brand, #1677ff);
+}
+.token-usage-page--platform .token-usage-caption {
+    font-size: 11px;
+    line-height: 1.6;
+}
+@media (max-width: 1100px) {
+    .quota-today-composition {
+        border-top: 0;
+        padding: 0 8px;
+    }
+    .quota-overview-page .security-overview > .quota-activity-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px 0;
+    }
+    .quota-overview-page .quota-activity-grid article:nth-child(odd) {
+        border-left: 0;
+        padding-left: 0;
+    }
+}
+@media (max-width: 600px) {
+    .quota-overview-page .security-overview {
+        padding: 16px;
+    }
+    .quota-today-layout > .quota-platform-budget {
+        padding: 18px;
+    }
+    .quota-overview-page .quota-activity-grid article {
+        padding: 0 12px;
+        border-top: 0;
+    }
+    .quota-overview-page .quota-activity-grid strong {
+        font-size: 21px;
+    }
+    .token-usage-page--platform .token-usage-filter-card .ant-pro-card-body {
+        padding: 16px;
+    }
+}
+
+/* Remove competing surfaces and repeated labels in the overview. */
+.quota-overview-page .security-overview {
+    border-radius: 8px;
+}
+.quota-today-layout {
+    padding-bottom: 0;
+}
+.quota-today-layout > .quota-platform-budget {
+    padding: 16px 0;
+    background: transparent;
+    border-radius: 0;
+}
+.quota-platform-budget .quota-summary-value {
+    font-size: 32px;
+    margin: 18px 0;
+}
+.quota-platform-budget .quota-summary-badge {
+    background: transparent;
+    padding: 0;
+}
+.quota-running-count {
+    color: var(--ant-color-text-secondary, #697586);
+    font-size: 12px;
+}
+.quota-measurement-details {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.quota-measurement-details summary {
+    cursor: pointer;
+    width: fit-content;
+}
+.quota-measurement-details > p {
+    margin: 12px 0;
+    line-height: 1.8;
+}
+.token-usage-page--platform > .ant-space {
+    border: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+    padding: 4px 0;
+    gap: 0 !important;
+}
+.token-usage-page--platform .ant-pro-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+.token-usage-page--platform .token-usage-filter-footer {
+    border-top: 0;
+    padding-top: 0;
+}
+.token-usage-page--platform .ant-row:has(.token-usage-metric) {
+    border: 0;
+    border-radius: 0;
+    padding: 0 8px;
+}
+.token-usage-page--platform .token-usage-metric .ant-statistic-content {
+    font-size: 24px;
+}
+.token-usage-page--platform .token-usage-metric .ant-pro-card-body {
+    padding: 16px;
+}
+.token-usage-page--platform .ant-pro-card-header {
+    padding-top: 20px;
+}
+@media (max-width: 600px) {
+    .quota-today-layout > .quota-platform-budget {
+        padding: 0;
+    }
+    .token-usage-page--platform .token-usage-metric .ant-statistic-content {
+        font-size: 20px;
+    }
+}
+
+.quota-overview-page .security-section-heading {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.token-usage-page--platform > .ant-space {
+    padding-top: 12px;
+}
+
+/* Budget and historical totals share one surface, with explicit time scopes. */
+.quota-overview-page .token-usage-page--platform > .ant-space {
+    padding-top: 0;
+}
+.quota-period-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    border-top: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    margin: 0 24px;
+    padding-top: 20px;
+}
+.quota-period-heading h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+}
+.quota-period-heading > span,
+.quota-period-heading .quota-range-label,
+.quota-date-range-inputs > span {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.token-usage-page--platform > .ant-space > .ant-space-item:has(> .ant-alert) {
+    padding: 0 24px 12px;
+}
+@media (max-width: 600px) {
+    .quota-period-heading {
+        margin: 0 16px;
+    }
+    .token-usage-page--platform > .ant-space > .ant-space-item:has(> .ant-alert) {
+        padding-inline: 16px;
+    }
+}
+
+/* Today's remaining budget and composition use a 4:6 split. */
+@media (min-width: 1101px) {
+    .quota-today-layout {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 0;
+    }
+    .quota-today-layout > .quota-platform-budget {
+        padding-right: 28px;
+    }
+    .quota-today-layout > .quota-today-composition {
+        min-width: 0;
+        padding-left: 28px;
+        border-left: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    }
+}
+@media (max-width: 1100px) {
+    .quota-today-layout > .quota-today-composition {
+        border-top: 1px solid var(--ant-color-border-secondary, #e8edf3);
+        padding-top: 20px;
+    }
+}
+
+/* Keep summary, trend and detail as three separate blocks. */
+.token-usage-page--platform > .ant-space,
+.quota-overview-page .token-usage-page--platform > .ant-space {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    gap: 20px !important;
+}
+.quota-summary-block,
+.token-usage-page--platform .quota-trend-block.ant-pro-card,
+.token-usage-page--platform .quota-detail-block.ant-pro-card {
+    border: 1px solid var(--ant-color-border-secondary, #e8edf3);
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+    overflow: hidden;
+}
+.quota-summary-block > .ant-alert {
+    margin: 0 24px 20px;
+}
+@media (max-width: 600px) {
+    .quota-summary-block > .ant-alert {
+        margin: 0 16px 16px;
+    }
+}
+
+.quota-period-heading {
+    justify-content: flex-end;
+}
+.quota-date-range {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.quota-date-range-inputs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border: 1px solid var(--ant-color-border, #d9d9d9);
+    border-radius: 6px;
+}
+.quota-date-range-inputs:focus-within {
+    border-color: var(--assistant-brand, #1677ff);
+}
+.quota-date-range-inputs input {
+    min-width: 0;
+    width: 124px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ant-color-text, #18181b);
+    font: inherit;
+    font-size: 12px;
+}
+@media (max-width: 600px) {
+    .quota-date-range {
+        width: 100%;
+    }
+    .quota-date-range-inputs {
+        max-width: 100%;
+    }
+    .quota-date-range-inputs input {
+        width: 112px;
+    }
+}
+
+.quota-period-heading {
+    padding-top: 18px;
+    padding-bottom: 8px;
+}
+.quota-date-range {
+    gap: 12px;
+}
+.quota-date-range-inputs {
+    min-height: 32px;
+    padding: 0 10px;
+    background: var(--ant-color-bg-container, #fff);
+}
+.quota-range-shortcuts {
+    display: flex;
+    gap: 4px;
+    padding-right: 12px;
+    border-right: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.quota-range-shortcuts button {
+    border: 0;
+    border-radius: 4px;
+    padding: 6px 9px;
+    background: transparent;
+    color: var(--ant-color-text-secondary, #697586);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.quota-range-shortcuts button:hover {
+    color: var(--assistant-brand, #1677ff);
+    background: var(--ant-color-primary-bg, #e6f4ff);
+}
+.quota-range-shortcuts button:focus-visible {
+    outline: 2px solid var(--assistant-brand, #1677ff);
+    outline-offset: 2px;
+}
+.quota-summary-block > .ant-row:has(.token-usage-metric) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 !important;
+    padding: 16px 20px;
+}
+.quota-summary-block .ant-col:has(.token-usage-metric) {
+    width: 100%;
+    max-width: 100%;
+    padding-inline: 0 !important;
+    border-left: 0;
+}
+.quota-summary-block .token-usage-metric .ant-pro-card-body {
+    padding: 16px 18px;
+}
+/* 与今日资源指标统一：首项浅蓝强调，其余指标以中性浅底承载。 */
+.quota-summary-block .token-usage-metric {
+    height: 100%;
+    background: #f8fafc;
+    border: 0;
+    border-radius: 10px;
+}
+.quota-summary-block .token-usage-metric-primary {
+    background: #f2f7ff;
+}
+.quota-summary-block .token-usage-metric .ant-statistic-title {
+    margin-bottom: 10px;
+    color: #64748b;
+    font-size: 13px;
+}
+.quota-summary-block .token-usage-metric .ant-statistic-content {
+    font-size: 26px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.quota-history-metric-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--assistant-brand, #1677ff);
+    background: #e8f1ff;
+}
+.quota-summary-block > .quota-unknown-notice {
+    border: 0;
+    padding: 10px 12px;
+    background: var(--ant-color-warning-bg, #fffbe6);
+}
+.quota-unknown-notice .ant-alert-title {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ant-color-text-secondary, #697586);
+}
+@media (max-width: 600px) {
+    .quota-range-shortcuts {
+        width: 100%;
+        border-right: 0;
+        padding-right: 0;
+    }
+    .quota-date-range .quota-range-label {
+        display: none;
+    }
+    .quota-date-range {
+        gap: 8px;
+    }
+    .quota-summary-block > .ant-row:has(.token-usage-metric) {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px;
+    }
+    .quota-summary-block .token-usage-metric .ant-pro-card-body {
+        padding-inline: 10px;
+    }
+    .quota-summary-block .token-usage-metric .ant-statistic-content {
+        font-size: 20px;
+    }
+}
+
+/* Reference-inspired section shells; scoped to platform quota only. */
+.quota-overview-page .token-usage-page--platform > .ant-space {
+    gap: 14px !important;
+}
+.quota-overview-page .quota-summary-block > .ant-row:has(.token-usage-metric) {
+    gap: 8px;
+    padding: 12px 16px;
+}
+.quota-overview-page .quota-summary-block .token-usage-metric .ant-pro-card-body {
+    padding: 10px 12px;
+}
+.quota-overview-page .quota-summary-block .token-usage-metric .ant-statistic-title {
+    margin-bottom: 5px;
+    font-size: 12px;
+}
+.quota-overview-page .quota-summary-block .token-usage-metric .ant-statistic-content {
+    font-size: 22px;
+    line-height: 1.25;
+}
+.quota-overview-page .quota-summary-block {
+    border: 1px solid var(--ant-color-border-secondary, #e4e9f0);
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+}
+.quota-overview-page .security-overview {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #dce2ea;
+    border-radius: 8px;
+    background: var(--ant-color-bg-container, #fff);
+    box-shadow: 0 2px 6px rgb(30 50 80 / 3%);
+}
+.quota-overview-page .security-section-heading {
+    margin: 0;
+    padding: 9px 16px;
+    background: var(--ant-color-fill-quaternary, #f7f9fc);
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.quota-overview-page .quota-today-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 20px;
+    padding: 14px 12px;
+}
+.quota-overview-page .quota-platform-budget {
+    /* 右侧两行指标决定区域高度，额度信息居中以均衡上下留白。 */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 12px 0 0;
+    background: transparent;
+}
+.quota-overview-page .quota-budget-note {
+    margin-top: 12px;
+}
+
+.quota-overview-page .quota-platform-budget .quota-summary-value {
+    /* 大数字与小号说明按中心对齐，避免文案随基线偏下。 */
+    align-items: center;
+    font-size: clamp(22px, 1.7vw, 28px);
+    font-weight: 600;
+    letter-spacing: -0.8px;
+    font-variant-numeric: tabular-nums;
+    color: var(--assistant-brand, #1677ff);
+    margin-block: 12px 16px;
+}
+.quota-snapshot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+    column-gap: 8px;
+    min-width: 0;
+}
+.quota-snapshot {
+    min-width: 0;
+    padding: 14px 12px;
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary, #f5f7fa);
+}
+.quota-snapshot h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.quota-snapshot strong {
+    display: block;
+    font-size: clamp(18px, 1.35vw, 23px);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.3px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.quota-snapshot p {
+    margin: 6px 0 0;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--ant-color-text-tertiary, #8993a3);
+}
+.quota-snapshot--primary {
+    background: color-mix(
+        in srgb,
+        var(--assistant-brand, #1677ff) 5%,
+        var(--ant-color-bg-container, #fff)
+    );
+}
+.quota-snapshot--primary strong {
+    color: var(--assistant-brand, #1677ff);
+}
+.quota-overview-page .quota-period-heading {
+    justify-content: space-between;
+    align-items: center;
+    border-top: 0;
+    margin: 0;
+    padding: 9px 16px;
+    background: var(--ant-color-fill-quaternary, #f7f9fc);
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+.quota-overview-page .quota-range-shortcuts {
+    padding: 3px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary, #e9edf2);
+}
+.quota-overview-page .quota-trend-block,
+.quota-overview-page .quota-detail-block {
+    overflow: hidden;
+    border-radius: 8px;
+    border-color: var(--ant-color-border-secondary, #e4e9f0);
+    box-shadow: 0 2px 6px rgb(30 50 80 / 3%);
+}
+.quota-overview-page .quota-trend-block > .ant-pro-card-header {
+    padding: 10px 16px;
+    background: var(--ant-color-fill-quaternary, #f7f9fc);
+    border-bottom: 1px solid var(--ant-color-border-secondary, #e8edf3);
+}
+@media (max-width: 900px) {
+    .quota-overview-page .quota-today-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+    .quota-overview-page .quota-platform-budget {
+        padding: 0;
+    }
+}
+@media (max-width: 600px) {
+    .quota-overview-page .quota-today-layout {
+        padding: 12px;
+    }
+    .quota-overview-page .security-section-heading {
+        padding: 10px 12px;
+        flex-wrap: wrap;
+    }
+    .quota-snapshot {
+        padding: 11px 10px;
+    }
+    .quota-snapshot-grid {
+        row-gap: 10px;
+    }
+}

@@ -1,0 +1,216 @@
+/* Official assistant-ui and shadcn source components, compiled once in the UI package.
+   Preflight is deliberately omitted; local base rules apply only to this surface. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "tw-animate-css";
+@import "tw-shimmer";
+@source "../components";
+@source "../execution";
+@source "../chat/composer/ChatModelSelect.tsx";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+.assistant-ai-elements {
+    --background: #fff;
+    --foreground: #18181b;
+    --muted: #f4f4f5;
+    --muted-foreground: #71717a;
+    --border: #e4e4e7;
+    --ring: var(--assistant-brand, #1677ff);
+    --destructive: #dc2626;
+    --popover: #fff;
+    --popover-foreground: #18181b;
+    --accent: #f4f4f5;
+    --accent-foreground: #18181b;
+    --primary: var(--assistant-brand, #1677ff);
+    --primary-foreground: #fff;
+    --secondary: #f4f4f5;
+    --secondary-foreground: #18181b;
+    --input: #e4e4e7;
+    --radius: 0.625rem;
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.dark .assistant-ai-elements {
+    --background: #18181b;
+    --foreground: #fafafa;
+    --muted: #27272a;
+    --muted-foreground: #a1a1aa;
+    --border: #3f3f46;
+    --ring: var(--assistant-brand, #1677ff);
+    --destructive: #f87171;
+    --popover: #18181b;
+    --popover-foreground: #fafafa;
+    --accent: #27272a;
+    --accent-foreground: #fafafa;
+    --primary: var(--assistant-brand, #1677ff);
+    --primary-foreground: #fff;
+    --secondary: #27272a;
+    --secondary-foreground: #fafafa;
+    --input: #3f3f46;
+}
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-border: var(--border);
+    --color-ring: var(--ring);
+    --color-destructive: var(--destructive);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-input: var(--input);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --animate-collapsible-down: collapsible-down var(--animation-duration, 200ms) ease-out;
+    --animate-collapsible-up: collapsible-up var(--animation-duration, 200ms) ease-out;
+    @keyframes collapsible-down {
+        from {
+            height: 0;
+        }
+        to {
+            height: var(--radix-collapsible-content-height, var(--collapsible-panel-height, auto));
+        }
+    }
+    @keyframes collapsible-up {
+        from {
+            height: var(--radix-collapsible-content-height, var(--collapsible-panel-height, auto));
+        }
+        to {
+            height: 0;
+        }
+    }
+}
+
+@layer base {
+    .assistant-ai-elements,
+    .assistant-ai-elements * {
+        box-sizing: border-box;
+        border: 0 solid var(--border);
+    }
+    .assistant-ai-elements button {
+        margin: 0;
+        padding: 0;
+        color: inherit;
+        font: inherit;
+        background: transparent;
+        cursor: pointer;
+    }
+    .assistant-ai-elements svg {
+        display: block;
+        vertical-align: middle;
+    }
+}
+
+/* Content changes only: preserve registry animation, icon and typography styles. */
+.assistant-ai-elements [data-slot="reasoning-root"] {
+    margin-bottom: 0;
+}
+.assistant-ai-elements [data-slot="reasoning-trigger"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-height: 28px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+}
+.assistant-ai-elements [data-slot="reasoning-trigger-label"] {
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+.assistant-ai-elements [data-slot="reasoning-trigger-icon"],
+.assistant-ai-elements [data-slot="reasoning-trigger-chevron"] {
+    display: block;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+/* Preserve the official shimmer with a narrow sweep for short Chinese labels. */
+.assistant-ai-elements
+    [data-slot="reasoning-trigger"][data-active="true"]
+    [data-slot="reasoning-trigger-label"],
+.assistant-ai-elements .assistant-context-compaction > .shimmer {
+    --shimmer-track-width: 3em;
+    --shimmer-track-height: 20px;
+    --shimmer-spread: 24px;
+    --shimmer-angle: 0deg;
+    --shimmer-duration: 1100;
+    --shimmer-repeat-delay: 180;
+    --shimmer-color: #d4d4d8;
+}
+.assistant-ai-elements [data-slot="trace-collapsible-trigger"] {
+    min-height: 28px;
+    color: var(--muted-foreground);
+}
+.assistant-model-trigger {
+    max-width: 200px;
+    height: 28px;
+    gap: 6px;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 20px;
+}
+.assistant-model-trigger:hover,
+.assistant-model-trigger[aria-expanded="true"] {
+    background: var(--muted);
+    color: var(--muted-foreground);
+}
+.assistant-model-menu {
+    width: min(300px, calc(100vw - 24px));
+    max-height: min(360px, var(--available-height, 360px));
+}
+.assistant-dropdown-positioner,
+.assistant-popover-positioner {
+    z-index: var(--assistant-overlay-z, 10000);
+}
+.assistant-ai-elements[data-slot="message-actions"] button {
+    color: var(--muted-foreground);
+}
+.assistant-ai-elements[data-slot="message-actions"] button[aria-pressed="true"] {
+    color: var(--foreground);
+}
+.assistant-ai-elements[data-slot="message-actions"] button[data-copied="true"] {
+    color: #10b981;
+}
+.assistant-execution [data-slot="code-block-content"] {
+    margin: 0;
+}
+.assistant-ai-elements button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+}
+
+.assistant-ai-elements [data-slot="button"][data-variant="default"] {
+    color: var(--primary-foreground);
+    background-color: var(--primary);
+}
+.assistant-ai-elements
+    [data-slot="button"][data-variant="default"]:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: color-mix(in srgb, var(--primary) 88%, var(--background));
+}
+@media (prefers-reduced-motion: reduce) {
+    .assistant-ai-elements *,
+    .assistant-ai-elements *::before,
+    .assistant-ai-elements *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}

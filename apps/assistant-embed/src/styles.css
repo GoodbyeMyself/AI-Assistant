@@ -1,0 +1,197 @@
+/* styles的界面样式。 */
+
+:root {
+    --assistant-overlay-z: 10000;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #1a1a1a;
+    background: #fff;
+    font-synthesis: none;
+}
+
+html,
+body,
+#root,
+.assistant-embed-page,
+.assistant-embed-page > .assistant-sdk-inline {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+}
+
+.assistant-embed-page .assistant-sdk-inline,
+.assistant-embed-page .assistant-workspace,
+.assistant-embed-page .assistant-chat {
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+}
+
+.assistant-embed-page .assistant-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+}
+
+.assistant-embed-page .assistant-conversations {
+    display: none;
+}
+
+.assistant-embed-page .assistant-chat {
+    height: 100dvh;
+    min-height: 0;
+}
+
+.assistant-embed-page .assistant-chat-header--panel {
+    background: #fff;
+    /* 与宿主桥接层顶栏（关闭 36×36 + 可选独立页入口）同一行，仅助手内按钮避让 */
+    padding-right: 88px;
+}
+
+.assistant-embed-page .assistant-heading-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #eef5ff;
+    color: #1261ed;
+    box-shadow: none;
+    font-size: 10px;
+}
+/* 品牌标题优先使用系统字体，兼顾拉丁字形与中文名称。 */
+.assistant-embed-page .assistant-chat-header--panel .assistant-panel-brand-name {
+    font-family: system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: #253447;
+}
+
+.assistant-embed-page .assistant-header-actions {
+    padding-left: 40px;
+}
+
+.assistant-embed-page .assistant-chat-scroll {
+    min-height: 0;
+    padding: 8px 0 12px 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Resizing lives outside the host border; navigation owns the inner left gutter. */
+.assistant-embed-page .assistant-conversation-map {
+    left: -6px;
+}
+
+.assistant-embed-page .assistant-message-list .ant-bubble-list-scroll-content {
+    /* 收紧消息区，滚动条仍贴近面板边缘。 */
+    padding-inline: 6px 22px;
+    box-sizing: border-box;
+}
+
+/* 为导航轨预留空间，避免覆盖消息正文。 */
+.assistant-embed-page .assistant-conversation-thread--with-map .ant-bubble-list-scroll-content {
+    padding-inline-start: 30px;
+}
+
+.assistant-embed-page .assistant-independent-welcome--panel .assistant-independent-welcome-title {
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+.assistant-embed-page
+    .assistant-independent-welcome--panel
+    .assistant-independent-welcome-prompts
+    .ant-prompts-item {
+    border-color: #ececec;
+    background: #fafafa;
+}
+
+/* 回复两侧保留固定留白，覆盖 Bubble.List 的比例内距。 */
+.assistant-embed-page
+    .assistant-message-list
+    .ant-bubble-start:not(.ant-bubble-divider):not(.ant-bubble-system) {
+    padding-inline: 6px 12px;
+}
+.assistant-embed-page .assistant-message-list .ant-bubble-start > .ant-bubble-body {
+    flex: 1;
+    min-width: 0;
+}
+.assistant-embed-page .assistant-message-list .ant-bubble-start .ant-bubble-content {
+    width: 100%;
+}
+
+.assistant-embed-page .assistant-message-content,
+.assistant-embed-page .assistant-execution {
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.assistant-embed-page .assistant-execution {
+    margin-left: 0;
+}
+
+.assistant-embed-page .assistant-composer-region {
+    flex-shrink: 0;
+    /* 会话与发送区共享白底，边界由输入卡自身呈现。 */
+    border-top: 0;
+    background: #fff;
+    padding: 4px 22px 0 20px;
+}
+
+.assistant-embed-page .assistant-composer-shell {
+    width: 100%;
+    max-width: none;
+}
+
+.assistant-embed-page .assistant-composer-model-rail {
+    padding: 6px 0 0;
+}
+
+.assistant-embed-page .assistant-composer-model-rail .assistant-composer-shell {
+    background: #eceef2;
+    border-color: #e8e8e8;
+}
+
+.assistant-embed-page .assistant-composer-region > .assistant-composer-shell:last-child {
+    padding: 0 0 8px;
+    background: transparent;
+}
+
+.assistant-embed-page .assistant-composer {
+    padding: 0;
+    border-top: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.assistant-embed-page .assistant-composer-model-rail + .assistant-composer-shell .ant-sender-main {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.assistant-embed-page .ant-sender-main {
+    border-color: #ececec;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+}
+
+.assistant-embed-page .assistant-composer > p {
+    margin-top: 5px;
+    color: #767676;
+}
+
+.assistant-embed-page .assistant-chat-header--panel .assistant-header-actions .ant-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.assistant-embed-page .assistant-chat-header--panel .assistant-header-actions .anticon {
+    font-size: 16px;
+}

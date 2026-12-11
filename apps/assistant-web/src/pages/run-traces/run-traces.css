@@ -1,0 +1,150 @@
+/* 运行追踪的界面样式。 */
+
+.run-traces-page {
+    padding-bottom: 24px;
+}
+.run-traces-session-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.run-traces-governance {
+    margin: 16px 0 0;
+}
+.run-traces-detail .run-traces-summary {
+    margin: 0;
+}
+.run-traces-detail .ant-descriptions-item-label {
+    width: 116px;
+    white-space: nowrap;
+}
+.run-traces-detail .ant-descriptions-item-content {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.run-traces-detail > .ant-tree {
+    padding: 16px;
+    border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+    border-radius: 8px;
+}
+.run-traces-detail .run-traces-spans {
+    margin: 0;
+}
+.run-traces-governance {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.trajectory-modal .run-traces-governance {
+    margin: 0;
+}
+.run-traces-retention {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 16px 20px;
+    border: 1px solid var(--ant-color-border-secondary, #e8ecf2);
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary, #fafbfc);
+}
+.run-traces-retention-copy,
+.run-traces-export-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+.run-traces-retention-copy .ant-typography {
+    font-size: 13px;
+    line-height: 1.6;
+}
+.run-traces-retention-copy .ant-typography-secondary {
+    font-size: 12px;
+}
+.run-traces-retention-actions {
+    flex-shrink: 0;
+}
+.run-traces-retention-actions > span {
+    display: inline-block;
+}
+@media (max-width: 700px) {
+    .run-traces-retention {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 14px 16px;
+    }
+    .run-traces-retention-actions {
+        align-self: flex-end;
+    }
+}
+
+.run-traces-page .ant-pro-card-header {
+    gap: 12px;
+}
+.run-traces-page .trace-operations-card > .ant-pro-card-header {
+    padding-block: 12px 0;
+}
+.run-traces-page .trace-operations-card > .ant-pro-card-body {
+    padding-top: 0;
+}
+.trace-operations-card .run-traces-header-toolbar {
+    transform: translateX(-4px);
+}
+.run-traces-page .ant-pro-card-title {
+    min-width: 0;
+    font-weight: 400;
+}
+.run-traces-header-toolbar {
+    max-width: 100%;
+    font-size: 12px;
+}
+.run-traces-header-toolbar .ant-input-search {
+    width: 360px;
+    max-width: 100%;
+}
+
+.trace-key-panel {
+    display: grid;
+    min-width: 0;
+}
+
+/* 评测详情各区块使用独立间距，展开内容对齐首个正文列。 */
+.run-evaluation-panel {
+    display: grid;
+    min-width: 0;
+    gap: var(--query-table-gap);
+}
+
+.run-evaluation-panel > .query-table-toolbar + .ant-table-wrapper {
+    margin-block-start: 0;
+}
+
+.run-evaluation-panel .run-evaluation-case-link {
+    height: auto;
+    padding: 0;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.run-evaluation-results .run-evaluation-verdict {
+    min-width: 104px;
+    white-space: nowrap;
+}
+
+.run-evaluation-results .ant-table-tbody > tr.run-evaluation-expanded-row > td.ant-table-cell {
+    padding-inline-start: 64px;
+}
+
+.run-evaluation-findings {
+    margin: 0;
+    padding: 0;
+    list-style-position: inside;
+    line-height: 1.7;
+}
+
+.run-evaluation-findings > li + li {
+    margin-top: 8px;
+}

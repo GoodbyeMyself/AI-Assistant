@@ -1,0 +1,47 @@
+/* 数据来源 Drawer：打开时禁用 #root 内交互（Drawer 挂在 body 上） */
+.assistant-evidence-card {
+    margin-top: 20px;
+}
+body.assistant-evidence-drawer-active #root {
+    pointer-events: none;
+    user-select: none;
+}
+
+.assistant-evidence-drawer.ant-drawer {
+    z-index: var(--assistant-overlay-z, 10000) !important;
+    pointer-events: none;
+}
+
+.assistant-evidence-drawer .ant-drawer-mask,
+.assistant-evidence-drawer-mask {
+    pointer-events: auto;
+}
+
+.assistant-evidence-drawer .ant-drawer-content-wrapper {
+    pointer-events: auto;
+}
+
+.assistant-evidence-drawer--bottom .ant-drawer-content-wrapper {
+    border-radius: 8px 8px 0 0;
+    overflow: hidden;
+    box-shadow: 0 -16px 48px rgb(15 23 42 / 18%);
+}
+
+.assistant-evidence-drawer .ant-drawer-header {
+    flex-shrink: 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.assistant-evidence-drawer .ant-drawer-body {
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.assistant-evidence-details .ant-descriptions-item-label {
+    width: 1%;
+    white-space: nowrap;
+}
+.assistant-evidence-details .ant-descriptions-item-content {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}

@@ -1,0 +1,5 @@
+/* 共享 UI 包样式入口，保持外部导入路径与内部样式顺序。 */
+@import "../dist/ai-elements.css";
+@import "./styles/iconfont.css";
+@import "./styles/scrollbars.css";
+@import "./styles/workspace.css";

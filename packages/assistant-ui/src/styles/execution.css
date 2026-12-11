@@ -1,0 +1,104 @@
+.assistant-execution {
+    --muted-foreground: #858b95;
+    --execution-icon-width: 16px;
+    --execution-title-gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+/* 已停止的执行即使没有回答也显示底部分隔线。 */
+.assistant-execution[data-status="abort"],
+.assistant-message-content[data-has-visible-output="true"] .assistant-execution {
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eceef0;
+}
+
+.assistant-execution [data-slot="reasoning-root"] {
+    margin-bottom: 0;
+}
+.assistant-execution [data-slot="reasoning-trigger"] {
+    gap: var(--execution-title-gap);
+    padding-inline: 0;
+    border-inline-width: 0;
+}
+.assistant-execution [data-slot="reasoning-trigger-icon"] {
+    flex-basis: var(--execution-icon-width);
+}
+.assistant-execution-content {
+    /* 展开说明与标题文字共用图标和间距偏移。 */
+    padding: 4px 0 6px;
+    padding-inline-start: calc(var(--execution-icon-width) + var(--execution-title-gap));
+}
+.assistant-execution-detail {
+    margin: 8px 0 0;
+    color: var(--assistant-muted);
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.assistant-execution-steps {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.assistant-execution-step {
+    min-width: 0;
+    color: #606a7a;
+    font-size: 12px;
+    line-height: 18px;
+}
+.assistant-execution-step-heading {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    overflow-wrap: anywhere;
+}
+.assistant-execution-step-heading svg {
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+}
+.assistant-execution-step-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    margin: 3px 0 0 6px;
+    border-inline-start: 1px solid var(--assistant-line, #e4e7ec);
+    padding-inline-start: 15px;
+    font-size: 11px;
+}
+.assistant-execution-step-duration {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.assistant-execution-step[data-status="error"] .assistant-execution-step-status {
+    color: #b42318;
+}
+.assistant-execution-step[data-status="running"] .assistant-execution-step-heading svg {
+    color: var(--assistant-brand);
+}
+
+.assistant-execution-progress {
+    margin: 0 0 8px;
+    color: var(--assistant-text, #202938);
+    font-size: 13px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+.assistant-context-compaction {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+    color: #687381;
+    font-size: 13px;
+    line-height: 20px;
+}

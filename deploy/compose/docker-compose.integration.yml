@@ -1,0 +1,34 @@
+# 集成部署的网络、端口与 MCP 治理环境。
+name: assistant-agents
+services:
+  postgres:
+    networks: [default]
+  agent-server:
+    environment:
+      ASSISTANT_LOCAL_DEMO: "true"
+      MCP_DELEGATION_SECRET: ${MCP_DELEGATION_SECRET:-}
+      MCP_DISCOVERY_TOKEN: ${MCP_DISCOVERY_TOKEN:-}
+      HQD_MCP_DISCOVERY_TOKEN: ${HQD_MCP_DISCOVERY_TOKEN:-}
+      MCP_AUDIT_SOURCES: ${MCP_AUDIT_SOURCES:-[]}
+      MCP_PLATFORM_AUDIT_TOKEN: ${MCP_PLATFORM_AUDIT_TOKEN:-}
+      MCP_AUDIT_SERVER_ID: ${MCP_AUDIT_SERVER_ID:-}
+      MCP_AUTH_PROFILES: ${MCP_AUTH_PROFILES:-[]}
+      MCP_SKILL_APPROVALS: ${MCP_SKILL_APPROVALS:-[]}
+      PLATFORM_EXTENSIONS: ${PLATFORM_EXTENSIONS:?Initialize the approved platform extensions first}
+      PLATFORM_SKILLS_DIR: /opt/assistant/skills
+    volumes:
+      - ../skills:/opt/assistant/skills:ro
+    networks: [default, integration]
+    stop_grace_period: 40s
+    ports:
+      - "127.0.0.1:3411:3000"
+  assistant-web:
+    networks: [default]
+  assistant-embed:
+    ports: !override
+      - "127.0.0.1:5511:8080"
+    networks: [default]
+networks:
+  integration:
+    external: true
+    name: assistant-integration

@@ -1,0 +1,25 @@
+{
+  "tenantId": "platform:local",
+  "browserOrigins": [
+    "http://127.0.0.1:8080",
+    "http://localhost:8080",
+    "http://127.0.0.1:5314",
+    "http://localhost:5314",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173"
+  ],
+  "localHttp": true,
+  "sessionHours": 8,
+  "businessCredentialHours": 8,
+  "hostGrantTargets": [
+    {
+      "serverId": "product-a",
+      "issuerRef": "0fc22014ea671b32d3d1e0d7ece14f8e85b97f1f2142f77d88c73d131a30e55f"
+    }
+  ],
+  "bootstrapAdmin": {
+    "username": "admin",
+    "displayName": "平台管理员",
+    "passwordHash": "scrypt-v1:8acdc67f25d6fd5889318af828d73141fa0c322ae4fd3789:94252f42b848c5990e2a657bc9c916dba0c0d7b5c132ad6c63745bdbc044a22a"
+  }
+}

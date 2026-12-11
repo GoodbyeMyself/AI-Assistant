@@ -1,0 +1,17 @@
+{
+    "id": "local-platform-skills",
+    "version": "1.0.0",
+    "apiVersion": "1",
+    "description": "Deployment-approved local platform instruction Skills.",
+    "contributes": {
+        "tools": [],
+        "skills": [
+            {
+                "id": "platform-extension-guide",
+                "path": "platform-extension-guide",
+                "contentDigest": "183cdc3bc692d319a54de20483606e6fe7d07dbc76c12d1f7e07cf225ca2cf62",
+                "allowedTools": []
+            }
+        ]
+    }
+}

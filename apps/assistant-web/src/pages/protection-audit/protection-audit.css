@@ -1,0 +1,125 @@
+/* 防护审计的界面样式。 */
+
+.protection-audit-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 16px;
+    padding: 4px 0 24px;
+}
+.protection-audit-policy-link.ant-btn {
+    height: auto;
+    padding: 0;
+}
+.protection-audit-card {
+    border: 1px solid #e8edf3;
+    box-shadow: 0 8px 24px rgb(27 45 73 / 4%);
+}
+.protection-audit-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 220px) minmax(0, 150px) minmax(0, 360px) auto;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 var(--query-table-gap, 8px);
+}
+.protection-audit-filters > .ant-space {
+    justify-content: flex-end;
+}
+.protection-audit-filters > * {
+    min-width: 0;
+    width: 100%;
+}
+.protection-audit-sync {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border: 1px solid #e8edf3;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+.protection-audit-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 20px;
+}
+@media (max-width: 600px) {
+    .protection-audit-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .protection-audit-pagination {
+        flex-wrap: wrap;
+    }
+}
+
+.protection-audit-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+.protection-audit-notice.ant-alert {
+    padding: 10px 14px;
+    border: 1px solid #e8edf3;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+.protection-audit-notice .ant-alert-icon {
+    font-size: 14px;
+    color: #8190a5;
+}
+.protection-audit-notice .ant-alert-title {
+    font-size: 12px;
+    line-height: 1.7;
+    font-weight: 400;
+    color: #697586;
+}
+.protection-audit-notice-text {
+    overflow-wrap: anywhere;
+}
+.protection-audit-notice-text strong {
+    font-weight: 500;
+    color: #475467;
+    margin-inline-end: 10px;
+}
+
+.protection-audit-rule-ellipsis {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.protection-audit-rules-table .ant-table-tbody > tr > td,
+.protection-audit-rules-table .ant-table-tbody .ant-typography {
+    color: var(--ant-color-text-secondary, #697586);
+    font-weight: 400;
+}
+
+.protection-audit-rules-table .ant-table-thead > tr > th {
+    white-space: nowrap;
+}
+
+.protection-audit-rules-table .ant-table-tbody > tr > td {
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+/* 通用范围整体标识，表头说明按需查看。 */
+.protection-audit-rule-target {
+    margin: 0;
+    white-space: normal;
+}
+.protection-audit-scope-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+.protection-audit-scope-heading .ant-btn {
+    color: var(--assistant-brand, #1677ff);
+    flex: none;
+}

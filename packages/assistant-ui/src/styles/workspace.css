@@ -1,0 +1,24 @@
+/* 按原顺序导入工作区规则，保留后置覆盖的优先级。 */
+@import "./workspace-layout.css";
+@import "./messages.css";
+@import "./execution.css";
+@import "./composer-region.css";
+@import "./evidence-drawer.css";
+@import "./composer-controls.css";
+@import "./attachments.css";
+@import "./welcome.css";
+@import "./workspace-states.css";
+@import "./forms-and-composer.css";
+@import "./citations.css";
+@import "./welcome-overrides.css";
+@import "./message-content.css";
+@import "./panel-welcome.css";
+@import "./session-navigation.css";
+@import "./conversation-tabs.css";
+
+/* 弹窗标题与正文之间使用统一分隔线，全屏轨迹保留自己的标题布局。 */
+.ant-modal:not(.trajectory-modal) .ant-modal-header {
+    padding-block-end: 12px;
+    margin-block-end: 16px;
+    border-bottom: 1px solid var(--ant-color-border-secondary, #eceef2);
+}

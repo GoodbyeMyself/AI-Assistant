@@ -1,0 +1,59 @@
+/* 会话列表选择器覆盖 Ant Design X 运行时注入的滑块样式。 */
+:where(.assistant-scrollbars, .assistant-scrollbars *),
+.assistant-scrollbars .ant-bubble-list-scroll-box {
+    scrollbar-width: thin;
+    scrollbar-color: #e9e9e9 transparent;
+}
+
+/* Chromium/Safari 用窄轨道和透明留白，Firefox 使用上方原生 thin。 */
+@supports selector(::-webkit-scrollbar) {
+    :where(.assistant-scrollbars, .assistant-scrollbars *),
+    .assistant-scrollbars .ant-bubble-list-scroll-box {
+        scrollbar-width: auto;
+        scrollbar-color: auto;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-track,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar-track,
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-corner,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar-thumb {
+        min-height: 32px;
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background: #e9e9e9;
+        background-clip: padding-box;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb:hover,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar-thumb:hover {
+        background-color: #dedede;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb:active,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar-thumb:active {
+        background-color: #d6d6d6;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-button,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+}
+
+@media (forced-colors: active) {
+    :where(.assistant-scrollbars, .assistant-scrollbars *),
+    .assistant-scrollbars .ant-bubble-list-scroll-box {
+        scrollbar-color: auto;
+    }
+    :where(.assistant-scrollbars, .assistant-scrollbars *)::-webkit-scrollbar-thumb,
+    .assistant-scrollbars .ant-bubble-list-scroll-box::-webkit-scrollbar-thumb {
+        background-color: ButtonText;
+    }
+}

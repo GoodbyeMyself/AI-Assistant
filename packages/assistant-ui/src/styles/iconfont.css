@@ -1,0 +1,25 @@
+/* Iconfont 项目 5257212，字体与应用静态资源一起发布。 */
+@font-face {
+    font-family: "Assistant Iconfont";
+    src: url("../assets/iconfont-5257212.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+}
+
+.anticon.assistant-iconfont {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+    flex: none;
+}
+
+.assistant-iconfont-glyph {
+    display: block;
+    font: normal 400 1em/1 "Assistant Iconfont";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}

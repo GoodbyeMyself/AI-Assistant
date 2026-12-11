@@ -1,0 +1,16 @@
+# 此覆盖由部署方管理。挂载路径以 Compose 项目目录 deploy 为基准。
+services:
+  agent-server:
+    environment:
+      IDENTITY_HTTP_CONFIG_FILE: /opt/assistant/host-identity.json
+    volumes:
+      - type: bind
+        source: ./host-identity/identity.json
+        target: /opt/assistant/host-identity.json
+        read_only: true
+        bind:
+          create_host_path: false
+  assistant-embed:
+    environment:
+      ASSISTANT_HOST_ORIGIN: &governance-browser-origin "http://127.0.0.1:19011"
+      FRAME_ANCESTORS: *governance-browser-origin

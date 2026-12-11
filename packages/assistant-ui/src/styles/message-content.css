@@ -1,0 +1,99 @@
+/* Disclosure height animation must not compete with browser scroll anchoring. */
+.assistant-chat-scroll,
+.assistant-message-list .ant-bubble-list-scroll-box {
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
+}
+
+.assistant-safe-content {
+    min-width: 0;
+    max-width: 100%;
+}
+.assistant-safe-content.assistant-safe-content .assistant-markdown-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    margin-block: 14px;
+    border: 1px solid #e4e4e7;
+    border-radius: 8px;
+}
+.assistant-safe-content.assistant-safe-content .assistant-markdown-table-scroll:focus-visible {
+    outline: 2px solid #a1a1aa;
+    outline-offset: 2px;
+}
+.assistant-safe-content.assistant-safe-content .assistant-markdown-table-scroll table {
+    display: table;
+    width: 100%;
+    min-width: 520px;
+    margin: 0;
+    border-collapse: collapse;
+    table-layout: auto;
+    font-size: 13px;
+    line-height: 1.65;
+}
+.assistant-safe-content.assistant-safe-content .assistant-markdown-table-scroll th,
+.assistant-safe-content.assistant-safe-content .assistant-markdown-table-scroll td {
+    padding: 10px 12px;
+    min-width: 48px;
+    border: 0;
+    border-bottom: 1px solid #ededf0;
+    vertical-align: top;
+    text-align: start;
+}
+.assistant-safe-content.assistant-safe-content .assistant-markdown-table-scroll th {
+    white-space: nowrap;
+    background: #fafafa;
+    font-weight: 500;
+}
+.assistant-safe-content.assistant-safe-content .assistant-markdown-table-scroll td {
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+.assistant-safe-content.assistant-safe-content
+    .assistant-markdown-table-scroll
+    tbody
+    tr:last-child
+    td {
+    border-bottom: 0;
+}
+
+.assistant-evidence-verification.ant-alert {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border-color: #dcebdc;
+    background: #f6fbf5;
+}
+.assistant-evidence-verification .ant-alert-icon {
+    font-size: 14px;
+}
+.assistant-evidence-verification-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 20px;
+}
+.assistant-evidence-verification-label {
+    flex-shrink: 0;
+    color: #37633a;
+    font-weight: 500;
+}
+.assistant-evidence-verification-note {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #7a8679;
+}
+
+.assistant-evidence-drawer .ant-drawer-title {
+    font-size: 14px;
+    line-height: 22px;
+}
+.assistant-evidence-drawer--bottom .ant-drawer-content {
+    border-radius: 8px 8px 0 0;
+}
+
+.assistant-mobile-session-list {
+    display: none;
+}

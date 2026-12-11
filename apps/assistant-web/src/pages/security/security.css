@@ -1,0 +1,328 @@
+/* 安全的界面样式。 */
+
+.security-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding-bottom: 24px;
+    font-variant-numeric: tabular-nums;
+}
+.security-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.security-section-heading h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 600;
+}
+.security-section-heading p,
+.security-muted,
+.security-settings-scope {
+    color: var(--ant-color-text-secondary, #7a8393);
+    font-size: 13px;
+    line-height: 1.6;
+}
+.security-section-heading p {
+    margin: 0;
+}
+.security-status-tag {
+    margin: 0;
+    border: 0;
+    padding: 2px 10px;
+    border-radius: 20px;
+}
+.security-budget-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+.security-budget-grid--self {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 540px;
+}
+.security-budget-card {
+    padding: 20px;
+    min-width: 0;
+    background: var(--ant-color-bg-container, #fff);
+    border: 1px solid var(--ant-color-border-secondary, #e8ecf2);
+    border-radius: 12px;
+}
+.security-budget-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+.security-budget-card-heading h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.security-budget-card-heading > span,
+.security-budget-limit,
+.security-budget-used,
+.security-budget-footnote {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #7a8393);
+}
+.security-budget-remaining {
+    font-size: clamp(24px, 2.5vw, 34px);
+    line-height: 1.3;
+    font-weight: 650;
+    letter-spacing: -0.8px;
+    margin-top: 14px;
+    overflow-wrap: anywhere;
+}
+.security-budget-limit {
+    margin: 4px 0 10px;
+}
+.security-budget-card .ant-progress {
+    display: block;
+    line-height: 1;
+}
+.security-budget-used {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+}
+.security-budget-breakdown {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 18px 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ant-color-border-secondary, #edf0f4);
+}
+.security-budget-breakdown dt {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #7a8393);
+}
+.security-budget-breakdown dd {
+    font-size: 15px;
+    font-weight: 500;
+    margin: 6px 0 0;
+    overflow-wrap: anywhere;
+}
+.security-budget-footnote {
+    display: flex;
+    gap: 8px 16px;
+    flex-wrap: wrap;
+}
+.security-unknown-count {
+    color: var(--ant-color-warning-text, #ad6800);
+}
+.security-activity-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    padding: 12px 2px 0;
+    font-size: 13px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.security-activity-strip strong {
+    margin-left: 6px;
+    font-weight: 600;
+    color: var(--ant-color-text, #344054);
+}
+.security-settings.ant-pro-card {
+    border: 1px solid var(--ant-color-border-secondary, #e8ecf2);
+    border-radius: 12px;
+}
+.security-settings .ant-pro-card-header {
+    padding-bottom: 0;
+}
+.security-scope-help.ant-btn {
+    color: var(--ant-color-text-secondary, #7a8393);
+    font-size: 12px;
+    font-weight: 400;
+}
+.security-tab-intro h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 5px;
+}
+.security-tab-intro p {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary, #7a8393);
+    margin: 0;
+    line-height: 1.6;
+}
+.security-tab-intro {
+    margin: 4px 0 24px;
+}
+.security-fields-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 24px;
+    row-gap: 0;
+}
+.security-fields-grid .ant-input-number,
+.security-override-row .ant-input-number {
+    width: 100%;
+}
+.security-fields-grid .ant-form-item-extra {
+    padding-top: 6px;
+    font-size: 12px;
+    line-height: 1.65;
+}
+.security-input-unit {
+    font-size: 12px;
+    color: var(--ant-color-text-tertiary, #8a94a4);
+    white-space: nowrap;
+    margin-left: 8px;
+}
+.security-user-overrides {
+    margin-bottom: 24px;
+}
+.security-overrides-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+}
+.security-overrides-list > .ant-btn {
+    align-self: flex-start;
+}
+.security-override-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 32px;
+    gap: 12px;
+    align-items: start;
+}
+.security-override-row .ant-form-item {
+    margin-bottom: 0;
+}
+.security-remove-override {
+    margin-top: 30px;
+}
+.security-save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 12px;
+    padding-top: 16px;
+    padding-bottom: 4px;
+    border-top: 1px solid var(--ant-color-border-secondary, #edf0f4);
+    background: var(--ant-color-bg-container, #fff);
+    font-size: 13px;
+    color: var(--ant-color-text-secondary, #697586);
+}
+.security-save-bar p {
+    font-size: 12px;
+    margin: 4px 0 0 14px;
+    color: var(--ant-color-text-tertiary, #8a94a4);
+}
+.security-save-indicator {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #a8b2c1;
+    margin-right: 8px;
+    vertical-align: 2px;
+}
+.security-save-indicator.is-dirty {
+    background: #d48806;
+}
+.security-explanation .ant-collapse-header {
+    padding: 4px 0 !important;
+    color: var(--ant-color-text-secondary, #7a8393) !important;
+    font-size: 12px;
+}
+.security-explanation .ant-collapse-content-box {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+@media (max-width: 1100px) {
+    .security-fields-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .security-budget-card {
+        padding: 16px;
+    }
+    .security-budget-grid {
+        gap: 12px;
+    }
+}
+@media (max-width: 800px) {
+    .security-budget-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .security-budget-grid--self {
+        max-width: none;
+    }
+    .security-budget-remaining {
+        font-size: 30px;
+    }
+    .security-override-row {
+        grid-template-columns: minmax(0, 1fr) 32px;
+    }
+    .security-override-row .ant-form-item {
+        grid-column: 1;
+    }
+    .security-remove-override {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+@media (max-width: 600px) {
+    .security-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .security-fields-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .security-settings .ant-pro-card-body {
+        padding: 16px;
+    }
+    .security-settings .ant-pro-card-header {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .security-save-bar {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+        padding-bottom: 12px;
+    }
+    .security-save-bar > .ant-space {
+        justify-content: flex-end;
+    }
+    .security-activity-strip {
+        gap: 6px 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .security-page-container .ant-pro-page-container-children-container {
+        padding: 0 16px 20px;
+    }
+    .security-page-container .ant-page-header {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .security-settings .ant-tabs .ant-tabs-tab {
+        font-size: 12px;
+    }
+    .security-settings .ant-tabs .ant-tabs-tab + .ant-tabs-tab {
+        margin-inline-start: 12px;
+    }
+    .security-budget-remaining {
+        font-size: clamp(24px, 6vw, 30px);
+    }
+}

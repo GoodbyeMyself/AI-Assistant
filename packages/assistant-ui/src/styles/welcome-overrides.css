@@ -1,0 +1,93 @@
+/* Follow the embedded composer width, including panels inside a wide host page. */
+@container assistant-composer (max-width: 599px) {
+    .assistant-composer-footer .assistant-composer-optional-control {
+        display: none;
+    }
+}
+
+.assistant-independent-welcome--panel .ant-prompts-item::after {
+    content: "↗";
+    position: absolute;
+    inset-inline-end: 16px;
+    color: #9ca3af;
+    font-size: 16px;
+}
+.assistant-independent-welcome--panel .ant-prompts-item:hover {
+    background: #f5f7fa;
+}
+@container assistant-welcome-panel (max-width: 360px) {
+    .assistant-independent-welcome--panel .assistant-independent-welcome-hero {
+        gap: 12px;
+    }
+    .assistant-independent-welcome-heading .assistant-independent-welcome-title {
+        font-size: 18px;
+    }
+    .assistant-independent-welcome-hero .assistant-independent-welcome-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+    }
+}
+
+@keyframes assistant-welcome-shimmer {
+    0%,
+    12% {
+        transform: translateX(-110%);
+    }
+    75%,
+    100% {
+        transform: translateX(110%);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .assistant-independent-welcome--panel .assistant-independent-welcome-hero {
+        animation: none;
+    }
+}
+@container assistant-welcome-panel (max-width: 360px) {
+    .assistant-independent-welcome--panel .assistant-independent-welcome-hero {
+        padding: 16px;
+    }
+}
+
+/* Both shells share a quiet, centered mark and a single greeting. */
+.assistant-independent-welcome--independent,
+.assistant-independent-welcome--panel {
+    max-width: 1040px;
+    justify-content: center;
+    padding: 32px 16px;
+    box-sizing: border-box;
+    container-type: inline-size;
+}
+.assistant-web-welcome-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    text-align: center;
+    transform: translateY(clamp(-56px, -6vh, -24px));
+}
+.assistant-web-welcome-mark {
+    display: block;
+    width: 48px;
+    height: 48px;
+    flex: none;
+    color: #b9bbbd;
+}
+.assistant-web-welcome-title {
+    margin: 0;
+    color: #202123;
+    font-size: min(24px, 4.8cqi);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assistant-independent-welcome--panel .assistant-independent-welcome-hero::after {
+        animation: none;
+        transform: none;
+        opacity: 0;
+    }
+}

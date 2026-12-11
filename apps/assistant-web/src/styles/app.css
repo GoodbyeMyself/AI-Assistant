@@ -1,0 +1,698 @@
+/* app的界面样式。 */
+
+html,
+body,
+#root {
+    min-width: 320px;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
+
+body {
+    background: #f5f5f5;
+    color: #1f2937;
+    font-family: "Microsoft YaHei", "PingFang SC", Inter, "Segoe UI", sans-serif;
+    overscroll-behavior: none;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid #1677ff;
+    outline-offset: 2px;
+}
+
+.assistant-web-logo {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 1px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: #eef5ff;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.assistant-web-root {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.assistant-web-layout.ant-pro-layout {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+}
+
+/* 管理页：主内容区独立滚动，避免 body 被 overflow:hidden 裁切 */
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-layout-container {
+    min-height: 0;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-layout-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding-inline: 0;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container,
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-warp,
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-container,
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-content {
+    width: 100%;
+    max-width: none;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-container {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 滚动只交给外层 assistant-web-admin-scroll，避免内层窄栏滚动条右侧留白 */
+.assistant-web-layout:not(.assistant-web-layout--chat) .ant-pro-page-container-children-content {
+    flex: 1;
+    min-height: 0;
+    overflow: visible;
+}
+
+.assistant-web-admin-scroll {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 24px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.assistant-web-layout .ant-pro-global-header-logo h1 {
+    font-size: 16px;
+}
+
+.assistant-web-layout .ant-pro-layout-header.ant-layout-header {
+    display: flex;
+    align-items: center;
+    line-height: normal;
+}
+
+.assistant-web-layout .ant-pro-global-header {
+    flex: 1;
+    min-width: 0;
+}
+
+.assistant-web-layout .ant-pro-global-header-header-actions-item > .assistant-web-header-user {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    max-height: 40px;
+    margin: 0;
+    padding: 4px 10px;
+    line-height: 1.5;
+}
+
+.assistant-web-header-user {
+    color: rgba(0, 0, 0, 0.65);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.assistant-web-header-user--select {
+    gap: 8px;
+    margin-right: 4px;
+    font-size: 12px;
+}
+
+.assistant-web-header-user--select .ant-select {
+    min-width: 140px;
+}
+
+.assistant-web-layout--chat .ant-pro-page-container-children-content {
+    padding: 0;
+}
+
+.assistant-web-chat-host {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.assistant-web-runtime-sections {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.assistant-web-read-time {
+    color: #666;
+    font-size: 12px;
+}
+
+.codex-workspace.assistant-workspace {
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+}
+
+.codex-workspace .assistant-conversations {
+    border-right: 1px solid #ececf1;
+    background: #fbfbfc;
+    color: #374151;
+}
+
+.codex-workspace .assistant-conversations .ant-conversations-item,
+.codex-workspace .assistant-conversations .ant-conversations-label {
+    color: #666666 !important;
+}
+
+.codex-workspace .assistant-conversations .ant-conversations-item-active,
+.codex-workspace .assistant-conversations .ant-conversations-item-active .ant-conversations-label {
+    color: #525252 !important;
+}
+
+.codex-workspace .assistant-conversations .ant-conversations-item-active {
+    background: #eef2ff !important;
+}
+
+.codex-workspace .assistant-sidebar-heading {
+    padding-top: 8px;
+    color: #6b7280;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: none;
+}
+
+.codex-workspace .assistant-chat-header--session {
+    background: #fff;
+}
+
+.codex-workspace .assistant-context-chip--welcome {
+    border-color: #dbeafe;
+    background: #f8fafc;
+}
+
+/* 滚动视口与输入区叠放，滚动条覆盖整个面板高度。 */
+.codex-workspace .assistant-chat-body--full-scroll {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.codex-workspace .assistant-chat-body--full-scroll > * {
+    grid-area: 1 / 1;
+}
+.codex-workspace .assistant-chat-scroll {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    --assistant-chat-inline-padding: clamp(20px, 5vw, 48px);
+    padding: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    background: #fff;
+}
+
+/* 滚到底时为覆盖视口底部的输入区保留空间。 */
+.codex-workspace .assistant-chat-messages {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    padding-block: 12px calc(12px + var(--assistant-composer-height, 0px));
+}
+.codex-workspace .assistant-chat-messages .assistant-conversation-thread {
+    display: block;
+}
+.codex-workspace .assistant-chat-messages .ant-bubble-list-scroll-box {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+}
+.codex-workspace .assistant-chat-messages .assistant-message-list {
+    height: auto;
+    max-height: none;
+}
+.codex-workspace .assistant-conversation-map {
+    position: sticky;
+    top: 50%;
+    left: 12px;
+    height: 0;
+    inset-block-end: auto;
+}
+.codex-workspace .assistant-conversation-map__rail {
+    max-height: 40vh;
+    flex: none;
+    width: 20px;
+}
+.codex-workspace .assistant-chat-body--full-scroll > .assistant-composer-region {
+    align-self: end;
+    margin-inline-end: 8px;
+    z-index: 3;
+}
+
+/* Keep the scroll viewport full-width so the conversation map stays at the edge. */
+.codex-workspace .assistant-message-list .ant-bubble-list-scroll-content {
+    width: 100%;
+    max-width: 1040px;
+    padding-inline: var(--assistant-chat-inline-padding);
+    margin-inline: auto;
+    box-sizing: border-box;
+}
+/* 用固定留白覆盖 Bubble.List 的比例内距。 */
+.codex-workspace
+    .assistant-message-list
+    .ant-bubble-start:not(.ant-bubble-divider):not(.ant-bubble-system) {
+    padding-inline-end: 12px;
+}
+/* 助手消息占满会话列的可用空间。 */
+.codex-workspace .assistant-message-list .ant-bubble-start > .ant-bubble-body {
+    flex: 1;
+    min-width: 0;
+}
+.codex-workspace .assistant-message-list .ant-bubble-start .ant-bubble-content {
+    width: 100%;
+}
+
+.codex-workspace .assistant-message-content {
+    width: 100%;
+}
+
+.codex-workspace .assistant-independent-welcome--independent {
+    flex: 1;
+    justify-content: center;
+    max-width: 1040px;
+    padding: 32px 16px;
+}
+
+.codex-workspace .assistant-chat-scroll:has(.assistant-independent-welcome--independent) {
+    background: #fff;
+}
+
+.codex-workspace .assistant-empty .ant-empty-description {
+    max-width: 420px;
+    color: #6b7280;
+    font-size: 18px;
+    line-height: 1.55;
+    text-align: center;
+}
+
+.codex-workspace .assistant-composer-region {
+    flex-shrink: 0;
+    border-top: 0;
+    background: #f3f4f6;
+    padding-inline: 24px;
+}
+
+.codex-workspace .assistant-composer-shell {
+    width: 100%;
+    max-width: 760px;
+}
+
+.codex-workspace .assistant-composer-model-rail {
+    padding: 10px 0 0;
+}
+
+.codex-workspace .assistant-composer-model-rail .assistant-composer-shell {
+    background: #eceef2;
+    border-color: #e5e7eb;
+}
+
+.codex-workspace .assistant-composer-region > .assistant-composer-shell:last-child {
+    padding: 0;
+    background: transparent;
+}
+
+.codex-workspace .assistant-composer-region .assistant-composer {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.codex-workspace .assistant-composer-model-rail + .assistant-composer-shell .ant-sender-main {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-top-color: #e5e7eb;
+}
+
+.codex-workspace .assistant-model-select.ant-select {
+    width: auto;
+    max-width: 168px;
+}
+
+.codex-workspace .assistant-model-select.ant-select-sm .ant-select-selector {
+    background: #fff !important;
+    border-color: #e5e7eb !important;
+}
+
+.codex-workspace .assistant-composer .ant-sender-main {
+    border-color: #e5e7eb;
+}
+
+.codex-workspace .assistant-composer > p {
+    margin-top: 6px;
+    font-size: 11px;
+}
+
+@media (max-width: 760px) {
+    .assistant-web-header-user--select > span:first-child {
+        display: none;
+    }
+
+    .assistant-web-header-user--select .ant-select {
+        min-width: 120px;
+    }
+
+    .codex-workspace .assistant-conversations {
+        display: none;
+    }
+}
+
+/* Desktop-inspired shell; identity and all actions retain their existing APIs. */
+.assistant-desktop-shell {
+    --desktop-edge: #d8dde5;
+    display: flex;
+    height: 100dvh;
+    min-height: 0;
+    padding: 8px 8px 8px 0;
+    box-sizing: border-box;
+    background: #e9edf2;
+    color: #27272a;
+}
+.assistant-desktop-rail {
+    width: 52px;
+    flex: 0 0 52px;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 0 8px;
+    box-sizing: border-box;
+    background: transparent;
+}
+.assistant-desktop-brand {
+    display: block;
+    width: 28px;
+    height: 28px;
+    margin-bottom: 6px;
+}
+.assistant-desktop-rail-links {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    flex-direction: column;
+    gap: 8px;
+}
+.assistant-desktop-rail-divider {
+    width: 24px;
+    flex-shrink: 0;
+    margin: 0 auto;
+    border: 0;
+    border-top: 1px solid rgb(0 0 0 / 10%);
+}
+.assistant-desktop-rail-link {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    color: #737373;
+    text-decoration: none;
+    font-size: 18px;
+    line-height: 1;
+}
+.assistant-desktop-rail-link .anticon,
+.assistant-desktop-rail-link .anticon svg {
+    display: block;
+}
+
+.assistant-usage-entry .assistant-iconfont {
+    font-size: 24px;
+}
+.assistant-desktop-rail-link:hover {
+    color: #262626;
+    background: #dfe4eb;
+}
+.assistant-desktop-rail-link.is-active {
+    color: #18181b;
+    background: #d8dfe8;
+}
+.assistant-desktop-account.ant-btn {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    border-radius: 50%;
+    border: none;
+    box-shadow: none;
+    background: #d8dfe8;
+    color: #343b46;
+    flex-shrink: 0;
+}
+.assistant-desktop-account.ant-btn:not(:disabled):hover,
+.assistant-desktop-account.ant-btn[aria-expanded="true"] {
+    border: none;
+    box-shadow: none;
+    outline: none;
+    background: #d2dae5;
+    color: #343b46;
+}
+.assistant-desktop-account.ant-btn:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--assistant-brand, #1677ff);
+}
+.assistant-desktop-frame {
+    --assistant-paper: #fff;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--desktop-edge);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: none;
+}
+.assistant-desktop-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+.assistant-desktop-frame .assistant-web-admin-scroll {
+    width: auto;
+}
+
+/* 所有页面主内容与聊天正文统一白底，保留侧栏、气泡及交互状态的独立背景。 */
+.assistant-desktop-frame .assistant-web-admin-scroll,
+.assistant-desktop-frame .ant-pro-page-container,
+.assistant-desktop-frame .ant-pro-page-container-warp,
+.assistant-desktop-frame .ant-pro-page-container-children-container,
+.assistant-desktop-frame .ant-pro-page-container-children-content,
+.assistant-desktop-frame .ant-page-header,
+.assistant-desktop-frame .assistant-desktop-main,
+.assistant-desktop-frame .assistant-chat,
+.assistant-desktop-frame .assistant-chat-header,
+.assistant-desktop-frame .assistant-chat-scroll,
+.assistant-desktop-frame .assistant-message-list {
+    background: #fff;
+}
+
+.assistant-desktop-frame .codex-workspace {
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: 0;
+}
+.codex-workspace .assistant-chat {
+    height: 100%;
+    background: #fff;
+}
+.codex-workspace .assistant-conversations {
+    --assistant-session-inset: 12px;
+    padding: 20px 10px 12px;
+    background: #fafbfc;
+    border-right-color: #f1f3f5;
+}
+.codex-workspace .assistant-sidebar-brand {
+    padding: 0 12px 22px;
+    color: #343434;
+    font-size: 18px;
+    font-weight: 600;
+}
+.codex-workspace .assistant-new-chat.ant-btn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    height: 38px;
+    margin: 0 var(--assistant-session-inset) 26px;
+    padding-inline: 12px;
+    font-size: 13px;
+    line-height: 1;
+    text-align: center;
+}
+.codex-workspace .assistant-new-chat .ant-btn-icon {
+    display: inline-flex;
+    justify-self: end;
+    align-items: center;
+}
+.codex-workspace .assistant-new-chat .ant-btn-icon .anticon {
+    display: flex;
+}
+.codex-workspace .assistant-sidebar-heading {
+    padding: 0 12px 10px;
+    font-weight: 400;
+    color: #929292;
+}
+.codex-workspace .assistant-sidebar-heading > .ant-btn {
+    display: none;
+}
+.codex-workspace .assistant-conversations-body .ant-conversations {
+    padding-inline: var(--assistant-session-inset);
+}
+.codex-workspace .assistant-conversations .ant-conversations-item {
+    height: 36px;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding-block: 0;
+    border-radius: 8px;
+    font-size: 13px;
+}
+.codex-workspace .assistant-conversations .ant-conversations-item-active {
+    background: #e5e5e5 !important;
+}
+.codex-workspace .assistant-chat-header--session {
+    height: 48px;
+    flex-shrink: 0;
+    padding: 0 20px;
+    border-bottom: 1px solid #ececf1;
+}
+/* 页签与右侧操作合并为单行，左侧沿用头部内边距。 */
+.codex-workspace .assistant-conversation-tabs {
+    align-self: stretch;
+    align-items: stretch;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+}
+.codex-workspace .assistant-conversation-tabs > button {
+    padding-inline: 0;
+}
+.codex-workspace:has(.assistant-independent-welcome) .assistant-session-title {
+    visibility: hidden;
+}
+.codex-workspace .assistant-session-actions {
+    opacity: 0.7;
+}
+.codex-workspace .assistant-composer-region {
+    padding: 8px 24px 10px;
+    background: #fff;
+}
+.codex-workspace .assistant-composer-shell {
+    max-width: 760px;
+}
+.codex-workspace .assistant-composer .ant-sender-main {
+    border: 1px solid #e9e9e9;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+}
+.codex-workspace .assistant-composer .ant-sender-content {
+    padding: 14px 16px 8px;
+}
+.codex-workspace .assistant-composer .ant-sender-footer {
+    padding: 4px 12px 12px;
+}
+.codex-workspace .assistant-composer > p {
+    margin: 8px 8px 0;
+    line-height: 1.5;
+}
+.codex-workspace .assistant-composer > p {
+    color: #a1a1aa;
+}
+@media (max-width: 900px) {
+    .assistant-desktop-frame .codex-workspace {
+        grid-template-columns: 220px minmax(0, 1fr);
+    }
+}
+@media (max-width: 760px) {
+    .assistant-desktop-shell {
+        padding: 4px 4px 4px 0;
+    }
+    .assistant-desktop-rail {
+        width: 44px;
+        flex-basis: 44px;
+    }
+    .assistant-desktop-frame {
+        border-radius: 10px;
+    }
+    .assistant-desktop-frame .codex-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .codex-workspace .assistant-mobile-session-list {
+        display: inline-flex;
+    }
+    .codex-workspace .assistant-chat-header--session {
+        padding-inline: 10px;
+    }
+    .codex-workspace .assistant-composer-region {
+        padding-inline: 10px;
+    }
+    .assistant-desktop-frame .assistant-web-admin-scroll {
+        padding: 12px;
+    }
+}
+
+.assistant-desktop-main > .codex-workspace {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+}
+
+.assistant-list-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-top: 16px;
+}
+:root {
+    --query-table-gap: 8px;
+}
+
+.query-table-toolbar + .ant-table-wrapper {
+    margin-block-start: var(--query-table-gap);
+}

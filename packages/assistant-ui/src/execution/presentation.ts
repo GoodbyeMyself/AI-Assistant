@@ -1,0 +1,111 @@
+/** 执行时间线折叠区的摘要文案与默认展开策略。 */
+
+import type { PublicExecutionStep } from "../chat/state/types.js";
+
+/**
+ * 根据 Run 状态、步骤集合与是否已开始输出正文，生成时间线标题与是否默认展开。
+ */
+export function executionPresentation(
+    steps: readonly PublicExecutionStep[],
+    status: "loading" | "success" | "error" | "abort",
+    answering: boolean,
+    idleSeconds = 0,
+) {
+    // 以下标志从消息 status 与公开步骤推导，供 label / defaultOpen 优先级使用。
+    const running = status === "loading";
+    const commentary = steps.filter((step) => step.key.startsWith("commentary:"));
+    const activity = steps.filter(
+        (step) => step.key !== "run" && !step.key.startsWith("commentary:"),
+    );
+    const failedCount = activity.filter(
+        (step) => step.status === "error" || step.continuation?.outcome === "error",
+    ).length;
+    const failed =
+        failedCount > 0 || steps.some((step) => step.key === "run" && step.status === "error");
+
+    // 历史还原时 run 步骤标题为「执行已暂停」，与 live interrupt 的 waiting 区分。
+    const historicalPause = steps.find((step) => step.key === "run")?.title === "执行已暂停";
+
+    // 非运行中且存在 pending 步骤（含审批/表单），需要用户操作。
+    const waiting = !running && !historicalPause && steps.some((step) => step.status === "pending");
+
+    const complete = activity.filter(
+        (step) => step.status === "success" || step.continuation?.outcome === "success",
+    ).length;
+    const summary = failedCount
+        ? `已结束 ${complete + failedCount} 个步骤 · ${failedCount} 步失败`
+        : `已完成 ${complete} 个步骤`;
+
+    // Run 已结束但工具步仍为 loading，且非审批/跨 Run 延续占位。
+    const unconfirmed = activity.some(
+        (step) => step.status === "loading" && !step.interaction && !step.continuation,
+    );
+
+    // 用户已对某工具步做出批准/拒绝，后续结果在 resumed Run。
+    const continued = activity.some(
+        (step) =>
+            step.interaction?.status === "approved" || step.interaction?.status === "rejected",
+    );
+
+    const submitting = activity.some((step) => step.interaction?.status === "submitting");
+
+    const waitingForProgress =
+        running &&
+        !failed &&
+        idleSeconds >= 30 &&
+        !steps.some(
+            (step) =>
+                step.status === "pending" ||
+                step.interaction?.status === "pending" ||
+                step.interaction?.status === "submitting",
+        );
+
+    // 使用真实事件推导阶段，期间仍保留长时间等待提示。
+    const activeStep = activity.findLast((step) => step.status === "loading");
+    const activeStage = activeStep?.key.startsWith("attachment:")
+        ? `正在读取「${activeStep.title}」`
+        : activeStep?.key.startsWith("tool:")
+          ? activeStep.title === "调用受控业务能力"
+              ? `正在调用 ${activeStep.detail?.replace(/^业务能力 · /, "") || "工具"}`
+              : `正在${activeStep.title}`
+          : activeStep
+            ? "正在执行协作任务"
+            : "思考中";
+
+    const label =
+        status === "abort"
+            ? "执行已停止"
+            : status === "error" || (running && failed)
+              ? "执行遇到问题"
+              : waiting
+                ? submitting
+                    ? "正在提交决定"
+                    : "等待你的操作"
+                : running
+                  ? waitingForProgress
+                      ? `仍在等待响应 · 已等待 ${Math.floor(idleSeconds)} 秒`
+                      : answering
+                        ? "正在整理回答"
+                        : activeStage
+                  : historicalPause
+                    ? "历史暂停阶段，后续结果见继续运行"
+                    : unconfirmed
+                      ? "执行已结束，部分步骤状态未确认"
+                      : continued
+                        ? "决定已提交，后续执行见继续运行"
+                        : activity.length > 0
+                          ? summary
+                          : "分析完成 · 无工具调用记录";
+
+    return {
+        running,
+        commentary,
+        waitingForProgress,
+        activity,
+        label,
+        defaultOpen: waiting || (!answering && (status === "error" || failed || running)),
+        phase: `${status}:${answering}:${failed}:${waiting}`,
+        active: running && !failed,
+        runDetail: steps.find((step) => step.key === "run")?.detail,
+    };
+}
