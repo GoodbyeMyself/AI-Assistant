@@ -10,7 +10,7 @@
 - MCP 发现不等于批准；新 Run 使用当前批准快照，写操作还需独立确认。
 - Context、Prompt、表单与导航动作不能授予权限；MCP 和原业务系统执行最终授权及脱敏，来源查看再次鉴权。
 
-业务 MCP 位于独立工程 `E:\Deep-Agents-AI-Assistant-MCP`，治理业务系统及 Govern 助手宿主位于 [Data-Governance](https://github.com/GoodbyeMyself/Data-Governance)。通用宿主调试见 [dev-host](apps/dev-host/README.md)。各工程独立安装、构建和部署，不使用跨仓 workspace、相对路径或 `file:` 依赖。
+业务 MCP 位于独立工程 `E:\AI-Assistant\MCP`，治理业务系统及 Govern 助手宿主位于 [Data-Governance](https://github.com/GoodbyeMyself/Data-Governance)。通用宿主调试见 [dev-host](apps/dev-host/README.md)。各工程独立安装、构建和部署，不使用跨仓 workspace、相对路径或 `file:` 依赖。
 
 当前基线见 [V2.2 一系统一 MCP](docs/03、架构设计/01、总体架构.md)，文档入口见 [文档导航](docs/文档导航.md)，实际验证与未完成项见 [当前状态](docs/当前工作.md)。
 
