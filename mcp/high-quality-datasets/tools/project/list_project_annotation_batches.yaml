@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: list_project_annotation_batches
+    domain: project
+    description: 查询项目下的标注批次列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - globalProjectId
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/globalProject/{globalProjectId}/annotationBatches
+      pathParams:
+        globalProjectId: globalProjectId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

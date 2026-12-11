@@ -1,0 +1,50 @@
+version: 1
+tools:
+  - name: list_label_tasks
+    domain: label
+    description: 查询标注任务分页列表，包含标注进度统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        globalProjectName:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          maxLength: 32
+        globalProjectId:
+          type: integer
+          minimum: 1
+        taskPackageId:
+          type: integer
+          minimum: 1
+        batchId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/task/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        globalProjectName: globalProjectName
+        status: status
+        globalProjectId: globalProjectId
+        taskPackageId: taskPackageId
+        batchId: batchId
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

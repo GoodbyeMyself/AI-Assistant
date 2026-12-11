@@ -1,0 +1,42 @@
+version: 1
+tools:
+  - name: list_annotation_reviews
+    domain: label
+    description: 查询标注审核分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        taskPackageId:
+          type: integer
+          minimum: 1
+        globalProjectId:
+          type: integer
+          minimum: 1
+        auditStatus:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /label/review/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        taskPackageId: taskPackageId
+        globalProjectId: globalProjectId
+        auditStatus: auditStatus
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

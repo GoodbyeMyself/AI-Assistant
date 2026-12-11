@@ -1,0 +1,95 @@
+version: 1
+tools:
+  - name: create_metadata_task
+    description: 新增元数据采集任务。必须经用户审批后执行。不接受密码、Token 或认证信息；凭据在业务页面配置。 CRON 调度必须提供
+      cronExpression。
+    risk: write
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - taskName
+        - dataSourceId
+        - strategy
+        - scope
+        - scheduleType
+        - enabled
+      properties:
+        taskName:
+          type: string
+          maxLength: 100
+          minLength: 1
+        dataSourceId:
+          type: integer
+          minimum: 1
+        strategy:
+          type: string
+          maxLength: 50
+          enum:
+            - FULL
+            - INCREMENTAL
+        scope:
+          type: string
+          maxLength: 50
+          enum:
+            - SCHEMA
+            - TABLE
+        targetPattern:
+          type: string
+          maxLength: 500
+        scheduleType:
+          type: string
+          maxLength: 50
+          enum:
+            - MANUAL
+            - CRON
+        cronExpression:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        enabled:
+          type: boolean
+    request:
+      method: POST
+      path: /data-metadata/tasks
+      body:
+        taskName: taskName
+        dataSourceId: dataSourceId
+        strategy: strategy
+        scope: scope
+        targetPattern: targetPattern
+        scheduleType: scheduleType
+        cronExpression: cronExpression
+        description: description
+        enabled: enabled
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - taskName
+          - dataSourceId
+          - dataSourceName
+          - strategy
+          - enabled
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          taskName:
+            type: string
+          dataSourceId:
+            type: integer
+            minimum: 0
+          dataSourceName:
+            type: string
+          strategy:
+            type: string
+          enabled:
+            type: boolean

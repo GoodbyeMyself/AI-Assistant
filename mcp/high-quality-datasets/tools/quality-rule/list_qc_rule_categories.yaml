@@ -1,0 +1,18 @@
+version: 1
+tools:
+  - name: list_qc_rule_categories
+    domain: quality-rule
+    description: 查询质检规则分类。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /quality/rule/categories
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

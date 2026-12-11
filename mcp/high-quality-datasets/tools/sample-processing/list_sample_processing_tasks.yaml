@@ -1,0 +1,52 @@
+version: 1
+tools:
+  - name: list_sample_processing_tasks
+    domain: sample-processing
+    description: 查询样本加工任务分页列表，任务分类固定为样本加工。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        globalProjectId:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          maxLength: 32
+        keyword:
+          type: string
+          maxLength: 100
+        startDate:
+          type: string
+          maxLength: 32
+        endDate:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /dify/task-reform/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        globalProjectId: globalProjectId
+        status: status
+        keyword: keyword
+        startDate: startDate
+        endDate: endDate
+      queryConst:
+        packageCategory: "sample_processing"
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

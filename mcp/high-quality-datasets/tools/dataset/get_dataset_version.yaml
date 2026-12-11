@@ -1,0 +1,30 @@
+version: 1
+tools:
+  - name: get_dataset_version
+    domain: dataset
+    description: 查询数据集单个版本详情，包含样本数与所选任务包快照。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - datasetId
+        - versionId
+      properties:
+        datasetId:
+          type: integer
+          minimum: 1
+        versionId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dataset/manage/{datasetId}/versions/{versionId}
+      pathParams:
+        datasetId: datasetId
+        versionId: versionId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

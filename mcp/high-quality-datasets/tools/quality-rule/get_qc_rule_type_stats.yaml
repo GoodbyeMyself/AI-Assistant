@@ -1,0 +1,18 @@
+version: 1
+tools:
+  - name: get_qc_rule_type_stats
+    domain: quality-rule
+    description: 查询规则按数据类型的统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /quality/rule/type-stats
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

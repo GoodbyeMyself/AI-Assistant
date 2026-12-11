@@ -1,0 +1,39 @@
+version: 1
+tools:
+  - name: get_quality_report_summary
+    domain: quality-report
+    description: 查询质量报告周期快照聚合结果。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+        datasetId:
+          type: integer
+          minimum: 1
+        versionId:
+          type: integer
+          minimum: 1
+        beginDate:
+          type: string
+          maxLength: 32
+        endDate:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /quality/report/summary
+      query:
+        globalProjectId: globalProjectId
+        datasetId: datasetId
+        versionId: versionId
+        beginDate: beginDate
+        endDate: endDate
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

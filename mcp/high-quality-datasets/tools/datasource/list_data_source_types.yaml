@@ -1,0 +1,18 @@
+version: 1
+tools:
+  - name: list_data_source_types
+    domain: datasource
+    description: 查询支持的数据源类型列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /datasource/types
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

@@ -1,0 +1,23 @@
+version: 1
+tools:
+  - name: list_qc_rule_presets
+    domain: quality-rule
+    description: 按数据集类型查询预设质检规则。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        datasetType:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /quality/rule/presets
+      query:
+        datasetType: datasetType
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

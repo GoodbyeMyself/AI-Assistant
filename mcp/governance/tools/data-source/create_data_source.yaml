@@ -1,0 +1,58 @@
+version: 1
+tools:
+  - name: create_data_source
+    description: 新增数据源。必须经用户审批后执行。不接受密码、Token 或认证信息；凭据在业务页面配置。
+    risk: write
+    inputSchema:
+      type: object
+      x-a2ui-form:
+        version: 1
+        title: 新建数据源
+      additionalProperties: false
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          title: 名称
+          maxLength: 100
+          minLength: 1
+        type:
+          type: string
+          title: 类型
+          description: DATABASE 表示数据库，FILE_SYSTEM 表示文件系统。
+          maxLength: 50
+          enum:
+            - DATABASE
+            - FILE_SYSTEM
+        description:
+          type: string
+          title: 描述
+          maxLength: 500
+    request:
+      method: POST
+      path: /data-source/sources
+      body:
+        name: name
+        type: type
+        description: description
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - name
+          - type
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          name:
+            type: string
+          type:
+            type: string

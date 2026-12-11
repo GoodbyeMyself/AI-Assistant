@@ -1,0 +1,120 @@
+version: 1
+tools:
+  - name: get_workbench_overview
+    domain: workbench
+    description: 聚合项目、数据集、任务包、数据源、采集、待办、预处理与质量报告的工作台概览。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+    aggregate:
+      - name: projects
+        request:
+          method: GET
+          path: /label/globalProject/list
+          query:
+            globalProjectId: globalProjectId
+          queryConst:
+            pageNum: "1"
+            pageSize: "5"
+        response:
+          success:
+            path: code
+            equals: 200
+          pagination:
+            rows: rows
+            total: total
+      - name: datasets
+        request:
+          method: GET
+          path: /dataset/manage/list
+          query:
+            globalProjectId: globalProjectId
+          queryConst:
+            pageNum: "1"
+            pageSize: "5"
+        response:
+          success:
+            path: code
+            equals: 200
+          pagination:
+            rows: rows
+            total: total
+      - name: task_package_stats
+        request:
+          method: GET
+          path: /label/task-package/stats
+          query:
+            globalProjectId: globalProjectId
+        response:
+          success:
+            path: code
+            equals: 200
+          dataPath: data
+      - name: data_sources
+        request:
+          method: GET
+          path: /datasource/list
+          queryConst:
+            pageNum: "1"
+            pageSize: "5"
+        response:
+          success:
+            path: code
+            equals: 200
+          pagination:
+            rows: rows
+            total: total
+      - name: collection_stats
+        request:
+          method: GET
+          path: /datacollection/task/stats
+          query:
+            globalProjectId: globalProjectId
+        response:
+          success:
+            path: code
+            equals: 200
+          dataPath: data
+      - name: my_todo_tasks
+        request:
+          method: GET
+          path: /workflow/task/pageByTaskWait
+          queryConst:
+            pageNum: "1"
+            pageSize: "5"
+        response:
+          success:
+            path: code
+            equals: 200
+          pagination:
+            rows: rows
+            total: total
+      - name: preprocess_stats
+        request:
+          method: GET
+          path: /dify/task-reform/stats
+          query:
+            globalProjectId: globalProjectId
+          queryConst:
+            packageCategory: preprocess
+        response:
+          success:
+            path: code
+            equals: 200
+          dataPath: data
+      - name: quality_report
+        request:
+          method: GET
+          path: /quality/report/summary
+          query:
+            globalProjectId: globalProjectId
+        response:
+          success:
+            path: code
+            equals: 200
+          dataPath: data

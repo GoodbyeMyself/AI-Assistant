@@ -1,0 +1,52 @@
+version: 1
+tools:
+  - name: list_metadata_tasks
+    description: 查询原业务系统元数据采集任务列表，仅返回批准的任务摘要字段。 对应宿主动作键
+      governance.metadata-tasks；用户要求打开页面时，可使用宿主已声明的同名动作，不能自行生成URL。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /data-metadata/tasks
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      wrap: items
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - items
+        properties:
+          items:
+            type: array
+            maxItems: 1000
+            items:
+              type: object
+              additionalProperties: false
+              required:
+                - id
+                - taskName
+                - dataSourceId
+                - dataSourceName
+                - strategy
+                - enabled
+              properties:
+                id:
+                  type: integer
+                  minimum: 0
+                taskName:
+                  type: string
+                dataSourceId:
+                  type: integer
+                  minimum: 0
+                dataSourceName:
+                  type: string
+                strategy:
+                  type: string
+                enabled:
+                  type: boolean

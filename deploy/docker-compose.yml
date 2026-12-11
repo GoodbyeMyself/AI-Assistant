@@ -1,0 +1,65 @@
+name: assistant-mcp
+services:
+  governance:
+    build:
+      context: .
+      dockerfile: services/governance/Dockerfile
+    image: assistant-mcp-governance:local
+    environment:
+      GOVERNANCE_MCP_REQUIRE_AUTH: "true"
+      GOVERNANCE_MCP_ALLOWED_HOSTS: governance,governance-mcp,product-a,product-a-mcp,localhost,127.0.0.1
+      GOVERNANCE_AUTH_MODE: business
+      # Dedicated metadata credential; never reuse a personal business Token.
+      GOVERNANCE_MCP_DISCOVERY_TOKEN: ${MCP_DISCOVERY_TOKEN:-}
+      GOVERNANCE_PLATFORM_AUDIT_TOKEN: ${MCP_PLATFORM_AUDIT_TOKEN:-}
+      # Local-only index secret; retain the old value on upgrades to preserve audit history.
+      GOVERNANCE_AUDIT_REFERENCE_SECRET: ${GOVERNANCE_AUDIT_REFERENCE_SECRET:-${PRODUCT_A_AUDIT_REFERENCE_SECRET:-${MCP_DELEGATION_SECRET:-}}}
+      GOVERNANCE_MCP_TOOLS_DIR: /opt/mcp/tools
+      GOVERNANCE_MCP_SKILLS_DIR: /opt/mcp/skills
+      GOVERNANCE_GATEWAY_BASE_URL: ${GOVERNANCE_GATEWAY_BASE_URL:-${PRODUCT_A_GATEWAY_BASE_URL:-http://governance-gateway:8080}}
+      GOVERNANCE_GATEWAY_ALLOWED_ORIGIN: ${GOVERNANCE_GATEWAY_ALLOWED_ORIGIN:-${PRODUCT_A_GATEWAY_ALLOWED_ORIGIN:-http://governance-gateway:8080}}
+      GOVERNANCE_GATEWAY_ALLOW_LOCAL_HTTP: "true"
+      GOVERNANCE_TENANT_ID: product-a
+      GOVERNANCE_WRITE_RECEIPTS_DIR: /var/lib/governance/receipts
+      GOVERNANCE_PROTECTION_AUDIT_DIR: /var/lib/governance/protection-audit
+    volumes:
+      - write-receipts:/var/lib/governance
+    networks:
+      integration:
+        aliases: [governance-mcp, product-a, product-a-mcp]
+    init: true
+    restart: unless-stopped
+
+  high-quality-datasets:
+    build:
+      context: .
+      dockerfile: services/high-quality-datasets/Dockerfile
+    image: assistant-mcp-high-quality-datasets:local
+    environment:
+      HQD_ENV: production
+      HQD_MCP_REQUIRE_AUTH: "true"
+      HQD_MCP_ALLOWED_HOSTS: high-quality-datasets,high-quality-datasets:*,high-quality-datasets-mcp,hqd-mcp,hqd-mcp:*,localhost,localhost:*,127.0.0.1,127.0.0.1:*
+      HQD_MCP_TOOLS_DIR: /app/tools
+      # 业务网关与客户端标识由部署环境提供；集成网络内显式允许 HTTP。
+      HQD_BASE_URL: ${HQD_BASE_URL:-http://hqd-gateway:8080}
+      HQD_ALLOW_HTTP: "true"
+      HQD_CLIENT_ID: ${HQD_CLIENT_ID:-}
+      HQD_CSRF_TOKEN: ${HQD_CSRF_TOKEN:-}
+      # 可选：独立发现凭证，只能列举工具与读取静态 Skills，不能执行业务工具。
+      HQD_MCP_DISCOVERY_TOKEN: ${HQD_MCP_DISCOVERY_TOKEN:-}
+    # 只读服务不写本地状态，因此不挂载数据卷。
+    ports:
+      # 仅绑定本机回环便于本地校验；跨主机访问走集成网络别名。
+      - "127.0.0.1:3102:3102"
+    networks:
+      integration:
+        aliases: [hqd-mcp]
+    init: true
+    restart: unless-stopped
+networks:
+  integration:
+    external: true
+    name: assistant-integration
+
+volumes:
+  write-receipts:

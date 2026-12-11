@@ -1,0 +1,46 @@
+version: 1
+tools:
+  - name: list_work_packages
+    domain: sample-processing
+    description: 查询样本加工或预处理工作包分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        globalProjectId:
+          type: integer
+          minimum: 1
+        packageName:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          maxLength: 32
+        packageCategory:
+          type: string
+          enum: ["preprocess", "sample_processing"]
+    request:
+      method: GET
+      path: /dify/workPackage/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        globalProjectId: globalProjectId
+        packageName: packageName
+        status: status
+        packageCategory: packageCategory
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

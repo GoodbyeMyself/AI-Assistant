@@ -1,0 +1,131 @@
+version: 1
+tools:
+  - name: update_device
+    description: 修改设备。必须经用户审批后执行。只提交需要修改的字段，其余原配置保留。不接受密码、Token 或认证信息；凭据在业务页面配置。
+    risk: write
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        deviceCode:
+          type: string
+          maxLength: 100
+          minLength: 1
+        deviceName:
+          type: string
+          maxLength: 100
+          minLength: 1
+        productKey:
+          type: string
+          maxLength: 100
+        productName:
+          type: string
+          maxLength: 100
+        deviceType:
+          type: string
+          maxLength: 50
+          minLength: 1
+        protocolType:
+          type: string
+          maxLength: 50
+          minLength: 1
+        endpoint:
+          type: string
+          maxLength: 500
+        connectionHost:
+          type: string
+          maxLength: 255
+        connectionPort:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        topicOrPath:
+          type: string
+          maxLength: 255
+        enabled:
+          type: boolean
+        onlineStatus:
+          type: string
+          maxLength: 50
+          enum:
+            - OFFLINE
+            - ONLINE
+        status:
+          type: string
+          maxLength: 50
+          enum:
+            - ENABLED
+            - DISABLED
+        description:
+          type: string
+          maxLength: 500
+    request:
+      method: PUT
+      path: /iot-device/devices/{id}
+      pathParams:
+        id: id
+      body:
+        deviceCode: deviceCode
+        deviceName: deviceName
+        productKey: productKey
+        productName: productName
+        deviceType: deviceType
+        protocolType: protocolType
+        endpoint: endpoint
+        connectionHost: connectionHost
+        connectionPort: connectionPort
+        topicOrPath: topicOrPath
+        enabled: enabled
+        onlineStatus: onlineStatus
+        status: status
+        description: description
+      mergeFrom:
+        fields:
+          - deviceCode
+          - deviceName
+          - productKey
+          - productName
+          - deviceType
+          - protocolType
+          - endpoint
+          - connectionHost
+          - connectionPort
+          - topicOrPath
+          - username
+          - enabled
+          - onlineStatus
+          - status
+          - description
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - deviceCode
+          - deviceName
+          - deviceType
+          - onlineStatus
+          - enabled
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          deviceCode:
+            type: string
+          deviceName:
+            type: string
+          deviceType:
+            type: string
+          onlineStatus:
+            type: string
+          enabled:
+            type: boolean

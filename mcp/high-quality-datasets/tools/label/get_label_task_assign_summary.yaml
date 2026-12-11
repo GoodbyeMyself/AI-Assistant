@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_label_task_assign_summary
+    domain: label
+    description: 查询任务包的标注指派汇总，包含执行人分布与完成情况。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - taskPackageId
+      properties:
+        taskPackageId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/task/assign/summary/{taskPackageId}
+      pathParams:
+        taskPackageId: taskPackageId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

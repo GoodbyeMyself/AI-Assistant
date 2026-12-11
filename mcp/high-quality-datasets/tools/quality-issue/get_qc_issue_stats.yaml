@@ -1,0 +1,31 @@
+version: 1
+tools:
+  - name: get_qc_issue_stats
+    domain: quality-issue
+    description: 查询质检问题统计。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        taskName:
+          type: string
+          maxLength: 100
+        globalProjectId:
+          type: integer
+          minimum: 1
+        datasetId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /quality/issue/stats
+      query:
+        taskName: taskName
+        globalProjectId: globalProjectId
+        datasetId: datasetId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

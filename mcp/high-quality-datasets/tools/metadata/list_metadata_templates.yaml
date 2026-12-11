@@ -1,0 +1,42 @@
+version: 1
+tools:
+  - name: list_metadata_templates
+    domain: metadata
+    description: 查询元数据模板分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        templateName:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          maxLength: 32
+        scope:
+          type: string
+          enum: ["GLOBAL", "PROJECT"]
+    request:
+      method: GET
+      path: /metadata/templates
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        templateName: templateName
+        status: status
+        scope: scope
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

@@ -1,0 +1,18 @@
+version: 1
+tools:
+  - name: list_metadata_template_options
+    domain: metadata
+    description: 查询元数据模板下拉选项。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /metadata/templates/options
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

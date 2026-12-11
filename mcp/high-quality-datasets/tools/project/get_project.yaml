@@ -1,0 +1,23 @@
+version: 1
+tools:
+  - name: get_project
+    domain: project
+    description: 查询单个全局项目详情。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/globalProject/{globalProjectId}
+      pathParams:
+        globalProjectId: globalProjectId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

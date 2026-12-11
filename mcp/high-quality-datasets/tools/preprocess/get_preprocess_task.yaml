@@ -1,0 +1,27 @@
+version: 1
+tools:
+  - name: get_preprocess_task
+    domain: preprocess
+    description: 查询数据预处理任务详情，任务分类固定为预处理。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dify/task-reform/{id}
+      pathParams:
+        id: id
+      queryConst:
+        packageCategory: preprocess
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

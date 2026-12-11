@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_metadata_template
+    domain: metadata
+    description: 查询单个元数据模板详情。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - templateId
+      properties:
+        templateId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /metadata/templates/{templateId}
+      pathParams:
+        templateId: templateId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

@@ -1,0 +1,46 @@
+version: 1
+tools:
+  - name: list_sample_metadata
+    domain: metadata
+    description: 查询指定项目的样本业务元数据分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        projectId:
+          type: integer
+          minimum: 1
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        sampleBatchId:
+          type: string
+          maxLength: 64
+        annotateBatchId:
+          type: string
+          maxLength: 64
+        fieldFiltersJson:
+          type: string
+          maxLength: 4096
+    request:
+      method: GET
+      path: /metadata/samples
+      query:
+        projectId: projectId
+        pageNum: pageNum
+        pageSize: pageSize
+        sampleBatchId: sampleBatchId
+        annotateBatchId: annotateBatchId
+        fieldFiltersJson: fieldFiltersJson
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

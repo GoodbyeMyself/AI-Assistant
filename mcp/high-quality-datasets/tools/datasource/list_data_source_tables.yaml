@@ -1,0 +1,35 @@
+version: 1
+tools:
+  - name: list_data_source_tables
+    domain: datasource
+    description: 浏览数据源中的数据库表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        schema:
+          type: string
+          maxLength: 100
+        keyword:
+          type: string
+          maxLength: 100
+    request:
+      method: POST
+      path: /datasource/{id}/browse-tables
+      pathParams:
+        id: id
+      body:
+        schema: schema
+        keyword: keyword
+      side_effect: false
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

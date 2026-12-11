@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_qc_issue_es_detail
+    domain: quality-issue
+    description: 查询质检任务的 ES 问题明细。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - taskId
+      properties:
+        taskId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /quality/issue/{taskId}/es
+      pathParams:
+        taskId: taskId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

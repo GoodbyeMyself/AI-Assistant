@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: list_label_task_items
+    domain: label
+    description: 查询任务包下的标注任务条目。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - taskPackageId
+      properties:
+        taskPackageId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /label/task/items/{taskPackageId}
+      pathParams:
+        taskPackageId: taskPackageId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

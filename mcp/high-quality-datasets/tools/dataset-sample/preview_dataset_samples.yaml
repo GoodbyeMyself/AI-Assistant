@@ -1,0 +1,124 @@
+version: 1
+tools:
+  - name: preview_dataset_samples
+    domain: dataset-sample
+    description: 按一段式批次选择试算并预览样本，只读试算不写入数据集。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - selection
+      properties:
+        sampleSourceType:
+          type: string
+          enum:
+            - annotated
+            - reviewed
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+        selection:
+          type: object
+          additionalProperties: false
+          required:
+            - batchKind
+          properties:
+            rowId:
+              type: string
+              maxLength: 128
+            globalProjectId:
+              type: integer
+              minimum: 1
+            batchKind:
+              type: string
+              enum:
+                - annotate
+                - sample
+            annotateBatchId:
+              type: integer
+              minimum: 1
+            sampleBatchId:
+              type: string
+              maxLength: 64
+            taskBatchId:
+              type: integer
+              minimum: 1
+            batchCode:
+              type: string
+              maxLength: 64
+            versionNo:
+              type: string
+              maxLength: 32
+            projectName:
+              type: string
+              maxLength: 200
+            taskPackageName:
+              type: string
+              maxLength: 128
+            sampleRangeMode:
+              type: string
+              enum:
+                - all
+                - range
+                - filter
+            sampleIdPrefix:
+              type: string
+              maxLength: 64
+            sampleRangeStart:
+              type: string
+              maxLength: 64
+            sampleRangeEnd:
+              type: string
+              maxLength: 64
+            logic:
+              type: string
+              enum:
+                - AND
+                - OR
+            fieldFilters:
+              type: array
+              maxItems: 20
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - fieldKey
+                  - operator
+                properties:
+                  fieldKey:
+                    type: string
+                    maxLength: 100
+                  operator:
+                    type: string
+                    enum:
+                      - EQ
+                      - NE
+                      - CONTAINS
+                      - IS_EMPTY
+                      - NOT_EMPTY
+                      - GT
+                      - GTE
+                      - LT
+                      - LTE
+                      - BETWEEN
+                  value:
+                    type: string
+                    maxLength: 200
+                  valueTo:
+                    type: string
+                    maxLength: 200
+    request:
+      method: POST
+      path: /dataset/manage/preview-samples
+      body:
+        sampleSourceType: sampleSourceType
+        selection: selection
+        limit: limit
+      side_effect: false
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

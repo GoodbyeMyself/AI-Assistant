@@ -1,0 +1,23 @@
+version: 1
+tools:
+  - name: get_workflow_category_tree
+    domain: workflow
+    description: 查询流程分类树。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        categoryName:
+          type: string
+          maxLength: 100
+    request:
+      method: GET
+      path: /workflow/category/categoryTree
+      query:
+        categoryName: categoryName
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

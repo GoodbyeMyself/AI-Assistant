@@ -1,0 +1,23 @@
+version: 1
+tools:
+  - name: get_qc_task
+    domain: quality-task
+    description: 查询单个质检任务详情，包含维度指标与问题聚合。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        taskId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /quality/task/{taskId}
+      pathParams:
+        taskId: taskId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

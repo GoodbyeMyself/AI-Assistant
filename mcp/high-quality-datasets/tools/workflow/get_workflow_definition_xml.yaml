@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_workflow_definition_xml
+    domain: workflow
+    description: 查询流程定义的流程模型 XML。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /workflow/definition/xmlString/{id}
+      pathParams:
+        id: id
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

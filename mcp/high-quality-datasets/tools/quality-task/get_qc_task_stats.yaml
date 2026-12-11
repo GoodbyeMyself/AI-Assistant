@@ -1,0 +1,31 @@
+version: 1
+tools:
+  - name: get_qc_task_stats
+    domain: quality-task
+    description: 按项目、数据集或版本范围统计质检任务。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        globalProjectId:
+          type: integer
+          minimum: 1
+        datasetId:
+          type: integer
+          minimum: 1
+        versionId:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /quality/task/stats
+      query:
+        globalProjectId: globalProjectId
+        datasetId: datasetId
+        versionId: versionId
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

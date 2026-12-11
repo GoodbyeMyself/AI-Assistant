@@ -1,0 +1,25 @@
+version: 1
+tools:
+  - name: get_work_package
+    domain: sample-processing
+    description: 查询工作包详情。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dify/workPackage/{id}
+      pathParams:
+        id: id
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

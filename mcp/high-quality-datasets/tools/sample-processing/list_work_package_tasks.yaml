@@ -1,0 +1,37 @@
+version: 1
+tools:
+  - name: list_work_package_tasks
+    domain: sample-processing
+    description: 查询工作包下的任务分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dify/workPackage/{id}/tasks
+      pathParams:
+        id: id
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

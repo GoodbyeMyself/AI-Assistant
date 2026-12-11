@@ -1,0 +1,27 @@
+version: 1
+tools:
+  - name: get_sample_processing_task
+    domain: sample-processing
+    description: 查询样本加工任务详情，任务分类固定为样本加工。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /dify/task-reform/{id}
+      pathParams:
+        id: id
+      queryConst:
+        packageCategory: sample_processing
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

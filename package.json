@@ -1,0 +1,35 @@
+{
+    "name": "deep-agents-ai-assistant-mcp",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "packageManager": "pnpm@10.32.1",
+    "engines": {
+        "node": ">=22.13.0"
+    },
+    "scripts": {
+        "pack:governance": "node scripts/governance/pack-governance.mjs",
+        "pack:hqd": "node scripts/high-quality-datasets/pack-hqd.mjs",
+        "check:hqd": "cd mcp/high-quality-datasets && uv run ruff check src tests && uv run ruff format --check src tests",
+        "test:hqd": "cd mcp/high-quality-datasets && uv run pytest",
+        "verify:hqd": "node scripts/high-quality-datasets/verify.mjs",
+        "serve:hqd": "cd mcp/high-quality-datasets && uv run python -m hqd_mcp --transport stdio",
+        "serve:hqd:http": "cd mcp/high-quality-datasets && uv run python -m hqd_mcp --transport http",
+        "build": "pnpm -r --if-present build",
+        "typecheck": "pnpm -r --if-present typecheck",
+        "test": "pnpm build && pnpm -r --if-present test",
+        "test:governance": "pnpm --filter @business-mcp/governance build && pnpm --filter @business-mcp/governance test",
+        "test:mcp-1": "pnpm test:governance",
+        "serve:governance": "pnpm --filter @business-mcp/governance serve:stdio",
+        "serve:governance:http": "pnpm --filter @business-mcp/governance serve:http",
+        "skills:review": "pnpm --filter @business-mcp/governance build && node scripts/governance/review-governance-skills.mjs",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "devDependencies": {
+        "@modelcontextprotocol/client": "2.3.1",
+        "@types/node": "26.1.0",
+        "typescript": "5.9.3",
+        "prettier": "3.8.2"
+    }
+}

@@ -1,0 +1,35 @@
+version: 1
+tools:
+  - name: browse_data_source_files
+    domain: datasource
+    description: 浏览数据源上的文件目录。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        path:
+          type: string
+          maxLength: 500
+        type:
+          type: string
+          maxLength: 32
+    request:
+      method: POST
+      path: /datasource/{id}/browse
+      pathParams:
+        id: id
+      body:
+        path: path
+        type: type
+      side_effect: false
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

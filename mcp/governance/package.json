@@ -1,0 +1,30 @@
+{
+    "name": "@business-mcp/governance",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "files": [
+        "dist",
+        "tools",
+        "skills",
+        "README.md"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "build": "node ../../scripts/governance/clean-governance-build.mjs && tsc -p tsconfig.build.json",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
+        "test": "node --test tests/server.test.mjs tests/auth-context.test.mjs tests/configured-tools.test.mjs tests/business-auth.test.mjs tests/business-request.test.mjs tests/write-governance.test.mjs tests/protection-audit-admin.test.mjs tests/skills.test.mjs",
+        "serve:stdio": "node dist/stdio.js",
+        "serve:http": "node dist/http.js"
+    },
+    "dependencies": {
+        "yaml": "2.8.1",
+        "@modelcontextprotocol/server": "catalog:",
+        "zod": "catalog:"
+    }
+}

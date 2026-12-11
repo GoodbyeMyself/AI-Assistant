@@ -1,0 +1,18 @@
+version: 1
+tools:
+  - name: get_qc_task_version_stats
+    domain: quality-task
+    description: 按数据集版本统计质检任务数。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties: {}
+    request:
+      method: GET
+      path: /quality/task/version-stats
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data

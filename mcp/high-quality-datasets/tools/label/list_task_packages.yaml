@@ -1,0 +1,66 @@
+version: 1
+tools:
+  - name: list_task_packages
+    domain: label
+    description: 查询标注任务包分页列表。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        pageNum:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 50
+        globalProjectId:
+          type: integer
+          minimum: 1
+        batchId:
+          type: integer
+          minimum: 1
+        labelProjectId:
+          type: integer
+          minimum: 1
+        taskPackageName:
+          type: string
+          maxLength: 100
+        annotationTemplate:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          maxLength: 32
+        annotationUserId:
+          type: integer
+          minimum: 1
+        beginCreateTime:
+          type: string
+          maxLength: 32
+        endCreateTime:
+          type: string
+          maxLength: 32
+    request:
+      method: GET
+      path: /label/task-package/list
+      query:
+        pageNum: pageNum
+        pageSize: pageSize
+        globalProjectId: globalProjectId
+        batchId: batchId
+        labelProjectId: labelProjectId
+        taskPackageName: taskPackageName
+        annotationTemplate: annotationTemplate
+        status: status
+        annotationUserId: annotationUserId
+        beginCreateTime: beginCreateTime
+        endCreateTime: endCreateTime
+    response:
+      success:
+        path: code
+        equals: 200
+      pagination:
+        rows: rows
+        total: total

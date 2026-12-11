@@ -1,0 +1,33 @@
+version: 1
+tools:
+  - name: get_data_source_table_structure
+    domain: datasource
+    description: 查询数据源中指定表的字段结构，只读探测不修改数据。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - tableName
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        tableName:
+          type: string
+          minLength: 1
+          maxLength: 200
+    request:
+      method: POST
+      path: /datasource/{id}/table-structure
+      pathParams:
+        id: id
+      body:
+        tableName: tableName
+      side_effect: false
+    response:
+      success:
+        path: code
+        equals: 200
+      dataPath: data
