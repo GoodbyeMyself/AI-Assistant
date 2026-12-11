@@ -47,3 +47,7 @@ auto-imports.d.ts
 __pycache__/
 *.pyc
 .venv/
+
+# Local deployment configuration can contain credentials.
+/deploy/.env.local
+/deploy/.env.silo.local

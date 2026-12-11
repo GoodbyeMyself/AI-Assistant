@@ -18,7 +18,7 @@ Windows 和 macOS 共用一套 Docker Compose 配置，运行 Linux 容器。构
 
 ## 1. 初始化配置
 
-- 在 `deploy/.env.local` 设置 `POSTGRES_PASSWORD` 和 `MODEL_ENCRYPTION_KEY`。主密钥使用 32 个随机字节的 64 位十六进制表示。更新已有部署时继续使用与现有数据库配套的密码和主密钥。Windows 可用 `./deploy/ops/initialize-deployment-env.ps1` 补齐缺失项。
+- 在本地忽略的 `deploy/.env.local` 设置 `POSTGRES_PASSWORD` 和 `MODEL_ENCRYPTION_KEY`。Silo 凭据使用本地忽略的 `deploy/.env.silo.local`。主密钥使用 32 个随机字节的 64 位十六进制表示。更新已有部署时继续使用与现有数据库配套的密码和主密钥。Windows 可用 `./deploy/ops/initialize-deployment-env.ps1` 补齐缺失项。
 - 若使用根目录 `.env` 覆盖配置，将它放在 `deploy/.env.local` 之后传给 Compose。同名变量以后加载的环境文件为准。
 - 使用平台账号登录时，准备私有的 `deploy/platform-accounts/config.json`，并加载账号覆盖文件。账号表为空时用 `bootstrapAdmin` 初始化首个管理员。 [平台账号字段说明](platform-accounts/README.md)
 
