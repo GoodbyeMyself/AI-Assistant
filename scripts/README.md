@@ -13,7 +13,7 @@ scripts/
 新增或修改 Skill 后，先审核正文及参考资料，再由用户本人在主仓根目录执行：
 
 ```powershell
-cd E:\Deep-Agents-AI-Assistant
+cd E:\AI-Assistant\Assistant
 pnpm skills:approve
 ```
 

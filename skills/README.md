@@ -65,7 +65,7 @@ pnpm dev:server
 
 ```text
 本地源码（维护者编辑、审核）
-E:\Deep-Agents-AI-Assistant\skills\platform-extension-guide\SKILL.md
+E:\AI-Assistant\Assistant\skills\platform-extension-guide\SKILL.md
                  │ 校验清单、批准与文件内容摘要
                  ▼
 服务端临时启动快照（复制后再次核对摘要）

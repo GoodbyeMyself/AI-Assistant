@@ -78,7 +78,7 @@ Deep-Agents-AI-Assistant/
 要求 Node.js 22+ 和 `package.json` 声明的 pnpm。门禁命令由实施方执行并保留真实输出。
 
 ```powershell
-cd E:\Deep-Agents-AI-Assistant
+cd E:\AI-Assistant\Assistant
 pnpm install
 pnpm build
 ```
