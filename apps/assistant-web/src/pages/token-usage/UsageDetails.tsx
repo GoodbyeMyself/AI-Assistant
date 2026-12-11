@@ -71,7 +71,11 @@ export function UsageDetails({
                 {
                     title: "来源",
                     render: (_, r) =>
-                        r.source === "connection-test" ? "模型连接测试" : "会话与内部调用",
+                        r.source === "memory"
+                            ? "记忆整理"
+                            : r.source === "connection-test"
+                              ? "模型连接测试"
+                              : "会话与内部调用",
                     width: 130,
                 },
                 {

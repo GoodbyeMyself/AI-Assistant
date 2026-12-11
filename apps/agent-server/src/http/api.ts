@@ -22,6 +22,7 @@ import { handleAttachmentRoutes } from "./attachment-routes.js";
 import { handleMcpRoutes } from "./mcp-routes.js";
 import { handleSessionCollection, handleSessionRuns } from "./session-routes.js";
 import { handleModelRoutes } from "./model-routes.js";
+import { handleMemoryRoutes } from "./memory-routes.js";
 import { handleIntegrationRoutes } from "./integration-routes.js";
 
 export { FixedWindowRateLimiter } from "./http-support.js";
@@ -51,6 +52,14 @@ export function createApiHandler(options: ApiHandlerOptions) {
                 !limiter.check(JSON.stringify([principal.tenantId, principal.id]))
             )
                 throw new ServiceError("RATE_LIMITED", "Too many requests.", 429);
+
+            const memoryResponse = await handleMemoryRoutes(
+                request,
+                url,
+                principal,
+                options.memory,
+            );
+            if (memoryResponse) return memoryResponse;
 
             if (url.pathname === "/api/v1/me/expression-preferences") {
                 if (!options.preferences)

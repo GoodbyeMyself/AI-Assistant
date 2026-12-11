@@ -32,6 +32,10 @@ export class AgUiChatAgentPort implements ChatAgentPort<AgUiEvent> {
     /** 注入已配置的 Transport，不在此层重复实现 HTTP 或 SSE。 */
     constructor(private readonly transport: AssistantApiTransport) {}
 
+    get memory() {
+        return this.transport.memory;
+    }
+
     /** 查询当前主体可用的附件类型与大小限制。 */
     attachmentPolicy() {
         return this.transport.attachmentPolicy();

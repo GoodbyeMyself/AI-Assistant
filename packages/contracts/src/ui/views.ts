@@ -54,6 +54,10 @@ export const assistantViewSchema = z.discriminatedUnion("viewType", [
             rows: z.array(z.record(z.string(), scalarSchema)),
         }),
     }),
+    viewBaseSchema.extend({
+        viewType: z.literal("memory.history"),
+        data: z.object({ messageIds: z.array(z.string().uuid()).max(20) }),
+    }),
     // 引用列表：referenceId 不透明，标题可选。
     viewBaseSchema.extend({
         viewType: z.literal("references"),

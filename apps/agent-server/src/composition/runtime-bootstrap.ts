@@ -17,6 +17,7 @@ import { createStatisticsTool } from "../modules/session/execution/statistics-to
 /** Platform composition boundary. Business tools enter only through the MCP client runtime. */
 export function createAgentPlatformRuntime(options: {
     readOnlyEvaluation?: true;
+    memoryContext?: string;
     model: BaseLanguageModel;
     tools?: readonly StructuredToolInterface[];
     checkpointer?: BaseCheckpointSaver;
@@ -34,6 +35,7 @@ export function createAgentPlatformRuntime(options: {
         model: options.model,
         tools,
         runtimePolicy,
+        ...(options.memoryContext ? { memoryContext: options.memoryContext } : {}),
         ...(options.readOnlyEvaluation ? { readOnlyEvaluation: true } : {}),
         ...(options.checkpointer === undefined ? {} : { checkpointer: options.checkpointer }),
         ...(options.workspaceRoot === undefined ? {} : { workspaceRoot: options.workspaceRoot }),

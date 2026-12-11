@@ -6,6 +6,7 @@ import { Empty, Button, Card, Statistic, Table, Tag } from "antd";
 import { useMemo } from "react";
 
 import { EChartsView } from "./charts/EChartsView.js";
+import { MemoryHistoryCard } from "../chat/memory/MemoryPanels.js";
 import { SafeContent } from "./SafeContent.js";
 
 /** 将 schema 允许的标量字段格式化为表格单元格展示文本。 */
@@ -28,6 +29,7 @@ export function AssistantViewRenderer({
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="此结构化结果无法安全显示" />
         );
     const view = parsed.data;
+    if (view.viewType === "memory.history") return <MemoryHistoryCard ids={view.data.messageIds} />;
     if (view.viewType === "chart.echarts")
         return <EChartsView title={view.title} data={view.data} />;
     if (view.viewType === "text") return <SafeContent content={view.data.content} />;

@@ -105,6 +105,7 @@ const application = await createAgentApplication({
         ? {}
         : { resolveMcpEvidence: mcpRuntime.resolveEvidence }),
     managedModels: { environment: process.env },
+    memoryEnvironment: process.env,
     ...integrationOptions,
     ...(envValue("DATABASE_URL") === undefined ? {} : { databaseUrl: envValue("DATABASE_URL")! }),
     ...(tools.length === 0 ? {} : { tools }),

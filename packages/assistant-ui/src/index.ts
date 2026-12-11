@@ -48,4 +48,5 @@ export { OperationFeedback } from "./components/OperationFeedback.js";
 
 export { FloatingNotice } from "./components/FloatingNotice.js";
 
+export { MemorySettingsPanel } from "./chat/memory/MemoryPanels.js";
 export { ExpressionPreferencesSettings } from "./chat/ExpressionPreferencesSettings.js";

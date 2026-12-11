@@ -24,6 +24,7 @@ import {
 
 /** 创建平台 Agent 时由 agent-server 注入的运行时配置。 */
 export interface AgentRuntimeOptions {
+    memoryContext?: string;
     /** 仅允许当前服务端批准的 MCP 查询工具。 */
     readOnlyEvaluation?: boolean;
 
@@ -118,7 +119,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions) {
             // 同 Run 内 MCP 读取去重与连续参数错误上限。
             createMcpReadGuard(tools),
             // 敏感输入、工具清单提示、摘要与模型/工具调用限额。
-            ...createRuntimePolicyMiddleware(options.model, runtimePolicy),
+            ...createRuntimePolicyMiddleware(options.model, runtimePolicy, options.memoryContext),
         ],
 
         systemPrompt: AGENT_SYSTEM_PROMPT,

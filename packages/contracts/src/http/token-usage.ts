@@ -23,7 +23,7 @@ export interface TokenUsageCall {
     userName: string;
     sessionId?: string;
     runId?: string;
-    source: "conversation" | "connection-test";
+    source: "conversation" | "connection-test" | "memory";
     modelId: string;
     modelVersion: string;
     modelName: string;
@@ -46,7 +46,7 @@ export interface TokenUsageQuery {
     interval?: "day" | "week" | "month";
     modelId?: string;
     userId?: string;
-    source?: "conversation" | "connection-test";
+    source?: "conversation" | "connection-test" | "memory";
     page?: number;
     pageSize?: number;
 }

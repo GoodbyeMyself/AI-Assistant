@@ -37,6 +37,18 @@
 
 会话资源校验当前用户、租户、引用归属和资源状态。分页游标由服务端生成。源码见[会话路由](../../apps/agent-server/src/http/session-routes.ts)、[附件路由](../../apps/agent-server/src/http/attachment-routes.ts)及[会话契约](../../packages/contracts/src/http/sessions-runs.ts)。
 
+## 本人记忆与历史检索
+
+| 路径 | 用途 |
+| --- | --- |
+| GET / PATCH `/api/v1/me/memory-settings` | 读取或完整保存本人的自动学习及召回设置 |
+| GET / POST `/api/v1/me/memories` | 列出或新增本人记忆 |
+| PATCH / DELETE `/api/v1/me/memories/{id}` | 编辑或删除本人记忆 |
+| GET `/api/v1/me/history-search` | 按 `q` 搜索旧提问，支持 `cursor` 及 UTC 日期 `from`、`to` |
+| GET `/api/v1/me/history-search/{id}` | 重新授权后读取本人旧提问来源 |
+
+记忆和历史接口按已认证租户及本人过滤，响应禁止缓存。详情见[用户级记忆](../04、详细设计/01、模块设计/04、会话与运行/04、专题与验收/09、用户级记忆.md)。
+
 ## 配置、治理和审计
 
 | 方法与资源 | 主要输入与成功结果 |

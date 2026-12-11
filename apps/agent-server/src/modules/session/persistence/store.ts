@@ -417,7 +417,10 @@ export class InMemoryAgentStore {
         status: "interrupted" | "completed" | "failed" | "cancelled",
         data: Record<string, unknown>,
         errorCode?: string,
+        ..._learning: [enabled?: boolean]
     ): void {
+        // 只有 PostgreSQL 存储拥有持久学习队列。
+        void _learning;
         const run = this.#runs.get(id);
         if (run === undefined) throw notFound();
         if (["interrupted", "completed", "failed", "cancelled"].includes(run.status)) return;

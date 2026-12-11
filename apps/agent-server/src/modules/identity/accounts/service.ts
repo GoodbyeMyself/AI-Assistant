@@ -166,6 +166,17 @@ export class PlatformAccountService {
         };
     }
 
+    /** 后台学习只使用仍启用的本人模型作用域。 */
+    async memoryOwnerActive(tenantId: string, id: string): Promise<boolean> {
+        if (tenantId !== this.config.tenantId) return true;
+        // 持久任务也可能来自宿主认证。仅存在但已停用的平台账号需要在此拒绝。
+        const result = await this.pool.query<{ disabled: boolean }>(
+            "SELECT disabled FROM assistant.platform_accounts WHERE id=$1",
+            [id],
+        );
+        return result.rows[0]?.disabled !== true;
+    }
+
     /** 校验平台 session Cookie 并返回当前登录主体。 */
     async authenticate(request: Request): Promise<VerifiedPrincipal> {
         this.assertOrigin(request, !["GET", "HEAD", "OPTIONS"].includes(request.method));

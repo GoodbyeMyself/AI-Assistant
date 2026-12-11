@@ -115,6 +115,7 @@ export type {
 export * from "./http/security.js";
 
 export * from "./http/expression-preferences.js";
+export * from "./http/memory.js";
 export type {
     IntegrationCatalog,
     IntegrationChange,

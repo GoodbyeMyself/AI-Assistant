@@ -1,7 +1,7 @@
 /** Chat Shell 与 SDK 共用的传输端口类型；不含管理台专用 API。 */
 
 import type { ContextUsageDto } from "@assistant/contracts";
-import type { ExpressionPreferences } from "@assistant/contracts";
+import type { MemoryClient, ExpressionPreferences } from "@assistant/contracts";
 import type { RunFeedback, SessionPageDto, SessionPageOptions } from "../types/resources.js";
 import type {
     AssistantEvent,
@@ -41,6 +41,7 @@ export interface ChatAgentPort<TEvent> {
     /** 可选：获取附件解析后的文本分段。 */
     attachmentText?(sessionId: string, id: string): Promise<{ sections: AttachmentSection[] }>;
 
+    readonly memory?: MemoryClient;
     expressionPreferences?(
         input?: ExpressionPreferences | null,
     ): Promise<ExpressionPreferences | null>;

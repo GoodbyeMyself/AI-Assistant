@@ -88,6 +88,10 @@ import {
     PostgresMcpConnectionRepository,
 } from "../modules/mcp/connection-repository.js";
 
+import { MemoryService } from "../modules/memory/service.js";
+import { configuredMemoryEmbedding } from "../modules/memory/embedding.js";
+import { MemoryWorker } from "../modules/memory/worker.js";
+
 /** 按部署选项组装 agent-server 依赖并返回 HTTP handler。 */
 export async function createAgentApplication(options: {
     traceEncryptionKey?: string | TraceKeyring;
@@ -96,6 +100,7 @@ export async function createAgentApplication(options: {
     attachments?: AttachmentConfiguration;
     model?: BaseLanguageModel;
     managedModels?: { environment: NodeJS.ProcessEnv };
+    memoryEnvironment?: NodeJS.ProcessEnv;
     tools?: readonly StructuredToolInterface[];
     workspaceRoot?: string;
     skills?: string[];
@@ -150,6 +155,7 @@ export async function createAgentApplication(options: {
     const store: AgentStore =
         storage?.store ?? new InMemoryAgentStore(`${modelConfig.id}@${modelConfig.version}`);
     const checkpointer = storage?.checkpointer ?? new MemorySaver();
+    let memoryWorker: MemoryWorker | undefined;
     let audit: ProtectionAudit | undefined;
     let managedRuntime: DynamicMcpRuntime | undefined;
     let mcpAccounts: McpAccountBindings | undefined;
@@ -167,6 +173,13 @@ export async function createAgentApplication(options: {
             ? new ExpressionPreferencesService(storage.store.pool)
             : undefined;
         await preferences?.initialize();
+        const memory = storage
+            ? new MemoryService(
+                  storage.store.pool,
+                  configuredMemoryEmbedding(options.memoryEnvironment ?? {}),
+              )
+            : undefined;
+        await memory?.initialize();
         const traceRepository = new TraceRepository(storage?.store.pool);
         await traceRepository.initialize();
         const traceCodec = new TracePayloadCodec(options.traceEncryptionKey);
@@ -491,11 +504,19 @@ export async function createAgentApplication(options: {
                         run.modelConfigVersion,
                         principal,
                     ).autoCompactTokenLimit;
+                    const memoryContext =
+                        memory &&
+                        !run.readOnlyEvaluation &&
+                        !run.resumedFromRunId &&
+                        run.message.trim() !== "/compact"
+                            ? await memory.recall(principal, run.message).catch(() => "")
+                            : "";
                     const runtime = createAgentPlatformRuntime({
                         ...options,
                         model,
                         tools,
                         checkpointer,
+                        ...(memoryContext ? { memoryContext } : {}),
                         runtimePolicy: {
                             ...policy,
                             contextCompression: {
@@ -557,6 +578,45 @@ export async function createAgentApplication(options: {
                 );
             },
         );
+        runner.memory = memory;
+        if (memory)
+            memoryWorker = new MemoryWorker(memory, async (job, prompt, signal) => {
+                if (accounts && !(await accounts.memoryOwnerActive(job.tenant_id, job.owner_id)))
+                    return;
+                const principal: VerifiedPrincipal = {
+                    id: job.owner_id,
+                    tenantId: job.tenant_id,
+                    displayName: job.owner_id,
+                    permissionScopes: [],
+                    authorizedObjectIds: [],
+                    authorizationRef: "memory-worker",
+                };
+                if (job.version.startsWith("u:")) await models?.personalFor(principal);
+                const model = models?.modelForVersion(job.version, principal) ?? bootstrapModel;
+                const info = models?.describeVersion(job.version, principal);
+                const collector = usage.collector(
+                    {
+                        tenantId: principal.tenantId,
+                        userId: principal.id,
+                        userName: principal.displayName,
+                        sessionId: job.session_id,
+                        runId: job.run_id,
+                        source: "memory",
+                        modelId: info?.id ?? modelConfig.id,
+                        modelVersion: job.version,
+                        modelName: info?.name ?? modelConfig.model,
+                        provider: info?.provider ?? modelConfig.provider,
+                        model: info?.model ?? modelConfig.model,
+                    },
+                    info?.scope === "personal" ? undefined : budgetFor(principal, 1),
+                );
+                const output: unknown = await model.invoke(prompt, {
+                    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+                    callbacks: [collector],
+                });
+                if (output && typeof output === "object" && "content" in output)
+                    return output.content;
+            });
         runner.policyForRun = (run) => policyFor(run.id);
         runner.traceForRun = async (run) => {
             try {
@@ -813,6 +873,7 @@ export async function createAgentApplication(options: {
                   }
                 : {}),
             ...(preferences ? { preferences } : {}),
+            ...(memory ? { memory } : {}),
             identity,
             ...(accounts ? { accounts } : {}),
             ...(hostHandoff ? { hostHandoff } : {}),
@@ -826,6 +887,7 @@ export async function createAgentApplication(options: {
             ...(mcpManagement ? { mcpManagement } : {}),
         });
         operations.start();
+        memoryWorker?.start();
         return Promise.resolve({
             ...boot,
             checkpointer,
@@ -834,6 +896,7 @@ export async function createAgentApplication(options: {
                 clearInterval(evaluationTimer);
                 await evaluationWorker?.close();
                 await runner.close();
+                await memoryWorker?.close();
                 await operations.close();
                 await attachments?.close();
                 await managedRuntime?.close();
@@ -854,6 +917,7 @@ export async function createAgentApplication(options: {
             store,
         });
     } catch (error) {
+        await memoryWorker?.close();
         await traceOperations?.close();
         await attachments?.close();
         await managedRuntime?.close();

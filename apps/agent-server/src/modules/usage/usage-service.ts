@@ -22,7 +22,7 @@ const schema = z
         interval: z.enum(["day", "week", "month"]).default("day"),
         modelId: z.string().min(1).max(64).optional(),
         userId: z.string().min(1).max(200).optional(),
-        source: z.enum(["conversation", "connection-test"]).optional(),
+        source: z.enum(["conversation", "connection-test", "memory"]).optional(),
         page: z.coerce.number().int().min(1).max(1000000).default(1),
         pageSize: z.coerce.number().int().min(1).max(100).default(10),
     })

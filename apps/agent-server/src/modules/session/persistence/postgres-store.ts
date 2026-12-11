@@ -1,6 +1,8 @@
 /** PostgreSQL 实现的 AgentStore：会话/Run/事件/Evidence 持久化，无内存回退。 */
 
 import { randomUUID } from "node:crypto";
+import { MEMORY_SCHEMA } from "../../memory/schema.js";
+import { forgetMemorySource, markMemoryRun } from "../../memory/worker.js";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Pool, PoolClient } from "pg";
 import type { ContextSnapshot, VerifiedPrincipal } from "@assistant/context";
@@ -72,6 +74,7 @@ export class PostgresAgentStore implements AgentStore {
         await transaction(this.pool, async (db) => {
             await db.query("SELECT pg_advisory_xact_lock(74102831)");
             await db.query(POSTGRES_SCHEMA_V1);
+            await db.query(MEMORY_SCHEMA);
         });
     }
 
@@ -279,6 +282,7 @@ export class PostgresAgentStore implements AgentStore {
                 id,
                 JSON.stringify(record),
             ]);
+            await forgetMemorySource(db, id);
             await audit(db, principal, "session.deleted", id);
         });
     }
@@ -521,12 +525,14 @@ export class PostgresAgentStore implements AgentStore {
         status: "interrupted" | "completed" | "failed" | "cancelled",
         data: Record<string, unknown>,
         errorCode?: string,
+        learn = false,
     ): Promise<void> {
         await transaction(this.pool, async (db) => {
             const run = await this.lockedRun(db, id);
             if (TERMINAL.has(run.status)) return;
             await this.updateStatus(db, run, status, errorCode);
             await this.writeEvent(db, run, `run.${status}`, data);
+            if (learn && status === "completed") await markMemoryRun(db, id);
         });
     }
 

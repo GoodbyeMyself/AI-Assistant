@@ -276,7 +276,8 @@ export class TraceCollector extends BaseCallbackHandler {
         for (const [groupIndex, group] of messages.entries()) {
             let systemIndex = 0;
             for (const m of group) {
-                if (m.getType() !== "system") continue;
+                if (m.getType() !== "system" || m.additional_kwargs["source"] === "user-memory")
+                    continue;
                 if (systemIndex++ === 0) continue;
                 const key = `${groupIndex}:${systemIndex}`;
                 const value = content(m.content);
@@ -294,7 +295,9 @@ export class TraceCollector extends BaseCallbackHandler {
             "model",
             {
                 messages: messages.map((group) =>
-                    group.map((m) => ({ role: m.getType(), ...object(message(m)) })),
+                    group
+                        .filter((m) => m.additional_kwargs["source"] !== "user-memory")
+                        .map((m) => ({ role: m.getType(), ...object(message(m)) })),
                 ),
                 parameters: parameters(extra),
             },

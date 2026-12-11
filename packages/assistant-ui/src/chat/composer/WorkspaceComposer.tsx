@@ -7,12 +7,14 @@ import type {
     ModelDto,
 } from "@assistant/contracts";
 import type { Dispatch, SetStateAction } from "react";
+import { MemoryToolbar } from "../memory/MemoryPanels.js";
 import { ExpressionPreferencesSettings } from "../ExpressionPreferencesSettings.js";
 import type { SessionAction } from "../sessions/SessionActionDialog.js";
 import { ChatComposer } from "./ChatComposer.js";
 import { ChatModelSelect } from "./ChatModelSelect.js";
 
 interface WorkspaceComposerProps {
+    memoryQuote?: { value: string } | undefined;
     compact: boolean;
     transport: ChatAgentPort<AgUiEvent>;
     activeSessionId: string | undefined;
@@ -39,6 +41,7 @@ interface WorkspaceComposerProps {
 
 /** 无状态装配模型、偏好与附件插槽；轨迹模式只隐藏输入区，保留草稿挂载。 */
 export function WorkspaceComposer({
+    memoryQuote,
     compact,
     transport,
     activeSessionId,
@@ -73,6 +76,8 @@ export function WorkspaceComposer({
                     contextUsageModelId={
                         sessions.find((session) => session.id === activeSessionId)?.modelId
                     }
+                    memoryQuote={memoryQuote}
+                    memorySlot={transport.memory ? <MemoryToolbar /> : undefined}
                     preferencesSlot={
                         transport.expressionPreferences ? (
                             <ExpressionPreferencesSettings

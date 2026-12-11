@@ -20,7 +20,10 @@ import type { McpConnectionService } from "../modules/mcp/connection-service.js"
 
 import type { FixedWindowRateLimiter } from "./http-support.js";
 
+import type { MemoryService } from "../modules/memory/service.js";
+
 export interface ApiHandlerOptions {
+    memory?: MemoryService;
     integrations?: IntegrationClient;
     preferences?: ExpressionPreferencesService;
     csvDraftRuntime?: ConfiguredMcpRuntime["preflightCsvDraft"];

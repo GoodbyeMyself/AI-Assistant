@@ -23,6 +23,7 @@ import {
     type AttachmentReadValue,
 } from "@assistant/contracts";
 import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
+import { historyCommand, type MemoryService } from "../../memory/service.js";
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { Command } from "@langchain/langgraph";
 import { randomUUID } from "node:crypto";
@@ -146,6 +147,7 @@ async function messageWithContext(
 }
 
 export class AgentRunner {
+    memory: MemoryService | undefined;
     preferencesContextProvider: ((principal: VerifiedPrincipal) => Promise<string>) | undefined;
     policyForRun: ((run: RunRecord) => AgentRuntimePolicy) | undefined;
     traceForRun: ((run: RunRecord) => Promise<TraceCollector>) | undefined;
@@ -264,6 +266,44 @@ export class AgentRunner {
         let trace: TraceCollector | undefined;
         let runAgent: StreamingAgent | undefined;
         try {
+            const history =
+                input.type === "message" && !run.readOnlyEvaluation
+                    ? historyCommand(run.message)
+                    : undefined;
+            if (history !== undefined) {
+                const result =
+                    this.memory && history
+                        ? await this.memory.search(principal, new URLSearchParams({ q: history }))
+                        : undefined;
+                const content = !this.memory
+                    ? "当前环境未启用记忆存储。"
+                    : !history
+                      ? "请输入要查找的旧问题关键词。"
+                      : result?.items.length
+                        ? "找到以下历史提问。"
+                        : "没有找到匹配的历史提问。";
+                if (result?.items.length)
+                    await this.store.appendEvent(run.id, "view.created", {
+                        viewId: randomUUID(),
+                        schemaVersion: "1",
+                        viewType: "memory.history",
+                        evidenceIds: [],
+                        data: { messageIds: result.items.map(({ messageId }) => messageId) },
+                    });
+                await this.store.appendEvent(run.id, "message.delta", { delta: content });
+                await this.store.addMessage({
+                    sessionId: session.id,
+                    runId: run.id,
+                    role: "assistant",
+                    content,
+                    evidenceRefs: [],
+                });
+                await this.store.finishRun(run.id, "completed", {
+                    evidenceRefs: [],
+                    partial: false,
+                });
+                return;
+            }
             trace = await this.traceForRun?.(run);
             // 原话属于已接受的本轮输入，模型装配失败也应可追溯；背景只在实际组装时记录。
             if (trace && input.type === "message")
@@ -642,10 +682,21 @@ export class AgentRunner {
                 content: answer.text,
                 evidenceRefs: answer.evidenceRefs,
             });
-            await this.store.finishRun(run.id, "completed", {
-                evidenceRefs: answer.evidenceRefs,
-                partial: answer.partial,
-            });
+            await this.store.finishRun(
+                run.id,
+                "completed",
+                {
+                    evidenceRefs: answer.evidenceRefs,
+                    partial: answer.partial,
+                },
+                undefined,
+                Boolean(
+                    this.memory &&
+                    input.type === "message" &&
+                    !run.readOnlyEvaluation &&
+                    !run.message.trimStart().startsWith("【引用旧提问】"),
+                ),
+            );
         } catch (error) {
             if (signal.aborted) return;
             // Only our trusted confirmation signal represents cancellation; unrelated errors still fail.

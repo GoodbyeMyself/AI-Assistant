@@ -1,6 +1,13 @@
 /** 平台 REST 与 SSE 的统一入口，组合域客户端并实现 ChatAgentPort。 */
 
-import { expressionPreferencesSchema, type ExpressionPreferences } from "@assistant/contracts";
+import {
+    memoryEntrySchema,
+    memorySettingsSchema,
+    memoryHistoryPageSchema,
+    type MemoryClient,
+    expressionPreferencesSchema,
+    type ExpressionPreferences,
+} from "@assistant/contracts";
 import type { CsvDraftRequest } from "../chat/port.js";
 import type { RunFeedback, RunFeedbackReview } from "../types/resources.js";
 import type { SessionPageDto, SessionPageOptions } from "../types/resources.js";
@@ -72,6 +79,38 @@ type JsonObject = Record<string, unknown>;
  * 除 security 等少量直连接口外，方法均转发至对应子客户端。
  */
 export class AssistantApiTransport implements ChatAgentPort<AssistantEvent> {
+    readonly memory: MemoryClient = {
+        list: async () => memoryEntrySchema.array().parse(await this.#http.request("/me/memories")),
+        save: async (input, id) =>
+            memoryEntrySchema.parse(
+                await this.#http.request(
+                    id ? `/me/memories/${encodeURIComponent(id)}` : "/me/memories",
+                    { method: id ? "PATCH" : "POST", body: JSON.stringify(input) },
+                ),
+            ),
+        remove: async (id) => {
+            await this.#http.request(`/me/memories/${encodeURIComponent(id)}`, {
+                method: "DELETE",
+            });
+        },
+        settings: async (input) =>
+            memorySettingsSchema.parse(
+                await this.#http.request(
+                    "/me/memory-settings",
+                    input ? { method: "PATCH", body: JSON.stringify(input) } : {},
+                ),
+            ),
+        search: async (query, cursor, from, to) => {
+            const params = new URLSearchParams({ q: query });
+            if (cursor) params.set("cursor", cursor);
+            if (from) params.set("from", from);
+            if (to) params.set("to", to);
+            return memoryHistoryPageSchema.parse(
+                await this.#http.request(`/me/history-search?${params}`),
+            );
+        },
+        source: (id) => this.#http.request(`/me/history-search/${encodeURIComponent(id)}`),
+    };
     /** 读取独立工具与扩展的安装目录。 */
     integrationCatalog(): Promise<IntegrationCatalog & { configured?: boolean }> {
         return this.#http.request("/integrations");

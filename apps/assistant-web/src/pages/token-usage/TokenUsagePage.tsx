@@ -146,6 +146,7 @@ export function TokenUsageStatistics({
                                         options={[
                                             { value: "conversation", label: "会话与内部调用" },
                                             { value: "connection-test", label: "模型连接测试" },
+                                            { value: "memory", label: "记忆整理" },
                                         ]}
                                     />
                                 </Form.Item>

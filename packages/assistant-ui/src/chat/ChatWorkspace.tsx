@@ -28,6 +28,7 @@ import {
     type UIEvent,
 } from "react";
 
+import { MemoryActions } from "./memory/MemoryPanels.js";
 import { WorkspaceComposer } from "./composer/WorkspaceComposer.js";
 import { WorkspaceHeader } from "./layout/WorkspaceHeader.js";
 import { MessageList } from "./messages/MessageList.js";
@@ -62,6 +63,7 @@ export function ChatWorkspace({
     onHostAction,
     showArchiveDrawer = false,
     renderTrajectory,
+    initialSessionId,
 }: {
     transport: ChatAgentPort<AgUiEvent>;
     selectedObject?: SelectedBusinessObject;
@@ -74,6 +76,7 @@ export function ChatWorkspace({
     layout?: "default" | "panel";
     onHostAction?: (action: HostNavigationAction) => void;
     showArchiveDrawer?: boolean;
+    initialSessionId?: string | undefined;
     /** 壳层提供只读轨迹内容；Shared Chat Core 不依赖管理应用或追踪 HTTP 实现。 */
     renderTrajectory?: (context: {
         sessionId: string | undefined;
@@ -105,7 +108,9 @@ export function ChatWorkspace({
     const draftSessionRef = useRef<string>(undefined);
     const creatingDraft = useRef(false);
     const visibleSessions = sessions.filter((session) => session.id !== draftSessionId);
-    const [activeSessionId, setActiveSessionId] = useState<string>();
+    const [activeSessionId, setActiveSessionId] = useState<string | undefined>(initialSessionId);
+    const [memoryQuote, setMemoryQuote] = useState<{ value: string }>();
+    const [memoryTarget, setMemoryTarget] = useState<{ sessionId: string; messageId: string }>();
     const [archivedSessions, setArchivedSessions] = useState<SessionDto[]>([]);
     const [archiveOpen, setArchiveOpen] = useState(false);
     const [archiveLoading, setArchiveLoading] = useState(false);
@@ -258,7 +263,7 @@ export function ChatWorkspace({
         let disposed = false;
         void refreshSessions(true)
             .then(async (items) => {
-                if (disposed) return;
+                if (disposed || initialSessionId || activeSessionRef.current) return;
                 const active = items.find((item) => item.status === "active");
                 const id = active?.id ?? (await createSession());
                 if (!disposed && id !== undefined) setActiveSessionId(id);
@@ -269,7 +274,7 @@ export function ChatWorkspace({
             disposed = true;
             sessionPageRequest.current.generation += 1;
         };
-    }, [createSession, refreshSessions]);
+    }, [createSession, refreshSessions, initialSessionId]);
 
     // 仅展开归档时查询历史，最近会话继续使用原有分页。
     useEffect(() => {
@@ -346,6 +351,27 @@ export function ChatWorkspace({
             if (request.generation === generation) request.loading = false;
         }
     };
+
+    useEffect(() => {
+        if (!memoryTarget || memoryTarget.sessionId !== activeSessionId || loading) return;
+        const frame = requestAnimationFrame(() => {
+            const element = document.querySelector(
+                `[data-conversation-message-id="${CSS.escape(memoryTarget.messageId)}"]`,
+            );
+            if (element) {
+                element.scrollIntoView({ block: "center" });
+                setMemoryTarget(undefined);
+            } else if (
+                historyPage?.cursor &&
+                historyPage.sessionId === activeSessionId &&
+                !historyPage.loading &&
+                !historyPage.error
+            ) {
+                void loadOlderHistory();
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    });
 
     const { submit, cancel, resolveApproval } = createChatRunActions({
         transport,
@@ -534,7 +560,7 @@ export function ChatWorkspace({
         </div>
     ) : null;
 
-    return (
+    const workspace = (
         <div
             className={[
                 "assistant-workspace",
@@ -706,6 +732,7 @@ export function ChatWorkspace({
                     </div>
                     {/* 轨迹模式保留输入区挂载；会话切换仍由内部 Composer key 重置草稿。 */}
                     <WorkspaceComposer
+                        memoryQuote={memoryQuote}
                         compact={panelLayout}
                         transport={transport}
                         activeSessionId={activeSessionId}
@@ -774,5 +801,25 @@ export function ChatWorkspace({
                 />
             )}
         </div>
+    );
+    return (
+        <MemoryActions.Provider
+            value={
+                transport.memory
+                    ? {
+                          client: transport.memory,
+                          open: (sessionId, messageId) => {
+                              setActiveSessionId(sessionId);
+                              setConversationView("conversation");
+                              setMemoryTarget(messageId ? { sessionId, messageId } : undefined);
+                          },
+                          quote: (content) =>
+                              setMemoryQuote({ value: `【引用旧提问】\n${content}` }),
+                      }
+                    : undefined
+            }
+        >
+            {workspace}
+        </MemoryActions.Provider>
     );
 }

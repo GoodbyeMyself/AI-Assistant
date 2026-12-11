@@ -13,7 +13,7 @@ export type Filters = {
     interval: "day" | "week" | "month";
     modelId?: string;
     userId?: string;
-    source?: "conversation" | "connection-test";
+    source?: "conversation" | "connection-test" | "memory";
 };
 
 /** 管理当前统计范围的查询及独立日期草稿。 */

@@ -24,6 +24,35 @@ const require = createRequire(
 );
 const { MemorySaver, Command, interrupt } = require("@langchain/langgraph");
 
+test("user memory reaches the model without entering the checkpoint", async () => {
+    let prompt;
+    class MemoryProbeModel extends FakeStreamingChatModel {
+        bindTools() {
+            return this;
+        }
+
+        async _generate(messages) {
+            prompt = messages;
+            const message = new AIMessage("答复");
+            return { generations: [{ message, text: message.text }] };
+        }
+    }
+    const marker = "仅用于本次模型调用的测试记忆";
+    const agent = createAgentRuntime({
+        model: new MemoryProbeModel({ responses: [new AIMessage("答复")] }),
+        checkpointer: new MemorySaver(),
+        memoryContext: marker,
+    });
+    const config = {
+        configurable: { thread_id: "user-memory-ephemeral" },
+        context: { executionContextId: "memory-test", contextSnapshotId: "snapshot" },
+    };
+    await agent.invoke({ messages: [new HumanMessage("说明一下")] }, config);
+    assert.ok(prompt.some((message) => String(message.content).includes(marker)));
+    const state = await agent.getState(config);
+    assert.ok(state.values.messages.every((message) => !String(message.content).includes(marker)));
+});
+
 // The locked FakeStreamingChatModel repeats responses[0] and bindTools clones it.
 // Use a shared script cursor so separate schema bindings and checkpoint resume
 // exercise actual successive tool calls rather than silently returning no calls.

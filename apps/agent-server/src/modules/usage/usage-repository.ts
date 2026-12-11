@@ -199,9 +199,17 @@ export class PostgresUsageRepository implements UsageRepository {
     async initialize(): Promise<void> {
         await this.pool.query(`CREATE TABLE IF NOT EXISTS assistant.token_usage (
       id uuid PRIMARY KEY, tenant_id text NOT NULL,owner_id text NOT NULL,model_id text NOT NULL,
-      source text NOT NULL CHECK(source IN ('conversation','connection-test')),
+      source text NOT NULL,
       started_at timestamptz NOT NULL,outcome text NOT NULL CHECK(outcome IN ('running','succeeded','failed','cancelled','unknown')),
       record jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
+      DO $$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='assistant.token_usage'::regclass
+            AND conname='token_usage_source_v2_check') THEN
+          ALTER TABLE assistant.token_usage DROP CONSTRAINT IF EXISTS token_usage_source_check;
+          ALTER TABLE assistant.token_usage ADD CONSTRAINT token_usage_source_v2_check
+              CHECK(source IN ('conversation','connection-test','memory'));
+        END IF;
+      END $$;
       CREATE INDEX IF NOT EXISTS token_usage_tenant_time_idx ON assistant.token_usage(tenant_id,started_at);
       CREATE INDEX IF NOT EXISTS token_usage_owner_time_idx ON assistant.token_usage(tenant_id,owner_id,started_at);
       CREATE INDEX IF NOT EXISTS token_usage_model_time_idx ON assistant.token_usage(tenant_id,model_id,started_at);

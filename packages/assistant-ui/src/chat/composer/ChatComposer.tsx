@@ -125,6 +125,8 @@ export function ChatComposer({
     topSlot,
     modelSlot,
     preferencesSlot,
+    memoryQuote,
+    memorySlot,
     attachmentPolicy,
     onUploadAttachment,
     onRemoveAttachment,
@@ -142,6 +144,8 @@ export function ChatComposer({
     topSlot?: ReactNode;
     modelSlot?: ReactNode;
     preferencesSlot?: ReactNode;
+    memorySlot?: ReactNode;
+    memoryQuote?: { value: string } | undefined;
     attachmentPolicy?: AttachmentPolicy;
     onUploadAttachment?: (file: File, signal: AbortSignal) => Promise<AttachmentDto>;
     onRemoveAttachment?: (id: string) => Promise<void>;
@@ -149,6 +153,12 @@ export function ChatComposer({
     onCancel: () => void;
 }) {
     const [value, setValue] = useState("");
+    const appliedMemoryQuote = useRef(memoryQuote);
+    useEffect(() => {
+        if (memoryQuote && memoryQuote !== appliedMemoryQuote.current)
+            setValue((draft) => (draft ? `${memoryQuote.value}\n\n${draft}` : memoryQuote.value));
+        appliedMemoryQuote.current = memoryQuote;
+    }, [memoryQuote]);
     const [activeModeKey, setActiveModeKey] = useState<AnalysisModeKey | null>(null);
     const senderRef = useRef<ComponentRef<typeof Sender>>(null);
     const attachmentsRef = useRef<ComponentRef<typeof Attachments>>(null);
@@ -676,6 +686,7 @@ export function ChatComposer({
                                             }
                                         />
                                     </Badge>
+                                    {memorySlot}
                                     {preferencesSlot}
                                     {/* 选中模板后 Sender 使用 slotConfig；与 `/` 快捷指令互斥（canSuggest）。 */}
                                     <Dropdown
