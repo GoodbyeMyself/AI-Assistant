@@ -15,4 +15,6 @@ __pycache__/
 *.egg-info/
 pytest-of-*/
 .pytest-tmp/
-/deploy/backups/**/protection-audit/
+/deploy/backups/
+/deploy/.env.local
+/deploy/.env.secrets.local

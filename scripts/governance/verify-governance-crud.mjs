@@ -17,7 +17,8 @@ const envFile = (file) =>
     );
 const business = envFile(
     resolve(
-        process.env.GOVERNANCE_ENV_FILE ?? "../Data-Governance/deploy/.env",
+        process.env.GOVERNANCE_ENV_FILE ??
+            resolve(import.meta.dirname, "../../../../Data-Governance/deploy/.env"),
     ),
 );
 /** 编码当前状态。 */
