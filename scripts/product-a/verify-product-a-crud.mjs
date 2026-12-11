@@ -17,7 +17,7 @@ const envFile = (file) =>
     );
 const business = envFile(
     resolve(
-        process.env.PRODUCT_A_ENV_FILE ?? "../Deep-Agents-AI-Assistant-Demo/product-a/deploy/.env",
+        process.env.PRODUCT_A_ENV_FILE ?? "../Data-Governance/deploy/.env",
     ),
 );
 /** 编码当前状态。 */
