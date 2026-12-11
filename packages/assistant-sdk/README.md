@@ -12,7 +12,7 @@
 @assistant/assistant-ui         →  ChatWorkspace、主题 token
 @assistant/assistant-sdk        →  Controller + Shell 形态（本包）
 apps/assistant-embed            →  iframe 内使用 AssistantReact
-Deep-Agents-AI-Assistant-Demo/sdk-host → React 内联接入联调示例
+apps/dev-host                  → 本地助手联调入口
 ```
 
 设计约束见 `docs/04、详细设计/01、模块设计/03、页面上下文与宿主集成/02、功能设计.md`：Transport 只面向平台 HTTP 契约，不暴露 LangGraph / Deep Agents 类型；宿主传入的 Context 经 Schema 校验后上传，**不构成授权依据**（鉴权在服务端与原业务系统）。
@@ -76,7 +76,7 @@ assistant-sdk/
 
 ## 接入示例
 
-**React（推荐，可复用 Controller）** — `E:\Deep-Agents-AI-Assistant-Demo\sdk-host\src\main.tsx`：
+以下 React 内联示例展示如何复用 Controller。
 
 ```tsx
 import "antd/dist/reset.css";
@@ -130,5 +130,5 @@ pnpm --filter @assistant/assistant-sdk build
 pnpm --filter @assistant/assistant-sdk typecheck
 ```
 
-外部 SDK Host 联调入口在 `E:\Deep-Agents-AI-Assistant-Demo`，按该工程当前 README 与 package.json 操作（需本地 Agent Server）；主仓没有 dev:sdk-host 命令。主仓通用双端调试可使用 `pnpm dev:host`。
+在主仓根目录执行 `pnpm dev:host`，可使用真实 Token 对接已部署的 Agent Server，联调嵌入助手与独立 Web。配置和启动方式见 [dev-host](../../apps/dev-host/README.md)。
 本包 `package.json` 未配置独立 `test` script；相关单测若在仓库其他包中维护，以根目录 `pnpm test` 为准。

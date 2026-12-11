@@ -39,7 +39,7 @@ apps/
 | `dev-host/` | 仅本地使用的 Token 调试壳，复用现有 Embed 与完整 Web 页面；见 [启动说明](dev-host/README.md) |
 | `copilotkit-shell-spike/` | 已退役的 AG-UI / CopilotKit 实验归档，保留源码与历史验证。见[归档说明](copilotkit-shell-spike/README.md) |
 
-业务产品演示不放在主仓，统一位于独立仓库 `Deep-Agents-AI-Assistant-Demo`。
+真实治理业务宿主由 [Data-Governance](https://github.com/GoodbyeMyself/Data-Governance) 维护。通用助手联调使用本仓的 [dev-host](dev-host/README.md)。
 
 ## 依赖边界
 
