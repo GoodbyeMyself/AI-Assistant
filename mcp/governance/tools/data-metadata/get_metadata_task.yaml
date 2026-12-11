@@ -1,0 +1,49 @@
+version: 1
+tools:
+  - name: get_metadata_task
+    description: 按编号查询元数据采集任务摘要，不返回 configJson 或其他连接配置。 对应宿主动作键
+      governance.metadata-tasks；用户要求打开页面时，可使用宿主已声明的同名动作，不能自行生成URL。
+    risk: read
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+    request:
+      method: GET
+      path: /data-metadata/tasks/{id}
+      pathParams:
+        id: id
+    response:
+      successPath: success
+      dataPath: data
+      project: true
+      outputSchema:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - taskName
+          - dataSourceId
+          - dataSourceName
+          - strategy
+          - enabled
+        properties:
+          id:
+            type: integer
+            minimum: 0
+          taskName:
+            type: string
+          dataSourceId:
+            type: integer
+            minimum: 0
+          dataSourceName:
+            type: string
+          strategy:
+            type: string
+          enabled:
+            type: boolean

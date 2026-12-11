@@ -313,7 +313,7 @@
 3. 结构与体积限制：深度不超过 8、节点不超过 50000、序列化后不超过 1 MiB，超限拒绝返回而不是截断。
 4. 审计：每次调用记录工具名、主体引用、页大小、脱敏命中计数，不记录样本内容与票证。
 
-## 与 Product A 契约的差异
+## 与 Governance 契约的差异
 
 1. 成功判定由布尔 `successPath` 改为 `success: { path: code, equals: 200 }`。
 2. 分页结构由自定义包装改为保留 `rows` 与 `total`，并强制 `pageSize` 上限。
@@ -327,7 +327,7 @@
 
 ## 配置目录结构
 
-一工具一 YAML，按业务域分子目录（`tools/<domain>/<tool>.yaml`），与 Product A 的目录约定一致；工作台聚合与样本预览为手写文件，其余由同一套渲染规则生成后逐条校验。加载器只接受根目录与一层域子目录，禁止符号链接、重复工具名与超过 256 KiB 的文件。
+一工具一 YAML，按业务域分子目录（`tools/<domain>/<tool>.yaml`），与 Governance 的目录约定一致；工作台聚合与样本预览为手写文件，其余由同一套渲染规则生成后逐条校验。加载器只接受根目录与一层域子目录，禁止符号链接、重复工具名与超过 256 KiB 的文件。
 
 ## 已推迟接口
 
@@ -345,4 +345,4 @@
 - 业务接口来源：E:\高质量数据集\high-quality-datasets\web\ruoyi-ui\src\api 下 dataset、quality、datasource、datacollection、metadata、label、dify、template、workflow 各模块。
 - 调用契约：该前端 src\utils\request.ts（Bearer、clientid、CSRF、信封判定）与 src\types\global.d.ts（PageQuery）。
 - 查询与返回类型：各模块 types.ts。
-- 本仓对应基线：01、ProductA/02、工具与API映射.md、01、ProductA/03、认证与调用.md。
+- 本仓对应基线：01、Governance/02、工具与API映射.md、01、Governance/03、认证与调用.md。

@@ -8,7 +8,7 @@
         "node": ">=22.13.0"
     },
     "scripts": {
-        "pack:product-a": "node scripts/product-a/pack-product-a.mjs",
+        "pack:governance": "node scripts/governance/pack-governance.mjs",
         "pack:hqd": "node scripts/high-quality-datasets/pack-hqd.mjs",
         "check:hqd": "cd mcp/high-quality-datasets && uv run ruff check src tests && uv run ruff format --check src tests",
         "test:hqd": "cd mcp/high-quality-datasets && uv run pytest",
@@ -18,11 +18,11 @@
         "build": "pnpm -r --if-present build",
         "typecheck": "pnpm -r --if-present typecheck",
         "test": "pnpm build && pnpm -r --if-present test",
-        "test:product-a": "pnpm --filter @business-mcp/product-a build && pnpm --filter @business-mcp/product-a test",
-        "test:mcp-1": "pnpm test:product-a",
-        "serve:product-a": "pnpm --filter @business-mcp/product-a serve:stdio",
-        "serve:product-a:http": "pnpm --filter @business-mcp/product-a serve:http",
-        "skills:review": "pnpm --filter @business-mcp/product-a build && node scripts/product-a/review-product-a-skills.mjs",
+        "test:governance": "pnpm --filter @business-mcp/governance build && pnpm --filter @business-mcp/governance test",
+        "test:mcp-1": "pnpm test:governance",
+        "serve:governance": "pnpm --filter @business-mcp/governance serve:stdio",
+        "serve:governance:http": "pnpm --filter @business-mcp/governance serve:http",
+        "skills:review": "pnpm --filter @business-mcp/governance build && node scripts/governance/review-governance-skills.mjs",
         "format": "prettier --write .",
         "format:check": "prettier --check ."
     },

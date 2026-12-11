@@ -1,32 +1,32 @@
 name: assistant-mcp
 services:
-  product-a:
+  governance:
     build:
       context: .
-      dockerfile: services/product-a/Dockerfile
-    image: assistant-mcp-product-a:local
+      dockerfile: services/governance/Dockerfile
+    image: assistant-mcp-governance:local
     environment:
-      PRODUCT_A_MCP_REQUIRE_AUTH: "true"
-      PRODUCT_A_MCP_ALLOWED_HOSTS: product-a,product-a-mcp,localhost,127.0.0.1
-      PRODUCT_A_AUTH_MODE: business
+      GOVERNANCE_MCP_REQUIRE_AUTH: "true"
+      GOVERNANCE_MCP_ALLOWED_HOSTS: governance,governance-mcp,product-a,product-a-mcp,localhost,127.0.0.1
+      GOVERNANCE_AUTH_MODE: business
       # Dedicated metadata credential; never reuse a personal business Token.
-      PRODUCT_A_MCP_DISCOVERY_TOKEN: ${MCP_DISCOVERY_TOKEN:-}
-      PRODUCT_A_PLATFORM_AUDIT_TOKEN: ${MCP_PLATFORM_AUDIT_TOKEN:-}
+      GOVERNANCE_MCP_DISCOVERY_TOKEN: ${MCP_DISCOVERY_TOKEN:-}
+      GOVERNANCE_PLATFORM_AUDIT_TOKEN: ${MCP_PLATFORM_AUDIT_TOKEN:-}
       # Local-only index secret; retain the old value on upgrades to preserve audit history.
-      PRODUCT_A_AUDIT_REFERENCE_SECRET: ${PRODUCT_A_AUDIT_REFERENCE_SECRET:-${MCP_DELEGATION_SECRET:-}}
-      PRODUCT_A_MCP_TOOLS_DIR: /opt/mcp/tools
-      PRODUCT_A_MCP_SKILLS_DIR: /opt/mcp/skills
-      PRODUCT_A_GATEWAY_BASE_URL: ${PRODUCT_A_GATEWAY_BASE_URL:-http://product-a-gateway:8080}
-      PRODUCT_A_GATEWAY_ALLOWED_ORIGIN: ${PRODUCT_A_GATEWAY_ALLOWED_ORIGIN:-http://product-a-gateway:8080}
-      PRODUCT_A_GATEWAY_ALLOW_LOCAL_HTTP: "true"
-      PRODUCT_A_TENANT_ID: product-a
-      PRODUCT_A_WRITE_RECEIPTS_DIR: /var/lib/product-a/receipts
-      PRODUCT_A_PROTECTION_AUDIT_DIR: /var/lib/product-a/protection-audit
+      GOVERNANCE_AUDIT_REFERENCE_SECRET: ${GOVERNANCE_AUDIT_REFERENCE_SECRET:-${PRODUCT_A_AUDIT_REFERENCE_SECRET:-${MCP_DELEGATION_SECRET:-}}}
+      GOVERNANCE_MCP_TOOLS_DIR: /opt/mcp/tools
+      GOVERNANCE_MCP_SKILLS_DIR: /opt/mcp/skills
+      GOVERNANCE_GATEWAY_BASE_URL: ${GOVERNANCE_GATEWAY_BASE_URL:-${PRODUCT_A_GATEWAY_BASE_URL:-http://governance-gateway:8080}}
+      GOVERNANCE_GATEWAY_ALLOWED_ORIGIN: ${GOVERNANCE_GATEWAY_ALLOWED_ORIGIN:-${PRODUCT_A_GATEWAY_ALLOWED_ORIGIN:-http://governance-gateway:8080}}
+      GOVERNANCE_GATEWAY_ALLOW_LOCAL_HTTP: "true"
+      GOVERNANCE_TENANT_ID: product-a
+      GOVERNANCE_WRITE_RECEIPTS_DIR: /var/lib/governance/receipts
+      GOVERNANCE_PROTECTION_AUDIT_DIR: /var/lib/governance/protection-audit
     volumes:
-      - write-receipts:/var/lib/product-a
+      - write-receipts:/var/lib/governance
     networks:
       integration:
-        aliases: [product-a-mcp]
+        aliases: [governance-mcp, product-a, product-a-mcp]
     init: true
     restart: unless-stopped
 
