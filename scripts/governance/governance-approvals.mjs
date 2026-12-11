@@ -11,11 +11,11 @@ export async function governanceApprovals() {
         "data-metadata/delete_metadata_task.yaml":
             "b53767167445e73736eb75955da3c259f7f2da3b88440b80ac8d8b33d5312151",
         "data-metadata/get_metadata_task.yaml":
-            "ae1f48f296fcb88c894d7ba3dd594b45569e3b21cce04fb01dfd55050879dc4d",
+            "c89a6261a20f418122f19f1ff7652b9de3fbead4fcee84a40a09b0249d6960ce",
         "data-metadata/get_workbench_overview.yaml":
-            "435a4455a7bad5f0c6535559136009aaf71bc590a88fea3e7014e500576ac498",
+            "23cb119a509bda5f26f4a7f05dce7515e943c63f54f1fc3b6a7f25ae264ff619",
         "data-metadata/list_metadata_tasks.yaml":
-            "873dba4e123d898f760246f570ecde601768f997150a93e74cc39f01047dbecd",
+            "adfacebbcdf7b1d014debad7f8183d57c1bca4c44fea76f160bd38a915db3e5f",
         "data-metadata/update_metadata_task.yaml":
             "669d60cd94de0dc5483c80f8a82abd6bd09ccc8340086e0cf85c4f3bd35b219a",
         "data-source/create_data_source.yaml":
@@ -23,9 +23,9 @@ export async function governanceApprovals() {
         "data-source/delete_data_source.yaml":
             "2e1ccd3fd19af353bffad3363ecc43f4238c9ac99992948d1b6df2c7b1d72f03",
         "data-source/get_data_source.yaml":
-            "e6182e35589b0ac13fe523922937a1019e4d8571c79d2f7caeb60029a280e004",
+            "b666f8bb7dc274931af2555248b526a036f934f83d8e811ef9c07825a8d2c1d6",
         "data-source/list_data_sources.yaml":
-            "932eeb8235158fe44909a6c81c34569bce18fe9fa4be0979d449d894538294db",
+            "3177f1bd7f826e2e9e83998aaa6f52ed6d20ff1080c42eff907603a949239c01",
         "data-source/update_data_source.yaml":
             "4733add92ac5944b230148b18913903c119ff274a57aff743eb63e4b0953c515",
         "iot-collection/create_device_collection_task.yaml":
@@ -37,7 +37,7 @@ export async function governanceApprovals() {
         "iot-collection/get_telemetry_overview.yaml":
             "9e0b4ecbc215c320748738369441b3d7aecb3c041f0a45fb3b66e9fd6f3bed6e",
         "iot-collection/list_device_collection_tasks.yaml":
-            "bb8708778f3d6ef94874f9e7d60acd9b86b113256719507ebd34c7ab9f4e7f23",
+            "0fbd8b99e8fe9baf546d9f9d4af22beac0a9aace953e58fe036f4786fa55d512",
         "iot-collection/update_device_collection_task.yaml":
             "79c88523028bb4c3e86c0754e0f3a64affcc2b20092aa763db5ad652b7ade5b6",
         "iot-device/create_device.yaml":
@@ -47,7 +47,7 @@ export async function governanceApprovals() {
         "iot-device/get_device.yaml":
             "86b0f0eeddedea0ec73a8fd6407923c84254461c387e3c108548eb2507beef24",
         "iot-device/list_devices.yaml":
-            "62536af8db3b7b808fa6c21f0e4e2b39fb56e620d475117721bf865757c5456e",
+            "e6d446da4d4980c4e822b58bbfd0973933b5ca196ba022ed2343de97a1d8c9ca",
         "iot-device/update_device.yaml":
             "ebee7f6cdffe465d673cb17e65129e669761aee979f7780a52261c30526c9ef8",
         // REL-P7 已审阅的设备只读预检，与创建 Schema 的 CSV 映射配套。
