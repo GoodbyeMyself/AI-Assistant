@@ -75,7 +75,7 @@ try {
         console.log(
             "前端直接读取当前仓库源码并热更新；/api 使用 ASSISTANT_API_TARGET 指定的已部署后端，不启动本地后端。",
         );
-        console.log("打开页面，粘贴真实 Token 并验证；无需启动 Product A、dev:web 或 dev:embed。");
+        console.log("打开页面，粘贴真实 Token 并验证；无需启动 Governance、dev:web 或 dev:embed。");
     }
 } catch (error) {
     console.error(error instanceof Error ? error.message : "本地调试服务启动失败。");
