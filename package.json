@@ -1,0 +1,9 @@
+{
+    "name": "assistant-extension-packages",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "pack": "node scripts/pack.mjs",
+        "test": "node --test"
+    }
+}
